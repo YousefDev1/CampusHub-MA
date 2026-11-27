@@ -43,13 +43,13 @@ class FinanceController extends BaseApiController
     {
         $user = $request->user();
 
-        $transactions = PaymentTransaction::query()
+        $paginator = PaymentTransaction::query()
             ->where('institution_id', $user->institution_id)
             ->whereHas('paymentIntent', fn ($q) => $q->where('user_id', $user->id))
             ->latest('id')
             ->paginate(20);
 
-        return $this->success($transactions);
+        return $this->paginated($paginator, \Illuminate\Http\Resources\Json\JsonResource::class);
     }
 
     public function createIntent(CreatePaymentIntentRequest $request): JsonResponse

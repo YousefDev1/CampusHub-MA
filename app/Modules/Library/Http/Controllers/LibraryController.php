@@ -129,21 +129,30 @@ class LibraryController extends BaseApiController
     {
         $user = $request->user();
 
-        $reservations = BookReservation::query()
+        $paginator = BookReservation::query()
             ->with('book')
             ->where('institution_id', $user->institution_id)
             ->where('user_id', $user->id)
             ->latest('id')
             ->paginate(20);
 
-        return $this->success($reservations->through(fn (BookReservation $r) => [
+        $items = collect($paginator->items())->map(fn (BookReservation $r) => [
             'id' => $r->public_id,
             'book_id' => $r->book?->public_id,
             'book_title' => $r->book?->title,
             'status' => $r->status,
             'expires_at' => $r->expires_at?->toIso8601ZuluString(),
             'created_at' => $r->created_at?->toIso8601ZuluString(),
-        ]));
+        ])->all();
+
+        return $this->success($items, 200, [
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+            ],
+        ]);
     }
 
     public function reserve(ReserveBookRequest $request): JsonResponse

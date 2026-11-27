@@ -225,6 +225,16 @@ class EventController extends Controller
             ->latest('id')
             ->paginate(20);
 
-        return response()->json(['data' => $attendees]);
+        return response()->json([
+            'data' => $attendees->items(),
+            'meta' => [
+                'pagination' => [
+                    'current_page' => $attendees->currentPage(),
+                    'per_page' => $attendees->perPage(),
+                    'total' => $attendees->total(),
+                    'last_page' => $attendees->lastPage(),
+                ],
+            ],
+        ]);
     }
 }
