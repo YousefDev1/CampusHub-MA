@@ -50,15 +50,28 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -p ${{ secrets.SSH_PORT || 65002 }} -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
 
-      - name: Sync Files to Server via Rsync over SSH
+      - name: Sync Backend Files to Server (Strict Server-Only Filter)
         run: |
           rsync -avzr --delete \
             --exclude='.git/' \
             --exclude='.github/' \
             --exclude='.env' \
             --exclude='.env.*' \
+            --exclude='.gitignore' \
+            --exclude='.gitattributes' \
+            --exclude='.editorconfig' \
+            --exclude='.npmrc' \
             --exclude='tests/' \
+            --exclude='Docs/' \
+            --exclude='*.md' \
+            --exclude='phpunit.xml' \
+            --exclude='package.json' \
+            --exclude='package-lock.json' \
+            --exclude='vite.config.js' \
             --exclude='node_modules/' \
+            --exclude='android/' \
+            --exclude='ios/' \
+            --exclude='mobile/' \
             --exclude='storage/keys/' \
             --exclude='storage/logs/' \
             --exclude='storage/framework/sessions/' \
