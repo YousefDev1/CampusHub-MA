@@ -35,7 +35,6 @@ class PublishOutboxEventsJob implements ShouldQueue
                 ->orderBy('id')
                 ->limit($this->batchSize)
                 ->lockForUpdate()
-                ->skipLocked()
                 ->get();
 
             foreach ($events as $event) {
