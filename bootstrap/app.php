@@ -10,11 +10,23 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 
+$apiPrefix = 'api/v1';
+$envPath = dirname(__DIR__).'/.env';
+if (file_exists($envPath)) {
+    $envContent = file_get_contents($envPath);
+    if (preg_match('/^API_PREFIX=(.*)$/m', $envContent, $matches)) {
+        $parsed = trim($matches[1], " \t\n\r\0\x0B\"'");
+        if ($parsed !== '') {
+            $apiPrefix = $parsed;
+        }
+    }
+}
+
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
-        apiPrefix: env('API_PREFIX', 'api/v1'),
+        apiPrefix: $apiPrefix,
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
