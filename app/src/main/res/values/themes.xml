@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.SGUMobile" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/sgu_splash_canvas</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <color name="sgu_splash_canvas">#FFE2E2E2</color>
+</resources>

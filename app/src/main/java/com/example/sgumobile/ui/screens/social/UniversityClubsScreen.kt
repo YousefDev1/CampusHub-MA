@@ -1,0 +1,286 @@
+package com.example.sgumobile.ui.screens.social
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.example.sgumobile.model.UiSimulationMode
+import com.example.sgumobile.model.UniversityClub
+import com.example.sgumobile.state.CampusAppState
+import com.example.sgumobile.ui.components.CampusConfirmationDialog
+import com.example.sgumobile.ui.components.CampusFilterChipRow
+import com.example.sgumobile.ui.components.CampusSearchBar
+import com.example.sgumobile.ui.components.CampusTopBar
+import com.example.sgumobile.ui.components.EmptyStateView
+import com.example.sgumobile.ui.components.ErrorStateView
+import com.example.sgumobile.ui.components.GlassSurface
+import com.example.sgumobile.ui.components.OfflineBanner
+import com.example.sgumobile.ui.components.OfflineStateView
+import com.example.sgumobile.ui.components.SkeletonCardList
+import com.example.sgumobile.ui.theme.CampusSpacing
+import com.example.sgumobile.ui.theme.GlassElevation
+import com.example.sgumobile.ui.theme.GlassIntensity
+import com.example.sgumobile.ui.theme.GlassShapes
+import com.example.sgumobile.ui.theme.bi
+
+@Composable
+fun UniversityClubsScreen(
+    appState: CampusAppState,
+    onBack: () -> Unit,
+    onOpenClub: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val uiState by appState.uiState.collectAsState()
+    val isArabic = uiState.isArabic
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedFilterIndex by rememberSaveable { mutableIntStateOf(0) }
+    var pendingLeaveClub by remember { mutableStateOf<UniversityClub?>(null) }
+
+    val dynamicCategories = remember(uiState.data.universityClubs) {
+        uiState.data.universityClubs
+            .map { it.categoryEn to it.categoryAr }
+            .distinctBy { it.first }
+    }
+
+    val filterOptions = listOf(
+        bi("All", "الكل"),
+        bi("My clubs", "أنديتي")
+    ) + dynamicCategories.map { (en, ar) -> bi(en, ar) }
+
+    val filteredClubs = remember(uiState.data.universityClubs, searchQuery, selectedFilterIndex, dynamicCategories) {
+        val q = searchQuery.trim().lowercase()
+        uiState.data.universityClubs.filter { club ->
+            val matchesFilter = when (selectedFilterIndex) {
+                0 -> true
+                1 -> club.isMember
+                else -> {
+                    val targetCat = dynamicCategories.getOrNull(selectedFilterIndex - 2)?.first
+                    targetCat == null || club.categoryEn.equals(targetCat, ignoreCase = true)
+                }
+            }
+            val matchesQuery = q.isEmpty() ||
+                club.nameEn.lowercase().contains(q) ||
+                club.nameAr.lowercase().contains(q) ||
+                club.descriptionEn.lowercase().contains(q) ||
+                club.descriptionAr.lowercase().contains(q) ||
+                club.presidentEn.lowercase().contains(q) ||
+                club.presidentAr.lowercase().contains(q) ||
+                club.categoryEn.lowercase().contains(q) ||
+                club.categoryAr.lowercase().contains(q)
+            matchesFilter && matchesQuery
+        }
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        topBar = {
+            CampusTopBar(
+                title = bi("University clubs", "الأندية الطلابية"),
+                subtitle = bi(
+                    "Robotics, coding, debate & student societies",
+                    "الروبوتات والبرمجة والمناظرة والجمعيات الطلابية"
+                ),
+                onBack = onBack,
+                backContentDescription = bi("Go back", "رجوع")
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            when (uiState.simulationMode) {
+                UiSimulationMode.LOADING -> {
+                    SkeletonCardList(
+                        count = 4,
+                        modifier = Modifier.padding(CampusSpacing.screenHorizontal)
+                    )
+                }
+
+                UiSimulationMode.EMPTY -> {
+                    EmptyStateView(
+                        title = bi("No student clubs listed", "لا توجد أندية طلابية حالياً"),
+                        description = bi(
+                            "Campus clubs open registration at the start of each semester.",
+                            "تفتح الأندية الطلابية التسجيل في بداية كل فصل دراسي."
+                        ),
+                        icon = Icons.Default.School,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(CampusSpacing.screenHorizontal)
+                    )
+                }
+
+                UiSimulationMode.ERROR -> {
+                    ErrorStateView(
+                        title = bi("Unable to load clubs", "تعذر تحميل الأندية الطلابية"),
+                        description = bi(
+                            "Check your connection and try again.",
+                            "تحقق من الاتصال ثم حاول مرة أخرى."
+                        ),
+                        retryLabel = bi("Try again", "إعادة المحاولة"),
+                        onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(CampusSpacing.screenHorizontal)
+                    )
+                }
+
+                UiSimulationMode.OFFLINE -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = CampusSpacing.screenHorizontal),
+                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                    ) {
+                        OfflineBanner(
+                            message = bi(
+                                "You are offline. Reconnect to update club memberships.",
+                                "أنت غير متصل. أعد الاتصال لتحديث عضوية الأندية."
+                            ),
+                            modifier = Modifier.padding(top = CampusSpacing.sm)
+                        )
+                        OfflineStateView(
+                            title = bi("Clubs unavailable offline", "الأندية غير متاحة دون اتصال"),
+                            description = bi(
+                                "Reconnect to explore campus societies and schedules.",
+                                "أعد الاتصال لاستعراض الأندية ومواعيد اجتماعاتها."
+                            ),
+                            retryLabel = bi("Reconnect", "إعادة الاتصال"),
+                            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+                        )
+                    }
+                }
+
+                UiSimulationMode.NORMAL -> {
+                    GlassSurface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                horizontal = CampusSpacing.screenHorizontal,
+                                vertical = CampusSpacing.sm
+                            ),
+                        intensity = GlassIntensity.UltraThin,
+                        shape = GlassShapes.card,
+                        elevation = GlassElevation.subtle
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                        ) {
+                            CampusSearchBar(
+                                query = searchQuery,
+                                onQueryChange = { searchQuery = it },
+                                placeholder = bi(
+                                    "Search clubs, categories, or presidents...",
+                                    "ابحث عن نادٍ أو تصنيف أو رئيس..."
+                                )
+                            )
+                            CampusFilterChipRow(
+                                options = filterOptions,
+                                selectedIndex = selectedFilterIndex,
+                                onSelected = { selectedFilterIndex = it }
+                            )
+                        }
+                    }
+
+                    if (filteredClubs.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(CampusSpacing.screenHorizontal),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            EmptyStateView(
+                                title = if (searchQuery.isNotBlank()) {
+                                    bi("No clubs match \"$searchQuery\"", "لا توجد أندية مطابقة لـ \"$searchQuery\"")
+                                } else {
+                                    bi("No clubs in this filter", "لا توجد أندية في هذا التصنيف")
+                                },
+                                description = bi(
+                                    "Try another keyword or explore all campus clubs.",
+                                    "جرّب كلمة مفتاحية أخرى أو استعرض جميع الأندية."
+                                ),
+                                icon = Icons.Default.School,
+                                actionLabel = bi("Show all clubs", "عرض جميع الأندية"),
+                                onAction = {
+                                    searchQuery = ""
+                                    selectedFilterIndex = 0
+                                }
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                horizontal = CampusSpacing.screenHorizontal,
+                                vertical = CampusSpacing.xs
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                        ) {
+                            items(items = filteredClubs, key = { it.id }) { club ->
+                                UniversityClubSummaryCard(
+                                    club = club,
+                                    isArabic = isArabic,
+                                    onOpen = { onOpenClub(club.id) },
+                                    onJoinOrLeave = {
+                                        if (club.isMember) {
+                                            pendingLeaveClub = club
+                                        } else {
+                                            appState.toggleJoinClub(club.id)
+                                        }
+                                    }
+                                )
+                            }
+                            item { Spacer(modifier = Modifier.height(CampusSpacing.lg)) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pendingLeaveClub?.let { club ->
+        CampusConfirmationDialog(
+            title = bi("Leave club?", "مغادرة النادي؟"),
+            message = bi(
+                "You will no longer receive meeting updates from ${club.nameEn}.",
+                "لن تتلقى تحديثات الاجتماعات من ${club.nameAr} بعد المغادرة."
+            ),
+            confirmLabel = bi("Leave club", "مغادرة النادي"),
+            dismissLabel = bi("Cancel", "إلغاء"),
+            isDestructive = true,
+            onConfirm = {
+                appState.toggleJoinClub(club.id)
+                pendingLeaveClub = null
+            },
+            onDismiss = { pendingLeaveClub = null }
+        )
+    }
+}
