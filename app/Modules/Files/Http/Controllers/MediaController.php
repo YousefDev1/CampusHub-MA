@@ -37,7 +37,23 @@ class MediaController extends BaseApiController
             'scan_status' => 'pending',
         ]);
 
-        return $this->created(new MediaFileResource($media));
+        $resource = new MediaFileResource($media);
+        $expiresIn = 900;
+
+        try {
+            $storage = Storage::disk($disk);
+            if (method_exists($storage, 'temporaryUploadUrl')) {
+                $uploadData = $storage->temporaryUploadUrl($objectKey, now()->addSeconds($expiresIn));
+                $uploadUrl = is_array($uploadData) ? ($uploadData['url'] ?? null) : $uploadData;
+                if ($uploadUrl) {
+                    $resource->withUploadUrl((string) $uploadUrl, $expiresIn);
+                }
+            }
+        } catch (\Throwable $e) {
+            // Silently fallback if cloud storage temporarily unavailable or on local driver
+        }
+
+        return $this->created($resource);
     }
 
     public function confirm(ConfirmMediaUploadRequest $request): JsonResponse
