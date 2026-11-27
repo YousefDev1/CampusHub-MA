@@ -14,7 +14,7 @@ class ConfirmMediaUploadRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'media_id' => ['required', 'string', 'uuid'],
+            'media_id' => ['required', 'string', 'size:26'],
         ];
     }
 }
