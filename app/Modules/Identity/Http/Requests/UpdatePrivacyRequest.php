@@ -14,7 +14,7 @@ final class UpdatePrivacyRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'privacy_settings' => ['required', 'array'],
+            'privacy_settings' => ['sometimes', 'array'],
         ];
     }
 }

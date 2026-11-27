@@ -286,11 +286,12 @@ final class AuthController extends BaseApiController
     public function updatePrivacy(UpdatePrivacyRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        $settings = $validated['privacy_settings'] ?? $request->all();
 
         $user = $request->user();
         $profile = Profile::updateOrCreate(
             ['user_id' => $user->id],
-            ['privacy_settings' => $validated['privacy_settings']]
+            ['privacy_settings' => $settings]
         );
 
         return $this->success([
