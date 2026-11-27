@@ -140,6 +140,12 @@ class FullUniversityLifecycleE2ETest extends TestCase
             ])->assertStatus(201);
 
         $conv = Conversation::create(['institution_id' => $inst->id, 'type' => 'direct', 'title' => 'Support']);
+        \App\Modules\ServicesSupport\Domain\Models\ConversationMember::create([
+            'conversation_id' => $conv->id,
+            'user_id' => $studentUser->id,
+            'role' => 'member',
+            'joined_at' => now(),
+        ]);
         $this->withHeader('Authorization', "Bearer {$studentToken}")
             ->postJson("/api/v1/conversations/{$conv->public_id}/messages", ['body' => 'E2E message'])
             ->assertStatus(201);

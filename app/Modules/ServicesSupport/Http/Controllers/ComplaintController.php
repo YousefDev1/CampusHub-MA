@@ -19,7 +19,7 @@ class ComplaintController extends BaseApiController
 
         $paginator = Complaint::query()
             ->where('institution_id', $user->institution_id)
-            ->where('reporter_id', $user->id)
+            ->where('user_id', $user->id)
             ->latest('id')
             ->paginate(20);
 

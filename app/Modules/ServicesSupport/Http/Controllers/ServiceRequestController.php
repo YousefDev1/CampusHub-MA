@@ -23,9 +23,9 @@ class ServiceRequestController extends BaseApiController
         $user = $request->user();
 
         $paginator = ServiceRequest::query()
-            ->with('catalogue')
+            ->with('serviceCatalogue')
             ->where('institution_id', $user->institution_id)
-            ->where('requester_id', $user->id)
+            ->where('requester_user_id', $user->id)
             ->latest('id')
             ->paginate(20);
 

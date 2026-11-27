@@ -17,6 +17,8 @@ class InitMediaUploadRequest extends FormRequest
             'filename' => ['required', 'string', 'max:255'],
             'mime_type' => ['required', 'string', 'max:127'],
             'size_bytes' => ['required', 'integer', 'min:1'],
+            'category' => ['sometimes', 'string', 'in:users,courses,assignments,announcements,events,administrative-documents,general'],
+            'owner_id' => ['sometimes', 'nullable', 'string', 'max:64'],
         ];
     }
 }

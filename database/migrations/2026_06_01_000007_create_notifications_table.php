@@ -20,7 +20,7 @@ return new class extends Migration
             $table->text('body');
             $table->json('data_json')->nullable();
             $table->timestamp('read_at')->nullable();
-            $table->timestamp('created_at');
+            $table->timestamp('created_at')->useCurrent();
 
             $table->index(['user_id', 'read_at', 'id']);
         });

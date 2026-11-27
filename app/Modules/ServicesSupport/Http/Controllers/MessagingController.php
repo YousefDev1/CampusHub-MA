@@ -6,9 +6,11 @@ namespace App\Modules\ServicesSupport\Http\Controllers;
 
 use App\Modules\ServicesSupport\Application\Services\MessagingService;
 use App\Modules\ServicesSupport\Domain\Models\Conversation;
+use App\Modules\ServicesSupport\Domain\Models\ConversationMember;
 use App\Modules\ServicesSupport\Http\Requests\SendMessageRequest;
 use App\Modules\ServicesSupport\Http\Resources\MessageResource;
 use App\Shared\Http\Controllers\BaseApiController;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -20,12 +22,7 @@ class MessagingController extends BaseApiController
 
     public function index(Request $request, string $conversation): JsonResponse
     {
-        $user = $request->user();
-
-        $model = Conversation::query()
-            ->where('institution_id', $user->institution_id)
-            ->where('public_id', $conversation)
-            ->firstOrFail();
+        $model = $this->findAuthorizedConversation($request->user(), $conversation);
 
         $beforeId = $request->query('before_id');
         $limit = (int) $request->query('limit', 30);
@@ -46,11 +43,7 @@ class MessagingController extends BaseApiController
     public function store(SendMessageRequest $request, string $conversation): JsonResponse
     {
         $user = $request->user();
-
-        $model = Conversation::query()
-            ->where('institution_id', $user->institution_id)
-            ->where('public_id', $conversation)
-            ->firstOrFail();
+        $model = $this->findAuthorizedConversation($user, $conversation);
 
         $message = $this->messagingService->sendMessage(
             conversation: $model,
@@ -59,5 +52,24 @@ class MessagingController extends BaseApiController
         );
 
         return $this->created(new MessageResource($message));
+    }
+
+    private function findAuthorizedConversation(\App\Modules\Identity\Domain\Models\User $user, string $publicId): Conversation
+    {
+        $model = Conversation::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('public_id', $publicId)
+            ->firstOrFail();
+
+        $isMember = ConversationMember::query()
+            ->where('conversation_id', $model->id)
+            ->where('user_id', $user->id)
+            ->exists();
+
+        if (! $isMember) {
+            throw new AuthorizationException('You are not a member of this conversation.');
+        }
+
+        return $model;
     }
 }

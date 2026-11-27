@@ -21,9 +21,13 @@ class MediaController extends BaseApiController
         $validated = $request->validated();
         $disk = config('filesystems.default', 'local');
         $extension = pathinfo($validated['filename'], PATHINFO_EXTENSION);
-        $objectKey = 'media/'.date('Y/m/d').'/'.Str::ulid().($extension ? '.'.$extension : '');
+        $institutionId = $request->user()?->institution_id ?? 'shared';
+        $category = $validated['category'] ?? 'general';
+        $ownerSegment = ! empty($validated['owner_id']) ? '/'.$validated['owner_id'] : '';
+        $objectKey = "campus-hub/universities/{$institutionId}/{$category}{$ownerSegment}/".Str::ulid().($extension ? '.'.$extension : '');
 
         $media = MediaFile::create([
+            'institution_id' => $request->user()?->institution_id,
             'uploaded_by' => $request->user()?->id,
             'disk' => $disk,
             'object_key' => $objectKey,
@@ -62,7 +66,10 @@ class MediaController extends BaseApiController
             return $this->error('Media file is not cleared for download.', 409, 'MEDIA_SCAN_PENDING');
         }
 
-        $url = Storage::disk($media->disk)->url($media->object_key);
+        $storage = Storage::disk($media->disk);
+        $url = $media->disk === 's3'
+            ? $storage->temporaryUrl($media->object_key, now()->addSeconds(120))
+            : $storage->url($media->object_key);
 
         return $this->success([
             'download_url' => $url,

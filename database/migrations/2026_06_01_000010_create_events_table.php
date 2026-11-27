@@ -20,7 +20,7 @@ return new class extends Migration
             $table->unsignedInteger('capacity')->default(0);
             $table->unsignedInteger('registered_count')->default(0);
             $table->timestamp('starts_at');
-            $table->timestamp('ends_at');
+            $table->timestamp('ends_at')->useCurrent();
             $table->string('status', 24)->default('published');
             $table->timestamps();
         });

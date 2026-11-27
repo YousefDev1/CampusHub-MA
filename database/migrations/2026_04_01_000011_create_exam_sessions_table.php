@@ -18,7 +18,7 @@ return new class extends Migration
             $table->foreignId('room_id')->nullable()->constrained('rooms')->restrictOnDelete();
             $table->string('exam_type', 24);
             $table->timestamp('starts_at');
-            $table->timestamp('ends_at');
+            $table->timestamp('ends_at')->useCurrent();
             $table->timestamps();
         });
     }

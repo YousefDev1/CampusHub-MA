@@ -19,7 +19,7 @@ class SupportTicketController extends BaseApiController
 
         $paginator = SupportTicket::query()
             ->where('institution_id', $user->institution_id)
-            ->where('requester_id', $user->id)
+            ->where('user_id', $user->id)
             ->latest('id')
             ->paginate(20);
 
@@ -33,10 +33,8 @@ class SupportTicketController extends BaseApiController
 
         $ticket = SupportTicket::query()->create([
             'institution_id' => $user->institution_id,
-            'requester_id' => $user->id,
-            'category' => $data['category'],
+            'user_id' => $user->id,
             'subject' => $data['subject'],
-            'description' => $data['description'],
             'priority' => $data['priority'] ?? 'normal',
             'status' => 'open',
         ]);

@@ -7,8 +7,8 @@ return [
 
     'keys' => [
         'k1' => [
-            'private' => env('JWT_PRIVATE_KEY'),
-            'public' => env('JWT_PUBLIC_KEY'),
+            'private' => env('JWT_PRIVATE_KEY') ?: (file_exists(storage_path('keys/jwt-private.pem')) ? file_get_contents(storage_path('keys/jwt-private.pem')) : null),
+            'public' => env('JWT_PUBLIC_KEY') ?: (file_exists(storage_path('keys/jwt-public.pem')) ? file_get_contents(storage_path('keys/jwt-public.pem')) : null),
         ],
     ],
 

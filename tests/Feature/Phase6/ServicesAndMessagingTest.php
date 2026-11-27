@@ -64,6 +64,12 @@ class ServicesAndMessagingTest extends TestCase
             'type' => 'direct',
             'title' => 'Advisor Chat',
         ]);
+        \App\Modules\ServicesSupport\Domain\Models\ConversationMember::create([
+            'conversation_id' => $conv->id,
+            'user_id' => $user->id,
+            'role' => 'member',
+            'joined_at' => now(),
+        ]);
         $this->conversationPublicId = $conv->public_id;
     }
 

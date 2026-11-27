@@ -11,11 +11,15 @@ use App\Modules\AcademicOperations\Http\Controllers\GradebookController;
 use App\Modules\Communications\Http\Controllers\AnnouncementController;
 use App\Modules\Communications\Http\Controllers\EventController;
 use App\Modules\Communications\Http\Controllers\NotificationController;
+use App\Modules\Community\Http\Controllers\CommunityController;
 use App\Modules\Files\Http\Controllers\MediaController;
+use App\Modules\Finance\Http\Controllers\FinanceController;
+use App\Modules\Finance\Http\Controllers\PaymentWebhookController;
 use App\Modules\Identity\Http\Controllers\AuthController;
 use App\Modules\Identity\Http\Controllers\DeviceController;
 use App\Modules\Identity\Http\Controllers\InstitutionController;
 use App\Modules\Identity\Http\Controllers\UserController;
+use App\Modules\Library\Http\Controllers\LibraryController;
 use App\Modules\Organization\Http\Controllers\AcademicYearController;
 use App\Modules\Organization\Http\Controllers\DepartmentController;
 use App\Modules\Organization\Http\Controllers\FacultyController;
@@ -55,6 +59,9 @@ Route::get('/search', [SearchController::class, 'index']);
 // Phase 1: Identity & Auth (public)
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('/auth/refresh', [AuthController::class, 'refresh']);
+
+// Phase 8: Public HMAC-signed payment webhooks
+Route::post('/webhooks/payments/{provider}', [PaymentWebhookController::class, 'handle']);
 
 // Phase 1: Identity & Auth (protected)
 Route::middleware(['jwt.auth'])->group(function (): void {
@@ -139,4 +146,15 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::get('/outbox-events/dead-letter', [ObservabilityController::class, 'deadLetterOutbox']);
     Route::post('/outbox-events/{eventId}/replay', [ObservabilityController::class, 'replayOutbox']);
     Route::get('/security/incidents', [ObservabilityController::class, 'securityIncidents']);
+
+    // Phase 8: Community, Library & Finance
+    Route::get('/community/posts', [CommunityController::class, 'index']);
+    Route::post('/community/posts', [CommunityController::class, 'store']);
+
+    Route::get('/library/books', [LibraryController::class, 'books']);
+    Route::post('/library/loans', [LibraryController::class, 'borrow']);
+
+    Route::get('/finance/assessments', [FinanceController::class, 'assessments']);
+    Route::post('/finance/payment-intents', [FinanceController::class, 'createIntent'])->middleware('idempotency');
+    Route::post('/finance/refunds', [FinanceController::class, 'requestRefund']);
 });
