@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.AdminRequest
 import com.example.sgumobile.model.GradeStatus
 import com.example.sgumobile.model.RequestStatus
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
@@ -74,7 +73,6 @@ fun AcademicAffairsDashboardScreen(
     uiState: CampusUiState,
     modifier: Modifier = Modifier
 ) {
-    var publishCoursePair by remember { mutableStateOf<Pair<String, String>?>(null) }
     var approveRequestTarget by remember { mutableStateOf<AdminRequest?>(null) }
 
     val approvedGrades = uiState.data.studentGradeRows.filter { it.status == GradeStatus.APPROVED }
@@ -87,17 +85,16 @@ fun AcademicAffairsDashboardScreen(
             it.titleEn.contains("Overload", ignoreCase = true)
     }
 
-    // Detect shared exam hall utilization (e.g., Hall A shared across finals)
+    // Detect shared exam hall utilization
     val examsByHall = remember(uiState.data.exams) { uiState.data.exams.groupBy { it.hall } }
     val flaggedHalls = examsByHall.filterValues { it.size > 1 }
 
     StaffRoleGuard(
         allowedRole = UserRole.STAFF_ACADEMIC_AFFAIRS,
         title = bi("Academic Affairs desk", "مكتب الشؤون الأكاديمية"),
-        subtitle = bi(
-            uiState.currentUser.officeLocationEn ?: "Administration Tower, Office 214",
-            uiState.currentUser.officeLocationAr ?: "برج الإدارة، مكتب ٢١٤"
-        ),
+        subtitle = uiState.currentUser.officeLocationEn?.takeIf { it.isNotBlank() }?.let {
+            bi(it, uiState.currentUser.officeLocationAr ?: it)
+        },
         appState = appState,
         uiState = uiState,
         actions = {
@@ -122,9 +119,12 @@ fun AcademicAffairsDashboardScreen(
         }
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && approvedGrades.isEmpty() && academicRequests.isEmpty(),
+            isOffline = uiState.isOffline && approvedGrades.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = approvedGrades.isEmpty() && academicRequests.isEmpty() && uiState.data.exams.isEmpty(),
             modifier = contentModifier.then(modifier),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -156,8 +156,8 @@ fun AcademicAffairsDashboardScreen(
                             bi("All approved grade batches published", "تم نشر جميع دفعات الدرجات المعتمدة")
                         },
                         subtitle = bi(
-                            "Fall 2026 official transcripts & Spring 2027 early registration prep",
-                            "كشوف درجات خريف ٢٠٢٦ وتجهيز التسجيل المبكر لربيع ٢٠٢٧"
+                            "Official transcripts & course grade publishing",
+                            "كشوف الدرجات الرسمية ونشر نتائج المقررات"
                         ),
                         timeWindow = bi("${approvedByCourse.size} course(s)", "${approvedByCourse.size} مقرر"),
                         actionLabel = bi("Open grade publishing", "فتح نشر الدرجات"),
@@ -199,7 +199,7 @@ fun AcademicAffairsDashboardScreen(
                             StaffKpiTile(
                                 label = bi("Enrollment records", "سجلات التسجيل"),
                                 value = uiState.data.enrollmentRecords.size.toString(),
-                                supporting = bi("Fall 2026 verified", "موثقة لخريف ٢٠٢٦"),
+                                supporting = bi("Synced records", "سجلات متزامنة"),
                                 icon = Icons.Filled.HowToReg,
                                 accentColor = extended.success,
                                 modifier = Modifier.weight(1f)
@@ -266,8 +266,8 @@ fun AcademicAffairsDashboardScreen(
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
                                 CampusPrimaryButton(
-                                    text = bi("Publish course batch (${rows.size})", "نشر الدفعة رسمياً (${rows.size})"),
-                                    onClick = { publishCoursePair = cId to code },
+                                    text = bi("Review & publish (${rows.size})", "مراجعة ونشر (${rows.size})"),
+                                    onClick = { appState.navigateTo(CampusRoute.GradePublishing) },
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -391,24 +391,6 @@ fun AcademicAffairsDashboardScreen(
         }
     }
 
-    publishCoursePair?.let { (cId, code) ->
-        val count = approvedGrades.count { it.courseId == cId }
-        CampusConfirmationDialog(
-            title = bi("Publish $code grades officially?", "نشر درجات $code رسمياً؟"),
-            message = bi(
-                "Release $count approved grade record(s) to student transcripts and trigger student notifications.",
-                "سيتم نشر $count سجل درجات معتمد في كشوف الطلاب وإرسال إشعارات فورية."
-            ),
-            confirmLabel = bi("Publish grades", "نشر الدرجات"),
-            dismissLabel = bi("Cancel", "إلغاء"),
-            onConfirm = {
-                appState.publishCourseGradesBatch(cId)
-                publishCoursePair = null
-            },
-            onDismiss = { publishCoursePair = null }
-        )
-    }
-
     approveRequestTarget?.let { target ->
         CampusConfirmationDialog(
             title = bi("Verify & approve ${target.id}?", "التحقق واعتماد الطلب ${target.id}؟"),
@@ -420,10 +402,9 @@ fun AcademicAffairsDashboardScreen(
             dismissLabel = bi("Cancel", "إلغاء"),
             onConfirm = {
                 appState.updateRequestStatus(
-                    target.id,
-                    RequestStatus.APPROVED,
-                    "Verified by Academic Affairs Registrar.",
-                    "تم التحقق والاعتماد من مكتب الشؤون الأكاديمية."
+                    requestId = target.id,
+                    newStatus = RequestStatus.APPROVED,
+                    note = "Verified by Academic Affairs Registrar."
                 )
                 approveRequestTarget = null
             },

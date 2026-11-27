@@ -123,7 +123,8 @@ fun EventDetailScreen(
                     EventInlineBanner(
                         message = bannerText,
                         dismissDescription = bi("Dismiss message", "إغلاق التنبيه"),
-                        onDismiss = { appState.clearBannerMessage() }
+                        onDismiss = { appState.clearBannerMessage() },
+                        isError = uiState.isBannerError
                     )
                 }
 

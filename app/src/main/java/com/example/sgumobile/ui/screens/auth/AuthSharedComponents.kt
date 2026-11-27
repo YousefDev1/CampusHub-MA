@@ -599,8 +599,8 @@ internal fun BilingualSimulationContainer(
             OfflineStateView(
                 title = bi("No internet connection", "لا يوجد اتصال بالإنترنت"),
                 description = bi(
-                    "Connect to SGU-Secure Wi-Fi or mobile data to sync the latest updates.",
-                    "اتصل بشبكة SGU-Secure أو بيانات الهاتف لمزامنة أحدث التحديثات."
+                    "Check your Wi-Fi or mobile data connection to sync the latest updates.",
+                    "تحقق من اتصال Wi-Fi أو بيانات الهاتف لمزامنة أحدث التحديثات."
                 ),
                 retryLabel = bi("Reconnect", "إعادة الاتصال"),
                 onRetry = onResetSimulation

@@ -18,8 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Grade
@@ -28,7 +26,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -57,7 +54,6 @@ import com.example.sgumobile.model.AttendanceStatus
 import com.example.sgumobile.model.Course
 import com.example.sgumobile.model.CourseMaterial
 import com.example.sgumobile.model.CourseStudent
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
@@ -73,12 +69,12 @@ import com.example.sgumobile.ui.components.CampusStatus
 import com.example.sgumobile.ui.components.CampusTagChip
 import com.example.sgumobile.ui.components.CampusTopBar
 import com.example.sgumobile.ui.components.EmptyStateView
+import com.example.sgumobile.ui.components.ErrorBanner
 import com.example.sgumobile.ui.components.GlassBottomSheet
 import com.example.sgumobile.ui.components.GlassCard
 import com.example.sgumobile.ui.components.GlassContainer
 import com.example.sgumobile.ui.components.GlassIconButton
 import com.example.sgumobile.ui.components.StatusBadge
-import com.example.sgumobile.ui.components.SuccessBanner
 import com.example.sgumobile.ui.theme.CampusSpacing
 import com.example.sgumobile.ui.theme.CampusTheme
 import com.example.sgumobile.ui.theme.CyanAccent
@@ -99,11 +95,11 @@ fun CourseDetailScreen(
     val isArabic = uiState.isArabic
     val glass = GlassTheme.colors
     val course = remember(uiState.data.courses, courseId) {
-        uiState.data.courses.firstOrNull { it.id == courseId } ?: uiState.data.courses.firstOrNull()
+        uiState.data.courses.firstOrNull { it.id == courseId }
     }
     var selectedTab by rememberSaveable(courseId, initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
     var selectedMaterial by remember { mutableStateOf<CourseMaterial?>(null) }
-    var openedMaterialMessage by remember { mutableStateOf<String?>(null) }
+    var materialInfoBanner by remember { mutableStateOf<String?>(null) }
     var rosterQuery by rememberSaveable { mutableStateOf("") }
 
     val tabs = listOf(
@@ -136,13 +132,18 @@ fun CourseDetailScreen(
         }
     ) { innerPadding ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && course == null,
+            isOffline = uiState.isOffline && course == null,
+            errorMessage = if (course == null) {
+                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            } else null,
+            isEmpty = false,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             emptyTitle = bi("Course unavailable", "المقرر غير متاح"),
             emptyDescription = bi("Select another course from your academic schedule.", "اختر مقرراً آخر من جدولك الدراسي."),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             if (course == null) {
                 EmptyStateView(
@@ -153,8 +154,7 @@ fun CourseDetailScreen(
                 )
             } else {
                 val materials = remember(uiState.data.courseMaterials, course.id) {
-                    val exact = uiState.data.courseMaterials.filter { it.courseId == course.id }
-                    if (exact.isNotEmpty()) exact else uiState.data.courseMaterials
+                    uiState.data.courseMaterials.filter { it.courseId == course.id }
                 }
                 val assignments = remember(uiState.data.assignments, course.id) {
                     uiState.data.assignments.filter { it.courseId == course.id }
@@ -192,9 +192,9 @@ fun CourseDetailScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
                     ) {
-                        if (!openedMaterialMessage.isNullOrBlank()) {
+                        if (!materialInfoBanner.isNullOrBlank()) {
                             item(key = "material_opened_banner") {
-                                SuccessBanner(message = openedMaterialMessage!!)
+                                ErrorBanner(message = materialInfoBanner!!)
                             }
                         }
 
@@ -225,8 +225,11 @@ fun CourseDetailScreen(
                                         course = course,
                                         uiState = uiState,
                                         onMessageUser = { userId ->
-                                            val convId = appState.startNewConversation(userId, "")
-                                            appState.navigateTo(CampusRoute.ChatRoom(convId))
+                                            appState.startNewConversation(userId, "") { convId ->
+                                                if (!convId.isNullOrBlank()) {
+                                                    appState.navigateTo(CampusRoute.ChatRoom(convId))
+                                                }
+                                            }
                                         }
                                     )
                                 }
@@ -260,8 +263,8 @@ fun CourseDetailScreen(
                                         EmptyStateView(
                                             title = bi("No matching students", "لا يوجد طلاب مطابقون"),
                                             description = bi("Try searching with another name or university ID.", "جرّب البحث باسم أو رقم جامعي آخر."),
-                                            actionLabel = bi("Clear search", "مسح البحث"),
-                                            onAction = { rosterQuery = "" }
+                                            actionLabel = if (rosterQuery.isNotBlank()) bi("Clear search", "مسح البحث") else null,
+                                            onAction = if (rosterQuery.isNotBlank()) { { rosterQuery = "" } } else null
                                         )
                                     }
                                 } else {
@@ -274,24 +277,35 @@ fun CourseDetailScreen(
                                 }
                             }
                             3 -> {
-                                item(key = "materials_summary") {
-                                    val downloadedCount = materials.count { it.isDownloaded }
-                                    Text(
-                                        text = bi(
-                                            "${materials.size} files · $downloadedCount saved offline",
-                                            "${materials.size} ملفات · $downloadedCount محفوظة دون إنترنت"
-                                        ),
-                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                items(materials, key = { it.id }) { mat ->
-                                    CourseMaterialItemCard(
-                                        material = mat,
-                                        isArabic = isArabic,
-                                        onOpenDetails = { selectedMaterial = mat },
-                                        onToggleDownload = { appState.toggleMaterialDownloaded(mat.id) }
-                                    )
+                                if (materials.isEmpty()) {
+                                    item(key = "materials_empty") {
+                                        EmptyStateView(
+                                            title = bi("No course materials yet", "لا يوجد محتوى دراسي بعد"),
+                                            description = bi(
+                                                "Lecture slides and lab handouts for ${course.code} will appear here once uploaded.",
+                                                "ستظهر شرائح المحاضرات وملفات المعامل لمقرر ${course.code} هنا فور رفعها."
+                                            ),
+                                            icon = Icons.Default.Description
+                                        )
+                                    }
+                                } else {
+                                    item(key = "materials_summary") {
+                                        Text(
+                                            text = bi(
+                                                "${materials.size} files uploaded",
+                                                "${materials.size} ملفات مرفوعة"
+                                            ),
+                                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    items(materials, key = { it.id }) { mat ->
+                                        CourseMaterialItemCard(
+                                            material = mat,
+                                            isArabic = isArabic,
+                                            onOpenDetails = { selectedMaterial = mat }
+                                        )
+                                    }
                                 }
                             }
                             4 -> {
@@ -340,12 +354,6 @@ fun CourseDetailScreen(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (liveMaterial.isDownloaded) {
-                    StatusBadge(
-                        status = CampusStatus.Approved,
-                        label = bi("Saved offline", "محفوظ")
-                    )
-                }
             }
             Spacer(modifier = Modifier.height(CampusSpacing.sm))
             Text(
@@ -363,35 +371,18 @@ fun CourseDetailScreen(
                 color = glass.textSecondary
             )
             Spacer(modifier = Modifier.height(CampusSpacing.lg))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
-            ) {
-                CampusOutlinedButton(
-                    text = if (liveMaterial.isDownloaded) {
-                        bi("Remove copy", "إزالة النسخة")
-                    } else {
-                        bi("Download", "تنزيل")
-                    },
-                    onClick = { appState.toggleMaterialDownloaded(liveMaterial.id) },
-                    modifier = Modifier.weight(1f)
-                )
-                CampusPrimaryButton(
-                    text = bi("Open file", "فتح الملف"),
-                    onClick = {
-                        if (!liveMaterial.isDownloaded) {
-                            appState.toggleMaterialDownloaded(liveMaterial.id)
-                        }
-                        openedMaterialMessage = if (isArabic) {
-                            "تم فتح \"${liveMaterial.titleAr}\" بنجاح."
-                        } else {
-                            "Opened \"${liveMaterial.titleEn}\" in reader."
-                        }
-                        selectedMaterial = null
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            CampusPrimaryButton(
+                text = bi("Close", "إغلاق"),
+                onClick = {
+                    materialInfoBanner = bi(
+                        "File download URL is not yet provided by the course materials API.",
+                        "رابط تنزيل الملف غير متوفر بعد في واجهة برمجة محتوى المقرر.",
+                        isArabic = isArabic
+                    )
+                    selectedMaterial = null
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -627,21 +618,14 @@ private fun CourseInstructorTab(
 ) {
     val isArabic = uiState.isArabic
     val glass = GlassTheme.colors
-    val taUser = uiState.data.users.firstOrNull {
-        it.role == UserRole.TEACHING_ASSISTANT
+    val instructorUser = remember(uiState.data.users, course.instructorEn, course.instructorAr) {
+        uiState.data.users.firstOrNull { u ->
+            u.nameEn.equals(course.instructorEn, ignoreCase = true) ||
+                u.nameAr.equals(course.instructorAr, ignoreCase = true)
+        }
     }
-    val deptHead = uiState.data.users.firstOrNull {
-        it.role == UserRole.STAFF_DEPT_HEAD
-    }
-    val instructorEmail = remember(course.instructorEn) {
-        val slug = course.instructorEn
-            .replace("Dr. ", "")
-            .replace("Prof. ", "")
-            .trim()
-            .lowercase()
-            .replace(" ", ".")
-            .replace("-", "")
-        "$slug@sgu.edu.eg"
+    val taUser = remember(uiState.data.users) {
+        uiState.data.users.firstOrNull { it.role == UserRole.TEACHING_ASSISTANT }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)) {
@@ -655,14 +639,16 @@ private fun CourseInstructorTab(
                 horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
             ) {
                 CampusAvatar(
-                    initials = course.instructorEn.split(" ").filter { it.isNotBlank() && !it.endsWith(".") }
+                    initials = instructorUser?.avatarInitials ?: course.instructorEn.split(" ")
+                        .filter { it.isNotBlank() && !it.endsWith(".") }
                         .take(2).joinToString("") { it.first().uppercase() }.ifBlank { "DR" },
                     size = 52.dp,
-                    isOnline = true
+                    isOnline = instructorUser != null
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isArabic) course.instructorAr else course.instructorEn,
+                        text = (if (isArabic) course.instructorAr else course.instructorEn)
+                            .ifBlank { bi("Assigned instructor pending", "لم يُعيَّن المحاضر بعد") },
                         style = MaterialTheme.typography.titleMedium,
                         color = glass.textPrimary
                     )
@@ -673,89 +659,92 @@ private fun CourseInstructorTab(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(CampusSpacing.md))
-            InstructorMetaRow(Icons.Default.Email, instructorEmail)
-            Spacer(modifier = Modifier.height(CampusSpacing.sm))
-            InstructorMetaRow(
-                Icons.Default.Schedule,
-                bi("Office hours: Mon & Wed, 11:00 AM – 1:00 PM", "الساعات المكتبية: الاثنين والأربعاء، ١١:٠٠ – ١:٠٠")
-            )
-            Spacer(modifier = Modifier.height(CampusSpacing.sm))
-            InstructorMetaRow(
-                Icons.Default.LocationOn,
-                bi("Engineering & CS Building · Room A-401", "مبنى الهندسة والحاسبات · غرفة A-401")
-            )
-            Spacer(modifier = Modifier.height(CampusSpacing.md))
-            CampusPrimaryButton(
-                text = bi("Message instructor", "مراسلة المحاضر"),
-                onClick = { onMessageUser(deptHead?.id ?: "u-dh-1") },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Chat,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
+            if (!instructorUser?.email.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(CampusSpacing.md))
+                InstructorMetaRow(Icons.Default.Email, instructorUser!!.email)
+            }
+            val instHours = if (isArabic) instructorUser?.officeHoursAr else instructorUser?.officeHoursEn
+            if (!instHours.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                InstructorMetaRow(Icons.Default.Schedule, instHours)
+            }
+            val instLoc = (if (isArabic) instructorUser?.officeLocationAr else instructorUser?.officeLocationEn)
+                ?: course.room.takeIf { it.isNotBlank() }?.let { bi("Room $it", "قاعة $it") }
+            if (!instLoc.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                InstructorMetaRow(Icons.Default.LocationOn, instLoc)
+            }
+            if (instructorUser != null) {
+                Spacer(modifier = Modifier.height(CampusSpacing.md))
+                CampusPrimaryButton(
+                    text = bi("Message instructor", "مراسلة المحاضر"),
+                    onClick = { onMessageUser(instructorUser.id) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Chat,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
 
-        GlassContainer(
-            title = bi("Teaching assistant", "المعيد المساعد"),
-            subtitle = bi("Labs, tutorials & grading support", "المعامل والسكاشن والدعم العملي"),
-            intensity = GlassIntensity.Regular
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+        if (taUser != null) {
+            GlassContainer(
+                title = bi("Teaching assistant", "المعيد المساعد"),
+                subtitle = bi("Labs, tutorials & grading support", "المعامل والسكاشن والدعم العملي"),
+                intensity = GlassIntensity.Regular
             ) {
-                CampusAvatar(
-                    initials = taUser?.avatarInitials ?: "SE",
-                    size = 48.dp,
-                    isOnline = true
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isArabic) course.taNameAr else course.taNameEn,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = glass.textPrimary
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                ) {
+                    CampusAvatar(
+                        initials = taUser.avatarInitials,
+                        size = 48.dp,
+                        isOnline = true
                     )
-                    Text(
-                        text = taUser?.email ?: "salma.elsayed@sgu.edu.eg",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = glass.textSecondary
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = taUser.displayName(isArabic),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = glass.textPrimary
+                        )
+                        if (taUser.email.isNotBlank()) {
+                            Text(
+                                text = taUser.email,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = glass.textSecondary
+                            )
+                        }
+                    }
                 }
+                val taHours = if (isArabic) taUser.officeHoursAr else taUser.officeHoursEn
+                if (!taHours.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(CampusSpacing.md))
+                    InstructorMetaRow(Icons.Default.Schedule, taHours)
+                }
+                val taLoc = if (isArabic) taUser.officeLocationAr else taUser.officeLocationEn
+                if (!taLoc.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                    InstructorMetaRow(Icons.Default.LocationOn, taLoc)
+                }
+                Spacer(modifier = Modifier.height(CampusSpacing.md))
+                CampusOutlinedButton(
+                    text = bi("Message teaching assistant", "مراسلة المعيد"),
+                    onClick = { onMessageUser(taUser.id) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Chat,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
-            Spacer(modifier = Modifier.height(CampusSpacing.md))
-            InstructorMetaRow(
-                Icons.Default.Schedule,
-                bi(
-                    taUser?.officeHoursEn ?: "Sun & Tue, 2:00 PM – 4:00 PM",
-                    taUser?.officeHoursAr ?: "الأحد والثلاثاء، ٢:٠٠ – ٤:٠٠ عصراً"
-                )
-            )
-            Spacer(modifier = Modifier.height(CampusSpacing.sm))
-            InstructorMetaRow(
-                Icons.Default.LocationOn,
-                bi(
-                    taUser?.officeLocationEn ?: "Engineering & CS Building, Room C-108",
-                    taUser?.officeLocationAr ?: "مبنى الهندسة والحاسبات، غرفة C-108"
-                )
-            )
-            Spacer(modifier = Modifier.height(CampusSpacing.md))
-            CampusOutlinedButton(
-                text = bi("Message teaching assistant", "مراسلة المعيد"),
-                onClick = { onMessageUser(taUser?.id ?: "u-ta-1") },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Chat,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }
@@ -829,11 +818,8 @@ private fun CourseStudentRosterCard(
 private fun CourseMaterialItemCard(
     material: CourseMaterial,
     isArabic: Boolean,
-    onOpenDetails: () -> Unit,
-    onToggleDownload: () -> Unit
+    onOpenDetails: () -> Unit
 ) {
-    val extended = CampusTheme.extendedColors
-
     CampusCard(
         modifier = Modifier.fillMaxWidth(),
         variant = CampusCardVariant.Outlined,
@@ -886,20 +872,11 @@ private fun CourseMaterialItemCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(
-                onClick = onToggleDownload,
-                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            ) {
-                Icon(
-                    imageVector = if (material.isDownloaded) Icons.Default.CloudDone else Icons.Default.CloudDownload,
-                    contentDescription = if (material.isDownloaded) {
-                        bi("Remove downloaded material", "إزالة الملف المحفوظ")
-                    } else {
-                        bi("Download material", "تنزيل الملف")
-                    },
-                    tint = if (material.isDownloaded) extended.success else MaterialTheme.colorScheme.primary
-                )
-            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = bi("Open details", "عرض التفاصيل"),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

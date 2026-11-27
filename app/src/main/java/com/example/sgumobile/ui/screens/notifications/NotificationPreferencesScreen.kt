@@ -73,7 +73,7 @@ fun NotificationPreferencesScreen(
     val uiState by appState.uiState.collectAsState()
     val prefs = uiState.notificationPreferences
     val glass = GlassTheme.colors
-    var restoredBanner by remember { mutableStateOf(false) }
+    val bannerMsg = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
 
     val anyPushEnabled = prefs.academicUpdates ||
         prefs.gradePublished ||
@@ -85,7 +85,7 @@ fun NotificationPreferencesScreen(
         prefs.socialActivity
 
     fun update(transform: (NotificationPreferences) -> NotificationPreferences) {
-        restoredBanner = false
+        appState.clearBannerMessage()
         appState.updateNotificationPreferences(transform(prefs))
     }
 
@@ -113,13 +113,10 @@ fun NotificationPreferencesScreen(
                     .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                if (restoredBanner) {
+                if (!bannerMsg.isNullOrBlank()) {
                     InlineFeedbackBanner(
-                        message = bi(
-                            "Default university notification preferences restored.",
-                            "تمت استعادة تفضيلات الإشعارات الافتراضية."
-                        ),
-                        isSuccess = true
+                        message = bannerMsg,
+                        isSuccess = !uiState.isBannerError
                     )
                 }
 
@@ -333,8 +330,8 @@ fun NotificationPreferencesScreen(
                 CampusOutlinedButton(
                     text = bi("Restore default preferences", "استعادة الإعدادات الافتراضية"),
                     onClick = {
+                        appState.clearBannerMessage()
                         appState.updateNotificationPreferences(NotificationPreferences())
-                        restoredBanner = true
                     },
                     modifier = Modifier.fillMaxWidth(),
                     leadingIcon = {

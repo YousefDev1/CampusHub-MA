@@ -20,8 +20,7 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.DownloadDone
-import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -31,7 +30,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,7 +41,6 @@ import com.example.sgumobile.model.AnnouncementScope
 import com.example.sgumobile.model.Assignment
 import com.example.sgumobile.model.AssignmentStatus
 import com.example.sgumobile.model.CourseMaterial
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.state.CampusUiState
 import com.example.sgumobile.ui.components.CampusCard
@@ -90,9 +87,6 @@ fun InstructorAssignmentsMaterialsScreen(
     var reviewTarget by remember { mutableStateOf<Assignment?>(null) }
     var showUploadSheet by remember { mutableStateOf(false) }
 
-    // Locally staged uploads merged seamlessly with repository materials (strict ownership respects CampusAppState)
-    val uploadedMaterials = remember { mutableStateListOf<CourseMaterial>() }
-
     val courseChips = remember(uiState.data.courses, uiState.isArabic) {
         listOf(bi("All courses", "جميع المقررات", uiState.isArabic)) +
             uiState.data.courses.map { it.code }
@@ -116,7 +110,7 @@ fun InstructorAssignmentsMaterialsScreen(
         }
     }
 
-    val allMaterials = uploadedMaterials + uiState.data.courseMaterials
+    val allMaterials = uiState.data.courseMaterials
     val filteredMaterials = remember(allMaterials, selectedCourseId) {
         allMaterials.filter { selectedCourseId == null || it.courseId == selectedCourseId }
     }
@@ -143,14 +137,17 @@ fun InstructorAssignmentsMaterialsScreen(
         }
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && uiState.data.assignments.isEmpty() && uiState.data.courseMaterials.isEmpty(),
+            isOffline = uiState.isOffline && uiState.data.assignments.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = uiState.data.assignments.isEmpty() && uiState.data.courseMaterials.isEmpty(),
             modifier = contentModifier.then(modifier),
             emptyTitle = bi("No course items yet", "لا توجد عناصر حالياً"),
             emptyDescription = bi(
                 "Assignments and lecture files will appear here.",
                 "ستظهر الواجبات وملفات المحاضرات هنا."
             ),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 CampusTabBar(
@@ -289,7 +286,7 @@ fun InstructorAssignmentsMaterialsScreen(
                             items(filteredMaterials, key = { it.id }) { material ->
                                 CourseMaterialInstructorCard(
                                     material = material,
-                                    onToggleDownload = { appState.toggleMaterialDownloaded(material.id) }
+                                    onToggleDownload = null
                                 )
                             }
                         }
@@ -315,30 +312,10 @@ fun InstructorAssignmentsMaterialsScreen(
 
     if (showUploadSheet) {
         MaterialsUploadModalSheet(
+            appState = appState,
             uiState = uiState,
-            initialCourseId = selectedCourseId ?: uiState.data.courses.firstOrNull()?.id,
-            onDismiss = { showUploadSheet = false },
-            onUpload = { newMaterial, courseCode, notifyStudents ->
-                uploadedMaterials.add(0, newMaterial)
-                appState.logAudit(
-                    actionEn = "Uploaded course material: ${newMaterial.titleEn}",
-                    actionAr = "رفع محتوى مقرر: ${newMaterial.titleAr}",
-                    targetEn = courseCode,
-                    targetAr = courseCode
-                )
-                if (notifyStudents) {
-                    appState.createAnnouncement(
-                        titleEn = "New material posted for $courseCode",
-                        titleAr = "تم نشر محتوى جديد لمقرر $courseCode",
-                        bodyEn = "${newMaterial.titleEn} (${newMaterial.typeEn}, ${newMaterial.fileSize}) is now available in Course Materials.",
-                        bodyAr = "${newMaterial.titleAr} (${newMaterial.typeAr}، ${newMaterial.fileSize}) متاح الآن في محتوى المقرر.",
-                        scope = AnnouncementScope.COURSE,
-                        courseCode = courseCode,
-                        isPinned = false
-                    )
-                }
-                showUploadSheet = false
-            }
+            initialCourseId = selectedCourseId,
+            onDismiss = { showUploadSheet = false }
         )
     }
 }
@@ -436,7 +413,7 @@ private fun InstructorAssignmentCard(
 @Composable
 private fun CourseMaterialInstructorCard(
     material: CourseMaterial,
-    onToggleDownload: () -> Unit
+    onToggleDownload: (() -> Unit)? = null
 ) {
     CampusCard(variant = CampusCardVariant.Outlined) {
         Row(
@@ -480,23 +457,17 @@ private fun CourseMaterialInstructorCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(
-                onClick = onToggleDownload,
-                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            ) {
-                Icon(
-                    imageVector = if (material.isDownloaded) Icons.Filled.DownloadDone else Icons.Filled.FileDownload,
-                    contentDescription = if (material.isDownloaded) {
-                        bi("Downloaded locally", "تم التنزيل")
-                    } else {
-                        bi("Download material", "تنزيل الملف")
-                    },
-                    tint = if (material.isDownloaded) {
-                        CampusTheme.extendedColors.success
-                    } else {
-                        MaterialTheme.colorScheme.secondary
-                    }
-                )
+            if (onToggleDownload != null) {
+                IconButton(
+                    onClick = onToggleDownload,
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Download,
+                        contentDescription = bi("Download material", "تنزيل الملف"),
+                        tint = MaterialTheme.colorScheme.secondary
+                    )
+                }
             }
         }
     }
@@ -604,14 +575,15 @@ fun SubmissionReviewModalSheet(
 
 @Composable
 private fun MaterialsUploadModalSheet(
+    appState: CampusAppState,
     uiState: CampusUiState,
     initialCourseId: String?,
-    onDismiss: () -> Unit,
-    onUpload: (material: CourseMaterial, courseCode: String, notifyStudents: Boolean) -> Unit
+    onDismiss: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val courses = uiState.data.courses
     var selectedCourse by remember {
-        mutableStateOf(courses.firstOrNull { it.id == initialCourseId } ?: courses.firstOrNull())
+        mutableStateOf(courses.firstOrNull { it.id == initialCourseId })
     }
     val typeOptions = listOf(
         "PDF Slides" to "شرائح PDF",
@@ -621,16 +593,42 @@ private fun MaterialsUploadModalSheet(
     )
     var selectedTypeIndex by remember { mutableIntStateOf(0) }
     var titleText by remember { mutableStateOf("") }
-    var weekText by remember { mutableStateOf("9") }
-    var selectedFileIndex by remember { mutableIntStateOf(0) }
-    var notifyStudents by remember { mutableStateOf(true) }
+    var notifyStudents by remember { mutableStateOf(false) }
     var titleError by remember { mutableStateOf<String?>(null) }
+    var uploadError by remember { mutableStateOf<String?>(null) }
+    var isUploading by remember { mutableStateOf(false) }
+    var pickedFileName by remember { mutableStateOf<String?>(null) }
+    var pickedMimeType by remember { mutableStateOf<String?>(null) }
+    var pickedBytes by remember { mutableStateOf<ByteArray?>(null) }
 
-    val sampleFiles = listOf(
-        "Lecture_09_Testing_Accessibility.pdf" to "3.4 MB",
-        "Lab_07_Compose_RTL_Starter.zip" to "1.9 MB",
-        "Week09_Reading_Notes.pdf" to "1.1 MB"
-    )
+    val docLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        uploadError = null
+        val resolver = context.contentResolver
+        val fileName = resolver.query(
+            uri,
+            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) cursor.getString(idx) else null
+            } else null
+        } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "material"
+        val mime = resolver.getType(uri) ?: "application/octet-stream"
+        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
+        if (bytes == null || bytes.isEmpty()) {
+            uploadError = bi("Unable to read selected file.", "تعذر قراءة الملف المختار.", uiState.isArabic)
+        } else {
+            pickedFileName = fileName
+            pickedMimeType = mime
+            pickedBytes = bytes
+        }
+    }
 
     CampusModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -640,8 +638,9 @@ private fun MaterialsUploadModalSheet(
             label = bi("Course", "المقرر"),
             options = courses,
             selectedOption = selectedCourse,
-            onOptionSelected = { selectedCourse = it },
-            optionLabel = { "${it.code} · ${bi(it.nameEn, it.nameAr, uiState.isArabic)}" }
+            onOptionSelected = { selectedCourse = it; uploadError = null },
+            optionLabel = { "${it.code} · ${bi(it.nameEn, it.nameAr, uiState.isArabic)}" },
+            placeholder = bi("Select course", "اختر المقرر")
         )
         Spacer(modifier = Modifier.height(10.dp))
         CampusFilterChipRow(
@@ -657,28 +656,26 @@ private fun MaterialsUploadModalSheet(
                 titleError = null
             },
             label = bi("Material title", "عنوان الملف"),
-            placeholder = bi("e.g., Lecture 09 – UI Testing & Semantics", "مثال: المحاضرة ٠٩ – اختبار الواجهات"),
+            placeholder = bi("Enter a clear title for students", "أدخل عنواناً واضحاً للطلاب"),
             errorText = titleError
         )
         Spacer(modifier = Modifier.height(10.dp))
-        CampusTextField(
-            value = weekText,
-            onValueChange = { weekText = it.filter { ch -> ch.isDigit() }.take(2) },
-            label = bi("Week number", "رقم الأسبوع"),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+        CampusOutlinedButton(
+            text = pickedFileName?.let {
+                bi("Selected: $it", "المختار: $it")
+            } ?: bi("Choose file from device", "اختر ملفاً من الجهاز"),
+            onClick = { docLauncher.launch(arrayOf("*/*")) },
+            enabled = !isUploading,
+            modifier = Modifier.fillMaxWidth()
         )
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = bi("Select file attachment", "اختر الملف المرفق"),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        CampusFilterChipRow(
-            options = sampleFiles.map { it.first },
-            selectedIndex = selectedFileIndex,
-            onSelected = { selectedFileIndex = it }
-        )
+        if (!uploadError.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = uploadError!!,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
         Spacer(modifier = Modifier.height(8.dp))
         Row(
             modifier = Modifier
@@ -691,7 +688,7 @@ private fun MaterialsUploadModalSheet(
                 onCheckedChange = { notifyStudents = it }
             )
             Text(
-                text = bi("Post a course announcement for students", "نشر إعلان بالمقرر لإخطار الطلاب"),
+                text = bi("Post a course announcement if upload succeeds", "نشر إعلان بالمقرر عند نجاح الرفع"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -704,36 +701,61 @@ private fun MaterialsUploadModalSheet(
             CampusOutlinedButton(
                 text = bi("Cancel", "إلغاء"),
                 onClick = onDismiss,
+                enabled = !isUploading,
                 modifier = Modifier.weight(1f)
             )
             CampusPrimaryButton(
-                text = bi("Upload file", "رفع الملف"),
+                text = if (isUploading) bi("Uploading...", "جاري الرفع...") else bi("Upload file", "رفع الملف"),
+                enabled = !isUploading,
                 onClick = {
                     val course = selectedCourse
-                    if (titleText.isBlank()) {
-                        titleError = bi(
-                            "Enter a clear title for this material.",
-                            "يرجى إدخال عنوان واضح للملف.",
-                            uiState.isArabic
-                        )
-                    } else if (course != null) {
-                        val typePair = typeOptions[selectedTypeIndex]
-                        val filePair = sampleFiles[selectedFileIndex]
-                        val material = CourseMaterial(
-                            id = "mat-up-${System.currentTimeMillis()}",
-                            courseId = course.id,
-                            titleEn = titleText.trim(),
-                            titleAr = titleText.trim(),
-                            typeEn = typePair.first,
-                            typeAr = typePair.second,
-                            fileSize = filePair.second,
-                            uploadedAt = "Just now",
-                            uploadedByEn = uiState.currentUser.nameEn,
-                            uploadedByAr = uiState.currentUser.nameAr,
-                            weekNumber = weekText.toIntOrNull()?.coerceIn(1, 16) ?: 9,
-                            isDownloaded = true
-                        )
-                        onUpload(material, course.code, notifyStudents)
+                    val bytes = pickedBytes
+                    val fileName = pickedFileName
+                    val mime = pickedMimeType
+                    when {
+                        course == null -> uploadError = bi("Select a course first.", "اختر المقرر أولاً.", uiState.isArabic)
+                        titleText.isBlank() -> titleError = bi("Enter a clear title for this material.", "يرجى إدخال عنوان واضح للملف.", uiState.isArabic)
+                        bytes == null || fileName == null || mime == null -> {
+                            uploadError = bi("Choose a file from your device first.", "اختر ملفاً من جهازك أولاً.", uiState.isArabic)
+                        }
+                        else -> {
+                            isUploading = true
+                            uploadError = null
+                            appState.uploadMedia(
+                                bytes = bytes,
+                                filename = fileName,
+                                mimeType = mime,
+                                category = "materials"
+                            ) { res ->
+                                isUploading = false
+                                when (res) {
+                                    is com.example.sgumobile.network.ApiResult.Success -> {
+                                        if (notifyStudents) {
+                                            val typePair = typeOptions[selectedTypeIndex]
+                                            appState.createAnnouncement(
+                                                titleEn = "New material posted for ${course.code}",
+                                                titleAr = "تم نشر محتوى جديد لمقرر ${course.code}",
+                                                bodyEn = "${titleText.trim()} (${typePair.first}) was uploaded.",
+                                                bodyAr = "تم رفع ${titleText.trim()} (${typePair.second}).",
+                                                scope = AnnouncementScope.COURSE,
+                                                courseId = course.id
+                                            )
+                                        }
+                                        onDismiss()
+                                    }
+                                    is com.example.sgumobile.network.ApiResult.HttpError -> {
+                                        uploadError = res.message.ifBlank {
+                                            bi("Server rejected material upload.", "رفض الخادم رفع الملف.", uiState.isArabic)
+                                        }
+                                    }
+                                    is com.example.sgumobile.network.ApiResult.NetworkError -> {
+                                        uploadError = res.message.ifBlank {
+                                            bi("Network error while uploading.", "خطأ في الشبكة أثناء الرفع.", uiState.isArabic)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 },
                 modifier = Modifier.weight(1f)

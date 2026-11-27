@@ -265,8 +265,6 @@ object SampleData {
             room = "B-204",
             syllabusOverviewEn = "Weeks 1–4: Compose Foundations • Weeks 5–8: State & Architecture • Weeks 9–12: Networking, Persistence & Testing",
             syllabusOverviewAr = "الأسابيع ١–٤: أساسيات Compose • الأسابيع ٥–٨: إدارة الحالة والمعمارية • الأسابيع ٩–١٢: الشبكات والاختبارات",
-            taNameEn = "Eng. Salma El-Sayed",
-            taNameAr = "م. سلمى السيد",
             isEnrolled = true,
             prerequisiteCodes = listOf("CS204", "SE201")
         ),
@@ -292,8 +290,6 @@ object SampleData {
             room = "Lab 3",
             syllabusOverviewEn = "Logical Clocks, Raft & Paxos, Distributed Transactions, Kubernetes Scheduling",
             syllabusOverviewAr = "الساعات المنطقية، خوارزميات Raft و Paxos، المعاملات الموزعة، وجدولة الحاويات",
-            taNameEn = "Eng. Salma El-Sayed",
-            taNameAr = "م. سلمى السيد",
             isEnrolled = true,
             prerequisiteCodes = listOf("CS301")
         ),
@@ -319,8 +315,6 @@ object SampleData {
             room = "A-101",
             syllabusOverviewEn = "Linear Models, Decision Trees, SVMs, Neural Networks, Bias & Fairness",
             syllabusOverviewAr = "النماذج الخطية، أشجار القرار، الشبكات العصبية، والعدالة في النماذج",
-            taNameEn = "Eng. Mahmoud Sherif",
-            taNameAr = "م. محمود شريف",
             isEnrolled = true,
             prerequisiteCodes = listOf("MATH205", "CS202")
         ),
@@ -346,8 +340,6 @@ object SampleData {
             room = "C-302",
             syllabusOverviewEn = "Clean Architecture, Event-Driven Systems, Quality Attributes, Design Reviews",
             syllabusOverviewAr = "المعمارية النظيفة، الأنظمة المعتمدة على الأحداث، ومراجعات التصميم",
-            taNameEn = "Eng. Salma El-Sayed",
-            taNameAr = "م. سلمى السيد",
             isEnrolled = true,
             prerequisiteCodes = listOf("SE201")
         ),
@@ -373,8 +365,6 @@ object SampleData {
             room = "B-112",
             syllabusOverviewEn = "User Research, Prototyping, Accessibility Auditing, Cross-Cultural UX",
             syllabusOverviewAr = "بحوث المستخدمين، النماذج الأولية، وتدقيق إتاحة الوصول",
-            taNameEn = "Eng. Nada Samir",
-            taNameAr = "م. ندى سمير",
             isEnrolled = false,
             prerequisiteCodes = listOf("SE201")
         )

@@ -229,7 +229,7 @@ fun SplashScreen(
                             }
                         )
                         Text(
-                            text = bi("Fall 2026 Academic Edition", "الإصدار الأكاديمي — خريف ٢٠٢٦"),
+                            text = bi("El Saleheya El Gadida University", "جامعة الصالحية الجديدة"),
                             style = MaterialTheme.typography.labelSmall,
                             color = if (isDark) glass.textSecondary else MaterialTheme.colorScheme.onSurfaceVariant
                         )

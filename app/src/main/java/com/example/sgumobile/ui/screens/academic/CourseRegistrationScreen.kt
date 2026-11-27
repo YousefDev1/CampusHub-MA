@@ -31,7 +31,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.Course
 import com.example.sgumobile.model.EnrollmentRecord
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.state.CampusUiState
@@ -48,6 +47,7 @@ import com.example.sgumobile.ui.components.CampusTabBar
 import com.example.sgumobile.ui.components.CampusTagChip
 import com.example.sgumobile.ui.components.CampusTopBar
 import com.example.sgumobile.ui.components.EmptyStateView
+import com.example.sgumobile.ui.components.ErrorBanner
 import com.example.sgumobile.ui.components.GlassCard
 import com.example.sgumobile.ui.components.GlassSurface
 import com.example.sgumobile.ui.components.StatusBadge
@@ -106,9 +106,10 @@ fun CourseRegistrationScreen(
         }
     }
 
-    val historyRecords = remember(uiState.data.enrollmentRecords, uiState.currentUser.universityId) {
-        val own = uiState.data.enrollmentRecords.filter { it.studentId == uiState.currentUser.universityId }
-        if (own.isNotEmpty()) own else uiState.data.enrollmentRecords
+    val historyRecords = remember(uiState.data.enrollmentRecords, uiState.currentUser.universityId, uiState.currentUser.id) {
+        uiState.data.enrollmentRecords.filter {
+            it.studentId == uiState.currentUser.universityId || it.studentId == uiState.currentUser.id
+        }
     }
 
     Scaffold(
@@ -117,20 +118,25 @@ fun CourseRegistrationScreen(
         topBar = {
             CampusTopBar(
                 title = bi("Course registration", "تسجيل المقررات"),
-                subtitle = bi("Add/Drop window · Open until Dec 12", "فترة الإضافة والحذف · مفتوحة حتى ١٢ ديسمبر"),
+                subtitle = uiState.data.currentTermLabel.ifBlank { bi("Semester enrollment", "التسجيل الفصلي") },
                 onBack = { appState.navigateBack() },
                 backContentDescription = bi("Back", "رجوع")
             )
         }
     ) { innerPadding ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && uiState.data.courses.isEmpty(),
+            isOffline = uiState.isOffline && uiState.data.courses.isEmpty(),
+            errorMessage = if (uiState.data.courses.isEmpty()) {
+                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            } else null,
+            isEmpty = false,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            emptyTitle = bi("Registration closed", "التسجيل غير متاح حالياً"),
-            emptyDescription = bi("Course catalog will reopen during the next registration cycle.", "سيتم فتح قائمة المقررات في دورة التسجيل القادمة."),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            emptyTitle = bi("No courses available", "لا توجد مقررات متاحة"),
+            emptyDescription = bi("Course catalog will appear here once synced from the server.", "ستظهر قائمة المقررات هنا بعد المزامنة مع الخادم."),
+            onRetry = { appState.refreshFromBackend() }
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 CampusTabBar(
@@ -209,7 +215,11 @@ fun CourseRegistrationScreen(
                     val banner = if (isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
                     if (!banner.isNullOrBlank()) {
                         item(key = "registration_banner") {
-                            SuccessBanner(message = banner)
+                            if (uiState.isBannerError) {
+                                ErrorBanner(message = banner)
+                            } else {
+                                SuccessBanner(message = banner)
+                            }
                         }
                     }
 

@@ -36,6 +36,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.example.sgumobile.network.ApiResult
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.ui.components.CampusAvatar
 import com.example.sgumobile.ui.components.CampusFilterChipRow
@@ -43,6 +49,7 @@ import com.example.sgumobile.ui.components.CampusSecondaryButton
 import com.example.sgumobile.ui.components.CampusTagChip
 import com.example.sgumobile.ui.components.CampusTextField
 import com.example.sgumobile.ui.components.CampusTopBar
+import com.example.sgumobile.ui.components.ErrorBanner
 import com.example.sgumobile.ui.components.GlassButton
 import com.example.sgumobile.ui.components.GlassCard
 import com.example.sgumobile.ui.components.GlassSurface
@@ -69,13 +76,6 @@ private val SuggestedAcademicTags = listOf(
     "OfficeHours"
 )
 
-private val OptionalAttachments = listOf(
-    null to ("None" to "بدون مرفق"),
-    "Lecture_Summary_Notes.pdf" to ("Study notes PDF" to "ملخص المحاضرة PDF"),
-    "System_Architecture_Diagram.png" to ("Architecture diagram" to "مخطط معماري"),
-    "Recommended_Reading_List.pdf" to ("Reading list" to "قائمة القراءات")
-)
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CreatePostScreen(
@@ -88,14 +88,70 @@ fun CreatePostScreen(
     val isArabic = uiState.isArabic
     val currentUser = uiState.currentUser
     val glass = GlassTheme.colors
+    val context = LocalContext.current
 
     var contentText by rememberSaveable { mutableStateOf("") }
     var hasTouchedContent by rememberSaveable { mutableStateOf(false) }
     var selectedCategoryIndex by rememberSaveable { mutableIntStateOf(2) }
     var selectedCourseCode by rememberSaveable { mutableStateOf<String?>(null) }
     var customTagInput by rememberSaveable { mutableStateOf("") }
-    var selectedAttachmentIndex by rememberSaveable { mutableIntStateOf(0) }
+    var attachedFileName by rememberSaveable { mutableStateOf<String?>(null) }
+    var attachedMediaId by rememberSaveable { mutableStateOf<String?>(null) }
+    var isUploadingMedia by remember { mutableStateOf(false) }
+    var uploadError by remember { mutableStateOf<String?>(null) }
     val selectedTags = remember { mutableStateListOf<String>() }
+
+    val mediaPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val resolver = context.contentResolver
+        val fileName = resolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { c ->
+            if (c.moveToFirst()) {
+                val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (i >= 0) c.getString(i) else null
+            } else null
+        } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "post_attachment"
+        val mimeType = resolver.getType(uri) ?: "application/octet-stream"
+        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
+        if (bytes == null || bytes.isEmpty()) {
+            uploadError = bi("Could not read selected file.", "تعذر قراءة الملف المختار.", isArabic)
+            return@rememberLauncherForActivityResult
+        }
+        isUploadingMedia = true
+        uploadError = null
+        appState.uploadMedia(
+            bytes = bytes,
+            filename = fileName,
+            mimeType = mimeType,
+            category = "posts"
+        ) { result ->
+            isUploadingMedia = false
+            when (result) {
+                is ApiResult.Success -> {
+                    attachedFileName = fileName
+                    attachedMediaId = result.data.effectiveMediaId.ifBlank { null }
+                    uploadError = null
+                }
+                is ApiResult.HttpError -> {
+                    attachedFileName = null
+                    attachedMediaId = null
+                    uploadError = result.message.ifBlank { bi("Upload rejected by server.", "رفض الخادم رفع الملف.", isArabic) }
+                }
+                is ApiResult.NetworkError -> {
+                    attachedFileName = null
+                    attachedMediaId = null
+                    uploadError = result.message.ifBlank { bi("Network error during upload.", "خطأ في الشبكة أثناء الرفع.", isArabic) }
+                }
+            }
+        }
+    }
 
     val maxChars = 500
     val trimmedLength = contentText.trim().length
@@ -165,25 +221,18 @@ fun CreatePostScreen(
                         GlassButton(
                             text = bi("Publish post", "نشر المنشور"),
                             prominent = true,
-                            enabled = isContentValid,
+                            enabled = isContentValid && !isUploadingMedia && !uiState.isLoading,
                             onClick = {
                                 hasTouchedContent = true
                                 if (isContentValid) {
-                                    val (catEn, catAr) = PostCategories[selectedCategoryIndex]
-                                    val finalTags = buildList {
-                                        selectedCourseCode?.let { add(it) }
-                                        selectedTags.forEach { if (it !in this) add(it) }
-                                    }
-                                    val attachmentLabel = OptionalAttachments[selectedAttachmentIndex].first
                                     appState.createSocialPost(
-                                        contentEn = contentText.trim(),
-                                        contentAr = contentText.trim(),
-                                        categoryEn = catEn,
-                                        categoryAr = catAr,
-                                        tags = finalTags,
-                                        attachmentLabelEn = attachmentLabel
+                                        content = contentText.trim(),
+                                        groupId = null,
+                                        mediaPublicId = attachedMediaId,
+                                        onComplete = { ok ->
+                                            if (ok) onPostCreated()
+                                        }
                                     )
-                                    onPostCreated()
                                 }
                             },
                             modifier = Modifier.weight(1f)
@@ -354,15 +403,29 @@ fun CreatePostScreen(
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = bi("Attach study resource (optional)", "إرفاق ملف دراسي (اختياري)"),
+                            text = bi("Attach file (optional)", "إرفاق ملف (اختياري)"),
                             style = MaterialTheme.typography.titleSmall,
                             color = glass.textPrimary
                         )
-                        CampusFilterChipRow(
-                            options = OptionalAttachments.map { bi(it.second.first, it.second.second) },
-                            selectedIndex = selectedAttachmentIndex,
-                            onSelected = { selectedAttachmentIndex = it }
+                        CampusSecondaryButton(
+                            text = when {
+                                isUploadingMedia -> bi("Uploading file...", "جاري رفع الملف...")
+                                attachedFileName != null -> bi("Replace: $attachedFileName", "تغيير: $attachedFileName")
+                                else -> bi("Choose file from device", "اختيار ملف من الجهاز")
+                            },
+                            enabled = !isUploadingMedia && !uiState.isLoading,
+                            onClick = { mediaPicker.launch(arrayOf("*/*")) }
                         )
+                        if (attachedFileName != null) {
+                            CampusTagChip(text = attachedFileName!!)
+                        }
+                        if (!uploadError.isNullOrBlank()) {
+                            ErrorBanner(message = uploadError!!)
+                        }
+                        val bannerMsg = if (isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
+                        if (uiState.isBannerError && !bannerMsg.isNullOrBlank()) {
+                            ErrorBanner(message = bannerMsg)
+                        }
                     }
                 }
             }

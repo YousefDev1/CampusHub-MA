@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.RolePermissionItem
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.state.CampusUiState
@@ -78,9 +77,17 @@ fun RolesPermissionsScreen(
         uiState = uiState
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && permissions.isEmpty(),
+            isOffline = uiState.isOffline && permissions.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = permissions.isEmpty(),
             modifier = contentModifier.then(modifier),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            emptyTitle = bi("Role permissions unavailable", "لا تتوفر مصفوفة الصلاحيات"),
+            emptyDescription = bi(
+                "The backend /roles endpoint did not return an interactive permission matrix.",
+                "لم تُعد نقطة الربط /roles مصفوفة صلاحيات تفاعلية من الخادم."
+            ),
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),

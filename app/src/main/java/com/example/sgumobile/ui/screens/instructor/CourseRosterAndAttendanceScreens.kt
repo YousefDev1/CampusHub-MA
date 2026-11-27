@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.sgumobile.model.AttendanceStatus
 import com.example.sgumobile.model.CourseStudent
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.state.CampusUiState
@@ -87,7 +86,7 @@ fun CourseRosterScreen(
 ) {
     val isAllowed = uiState.currentUser.role.canManageGrades
     val course = remember(courseId, uiState.data.courses) {
-        uiState.data.courses.firstOrNull { it.id == courseId } ?: uiState.data.courses.firstOrNull()
+        uiState.data.courses.firstOrNull { it.id == courseId }
     }
     var query by remember { mutableStateOf("") }
     var filterIndex by remember { mutableIntStateOf(0) }
@@ -142,14 +141,17 @@ fun CourseRosterScreen(
         }
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && students.isEmpty(),
+            isOffline = uiState.isOffline && students.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = students.isEmpty(),
             modifier = contentModifier.then(modifier),
             emptyTitle = bi("No enrolled students", "لا يوجد طلاب مسجلون"),
             emptyDescription = bi(
                 "Students enrolled in this section will appear here.",
                 "سيظهر الطلاب المسجلون في هذه الشعبة هنا."
             ),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -243,8 +245,11 @@ fun CourseRosterScreen(
                         RosterStudentRowCard(
                             student = student,
                             onMessageClick = {
-                                val convId = appState.startNewConversation(student.id, "")
-                                appState.navigateTo(CampusRoute.ChatRoom(convId))
+                                appState.startNewConversation(student.id, "") { convId ->
+                                    if (!convId.isNullOrBlank()) {
+                                        appState.navigateTo(CampusRoute.ChatRoom(convId))
+                                    }
+                                }
                             }
                         )
                     }
@@ -382,21 +387,28 @@ fun MarkAttendanceScreen(
 ) {
     val isAllowed = uiState.currentUser.role.canManageGrades
     val course = remember(courseId, uiState.data.courses) {
-        uiState.data.courses.firstOrNull { it.id == courseId } ?: uiState.data.courses.firstOrNull()
+        uiState.data.courses.firstOrNull { it.id == courseId }
     }
     val effectiveCourseId = course?.id ?: courseId
 
-    val dateOptions = listOf(
-        bi("Nov 26, 2026 (Today)", "٢٦ نوفمبر ٢٠٢٦ (اليوم)"),
-        bi("Nov 25, 2026", "٢٥ نوفمبر ٢٠٢٦"),
-        bi("Nov 24, 2026", "٢٤ نوفمبر ٢٠٢٦")
-    )
-    var selectedDateIndex by remember { mutableIntStateOf(0) }
-    var sessionTopic by remember {
-        mutableStateOf(
-            if (uiState.isArabic) "معمل ٠٧ – اختبار الحالة والوصول" else "Lab 07 – State & Accessibility Review"
+    val isAr = uiState.isArabic
+    val dateOptions = remember(isAr) {
+        val locale = if (isAr) java.util.Locale("ar") else java.util.Locale.US
+        val fmt = java.text.SimpleDateFormat("MMM dd, yyyy", locale)
+        val cal = java.util.Calendar.getInstance()
+        val today = fmt.format(cal.time)
+        cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+        val minus1 = fmt.format(cal.time)
+        cal.add(java.util.Calendar.DAY_OF_YEAR, -1)
+        val minus2 = fmt.format(cal.time)
+        listOf(
+            if (isAr) "$today (اليوم)" else "$today (Today)",
+            minus1,
+            minus2
         )
     }
+    var selectedDateIndex by remember { mutableIntStateOf(0) }
+    var sessionTopic by remember { mutableStateOf("") }
     var topicError by remember { mutableStateOf<String?>(null) }
 
     val roster = uiState.data.courseStudents
@@ -430,14 +442,17 @@ fun MarkAttendanceScreen(
         }
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && roster.isEmpty(),
+            isOffline = uiState.isOffline && roster.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = roster.isEmpty(),
             modifier = contentModifier.then(modifier),
             emptyTitle = bi("No students in section", "لا يوجد طلاب في الشعبة"),
             emptyDescription = bi(
                 "Roster records will appear here once enrollment closes.",
                 "ستظهر سجلات الطلاب هنا عند اكتمال التسجيل."
             ),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -605,11 +620,13 @@ fun MarkAttendanceScreen(
                                             uiState.isArabic
                                         )
                                     } else {
-                                        appState.saveAttendanceSession(
-                                            courseId = effectiveCourseId,
-                                            sessionTitleEn = sessionTopic.trim(),
-                                            sessionTitleAr = sessionTopic.trim()
-                                        )
+                                        roster.forEach { student ->
+                                            appState.markStudentAttendance(
+                                                courseId = effectiveCourseId,
+                                                studentId = student.id,
+                                                status = student.attendanceStatus
+                                            )
+                                        }
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth()

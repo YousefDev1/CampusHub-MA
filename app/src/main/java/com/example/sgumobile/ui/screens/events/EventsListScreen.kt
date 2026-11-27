@@ -59,7 +59,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.CampusEvent
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.ui.components.CampusCard
@@ -85,8 +84,6 @@ import com.example.sgumobile.ui.theme.GlassShapes
 import com.example.sgumobile.ui.theme.GlassTheme
 import com.example.sgumobile.ui.theme.OnCyanBrand
 import com.example.sgumobile.ui.theme.bi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,8 +96,6 @@ fun EventsListScreen(
     var selectedMode by rememberSaveable { mutableIntStateOf(0) } // 0 = Discover, 1 = My events, 2 = Calendar
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategoryEn by rememberSaveable { mutableStateOf("ALL") }
-    var isRefreshing by remember { mutableStateOf(false) }
-    val coroutineScope = rememberCoroutineScope()
 
     val events = uiState.data.campusEvents
     val categories = remember(events) {
@@ -159,6 +154,7 @@ fun EventsListScreen(
                     message = bannerText,
                     dismissDescription = bi("Dismiss message", "إغلاق الرسالة"),
                     onDismiss = { appState.clearBannerMessage() },
+                    isError = uiState.isBannerError,
                     modifier = Modifier.padding(
                         horizontal = CampusSpacing.screenHorizontal,
                         vertical = CampusSpacing.sm
@@ -166,47 +162,21 @@ fun EventsListScreen(
                 )
             }
 
-            when (uiState.simulationMode) {
-                UiSimulationMode.LOADING -> {
+            val eventsError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            when {
+                uiState.isLoading && events.isEmpty() -> {
                     SkeletonCardList(
                         count = 3,
                         modifier = Modifier.padding(CampusSpacing.screenHorizontal)
                     )
                 }
 
-                UiSimulationMode.EMPTY -> {
-                    EmptyStateView(
-                        icon = Icons.Filled.Event,
-                        title = bi("No upcoming events", "لا توجد فعاليات قادمة"),
-                        description = bi(
-                            "Workshops, career fairs, and faculty talks will appear here once scheduled.",
-                            "ستظهر هنا ورش العمل ومعارض التوظيف والندوات الأكاديمية عند جدولتها."
-                        ),
-                        actionLabel = bi("Reload events", "تحديث الفعاليات"),
-                        onAction = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                UiSimulationMode.ERROR -> {
-                    ErrorStateView(
-                        title = bi("Unable to load events", "تعذر تحميل الفعاليات"),
-                        description = bi(
-                            "Check your connection and try loading the campus calendar again.",
-                            "تحقق من اتصالك وأعد محاولة تحميل جدول الفعاليات."
-                        ),
-                        retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                UiSimulationMode.OFFLINE -> {
+                uiState.isOffline && events.isEmpty() -> {
                     Column(modifier = Modifier.fillMaxSize()) {
                         OfflineBanner(
                             message = bi(
-                                "You are offline. Saved passes remain available.",
-                                "أنت غير متصل بالإنترنت. التذاكر المحفوظة لا تزال متاحة."
+                                "You are offline. Reconnect to load campus events.",
+                                "أنت غير متصل بالإنترنت. أعد الاتصال لتحميل الفعاليات."
                             ),
                             modifier = Modifier.padding(
                                 horizontal = CampusSpacing.screenHorizontal,
@@ -216,26 +186,44 @@ fun EventsListScreen(
                         OfflineStateView(
                             title = bi("Events calendar offline", "جدول الفعاليات غير متصل"),
                             description = bi(
-                                "Reconnect to browse new campus events or update RSVPs.",
-                                "أعد الاتصال لتصفح الفعاليات الجديدة أو تعديل التسجيل."
+                                "Reconnect to browse campus events or update RSVPs.",
+                                "أعد الاتصال لتصفح الفعاليات أو تعديل التسجيل."
                             ),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
+                            onRetry = { appState.refreshFromBackend() },
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
 
-                UiSimulationMode.NORMAL -> {
+                !eventsError.isNullOrBlank() && events.isEmpty() -> {
+                    ErrorStateView(
+                        title = bi("Unable to load events", "تعذر تحميل الفعاليات"),
+                        description = eventsError,
+                        retryLabel = bi("Try again", "إعادة المحاولة"),
+                        onRetry = { appState.refreshFromBackend() },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                events.isEmpty() -> {
+                    EmptyStateView(
+                        icon = Icons.Filled.Event,
+                        title = bi("No upcoming events", "لا توجد فعاليات قادمة"),
+                        description = bi(
+                            "Workshops, career fairs, and faculty talks will appear here once scheduled.",
+                            "ستظهر هنا ورش العمل ومعارض التوظيف والندوات الأكاديمية عند جدولتها."
+                        ),
+                        actionLabel = bi("Reload events", "تحديث الفعاليات"),
+                        onAction = { appState.refreshFromBackend() },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                else -> {
                     CampusPullToRefreshBox(
-                        isRefreshing = isRefreshing,
-                        onRefresh = {
-                            coroutineScope.launch {
-                                isRefreshing = true
-                                delay(450)
-                                isRefreshing = false
-                            }
-                        },
+                        isRefreshing = uiState.isSyncing,
+                        onRefresh = { appState.refreshFromBackend() },
                         modifier = Modifier.fillMaxSize()
                     ) {
                         LazyColumn(
@@ -767,14 +755,15 @@ internal fun EventInlineBanner(
     message: String,
     dismissDescription: String,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isError: Boolean = false
 ) {
     val extended = CampusTheme.extendedColors
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = extended.successContainer,
-        contentColor = extended.onSuccessContainer
+        color = if (isError) MaterialTheme.colorScheme.errorContainer else extended.successContainer,
+        contentColor = if (isError) MaterialTheme.colorScheme.onErrorContainer else extended.onSuccessContainer
     ) {
         Row(
             modifier = Modifier

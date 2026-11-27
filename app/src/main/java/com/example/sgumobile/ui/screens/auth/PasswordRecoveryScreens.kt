@@ -173,7 +173,7 @@ fun ForgotPasswordScreen(
                             submitFailed = false
                         },
                         label = bi("University email", "البريد الجامعي"),
-                        placeholder = "yousef.mansour@sgu.edu.eg",
+                        placeholder = bi("Enter your university email", "أدخل بريدك الجامعي"),
                         errorText = emailError,
                         leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(
@@ -185,26 +185,20 @@ fun ForgotPasswordScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     GlassButton(
-                        text = bi("Send verification code", "إرسال رمز التحقق"),
+                        text = if (uiState.isLoading) bi("Sending...", "جاري الإرسال...") else bi("Send verification code", "إرسال رمز التحقق"),
                         onClick = {
                             touched = true
-                            val ok = appState.requestPasswordReset(email)
-                            submitFailed = !ok
+                            if (email.contains("@")) {
+                                appState.requestPasswordReset(email)
+                            } else {
+                                submitFailed = true
+                            }
                         },
+                        enabled = !uiState.isLoading,
                         prominent = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-
-                CampusTextButton(
-                    text = bi("Use demo email (yousef.mansour@sgu.edu.eg)", "استخدام البريد التجريبي"),
-                    onClick = {
-                        email = "yousef.mansour@sgu.edu.eg"
-                        touched = true
-                        submitFailed = false
-                    },
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                )
             }
         }
     }
@@ -389,27 +383,26 @@ fun OtpVerificationScreen(
                     }
 
                     GlassButton(
-                        text = bi("Verify code", "تأكيد الرمز"),
+                        text = if (uiState.isLoading) bi("Verifying...", "جاري التحقق...") else bi("Verify code", "تأكيد الرمز"),
                         onClick = {
                             if (otpCode.length < 6) {
                                 errorMessageEn = "Enter all 6 digits from your university email."
                                 errorMessageAr = "أدخل الأرقام الستة كاملة من بريدك الجامعي."
                             } else if (isEmailVerification) {
-                                if (onVerified != null) {
-                                    onVerified()
-                                } else {
-                                    appState.navigateTo(CampusRoute.AccountPending)
+                                appState.verifyOtp(otpCode) {
+                                    if (onVerified != null) {
+                                        onVerified()
+                                    } else {
+                                        appState.navigateTo(CampusRoute.AccountPending)
+                                    }
                                 }
                             } else {
-                                val ok = appState.verifyOtp(otpCode)
-                                if (ok) {
+                                appState.verifyOtp(otpCode) {
                                     onVerified?.invoke()
-                                } else {
-                                    errorMessageEn = "That code could not be verified. Request a new code and try again."
-                                    errorMessageAr = "تعذر التحقق من الرمز. اطلب رمزاً جديداً وحاول مرة أخرى."
                                 }
                             }
                         },
+                        enabled = !uiState.isLoading,
                         prominent = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -418,20 +411,17 @@ fun OtpVerificationScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.Start,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         CampusTextButton(
                             text = bi("Resend code", "إعادة إرسال الرمز"),
-                            onClick = { resentMessage = true },
-                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                        )
-                        CampusTextButton(
-                            text = bi("Fill demo code", "تعبئة رمز تجريبي"),
                             onClick = {
-                                otpCode = "482910"
-                                errorMessageEn = null
-                                errorMessageAr = null
+                                if (targetEmail.isNotBlank()) {
+                                    appState.requestPasswordReset(targetEmail) {
+                                        resentMessage = true
+                                    }
+                                }
                             },
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                         )
@@ -628,12 +618,10 @@ internal fun PasswordCriterionRow(
 fun AccountPendingScreen(
     appState: CampusAppState,
     modifier: Modifier = Modifier,
-    onBackToSignIn: () -> Unit = { appState.logout() },
-    onSwitchToDemo: () -> Unit = { appState.loginAsRole(UserRole.STUDENT) }
+    onBackToSignIn: () -> Unit = { appState.logout() }
 ) {
     val uiState by appState.uiState.collectAsState()
     val glass = GlassTheme.colors
-    var refreshedNotice by remember { mutableStateOf(false) }
 
     val steps = listOf(
         TimelineItemData(
@@ -645,8 +633,8 @@ fun AccountPendingScreen(
         TimelineItemData(
             title = bi("University email verified", "تم التحقق من البريد الجامعي"),
             subtitle = bi(
-                uiState.pendingResetEmail.ifBlank { "student@sgu.edu.eg" },
-                uiState.pendingResetEmail.ifBlank { "student@sgu.edu.eg" }
+                uiState.pendingResetEmail.ifBlank { "Registered university email" },
+                uiState.pendingResetEmail.ifBlank { "البريد الجامعي المسجل" }
             ),
             timestamp = bi("Completed", "مكتمل"),
             state = TimelineStepState.Completed
@@ -731,39 +719,13 @@ fun AccountPendingScreen(
                     }
                 }
 
-                if (refreshedNotice) {
-                    InlineFeedbackBanner(
-                        message = bi(
-                            "Status checked just now — your request is in the Student Affairs queue.",
-                            "تم فحص الحالة الآن — طلبك في قائمة مراجعة شؤون الطلاب."
-                        )
-                    )
-                }
-
                 GlassContainer(title = bi("Verification progress", "مراحل التحقق")) {
                     CampusTimeline(items = steps)
                 }
 
-                GlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = bi("Need urgent activation?", "هل تحتاج تفعيلاً عاجلاً؟"),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = glass.textPrimary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = bi(
-                            "Visit Student Services Building, Window 3 (Sun–Thu, 8:30 AM – 2:30 PM) or email student.affairs@sgu.edu.eg.",
-                            "تفضل بزيارة مبنى خدمات الطلاب، شباك ٣ (الأحد–الخميس، ٨:٣٠ ص – ٢:٣٠ م) أو راسل student.affairs@sgu.edu.eg."
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = glass.textSecondary
-                    )
-                }
-
                 GlassButton(
                     text = bi("Check verification status", "تحديث حالة التحقق"),
-                    onClick = { refreshedNotice = true },
+                    onClick = { appState.restoreSession() },
                     prominent = true,
                     modifier = Modifier.fillMaxWidth(),
                     leadingIcon = {
@@ -774,12 +736,6 @@ fun AccountPendingScreen(
                             modifier = Modifier.size(18.dp)
                         )
                     }
-                )
-
-                CampusOutlinedButton(
-                    text = bi("Explore demo student account", "استكشاف حساب طالب تجريبي"),
-                    onClick = onSwitchToDemo,
-                    modifier = Modifier.fillMaxWidth()
                 )
 
                 CampusTextButton(
@@ -849,10 +805,10 @@ fun RoleSelectionScreen(
                     ) {
                         GlassButton(
                             text = bi(
-                                "Continue as ${selectedRole.displayNameEn}",
-                                "المتابعة بدور ${selectedRole.displayNameAr}"
+                                "Sign in to your account",
+                                "تسجيل الدخول بحسابك"
                             ),
-                            onClick = { appState.loginAsRole(selectedRole) },
+                            onClick = { appState.navigateTo(CampusRoute.Login) },
                             prominent = true,
                             modifier = Modifier.fillMaxWidth()
                         )

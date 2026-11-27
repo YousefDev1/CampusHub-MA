@@ -48,7 +48,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.data.CampusRepository
 import com.example.sgumobile.model.InstructorFeedback
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.state.CampusUiState
@@ -118,13 +117,18 @@ fun TranscriptScreen(
         }
     ) { innerPadding ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && uiState.data.transcriptEntries.isEmpty(),
+            isOffline = uiState.isOffline && uiState.data.transcriptEntries.isEmpty(),
+            errorMessage = if (uiState.data.transcriptEntries.isEmpty()) {
+                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            } else null,
+            isEmpty = false,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             emptyTitle = bi("Transcript unavailable", "السجل الأكاديمي غير متاح"),
             emptyDescription = bi("Completed semesters will appear here once finalized.", "ستظهر الفصول الدراسية المكتملة هنا بعد اعتمادها."),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -181,7 +185,7 @@ fun TranscriptScreen(
                                         color = OnCyanBrand
                                     )
                                     Text(
-                                        text = String.format(Locale.US, "%.2f", user.gpa ?: 3.78),
+                                        text = user.gpa?.let { String.format(Locale.US, "%.2f", it) } ?: "—",
                                         style = GlassTypography.metricValue.copy(fontWeight = FontWeight.Bold),
                                         color = OnCyanBrand
                                     )
@@ -197,10 +201,12 @@ fun TranscriptScreen(
                                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
+                                val levelLabelEn = user.academicLevelEn?.takeIf { it.isNotBlank() }?.let { " · Standing: $it" } ?: ""
+                                val levelLabelAr = user.academicLevelAr?.takeIf { it.isNotBlank() }?.let { " · المستوى: $it" } ?: ""
                                 Text(
                                     text = bi(
-                                        "Academic advisor: ${user.advisorNameEn} · Standing: ${user.academicLevelEn ?: "Senior"}",
-                                        "المرشد الأكاديمي: ${user.advisorNameAr ?: user.advisorNameEn} · المستوى: ${user.academicLevelAr ?: "الرابع"}"
+                                        "Academic advisor: ${user.advisorNameEn}$levelLabelEn",
+                                        "المرشد الأكاديمي: ${user.advisorNameAr ?: user.advisorNameEn}$levelLabelAr"
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Color.White,
@@ -266,7 +272,7 @@ fun TranscriptScreen(
                 semesters.forEach { (semesterEn, entries) ->
                     item(key = "transcript_sem_$semesterEn") {
                         val semAr = entries.firstOrNull()?.semesterAr ?: semesterEn
-                        val semGpa = entries.firstOrNull()?.semesterGpa ?: 3.75
+                        val semGpa = entries.firstOrNull()?.semesterGpa
                         val semCredits = entries.sumOf { it.credits }
 
                         GlassContainer(
@@ -274,13 +280,15 @@ fun TranscriptScreen(
                             subtitle = bi("$semCredits credit hours", "$semCredits ساعة معتمدة"),
                             intensity = GlassIntensity.Regular,
                             trailing = {
-                                StatusBadge(
-                                    status = CampusStatus.Published,
-                                    label = bi(
-                                        "GPA ${String.format(Locale.US, "%.2f", semGpa)}",
-                                        "المعدل ${String.format(Locale.US, "%.2f", semGpa)}"
+                                if (semGpa != null) {
+                                    StatusBadge(
+                                        status = CampusStatus.Published,
+                                        label = bi(
+                                            "GPA ${String.format(Locale.US, "%.2f", semGpa)}",
+                                            "المعدل ${String.format(Locale.US, "%.2f", semGpa)}"
+                                        )
                                     )
-                                )
+                                }
                             }
                         ) {
                             entries.forEachIndexed { idx, entry ->
@@ -330,7 +338,19 @@ fun TranscriptScreen(
                 item(key = "request_official_transcript") {
                     CampusPrimaryButton(
                         text = bi("Request sealed official transcript", "طلب بيان درجات رسمي مختوم"),
-                        onClick = { appState.navigateTo(CampusRoute.ServiceDetail("srv-2")) },
+                        onClick = {
+                            val transcriptService = uiState.data.universityServices.firstOrNull {
+                                it.nameEn.contains("Transcript", ignoreCase = true) ||
+                                    it.nameAr.contains("بيان", ignoreCase = true)
+                            }
+                            appState.navigateTo(
+                                if (transcriptService != null) {
+                                    CampusRoute.ServiceDetail(transcriptService.id)
+                                } else {
+                                    CampusRoute.ServiceCatalog
+                                }
+                            )
+                        },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Description,
@@ -395,41 +415,36 @@ fun GpaCalculatorScreen(
 ) {
     val isArabic = uiState.isArabic
     val glass = GlassTheme.colors
-    val currentGpa = uiState.currentUser.gpa ?: 3.78
-    val priorCredits = uiState.currentUser.completedCredits.coerceAtLeast(1)
+    val currentGpa = uiState.currentUser.gpa
+    val priorCredits = uiState.currentUser.completedCredits
     val gradeOptions = listOf("A+", "A", "A-", "B+", "B", "B-", "C+", "C", "D+", "D", "F")
 
     val initialRows = remember(uiState.data.courses, isArabic) {
-        val enrolled = uiState.data.courses.filter { it.isEnrolled }
-        enrolled.mapIndexed { idx, course ->
+        uiState.data.courses.filter { it.isEnrolled }.mapIndexed { idx, course ->
             SimulatedCourseRow(
                 id = idx + 1,
                 title = "${course.code} · ${if (isArabic) course.nameAr else course.nameEn}",
                 credits = course.credits,
-                letterGrade = when (idx % 3) {
-                    0 -> "A"
-                    1 -> "A-"
-                    else -> "B+"
-                }
+                letterGrade = "A"
             )
-        }.ifEmpty {
-            listOf(SimulatedCourseRow(1, "CS401", 3, "A"))
         }
     }
 
-    val rows = remember { mutableStateListOf<SimulatedCourseRow>().apply { addAll(initialRows) } }
-    var nextRowId by remember { mutableIntStateOf(initialRows.size + 1) }
+    val rows = remember(initialRows) { mutableStateListOf<SimulatedCourseRow>().apply { addAll(initialRows) } }
+    var nextRowId by remember(initialRows) { mutableIntStateOf(initialRows.size + 1) }
 
     val semesterGpa = CampusRepository.calculateGpa(
         rows.map { it.credits to CampusRepository.letterToGradePoints(it.letterGrade) }
     )
     val simCredits = rows.sumOf { it.credits }
     val projectedCumulativeGpa = if (priorCredits + simCredits > 0) {
-        val totalWeighted = (currentGpa * priorCredits) +
+        val totalWeighted = ((currentGpa ?: 0.0) * priorCredits) +
             rows.sumOf { it.credits * CampusRepository.letterToGradePoints(it.letterGrade) }
         ((totalWeighted / (priorCredits + simCredits)) * 100.0).roundToInt() / 100.0
-    } else currentGpa
-    val delta = ((projectedCumulativeGpa - currentGpa) * 100.0).roundToInt() / 100.0
+    } else 0.0
+    val delta = if (currentGpa != null) {
+        ((projectedCumulativeGpa - currentGpa) * 100.0).roundToInt() / 100.0
+    } else 0.0
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -739,13 +754,18 @@ fun InstructorFeedbackScreen(
         }
     ) { innerPadding ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && uiState.data.instructorFeedbacks.isEmpty(),
+            isOffline = uiState.isOffline && uiState.data.instructorFeedbacks.isEmpty(),
+            errorMessage = if (uiState.data.instructorFeedbacks.isEmpty()) {
+                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            } else null,
+            isEmpty = uiState.data.instructorFeedbacks.isEmpty(),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             emptyTitle = bi("No feedback yet", "لا توجد ملاحظات بعد"),
             emptyDescription = bi("Written feedback from instructors and TAs will appear here after grading.", "ستظهر تعليقات المحاضرين والمعيدين هنا بعد التقييم."),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),

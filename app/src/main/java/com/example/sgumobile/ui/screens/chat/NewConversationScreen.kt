@@ -58,6 +58,7 @@ import com.example.sgumobile.ui.components.CampusSearchBar
 import com.example.sgumobile.ui.components.CampusTagChip
 import com.example.sgumobile.ui.components.CampusTopBar
 import com.example.sgumobile.ui.components.EmptyStateView
+import com.example.sgumobile.ui.components.ErrorBanner
 import com.example.sgumobile.ui.components.GlassButton
 import com.example.sgumobile.ui.components.GlassCard
 import com.example.sgumobile.ui.components.GlassSurface
@@ -80,6 +81,7 @@ fun NewConversationScreen(
     val isArabic = uiState.isArabic
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val tabs = listOf(
         bi("Contacts", "جهات الاتصال"),
@@ -182,6 +184,19 @@ fun NewConversationScreen(
                 )
             )
 
+            val activeError = errorMessage ?: if (uiState.isBannerError) {
+                if (isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
+            } else null
+            if (!activeError.isNullOrBlank()) {
+                ErrorBanner(
+                    message = activeError,
+                    modifier = Modifier.padding(
+                        horizontal = CampusSpacing.screenHorizontal,
+                        vertical = CampusSpacing.xs
+                    )
+                )
+            }
+
             when (selectedTab) {
                 0 -> {
                     if (filteredContacts.isEmpty()) {
@@ -201,8 +216,12 @@ fun NewConversationScreen(
                                     isArabic = isArabic,
                                     showOfficeDetails = false,
                                     onClick = {
-                                        val convId = appState.startNewConversation(user.id, "")
-                                        onConversationStarted(convId)
+                                        errorMessage = null
+                                        appState.startNewConversation(user.id, "") { convId ->
+                                            if (!convId.isNullOrBlank()) {
+                                                onConversationStarted(convId)
+                                            }
+                                        }
                                     }
                                 )
                             }
@@ -229,8 +248,12 @@ fun NewConversationScreen(
                                     isArabic = isArabic,
                                     showOfficeDetails = true,
                                     onClick = {
-                                        val convId = appState.startNewConversation(instructor.id, "")
-                                        onConversationStarted(convId)
+                                        errorMessage = null
+                                        appState.startNewConversation(instructor.id, "") { convId ->
+                                            if (!convId.isNullOrBlank()) {
+                                                onConversationStarted(convId)
+                                            }
+                                        }
                                     }
                                 )
                             }
@@ -257,11 +280,23 @@ fun NewConversationScreen(
                                     isArabic = isArabic,
                                     onStartChat = {
                                         val matchedUser = uiState.data.users.firstOrNull {
-                                            it.nameEn.equals(dept.headNameEn, ignoreCase = true)
-                                        } ?: uiState.data.users.firstOrNull { it.role.isStaff }
-                                        val targetId = matchedUser?.id ?: "u-sa-1"
-                                        val convId = appState.startNewConversation(targetId, "")
-                                        onConversationStarted(convId)
+                                            it.nameEn.equals(dept.headNameEn, ignoreCase = true) ||
+                                                (dept.email.isNotBlank() && it.email.equals(dept.email, ignoreCase = true))
+                                        }
+                                        if (matchedUser == null) {
+                                            errorMessage = bi(
+                                                "No direct messaging account is linked to this department.",
+                                                "لا يوجد حساب مراسلة مباشر مرتبط بهذا القسم حالياً.",
+                                                isArabic
+                                            )
+                                        } else {
+                                            errorMessage = null
+                                            appState.startNewConversation(matchedUser.id, "") { convId ->
+                                                if (!convId.isNullOrBlank()) {
+                                                    onConversationStarted(convId)
+                                                }
+                                            }
+                                        }
                                     }
                                 )
                             }

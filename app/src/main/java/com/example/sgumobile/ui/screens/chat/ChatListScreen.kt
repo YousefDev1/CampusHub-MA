@@ -46,7 +46,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.ChatConversation
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.ui.components.CampusAvatar
@@ -147,7 +146,8 @@ fun ChatListScreen(
             )
         },
         floatingActionButton = {
-            if (uiState.simulationMode == UiSimulationMode.NORMAL) {
+            val chatError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            if (!uiState.isLoading && conversations.isNotEmpty()) {
                 ExtendedFloatingActionButton(
                     onClick = onNewConversation,
                     modifier = Modifier.padding(bottom = LocalBottomBarHeight.current),
@@ -174,49 +174,16 @@ fun ChatListScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            when (uiState.simulationMode) {
-                UiSimulationMode.LOADING -> {
+            val chatError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            when {
+                uiState.isLoading && conversations.isEmpty() -> {
                     SkeletonCardList(
                         count = 5,
                         modifier = Modifier.padding(CampusSpacing.screenHorizontal)
                     )
                 }
 
-                UiSimulationMode.EMPTY -> {
-                    EmptyStateView(
-                        title = bi("No conversations yet", "لا توجد محادثات بعد"),
-                        description = bi(
-                            "Start a conversation with an instructor, advisor, or study group.",
-                            "ابدأ محادثة مع محاضر أو مرشد أكاديمي أو مجموعة دراسية."
-                        ),
-                        icon = Icons.Default.ChatBubbleOutline,
-                        actionLabel = bi("Start conversation", "بدء محادثة"),
-                        onAction = {
-                            appState.setSimulationMode(UiSimulationMode.NORMAL)
-                            onNewConversation()
-                        },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(CampusSpacing.screenHorizontal)
-                    )
-                }
-
-                UiSimulationMode.ERROR -> {
-                    ErrorStateView(
-                        title = bi("Unable to load messages", "تعذر تحميل الرسائل"),
-                        description = bi(
-                            "Check your campus network connection and try again.",
-                            "تحقق من اتصالك بشبكة الجامعة ثم حاول مرة أخرى."
-                        ),
-                        retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(CampusSpacing.screenHorizontal)
-                    )
-                }
-
-                UiSimulationMode.OFFLINE -> {
+                uiState.isOffline && conversations.isEmpty() -> {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -225,7 +192,7 @@ fun ChatListScreen(
                     ) {
                         OfflineBanner(
                             message = bi(
-                                "You are offline. Reconnect to send or receive new messages.",
+                                "You are offline. Reconnect to send or receive messages.",
                                 "أنت غير متصل بالإنترنت. أعد الاتصال لإرسال أو استقبال الرسائل."
                             ),
                             modifier = Modifier.padding(top = CampusSpacing.sm)
@@ -233,16 +200,44 @@ fun ChatListScreen(
                         OfflineStateView(
                             title = bi("Messaging paused offline", "المراسلات متوقفة دون اتصال"),
                             description = bi(
-                                "Your cached campus messages will sync once you reconnect.",
-                                "ستتم مزامنة رسائلك الجامعية فور عودة الاتصال."
+                                "Reconnect to sync campus conversations from the server.",
+                                "أعد الاتصال لمزامنة المحادثات الجامعية مع الخادم."
                             ),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+                            onRetry = { appState.refreshFromBackend() }
                         )
                     }
                 }
 
-                UiSimulationMode.NORMAL -> {
+                !chatError.isNullOrBlank() && conversations.isEmpty() -> {
+                    ErrorStateView(
+                        title = bi("Unable to load messages", "تعذر تحميل الرسائل"),
+                        description = chatError,
+                        retryLabel = bi("Try again", "إعادة المحاولة"),
+                        onRetry = { appState.refreshFromBackend() },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(CampusSpacing.screenHorizontal)
+                    )
+                }
+
+                conversations.isEmpty() -> {
+                    EmptyStateView(
+                        title = bi("No conversations yet", "لا توجد محادثات بعد"),
+                        description = bi(
+                            "Start a conversation with an instructor, advisor, or study group.",
+                            "ابدأ محادثة مع محاضر أو مرشد أكاديمي أو مجموعة دراسية."
+                        ),
+                        icon = Icons.Default.ChatBubbleOutline,
+                        actionLabel = bi("Start conversation", "بدء محادثة"),
+                        onAction = onNewConversation,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(CampusSpacing.screenHorizontal)
+                    )
+                }
+
+                else -> {
                     GlassSurface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -328,10 +323,7 @@ fun ChatListScreen(
                                 ConversationRowCard(
                                     conversation = conversation,
                                     isArabic = isArabic,
-                                    onClick = {
-                                        appState.markConversationRead(conversation.id)
-                                        onOpenConversation(conversation.id)
-                                    }
+                                    onClick = { onOpenConversation(conversation.id) }
                                 )
                             }
                         }

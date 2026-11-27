@@ -57,7 +57,6 @@ import com.example.sgumobile.ui.components.GlassCard
 import com.example.sgumobile.ui.components.GlassContainer
 import com.example.sgumobile.ui.components.GlassHeroBackdropCard
 import com.example.sgumobile.ui.components.SguMeshStyle
-import com.example.sgumobile.ui.components.SuccessBanner
 import com.example.sgumobile.ui.theme.CampusSpacing
 import com.example.sgumobile.ui.theme.CampusTheme
 import com.example.sgumobile.ui.theme.CyanAccent
@@ -77,7 +76,6 @@ fun BookDetailScreen(
     val book = uiState.data.libraryBooks.firstOrNull { it.id == bookId }
 
     var showReturnDialog by rememberSaveable { mutableStateOf(false) }
-    var localReserveNotice by rememberSaveable(bookId) { mutableStateOf<String?>(null) }
 
     val bannerText = if (isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
 
@@ -119,10 +117,9 @@ fun BookDetailScreen(
                     LibraryInlineBanner(
                         message = bannerText,
                         dismissDescription = bi("Dismiss message", "إغلاق الرسالة"),
-                        onDismiss = { appState.clearBannerMessage() }
+                        onDismiss = { appState.clearBannerMessage() },
+                        isError = uiState.isBannerError
                     )
-                } else if (!localReserveNotice.isNullOrBlank()) {
-                    SuccessBanner(message = localReserveNotice!!)
                 }
 
                 // Editorial Book Cover Spine Card
@@ -262,7 +259,6 @@ fun BookDetailScreen(
                                 text = bi("Borrow book (14 days)", "استعارة الكتاب (١٤ يوماً)"),
                                 onClick = {
                                     appState.borrowBook(book.id)
-                                    localReserveNotice = null
                                 },
                                 leadingIcon = {
                                     Icon(
@@ -279,15 +275,7 @@ fun BookDetailScreen(
                                 } else {
                                     bi("Reserve for pickup", "حجز للاستلام")
                                 },
-                                onClick = {
-                                    val wasReserved = book.isReserved
-                                    appState.reserveBook(book.id)
-                                    localReserveNotice = if (wasReserved) {
-                                        if (isArabic) "تم إلغاء حجز الكتاب." else "Book reservation cancelled."
-                                    } else {
-                                        if (isArabic) "تم حجز نسخة للاستلام من مكتب المكتبة." else "Copy reserved for pickup at Central Library desk."
-                                    }
-                                },
+                                onClick = { appState.reserveBook(book.id) },
                                 leadingIcon = {
                                     Icon(
                                         imageVector = if (book.isReserved) Icons.Filled.BookmarkAdded else Icons.Filled.Bookmark,
@@ -300,7 +288,7 @@ fun BookDetailScreen(
                         } else {
                             Text(
                                 text = bi(
-                                    "All copies are currently checked out. Reserve a copy to join the priority pickup queue.",
+                                    "All copies are currently checked out. Reserve a copy to join the pickup queue.",
                                     "جميع النسخ مستعارة حالياً. يمكنك حجز نسخة للانضمام لقائمة الانتظار."
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
@@ -312,15 +300,7 @@ fun BookDetailScreen(
                                 } else {
                                     bi("Reserve when available", "حجز عند التوفر")
                                 },
-                                onClick = {
-                                    val wasReserved = book.isReserved
-                                    appState.reserveBook(book.id)
-                                    localReserveNotice = if (wasReserved) {
-                                        if (isArabic) "تم إلغاء الحجز." else "Removed from reservation queue."
-                                    } else {
-                                        if (isArabic) "تم تسجيلك في قائمة الحجز للكتاب." else "Added to reservation queue. You will be notified when returned."
-                                    }
-                                },
+                                onClick = { appState.reserveBook(book.id) },
                                 leadingIcon = {
                                     Icon(
                                         imageVector = if (book.isReserved) Icons.Filled.BookmarkAdded else Icons.Filled.Bookmark,
@@ -343,19 +323,22 @@ fun BookDetailScreen(
                         BookMetaLine(
                             icon = Icons.Filled.QrCode2,
                             label = "ISBN",
-                            value = book.isbn
+                            value = book.isbn.ifBlank { "—" }
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         BookMetaLine(
                             icon = Icons.Filled.LocationOn,
                             label = bi("Shelf location", "موقع الرف"),
-                            value = "${book.shelfLocation} · ${bi("Central Library, Floor 2", "المكتبة المركزية، الطابق الثاني")}"
+                            value = book.shelfLocation.ifBlank { bi("Central Library", "المكتبة المركزية") }
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         BookMetaLine(
                             icon = Icons.Filled.LocalLibrary,
                             label = bi("Publisher & edition", "الناشر والطبعة"),
-                            value = "${book.publisher} · ${book.edition}"
+                            value = listOf(book.publisher, book.edition)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" · ")
+                                .ifBlank { "—" }
                         )
                     }
                 }
@@ -379,8 +362,8 @@ fun BookDetailScreen(
                 ) {
                     Text(
                         text = bi(
-                            "Students may borrow up to 4 titles simultaneously for 14 days. Bring your SGU Smart ID to Central Library Desk 1 for physical checkout.",
-                            "يُسمح للطلاب باستعارة حتى ٤ كتب في وقت واحد لمدة ١٤ يوماً. يرجى إحضار بطاقة الجامعة لمكتب المكتبة المركزية ١."
+                            "Borrow and return transactions sync with your active library account.",
+                            "تتم مزامنة عمليات الاستعارة والإرجاع مباشرة مع حساب المكتبة الجامعية."
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = GlassTheme.colors.textSecondary

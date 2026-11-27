@@ -49,12 +49,11 @@ data class Course(
     val descriptionAr: String = "",
     val scheduleSummaryEn: String = "",
     val scheduleSummaryAr: String = "",
-    val room: String = "B-204",
+    val room: String = "",
     val syllabusOverviewEn: String = "",
     val syllabusOverviewAr: String = "",
-    val taNameEn: String = "Eng. Salma El-Sayed",
-    val taNameAr: String = "م. سلمى السيد",
-    val isEnrolled: Boolean = true,
+    val isEnrolled: Boolean = false,
+    val offeringId: String = "",
     val prerequisiteCodes: List<String> = emptyList()
 )
 
@@ -137,9 +136,9 @@ data class GradeItem(
     val semesterEn: String,
     val semesterAr: String,
     val updatedAt: String,
-    val studentId: String = "20230418",
-    val studentNameEn: String = "Yousef Mansour",
-    val studentNameAr: String = "يوسف منصور",
+    val studentId: String = "",
+    val studentNameEn: String = "",
+    val studentNameAr: String = "",
     val feedbackEn: String? = null,
     val feedbackAr: String? = null,
     val approvedByEn: String? = null,
@@ -244,11 +243,11 @@ data class ExamItem(
     val durationMinutes: Int,
     val hall: String,
     val seatNumber: String,
-    val buildingEn: String = "Main Examination Complex",
-    val buildingAr: String = "مجمع الامتحانات الرئيسي",
-    val instructionsEn: String = "Arrive 20 minutes early with your official SGU student ID card.",
-    val instructionsAr: String = "احضر قبل الموعد بـ ٢٠ دقيقة مع بطاقة الطالب الجامعية الرسمية.",
-    val reminderEnabled: Boolean = true
+    val buildingEn: String = "",
+    val buildingAr: String = "",
+    val instructionsEn: String = "",
+    val instructionsAr: String = "",
+    val reminderEnabled: Boolean = false
 )
 
 data class ExamNotification(
@@ -274,9 +273,9 @@ data class AttendanceRecord(
     val status: AttendanceStatus,
     val attendedSessions: Int,
     val totalSessions: Int,
-    val studentId: String = "20230418",
-    val studentNameEn: String = "Yousef Mansour",
-    val studentNameAr: String = "يوسف منصور",
-    val sessionTitleEn: String = "Lecture",
-    val sessionTitleAr: String = "محاضرة"
+    val studentId: String = "",
+    val studentNameEn: String = "",
+    val studentNameAr: String = "",
+    val sessionTitleEn: String = "",
+    val sessionTitleAr: String = ""
 )

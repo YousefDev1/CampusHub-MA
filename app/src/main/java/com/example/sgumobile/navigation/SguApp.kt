@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -176,10 +177,12 @@ fun SguApp(
         }
     }
 
-    val activeRoute = if (skipSplash && uiState.currentRoute == CampusRoute.Splash) {
-        CampusRoute.Welcome
-    } else {
-        uiState.currentRoute
+    val activeRoute = when {
+        skipSplash && uiState.currentRoute == CampusRoute.Splash && !uiState.isAuthenticated ->
+            CampusRoute.Welcome
+        !uiState.isAuthenticated && !CampusRbac.isAuthRoute(uiState.currentRoute) ->
+            CampusRoute.Welcome
+        else -> uiState.currentRoute
     }
 
     CampusTheme(
@@ -351,7 +354,23 @@ fun SguApp(
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
                             .padding(bottom = if (showBottomBar) 98.dp else 8.dp)
-                    )
+                    ) { data ->
+                        val container = if (uiState.isBannerError) {
+                            MaterialTheme.colorScheme.errorContainer
+                        } else {
+                            MaterialTheme.colorScheme.inverseSurface
+                        }
+                        val contentColor = if (uiState.isBannerError) {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        } else {
+                            MaterialTheme.colorScheme.inverseOnSurface
+                        }
+                        Snackbar(
+                            snackbarData = data,
+                            containerColor = container,
+                            contentColor = contentColor
+                        )
+                    }
 
                     if (showBottomBar) {
                         GlassNavigationBar(
@@ -667,8 +686,11 @@ private fun SguRouteContent(
             onOpenAllGroups = { appState.navigateTo(CampusRoute.StudentGroups) },
             onOpenAllClubs = { appState.navigateTo(CampusRoute.UniversityClubs) },
             onStartChat = { userId ->
-                val convId = appState.startNewConversation(userId, "")
-                appState.navigateTo(CampusRoute.ChatRoom(convId))
+                appState.startNewConversation(userId, "") { convId ->
+                    if (!convId.isNullOrBlank()) {
+                        appState.navigateTo(CampusRoute.ChatRoom(convId))
+                    }
+                }
             },
             onBack = if (uiState.backStack.size > 1) {
                 { appState.navigateBack() }
@@ -686,8 +708,11 @@ private fun SguRouteContent(
             appState = appState,
             onBack = { appState.navigateBack() },
             onStartChat = { userId ->
-                val convId = appState.startNewConversation(userId, "")
-                appState.navigateTo(CampusRoute.ChatRoom(convId))
+                appState.startNewConversation(userId, "") { convId ->
+                    if (!convId.isNullOrBlank()) {
+                        appState.navigateTo(CampusRoute.ChatRoom(convId))
+                    }
+                }
             }
         )
         CampusRoute.StudentGroups -> StudentGroupsScreen(
@@ -710,8 +735,11 @@ private fun SguRouteContent(
             appState = appState,
             onBack = { appState.navigateBack() },
             onStartChat = { userId ->
-                val convId = appState.startNewConversation(userId, "")
-                appState.navigateTo(CampusRoute.ChatRoom(convId))
+                appState.startNewConversation(userId, "") { convId ->
+                    if (!convId.isNullOrBlank()) {
+                        appState.navigateTo(CampusRoute.ChatRoom(convId))
+                    }
+                }
             }
         )
 

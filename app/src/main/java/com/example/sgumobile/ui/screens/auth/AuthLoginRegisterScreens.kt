@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -136,7 +137,6 @@ import dev.chrisbanes.haze.glass.hazeGlass
 import dev.chrisbanes.haze.glass.hazeGlassContainer
 
 private enum class LoginInfoSheet {
-    DEMO_ROLES,
     CONTACT_US,
     LOCATION
 }
@@ -175,12 +175,12 @@ fun WelcomeLoginScreen(
     val identifierError = when {
         !touchedIdentifier -> null
         identifier.isBlank() -> bi(
-            "Enter your ID or username.",
-            "أدخل الرقم الجامعي أو اسم المستخدم."
+            "Enter your university email or ID.",
+            "أدخل البريد الجامعي أو الرقم الجامعي."
         )
         identifier.trim().length < 2 -> bi(
-            "Enter at least 2 characters (e.g. 20230418 or admin).",
-            "أدخل حرفين على الأقل (مثل 20230418 أو admin)."
+            "Enter at least 2 characters.",
+            "أدخل حرفين على الأقل."
         )
         else -> null
     }
@@ -196,19 +196,21 @@ fun WelcomeLoginScreen(
     }
 
     fun attemptSignIn() {
+        if (uiState.isLoading) return
         touchedIdentifier = true
         touchedPassword = true
         submitErrorEn = null
         submitErrorAr = null
+        appState.clearAuthError()
 
         val idValid = identifier.trim().length >= 2
         val passValid = password.length >= 4
         if (!idValid || !passValid) return
 
-        val success = appState.loginWithCredentials(identifier, password)
-        if (!success) {
-            submitErrorEn = "Account not found. Try a student ID (e.g. 20230418) or staff username (e.g. admin, ta, support)."
-            submitErrorAr = "الحساب غير موجود. جرّب رقم الطالب (مثل 20230418) أو اسم مستخدم للإدارة (مثل admin أو ta أو support)."
+        val started = appState.loginWithCredentials(identifier, password)
+        if (!started && uiState.authError == null) {
+            submitErrorEn = "Unable to start sign-in. Check your credentials and connection."
+            submitErrorAr = "تعذر بدء تسجيل الدخول. تحقق من البيانات والاتصال."
         }
     }
 
@@ -295,7 +297,7 @@ fun WelcomeLoginScreen(
                                 .padding(bottom = 28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            // Top bar for Quick Roles, Language, and Theme
+                            // Top bar for Support & Language
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -304,9 +306,9 @@ fun WelcomeLoginScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 HeaderGlassPill(
-                                    onClick = { activeSheet = LoginInfoSheet.DEMO_ROLES },
-                                    icon = Icons.Default.VerifiedUser,
-                                    label = bi("Roles", "الأدوار"),
+                                    onClick = { activeSheet = LoginInfoSheet.CONTACT_US },
+                                    icon = Icons.Default.SupportAgent,
+                                    label = bi("Support", "الدعم"),
                                     hazeState = headerHaze
                                 )
 
@@ -418,7 +420,8 @@ fun WelcomeLoginScreen(
                                     Spacer(modifier = Modifier.height(8.dp))
                                     InlineFeedbackBanner(
                                         message = bannerMessage,
-                                        isSuccess = true
+                                        isError = uiState.isBannerError,
+                                        isSuccess = !uiState.isBannerError
                                     )
                                 }
 
@@ -443,6 +446,7 @@ fun WelcomeLoginScreen(
                                         touchedIdentifier = true
                                         submitErrorEn = null
                                         submitErrorAr = null
+                                        appState.clearAuthError()
                                     },
                                     placeholder = bi("Enter your username", "أدخل اسم المستخدم"),
                                     isError = identifierError != null,
@@ -482,6 +486,7 @@ fun WelcomeLoginScreen(
                                         touchedPassword = true
                                         submitErrorEn = null
                                         submitErrorAr = null
+                                        appState.clearAuthError()
                                     },
                                     placeholder = bi("Enter your password", "أدخل كلمة المرور"),
                                     isError = passwordError != null,
@@ -539,9 +544,11 @@ fun WelcomeLoginScreen(
                                     )
                                 }
 
-                                if (submitErrorEn != null) {
+                                val displayedSubmitError = submitErrorEn?.let { bi(it, submitErrorAr ?: it) }
+                                    ?: uiState.authError
+                                if (!displayedSubmitError.isNullOrBlank()) {
                                     InlineFeedbackBanner(
-                                        message = bi(submitErrorEn!!, submitErrorAr!!),
+                                        message = displayedSubmitError,
                                         isError = true
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
@@ -558,14 +565,15 @@ fun WelcomeLoginScreen(
                                     val loginInteraction = remember { MutableInteractionSource() }
                                     val loginPressed by loginInteraction.collectIsPressedAsState()
                                     val loginScale by animateFloatAsState(
-                                        targetValue = if (loginPressed) 0.98f else 1f,
+                                        targetValue = if (loginPressed && !uiState.isLoading) 0.98f else 1f,
                                         label = "loginBtnScale"
                                     )
                                     val buttonShape = RoundedCornerShape(13.dp)
                                     Surface(
                                         onClick = ::attemptSignIn,
+                                        enabled = !uiState.isLoading,
                                         modifier = Modifier
-                                            .weight(1f)
+                                            .fillMaxWidth()
                                             .height(46.dp)
                                             .graphicsLayer {
                                                 scaleX = loginScale
@@ -589,52 +597,33 @@ fun WelcomeLoginScreen(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
+                                                if (uiState.isLoading) {
+                                                    CircularProgressIndicator(
+                                                        modifier = Modifier.size(18.dp),
+                                                        color = Color.White,
+                                                        strokeWidth = 2.dp
+                                                    )
+                                                }
                                                 Text(
-                                                    text = bi("Login", "تسجيل الدخول"),
+                                                    text = if (uiState.isLoading) {
+                                                        bi("Signing in...", "جاري تسجيل الدخول...")
+                                                    } else {
+                                                        bi("Login", "تسجيل الدخول")
+                                                    },
                                                     style = MaterialTheme.typography.titleSmall.copy(
                                                         fontWeight = FontWeight.SemiBold
                                                     ),
                                                     color = Color.White
                                                 )
-                                                Icon(
-                                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                                    contentDescription = null,
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
+                                                if (!uiState.isLoading) {
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                                        contentDescription = null,
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
                                             }
-                                        }
-                                    }
-
-                                    val faceInteraction = remember { MutableInteractionSource() }
-                                    val facePressed by faceInteraction.collectIsPressedAsState()
-                                    val faceScale by animateFloatAsState(
-                                        targetValue = if (facePressed) 0.94f else 1f,
-                                        label = "faceBtnScale"
-                                    )
-                                    Surface(
-                                        onClick = { activeSheet = LoginInfoSheet.DEMO_ROLES },
-                                        modifier = Modifier
-                                            .size(46.dp)
-                                            .graphicsLayer {
-                                                scaleX = faceScale
-                                                scaleY = faceScale
-                                            },
-                                        shape = RoundedCornerShape(13.dp),
-                                        color = glass.inputFill,
-                                        border = BorderStroke(1.dp, glass.inputBorder),
-                                        interactionSource = faceInteraction
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Face,
-                                                contentDescription = bi(
-                                                    "Quick sign-in and demo roles",
-                                                    "الدخول السريع وأدوار التجربة"
-                                                ),
-                                                tint = glass.textPrimary,
-                                                modifier = Modifier.size(22.dp)
-                                            )
                                         }
                                     }
                                 }
@@ -802,71 +791,8 @@ fun WelcomeLoginScreen(
                 }
             }
 
-            // Contextual Frosted Bottom Sheets for Quick Demo Roles, Contact Us, and Campus Location
+            // Contextual Frosted Bottom Sheets for Contact Us and Campus Location
             when (activeSheet) {
-                LoginInfoSheet.DEMO_ROLES -> {
-                    CampusModalBottomSheet(
-                        onDismissRequest = { activeSheet = null },
-                        title = bi("Quick demo sign-in (7 roles)", "الدخول السريع حسب الدور")
-                    ) {
-                        Column(
-                            modifier = Modifier.verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            UserRole.entries.forEach { role ->
-                                val persona = uiState.data.users.firstOrNull { it.role == role }
-                                val alias = when (role) {
-                                    UserRole.STUDENT -> null
-                                    UserRole.TEACHING_ASSISTANT -> "ta"
-                                    UserRole.ADMIN -> "admin"
-                                    UserRole.STAFF_STUDENT_AFFAIRS -> "affairs"
-                                    UserRole.STAFF_ACADEMIC_AFFAIRS -> "academic"
-                                    UserRole.STAFF_DEPT_HEAD -> "head"
-                                    UserRole.STAFF_SUPPORT -> "support"
-                                }
-                                val idWithAlias = listOfNotNull(persona?.universityId, alias)
-                                    .filter { it.isNotBlank() }
-                                    .joinToString(" · ")
-                                QuickRoleDemoRow(
-                                    role = role,
-                                    personaName = persona?.displayName(uiState.isArabic)
-                                        ?: role.displayName(uiState.isArabic),
-                                    universityId = idWithAlias,
-                                    summary = roleSummary(role, uiState.isArabic),
-                                    avatarInitials = persona?.avatarInitials ?: "SG",
-                                    avatarRes = persona?.avatarRes,
-                                    onClick = {
-                                        activeSheet = null
-                                        appState.loginAsRole(role)
-                                    }
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                CampusOutlinedButton(
-                                    text = bi("Compare roles", "مقارنة الأدوار"),
-                                    onClick = {
-                                        activeSheet = null
-                                        onNavigateToRoleSelection()
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                CampusOutlinedButton(
-                                    text = bi("Pending status", "حالة التفعيل"),
-                                    onClick = {
-                                        activeSheet = null
-                                        onNavigateToAccountPending()
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                    }
-                }
-
                 LoginInfoSheet.CONTACT_US -> {
                     CampusModalBottomSheet(
                         onDismissRequest = { activeSheet = null },
@@ -1264,9 +1190,7 @@ fun RegisterScreen(
     appState: CampusAppState,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = { appState.navigateBack() },
-    onRegistrationSubmitted: (String) -> Unit = { email ->
-        appState.requestPasswordReset(email)
-    }
+    onRegistrationSubmitted: (String) -> Unit = { _ -> }
 ) {
     val uiState by appState.uiState.collectAsState()
     val glass = GlassTheme.colors
@@ -1301,11 +1225,11 @@ fun RegisterScreen(
     } else null
 
     val idError = if (attemptedSubmit && universityId.trim().length < 6) {
-        bi("Enter your 8-digit SGU university ID.", "أدخل رقمك الجامعي المكون من ٦ إلى ١٠ أرقام.")
+        bi("Enter your university ID (at least 6 characters).", "أدخل رقمك الجامعي.")
     } else null
 
     val emailError = if (attemptedSubmit && (!email.contains("@") || !email.contains("."))) {
-        bi("Enter a valid university email such as student@sgu.edu.eg.", "أدخل بريداً جامعياً صحيحاً مثل student@sgu.edu.eg.")
+        bi("Enter a valid university email address.", "أدخل بريداً جامعياً صحيحاً.")
     } else null
 
     val passwordError = if (attemptedSubmit && password.length < 8) {
@@ -1330,7 +1254,17 @@ fun RegisterScreen(
             confirmPassword == password &&
             acceptedTerms
         if (valid) {
-            onRegistrationSubmitted(email.trim())
+            appState.registerAccount(
+                name = fullNameEn.trim(),
+                email = email.trim(),
+                password = password,
+                universityId = universityId.trim(),
+                facultyId = selectedFacultyId,
+                departmentId = selectedDepartmentId,
+                onResult = { ok ->
+                    if (ok) onRegistrationSubmitted(email.trim())
+                }
+            )
         }
     }
 
@@ -1372,7 +1306,7 @@ fun RegisterScreen(
                         value = fullNameEn,
                         onValueChange = { fullNameEn = it },
                         label = bi("Full name (English)", "الاسم الكامل (بالإنجليزية)"),
-                        placeholder = "Nadia El-Masry",
+                        placeholder = bi("Enter English full name", "أدخل الاسم بالإنجليزية"),
                         errorText = nameEnError,
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
@@ -1384,7 +1318,7 @@ fun RegisterScreen(
                         value = fullNameAr,
                         onValueChange = { fullNameAr = it },
                         label = bi("Full name (Arabic)", "الاسم الكامل (بالعربية)"),
-                        placeholder = "نادية المصري",
+                        placeholder = bi("Enter Arabic full name", "أدخل الاسم بالعربية"),
                         errorText = nameArError,
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
@@ -1398,7 +1332,7 @@ fun RegisterScreen(
                             if (input.length <= 12) universityId = input
                         },
                         label = bi("University ID", "الرقم الجامعي"),
-                        placeholder = "20260418",
+                        placeholder = bi("Enter your university ID", "أدخل رقمك الجامعي"),
                         supportingText = bi("Printed on your SGU smart ID card.", "مطبوع على بطاقتك الجامعية الذكية."),
                         errorText = idError,
                         leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
@@ -1440,7 +1374,7 @@ fun RegisterScreen(
                         value = email,
                         onValueChange = { email = it },
                         label = bi("University email", "البريد الجامعي"),
-                        placeholder = "name@sgu.edu.eg",
+                        placeholder = bi("Enter your university email", "أدخل بريدك الجامعي"),
                         errorText = emailError,
                         leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(
@@ -1521,10 +1455,19 @@ fun RegisterScreen(
                 if (termsError != null) {
                     InlineFeedbackBanner(message = termsError, isError = true)
                 }
+                val regErr = uiState.authError
+                if (!regErr.isNullOrBlank()) {
+                    InlineFeedbackBanner(message = regErr, isError = true)
+                }
 
                 GlassButton(
-                    text = bi("Create account and verify email", "إنشاء الحساب وتأكيد البريد"),
+                    text = if (uiState.isLoading) {
+                        bi("Submitting...", "جاري الإرسال...")
+                    } else {
+                        bi("Create account and verify email", "إنشاء الحساب وتأكيد البريد")
+                    },
                     onClick = ::submitRegistration,
+                    enabled = !uiState.isLoading,
                     prominent = true,
                     modifier = Modifier.fillMaxWidth(),
                     leadingIcon = {

@@ -46,7 +46,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.state.CampusUiState
@@ -79,7 +78,9 @@ fun ServicesHubScreen(
     appState: CampusAppState,
     modifier: Modifier = Modifier
 ) {
-    val activeRequestsCount = uiState.data.adminRequests.count { it.requesterId == uiState.currentUser.universityId }
+    val activeRequestsCount = uiState.data.adminRequests.count {
+        it.requesterId == uiState.currentUser.universityId || it.requesterId == uiState.currentUser.id
+    }
     val borrowedBooksCount = uiState.data.libraryBooks.count { it.borrowedByMe }
     val registeredEventsCount = uiState.data.campusEvents.count { it.isRegistered }
 
@@ -192,13 +193,16 @@ fun ServicesHubScreen(
         }
     ) { innerPadding ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading,
+            isOffline = false,
+            errorMessage = null,
+            isEmpty = false,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             emptyTitle = bi("No services available", "لا توجد خدمات متاحة"),
             emptyDescription = bi("University services will appear here once configured.", "ستظهر الخدمات الجامعية هنا بمجرد تفعيلها."),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -322,20 +326,12 @@ private fun ServiceHubGroupCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
                 ) {
-                    Surface(
-                        modifier = Modifier.size(40.dp),
-                        shape = GlassShapes.iconContainer,
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = destination.icon,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
+                    Icon(
+                        imageVector = destination.icon,
+                        contentDescription = null,
+                        tint = GlassTheme.colors.textPrimary,
+                        modifier = Modifier.size(22.dp)
+                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = bi(destination.titleEn, destination.titleAr),

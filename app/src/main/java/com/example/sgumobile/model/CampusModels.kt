@@ -47,9 +47,9 @@ data class CampusEvent(
     val organizerAr: String,
     val attendeesCount: Int,
     val isRegistered: Boolean,
-    val capacity: Int = 400,
+    val capacity: Int = 0,
     val isCheckedIn: Boolean = false,
-    val ticketCode: String = "SGU-EVT-2026",
+    val ticketCode: String = "",
     val agendaEn: List<String> = emptyList(),
     val agendaAr: List<String> = emptyList(),
     val isFeatured: Boolean = false
@@ -81,10 +81,10 @@ data class LibraryBook(
     val shelfLocation: String,
     val descriptionEn: String = "",
     val descriptionAr: String = "",
-    val edition: String = "2nd Edition",
-    val publisher: String = "SGU Academic Press",
-    val copiesAvailable: Int = if (isAvailable) 3 else 0,
-    val totalCopies: Int = 4,
+    val edition: String = "",
+    val publisher: String = "",
+    val copiesAvailable: Int = 0,
+    val totalCopies: Int = 0,
     val isReserved: Boolean = false
 )
 

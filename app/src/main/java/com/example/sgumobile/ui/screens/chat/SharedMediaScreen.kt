@@ -99,8 +99,9 @@ fun SharedMediaScreen(
                 it.fileType.equals("Link", ignoreCase = true)
         }
     }
-    val linkItems = remember(conversation, uiState.data.chatMessages) {
-        buildConversationLinks(conversationId, conversation?.courseCode)
+    val linkItems = remember(conversation, uiState.data.chatMessages, allItems) {
+        val convMessages = uiState.data.chatMessages.filter { it.conversationId == conversationId }
+        buildConversationLinks(convMessages, allItems)
     }
 
     val tabs = listOf(
@@ -467,55 +468,40 @@ private fun SharedLinkCard(
 }
 
 private fun buildConversationLinks(
-    conversationId: String,
-    courseCode: String?
-): List<SharedLinkItem> = when {
-    conversationId == "conv-1" || courseCode == "CS401" -> listOf(
-        SharedLinkItem(
-            id = "lnk-1",
-            titleEn = "CS401 Jetpack Compose Accessibility & RTL Lab Guide",
-            titleAr = "دليل معمل إتاحة الوصول ودعم العربية لمقرر CS401",
-            url = "https://lms.sgu.edu.eg/courses/cs401/lab6-rtl",
-            domain = "lms.sgu.edu.eg",
-            senderEn = "Eng. Salma El-Sayed",
-            senderAr = "م. سلمى السيد",
-            timestamp = "Nov 24"
-        ),
-        SharedLinkItem(
-            id = "lnk-2",
-            titleEn = "WCAG 2.1 AA Color Contrast Verification Reference",
-            titleAr = "مرجع التحقق من تباين الألوان وفق WCAG 2.1 AA",
-            url = "https://www.w3.org/TR/WCAG21/#contrast-minimum",
-            domain = "w3.org",
-            senderEn = "Yousef Mansour",
-            senderAr = "يوسف منصور",
-            timestamp = "Nov 25"
-        )
-    )
-
-    conversationId == "conv-2" -> listOf(
-        SharedLinkItem(
-            id = "lnk-3",
-            titleEn = "SGU Student Affairs Pickup Hours & Window Directory",
-            titleAr = "مواعيد استلام الشهادات ودليل شبابيك شؤون الطلاب",
-            url = "https://portal.sgu.edu.eg/services/student-affairs",
-            domain = "portal.sgu.edu.eg",
-            senderEn = "Nourhan Adel",
-            senderAr = "نورهان عادل",
-            timestamp = "Yesterday"
-        )
-    )
-
-    else -> listOf(
-        SharedLinkItem(
-            id = "lnk-4",
-            titleEn = "SGU Academic Portal & Course Resources",
-            titleAr = "البوابة الأكاديمية ومصادر المقررات لجامعة SGU",
-            url = "https://portal.sgu.edu.eg/academics",
-            domain = "portal.sgu.edu.eg",
-            senderEn = "SGU",
-            senderAr = "بوابة جامعة SGU",
-            timestamp = "Nov 26"
-        )
-    )
+    messages: List<com.example.sgumobile.model.ChatMessage>,
+    sharedLinkItems: List<SharedMediaItem>
+): List<SharedLinkItem> {
+    val fromMedia = sharedLinkItems
+        .filter { it.fileType.equals("Link", ignoreCase = true) }
+        .map { item ->
+            val cleanDomain = item.fileName.substringAfter("://").substringBefore("/").ifBlank { item.fileName }
+            SharedLinkItem(
+                id = item.id,
+                titleEn = item.titleEn,
+                titleAr = item.titleAr,
+                url = item.fileName,
+                domain = cleanDomain,
+                senderEn = item.senderNameEn,
+                senderAr = item.senderNameAr,
+                timestamp = item.timestamp
+            )
+        }
+    val urlRegex = Regex("""https?://[^\s)]+""")
+    val fromMessages = messages.flatMap { msg ->
+        urlRegex.findAll(msg.textEn).mapIndexed { idx, match ->
+            val url = match.value
+            val domain = url.substringAfter("://").substringBefore("/")
+            SharedLinkItem(
+                id = "${msg.id}_lnk_$idx",
+                titleEn = domain,
+                titleAr = domain,
+                url = url,
+                domain = domain,
+                senderEn = msg.senderNameEn,
+                senderAr = msg.senderNameAr,
+                timestamp = msg.timestamp
+            )
+        }.toList()
+    }
+    return (fromMedia + fromMessages).distinctBy { it.url }
 }

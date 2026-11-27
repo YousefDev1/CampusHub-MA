@@ -132,23 +132,7 @@ fun PostDetailScreen(
                 title = bi("Discussion", "تفاصيل المنشور"),
                 subtitle = bi(post.categoryEn, post.categoryAr, isArabic),
                 onBack = onBack,
-                backContentDescription = bi("Go back", "رجوع"),
-                actions = {
-                    GlassIconButton(
-                        onClick = { appState.togglePostSave(post.id) },
-                        icon = if (post.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                        contentDescription = if (post.isSaved) {
-                            bi("Remove bookmark", "إزالة من المحفوظات")
-                        } else {
-                            bi("Save post", "حفظ المنشور")
-                        },
-                        tint = if (post.isSaved) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            glass.textPrimary
-                        }
-                    )
-                }
+                backContentDescription = bi("Go back", "رجوع")
             )
         },
         bottomBar = {
@@ -214,8 +198,9 @@ fun PostDetailScreen(
                                 }
                                 .clickable(enabled = canSend) {
                                     if (commentDraft.isNotBlank()) {
-                                        appState.addPostComment(post.id, commentDraft.trim(), commentDraft.trim())
-                                        commentDraft = ""
+                                        appState.addPostComment(post.id, commentDraft.trim()) { ok ->
+                                            if (ok) commentDraft = ""
+                                        }
                                     }
                                 },
                             contentAlignment = Alignment.Center
@@ -259,7 +244,7 @@ fun PostDetailScreen(
                         )
                     },
                     onToggleLike = { appState.togglePostLike(post.id) },
-                    onToggleSave = { appState.togglePostSave(post.id) },
+                    onToggleSave = null,
                     onShare = {
                         scope.launch {
                             snackbarHostState.showSnackbar(
@@ -354,8 +339,11 @@ fun PostDetailScreen(
             isArabic = isArabic,
             onSendMessage = {
                 inspectedUser = null
-                val convId = appState.startNewConversation(profileUser.id, "")
-                onStartChat(convId)
+                appState.startNewConversation(profileUser.id, "") { convId ->
+                    if (!convId.isNullOrBlank()) {
+                        onStartChat(convId)
+                    }
+                }
             },
             onDismiss = { inspectedUser = null }
         )

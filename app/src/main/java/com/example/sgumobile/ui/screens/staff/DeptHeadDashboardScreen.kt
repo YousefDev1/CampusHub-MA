@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.AnnouncementScope
 import com.example.sgumobile.model.GradeStatus
 import com.example.sgumobile.model.StudentGradeRow
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
@@ -117,9 +116,12 @@ fun DeptHeadDashboardScreen(
         }
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && deptCourses.isEmpty() && submittedGrades.isEmpty(),
+            isOffline = uiState.isOffline && deptCourses.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = deptCourses.isEmpty() && submittedGrades.isEmpty() && deptAnnouncements.isEmpty(),
             modifier = contentModifier.then(modifier),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -140,6 +142,9 @@ fun DeptHeadDashboardScreen(
 
                 // Department Approval Pulse
                 item {
+                    val termText = uiState.data.currentTermLabel.ifBlank {
+                        bi("Active term", "الفصل الحالي")
+                    }
                     StaffHeroPulseCard(
                         badgeText = bi("Department governance gate", "بوابة اعتماد رئيس القسم"),
                         title = if (submittedGrades.isNotEmpty()) {
@@ -154,7 +159,7 @@ fun DeptHeadDashboardScreen(
                             "${uiState.currentUser.nameEn} · ${uiState.currentUser.departmentEn}",
                             "${uiState.currentUser.nameAr} · ${uiState.currentUser.departmentAr}"
                         ),
-                        timeWindow = bi("Fall 2026", "خريف ٢٠٢٦"),
+                        timeWindow = termText,
                         actionLabel = bi("Open approval queue", "فتح قائمة الاعتماد"),
                         onAction = { appState.navigateTo(CampusRoute.GradeApprovalQueue) }
                     )
@@ -180,7 +185,7 @@ fun DeptHeadDashboardScreen(
                             StaffKpiTile(
                                 label = bi("Dept courses", "مقررات القسم"),
                                 value = deptCourses.size.toString(),
-                                supporting = bi("Active Fall 2026", "نشطة خريف ٢٠٢٦"),
+                                supporting = bi("Active courses", "مقررات نشطة"),
                                 icon = Icons.AutoMirrored.Filled.MenuBook,
                                 accentColor = MaterialTheme.colorScheme.primary,
                                 onClick = { appState.navigateTo(CampusRoute.CoursesList) },
@@ -321,7 +326,7 @@ fun DeptHeadDashboardScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "${bi(course.instructorEn, course.instructorAr)} · ${bi(course.taNameEn, course.taNameAr)}",
+                            text = bi(course.instructorEn, course.instructorAr),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -355,16 +360,27 @@ fun DeptHeadDashboardScreen(
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
+                                val officeHours = bi(
+                                    member.officeHoursEn.orEmpty(),
+                                    member.officeHoursAr.orEmpty()
+                                )
                                 Text(
-                                    text = "${member.role.displayName(uiState.isArabic)} · ${bi(member.officeHoursEn ?: "Mon & Wed", member.officeHoursAr ?: "الاثنين والأربعاء")}",
+                                    text = if (officeHours.isNotBlank()) {
+                                        "${member.role.displayName(uiState.isArabic)} · $officeHours"
+                                    } else {
+                                        member.role.displayName(uiState.isArabic)
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             IconButton(
                                 onClick = {
-                                    val convId = appState.startNewConversation(member.id, "")
-                                    appState.navigateTo(CampusRoute.ChatRoom(convId))
+                                    appState.startNewConversation(member.id, "") { convId ->
+                                        if (!convId.isNullOrBlank()) {
+                                            appState.navigateTo(CampusRoute.ChatRoom(convId))
+                                        }
+                                    }
                                 },
                                 modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             ) {
@@ -431,7 +447,7 @@ fun DeptHeadDashboardScreen(
             isArabic = uiState.isArabic,
             onDismiss = { returnGradeTarget = null },
             onConfirm = { reason ->
-                appState.rejectGradeToDraft(row.id, reason, reason)
+                appState.rejectGradeToDraft(row.id, reason)
                 returnGradeTarget = null
             }
         )

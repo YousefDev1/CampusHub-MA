@@ -54,7 +54,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.RequestStatus
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UniversityService
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
@@ -75,8 +74,6 @@ import com.example.sgumobile.ui.theme.CampusTheme
 import com.example.sgumobile.ui.theme.GlassIntensity
 import com.example.sgumobile.ui.theme.GlassTheme
 import com.example.sgumobile.ui.theme.bi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @Composable
 fun ServiceCatalogScreen(
@@ -95,8 +92,6 @@ fun ServiceCatalogScreen(
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf("ALL") }
-    var isRefreshing by remember { mutableStateOf(false) }
-    val coroutineScope = rememberCoroutineScope()
 
     val categories = remember {
         listOf(
@@ -170,42 +165,16 @@ fun ServiceCatalogScreen(
                 )
             }
 
-            when (uiState.simulationMode) {
-                UiSimulationMode.LOADING -> {
+            val svcError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            when {
+                uiState.isLoading && services.isEmpty() -> {
                     SkeletonCardList(
                         count = 4,
                         modifier = Modifier.padding(CampusSpacing.screenHorizontal)
                     )
                 }
 
-                UiSimulationMode.EMPTY -> {
-                    EmptyStateView(
-                        icon = Icons.Filled.AccountBalance,
-                        title = bi("No services available", "لا توجد خدمات متاحة"),
-                        description = bi(
-                            "University service forms will appear here once configured by administration.",
-                            "ستظهر نماذج الخدمات الجامعية هنا فور تفعيلها من الإدارة."
-                        ),
-                        actionLabel = bi("Reload catalog", "تحديث الدليل"),
-                        onAction = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                UiSimulationMode.ERROR -> {
-                    ErrorStateView(
-                        title = bi("Unable to load services", "تعذر تحميل الخدمات"),
-                        description = bi(
-                            "Check your connection and try opening the service catalog again.",
-                            "تحقق من اتصالك بالشبكة وأعد المحاولة."
-                        ),
-                        retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                UiSimulationMode.OFFLINE -> {
+                uiState.isOffline && services.isEmpty() -> {
                     Column(modifier = Modifier.fillMaxSize()) {
                         OfflineBanner(
                             message = bi(
@@ -224,22 +193,40 @@ fun ServiceCatalogScreen(
                                 "أعد الاتصال لتصفح الخدمات أو متابعة حالة الطلبات."
                             ),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
+                            onRetry = { appState.refreshFromBackend() },
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
 
-                UiSimulationMode.NORMAL -> {
+                !svcError.isNullOrBlank() && services.isEmpty() -> {
+                    ErrorStateView(
+                        title = bi("Unable to load services", "تعذر تحميل الخدمات"),
+                        description = svcError,
+                        retryLabel = bi("Try again", "إعادة المحاولة"),
+                        onRetry = { appState.refreshFromBackend() },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                services.isEmpty() -> {
+                    EmptyStateView(
+                        icon = Icons.Filled.AccountBalance,
+                        title = bi("No services available", "لا توجد خدمات متاحة"),
+                        description = bi(
+                            "University service forms will appear here once configured by administration.",
+                            "ستظهر نماذج الخدمات الجامعية هنا فور تفعيلها من الإدارة."
+                        ),
+                        actionLabel = bi("Reload catalog", "تحديث الدليل"),
+                        onAction = { appState.refreshFromBackend() },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                else -> {
                     CampusPullToRefreshBox(
-                        isRefreshing = isRefreshing,
-                        onRefresh = {
-                            coroutineScope.launch {
-                                isRefreshing = true
-                                delay(450)
-                                isRefreshing = false
-                            }
-                        },
+                        isRefreshing = uiState.isSyncing,
+                        onRefresh = { appState.refreshFromBackend() },
                         modifier = Modifier.fillMaxSize()
                     ) {
                         LazyColumn(
@@ -551,14 +538,17 @@ internal fun ServiceInlineBanner(
     message: String,
     dismissDescription: String,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isError: Boolean = false
 ) {
     val extended = CampusTheme.extendedColors
+    val containerColor = if (isError) MaterialTheme.colorScheme.errorContainer else extended.successContainer
+    val contentColor = if (isError) MaterialTheme.colorScheme.onErrorContainer else extended.onSuccessContainer
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = extended.successContainer,
-        contentColor = extended.onSuccessContainer
+        color = containerColor,
+        contentColor = contentColor
     ) {
         Row(
             modifier = Modifier

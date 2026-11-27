@@ -42,8 +42,8 @@ data class AdminRequest(
     val timeline: List<TimelineStep>,
     val serviceCategoryEn: String = typeEn,
     val serviceCategoryAr: String = typeAr,
-    val assignedOfficeEn: String = "Student Affairs Directorate",
-    val assignedOfficeAr: String = "إدارة شؤون الطلاب",
+    val assignedOfficeEn: String = "",
+    val assignedOfficeAr: String = "",
     val attachments: List<String> = emptyList(),
     val staffNoteEn: String? = null,
     val staffNoteAr: String? = null

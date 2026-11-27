@@ -179,7 +179,7 @@ fun CreateEditAnnouncementScreen(
                             announcement = item,
                             showManageControls = true,
                             onOpen = { appState.navigateTo(CampusRoute.AnnouncementDetail(item.id)) },
-                            onTogglePin = { appState.togglePinAnnouncement(item.id) },
+                            onTogglePin = null,
                             onEdit = { appState.navigateTo(CampusRoute.CreateAnnouncement(item.id)) },
                             onRequestDelete = { pendingDelete = item.id }
                         )
@@ -319,8 +319,8 @@ fun CreateEditAnnouncementScreen(
                                 onValueChange = { titleEn = it },
                                 label = bi("Title (English)", "العنوان (بالإنجليزية)"),
                                 placeholder = bi(
-                                    "e.g. Spring 2027 registration schedule",
-                                    "مثال: جدول التسجيل لفصل ربيع ٢٠٢٧"
+                                    "e.g. Midterm lab schedule update",
+                                    "مثال: تحديث جدول معامل منتصف الفصل"
                                 ),
                                 errorText = titleError
                             )
@@ -449,13 +449,15 @@ fun CreateEditAnnouncementScreen(
                             } else {
                                 bi("Publish announcement", "نشر الإعلان")
                             },
+                            loading = uiState.isLoading,
                             onClick = {
                                 attemptedSubmit = true
                                 val validTitle = titleEn.trim().length >= 5
                                 val validBody = bodyEn.trim().length >= 15
                                 val validCourse = selectedScope != AnnouncementScope.COURSE || selectedCourseCode.isNotBlank()
                                 if (validTitle && validBody && validCourse) {
-                                    val saved = if (existing != null) {
+                                    val selectedCourse = uiState.data.courses.firstOrNull { it.code == selectedCourseCode }
+                                    if (existing != null) {
                                         appState.editAnnouncement(
                                             announcementId = existing.id,
                                             titleEn = titleEn,
@@ -463,7 +465,9 @@ fun CreateEditAnnouncementScreen(
                                             bodyEn = bodyEn,
                                             bodyAr = bodyAr,
                                             scope = selectedScope,
-                                            isPinned = isPinned
+                                            onComplete = { ok ->
+                                                if (ok) appState.navigateBack()
+                                            }
                                         )
                                     } else {
                                         appState.createAnnouncement(
@@ -472,12 +476,12 @@ fun CreateEditAnnouncementScreen(
                                             bodyEn = bodyEn,
                                             bodyAr = bodyAr,
                                             scope = selectedScope,
-                                            courseCode = if (selectedScope == AnnouncementScope.COURSE) selectedCourseCode else null,
-                                            isPinned = isPinned
+                                            courseId = if (selectedScope == AnnouncementScope.COURSE) selectedCourse?.id else null,
+                                            priority = if (isPinned) "urgent" else "normal",
+                                            onComplete = { ok ->
+                                                if (ok) appState.navigateBack()
+                                            }
                                         )
-                                    }
-                                    if (saved) {
-                                        appState.navigateBack()
                                     }
                                 }
                             },

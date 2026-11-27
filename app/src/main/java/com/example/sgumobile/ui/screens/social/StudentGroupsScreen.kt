@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.StudentGroup
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.ui.components.CampusConfirmationDialog
 import com.example.sgumobile.ui.components.CampusFilterChipRow
@@ -106,44 +105,17 @@ fun StudentGroupsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            when (uiState.simulationMode) {
-                UiSimulationMode.LOADING -> {
+            val groupsError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            val groupsList = uiState.data.studentGroups
+            when {
+                uiState.isLoading && groupsList.isEmpty() -> {
                     SkeletonCardList(
                         count = 4,
                         modifier = Modifier.padding(CampusSpacing.screenHorizontal)
                     )
                 }
 
-                UiSimulationMode.EMPTY -> {
-                    EmptyStateView(
-                        title = bi("No study groups available", "لا توجد مجموعات دراسية"),
-                        description = bi(
-                            "Course study groups for Fall 2026 will appear here once opened.",
-                            "ستظهر مجموعات الدراسة لفصل خريف ٢٠٢٦ هنا فور إتاحتها."
-                        ),
-                        icon = Icons.Default.Groups,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(CampusSpacing.screenHorizontal)
-                    )
-                }
-
-                UiSimulationMode.ERROR -> {
-                    ErrorStateView(
-                        title = bi("Unable to load study groups", "تعذر تحميل مجموعات الدراسة"),
-                        description = bi(
-                            "Please check your connection and retry.",
-                            "يرجى التحقق من الاتصال ثم إعادة المحاولة."
-                        ),
-                        retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(CampusSpacing.screenHorizontal)
-                    )
-                }
-
-                UiSimulationMode.OFFLINE -> {
+                uiState.isOffline && groupsList.isEmpty() -> {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -164,12 +136,40 @@ fun StudentGroupsScreen(
                                 "أعد الاتصال لعرض نقاشات المجموعات المباشرة."
                             ),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+                            onRetry = { appState.refreshFromBackend() }
                         )
                     }
                 }
 
-                UiSimulationMode.NORMAL -> {
+                !groupsError.isNullOrBlank() && groupsList.isEmpty() -> {
+                    ErrorStateView(
+                        title = bi("Unable to load study groups", "تعذر تحميل مجموعات الدراسة"),
+                        description = groupsError,
+                        retryLabel = bi("Try again", "إعادة المحاولة"),
+                        onRetry = { appState.refreshFromBackend() },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(CampusSpacing.screenHorizontal)
+                    )
+                }
+
+                groupsList.isEmpty() -> {
+                    EmptyStateView(
+                        title = bi("No study groups available", "لا توجد مجموعات دراسية"),
+                        description = bi(
+                            "Course study groups will appear here once opened.",
+                            "ستظهر مجموعات الدراسة هنا فور إتاحتها."
+                        ),
+                        icon = Icons.Default.Groups,
+                        actionLabel = bi("Refresh", "تحديث"),
+                        onAction = { appState.refreshFromBackend() },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(CampusSpacing.screenHorizontal)
+                    )
+                }
+
+                else -> {
                     GlassSurface(
                         modifier = Modifier
                             .fillMaxWidth()

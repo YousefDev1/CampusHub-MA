@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Assignment
@@ -33,13 +35,17 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Grade
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,7 +71,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.NotificationItem
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.navigation.homeRouteForRole
@@ -75,6 +80,7 @@ import com.example.sgumobile.ui.components.CampusDestructiveButton
 import com.example.sgumobile.ui.components.CampusModalBottomSheet
 import com.example.sgumobile.ui.components.CampusOutlinedButton
 import com.example.sgumobile.ui.components.CampusSearchBar
+import com.example.sgumobile.ui.components.CampusStateScaffold
 import com.example.sgumobile.ui.components.CampusStatus
 import com.example.sgumobile.ui.components.CampusTopBar
 import com.example.sgumobile.ui.components.EmptyStateView
@@ -85,7 +91,6 @@ import com.example.sgumobile.ui.components.GlassSurface
 import com.example.sgumobile.ui.components.GradientBackground
 import com.example.sgumobile.ui.components.OfflineBanner
 import com.example.sgumobile.ui.components.StatusBadge
-import com.example.sgumobile.ui.screens.auth.BilingualSimulationContainer
 import com.example.sgumobile.ui.screens.auth.InlineFeedbackBanner
 import com.example.sgumobile.ui.theme.CampusTheme
 import com.example.sgumobile.ui.theme.GlassBackdropVariant
@@ -335,7 +340,7 @@ fun NotificationsCenterScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                if (uiState.simulationMode == UiSimulationMode.OFFLINE) {
+                if (uiState.isOffline && allNotifications.isNotEmpty()) {
                     OfflineBanner(
                         message = bi(
                             "You're offline. Showing cached campus notifications.",
@@ -345,105 +350,65 @@ fun NotificationsCenterScreen(
                     )
                 }
 
-                BilingualSimulationContainer(
-                    simulationMode = uiState.simulationMode,
+                val notifScreenError = if (uiState.isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+                CampusStateScaffold(
+                    isLoading = uiState.isLoading && allNotifications.isEmpty(),
+                    isOffline = uiState.isOffline && allNotifications.isEmpty(),
+                    errorMessage = if (allNotifications.isEmpty()) notifScreenError else null,
+                    isEmpty = allNotifications.isEmpty(),
                     emptyTitle = bi("No notifications yet", "لا توجد إشعارات حالياً"),
                     emptyDescription = bi(
                         "Grades, faculty announcements, messages, and service updates will appear here.",
                         "ستظهر هنا تحديثات الدرجات وإعلانات الكلية والرسائل وطلبات الخدمات."
                     ),
-                    onResetSimulation = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
+                    onRetry = { appState.refreshFromBackend() },
                     modifier = Modifier.fillMaxSize()
                 ) {
                     Column(modifier = Modifier.fillMaxSize()) {
-                        // Frosted glass search & category filter control strip
-                        GlassSurface(
+                        // Streamlined search bar directly on the blue background
+                        CampusSearchBar(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            placeholder = bi("Search notifications...", "ابحث في الإشعارات..."),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
+
+                        // Floating horizontal filter chips
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            intensity = GlassIntensity.Regular,
-                            shape = GlassShapes.card,
-                            elevation = GlassElevation.subtle
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                if (unreadCount > 0) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        StatusBadge(
-                                            status = CampusStatus.Submitted,
-                                            label = bi("$unreadCount unread", "$unreadCount غير مقروء")
+                            NotificationCategoryFilter.entries.forEach { filter ->
+                                val selected = selectedFilter == filter
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { selectedFilter = filter },
+                                    shape = CircleShape,
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = Color.White.copy(alpha = 0.85f),
+                                        labelColor = GlassTheme.colors.textPrimary,
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.primary,
+                                        selectedLeadingIconColor = MaterialTheme.colorScheme.primary
+                                    ),
+                                    border = FilterChipDefaults.filterChipBorder(
+                                        enabled = true,
+                                        selected = selected,
+                                        borderColor = Color.White.copy(alpha = 0.6f),
+                                        selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                                    ),
+                                    label = {
+                                        Text(
+                                            text = bi(filter.labelEn, filter.labelAr),
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                            )
                                         )
-                                        Surface(
-                                            onClick = { appState.markAllNotificationsRead() },
-                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                            shape = GlassShapes.control,
-                                            color = Color.Transparent
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.DoneAll,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Text(
-                                                    text = bi("Mark all read", "تحديد الكل كمقروء"),
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    color = MaterialTheme.colorScheme.primary
-                                                )
-                                            }
-                                        }
                                     }
-                                }
-
-                                CampusSearchBar(
-                                    query = searchQuery,
-                                    onQueryChange = { searchQuery = it },
-                                    placeholder = bi("Search notifications...", "ابحث في الإشعارات...")
                                 )
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    NotificationCategoryFilter.entries.forEach { filter ->
-                                        val selected = selectedFilter == filter
-                                        FilterChip(
-                                            selected = selected,
-                                            onClick = { selectedFilter = filter },
-                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                            label = {
-                                                Text(
-                                                    text = bi(filter.labelEn, filter.labelAr),
-                                                    style = MaterialTheme.typography.labelLarge
-                                                )
-                                            },
-                                            leadingIcon = if (selected) {
-                                                {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Check,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
-                                                }
-                                            } else null
-                                        )
-                                    }
-                                }
                             }
                         }
 
@@ -543,6 +508,9 @@ fun NotificationsCenterScreen(
                                                 appState.markNotificationRead(item.id)
                                                 selectedNotification = item.copy(isRead = true)
                                             },
+                                            onMarkRead = {
+                                                appState.markNotificationRead(item.id)
+                                            },
                                             onSwipedDelete = {
                                                 appState.deleteNotification(item.id)
                                             },
@@ -551,7 +519,9 @@ fun NotificationsCenterScreen(
                                             }
                                         )
                                     }
-                                    item { Spacer(modifier = Modifier.height(16.dp + LocalBottomBarHeight.current)) }
+                                    item(key = "bottom_spacer") {
+                                        Spacer(modifier = Modifier.height(110.dp + LocalBottomBarHeight.current))
+                                    }
                                 }
                             }
                         }
@@ -567,6 +537,7 @@ fun NotificationsCenterScreen(
 private fun SwipeableNotificationRow(
     item: NotificationItem,
     onOpen: () -> Unit,
+    onMarkRead: () -> Unit,
     onSwipedDelete: () -> Unit,
     onExplicitDelete: () -> Unit
 ) {
@@ -625,6 +596,7 @@ private fun SwipeableNotificationRow(
             NotificationRichCard(
                 item = item,
                 onClick = onOpen,
+                onMarkRead = onMarkRead,
                 onDeleteClick = onExplicitDelete
             )
         }
@@ -635,143 +607,167 @@ private fun SwipeableNotificationRow(
 private fun NotificationRichCard(
     item: NotificationItem,
     onClick: () -> Unit,
+    onMarkRead: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     val style = notificationVisualStyle(item)
     val glass = GlassTheme.colors
     val isUnread = !item.isRead
+    var menuExpanded by remember { mutableStateOf(false) }
 
-    val cardContent: @Composable () -> Unit = {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = GlassShapes.card,
+        color = if (isUnread) Color.White else Color.White.copy(alpha = 0.75f),
+        border = BorderStroke(
+            width = 0.8.dp,
+            color = if (isUnread) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.55f)
+        ),
+        shadowElevation = if (isUnread) 2.dp else 0.dp
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Box {
-                Surface(
-                    modifier = Modifier.size(44.dp),
-                    shape = GlassShapes.iconContainer,
-                    color = style.containerColor
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = style.icon,
-                            contentDescription = null,
-                            tint = style.contentColor,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-                if (isUnread) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .align(Alignment.TopEnd)
-                            .background(MaterialTheme.colorScheme.primary, CircleShape)
-                    )
-                }
+            if (isUnread) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.primary)
+                )
             }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector = style.icon,
+                    contentDescription = null,
+                    tint = glass.textPrimary,
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .size(22.dp)
+                )
 
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = style.containerColor
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = bi(item.category, item.categoryAr),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = style.contentColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = style.containerColor
+                            ) {
+                                Text(
+                                    text = bi(item.category, item.categoryAr),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = style.contentColor,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                            Text(
+                                text = "· ${item.timestamp}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                color = glass.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (isUnread) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                )
+                            }
+                        }
+
+                        Box {
+                            IconButton(
+                                onClick = { menuExpanded = true },
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = bi("More options", "خيارات إضافية"),
+                                    tint = glass.textSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false }
+                            ) {
+                                if (isUnread) {
+                                    DropdownMenuItem(
+                                        text = { Text(bi("Mark as read", "تحديد كمقروء")) },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null
+                                            )
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onMarkRead()
+                                        }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(bi("Delete", "حذف")) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.DeleteOutline,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onDeleteClick()
+                                    }
+                                )
+                            }
+                        }
                     }
+
                     Text(
-                        text = item.timestamp,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        color = glass.textSecondary
-                    )
-                }
-
-                Text(
-                    text = bi(item.titleEn, item.titleAr),
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = if (isUnread) FontWeight.Bold else FontWeight.Medium
-                    ),
-                    color = glass.textPrimary
-                )
-
-                Text(
-                    text = bi(item.bodyEn, item.bodyAr),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = glass.textSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (isUnread) {
-                            bi("Unread · Tap for details", "غير مقروء · اضغط للتفاصيل")
-                        } else {
-                            bi("Read · Tap for details", "مقروء · اضغط للتفاصيل")
-                        },
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = if (isUnread) FontWeight.SemiBold else FontWeight.Normal
+                        text = bi(item.titleEn, item.titleAr),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = if (isUnread) FontWeight.Bold else FontWeight.Medium
                         ),
-                        color = if (isUnread) MaterialTheme.colorScheme.primary else glass.textSecondary
+                        color = if (isUnread) glass.textPrimary else glass.textPrimary.copy(alpha = 0.80f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
 
-                    IconButton(
-                        onClick = onDeleteClick,
-                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = bi(
-                                "Delete notification ${item.titleEn}",
-                                "حذف إشعار ${item.titleAr}"
-                            ),
-                            tint = glass.textSecondary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    Text(
+                        text = bi(item.bodyEn, item.bodyAr),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isUnread) glass.textSecondary else glass.textSecondary.copy(alpha = 0.78f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
     }
 
-    // Distinct visual hierarchy: unread uses luminous Hero glass; read uses crisp solid surface
-    if (isUnread) {
-        GlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            onClick = onClick,
-            intensity = GlassIntensity.Hero,
-            shape = GlassShapes.card,
-            accentGlow = MaterialTheme.colorScheme.primary
-        ) {
-            cardContent()
-        }
-    } else {
-        Surface(
-            onClick = onClick,
-            modifier = Modifier.fillMaxWidth(),
-            shape = GlassShapes.card,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Box(modifier = Modifier.padding(16.dp)) {
-                cardContent()
-            }
-        }
-    }
 }
 
 /**

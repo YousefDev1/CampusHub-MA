@@ -1,196 +1,276 @@
 package com.example.sgumobile
 
-import com.example.sgumobile.data.SampleData
-import com.example.sgumobile.model.*
+import com.example.sgumobile.data.CampusRepository
+import com.example.sgumobile.data.RemoteCampusSyncService
+import com.example.sgumobile.model.AdminRequest
+import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRbac
 import com.example.sgumobile.navigation.CampusRoute
+import com.example.sgumobile.navigation.bottomNavTabsForRole
+import com.example.sgumobile.navigation.homeRouteForRole
+import com.example.sgumobile.network.CampusApiClient
+import com.example.sgumobile.network.InMemoryTokenStorage
 import com.example.sgumobile.state.CampusAppState
-import org.junit.Assert.*
+import com.example.sgumobile.ui.theme.bi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
-/**
- * End-to-end workflow, bilingual localization, and state-mutation verification across Modules A-P.
- */
+@OptIn(ExperimentalCoroutinesApi::class)
 class WorkflowAndLocalizationTest {
 
-    @Test
-    fun serviceRequest_infoRequestedFlow_updatesTimelineAndReturnsToReview() {
-        val state = CampusAppState()
-        state.loginAsRole(UserRole.STUDENT)
+    private val mainDispatcher = UnconfinedTestDispatcher()
+    private lateinit var server: MockWebServer
 
-        val created = state.submitServiceRequest(
-            serviceId = SampleData.universityServices.first().id,
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(mainDispatcher)
+        server = MockWebServer()
+        server.start()
+    }
+
+    @After
+    fun tearDown() {
+        server.shutdown()
+        Dispatchers.resetMain()
+    }
+
+    private fun awaitCondition(timeoutMs: Long = 5_000, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (condition()) return
+            Thread.sleep(15)
+        }
+        assertTrue("Timed out waiting for async state condition", condition())
+    }
+
+    private fun buildConnectedState(
+        roleSlug: String = "student",
+        serviceRequestResponse: MockResponse = MockResponse()
+            .setResponseCode(201)
+            .setBody(
+                """
+                {
+                  "data": {
+                    "id": "sr-1",
+                    "public_id": "SR-2026-001",
+                    "service_catalogue_id": "svc-cert",
+                    "title": "Enrollment Certificate",
+                    "status": "pending",
+                    "notes": "Embassy visa"
+                  }
+                }
+                """.trimIndent()
+            )
+    ): CampusAppState {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.requestUrl?.encodedPath.orEmpty()
+                return when {
+                    path.endsWith("/auth/login") && request.method == "POST" -> MockResponse()
+                        .setResponseCode(200)
+                        .setBody(
+                            """
+                            {
+                              "data": {
+                                "user": {
+                                  "id": "u-1",
+                                  "public_id": "01JU1",
+                                  "name": "Yousef Mansour",
+                                  "email": "yousef@sgu.edu.eg"
+                                },
+                                "access_token": "acc-1",
+                                "refresh_token": "ref-1"
+                              }
+                            }
+                            """.trimIndent()
+                        )
+                    path.endsWith("/auth/me") && request.method == "GET" -> MockResponse()
+                        .setResponseCode(200)
+                        .setBody(
+                            """
+                            {
+                              "data": {
+                                "id": "u-1",
+                                "public_id": "01JU1",
+                                "name": "Yousef Mansour",
+                                "email": "yousef@sgu.edu.eg",
+                                "roles": [{"id": "1", "slug": "$roleSlug", "name": "$roleSlug"}]
+                              }
+                            }
+                            """.trimIndent()
+                        )
+                    path.endsWith("/auth/logout") && request.method == "POST" -> MockResponse()
+                        .setResponseCode(200)
+                        .setBody("{}")
+                    path.endsWith("/sync/delta") -> MockResponse()
+                        .setResponseCode(200)
+                        .setBody("""{"data":{"server_time":"2026-11-27T18:00:00Z","entities":{}}}""")
+                    path.endsWith("/service-requests") && request.method == "POST" -> serviceRequestResponse
+                    else -> MockResponse()
+                        .setResponseCode(200)
+                        .setBody("""{"data":[]}""")
+                }
+            }
+        }
+        val tokens = InMemoryTokenStorage()
+        val apiClient = CampusApiClient(
+            tokenStorage = tokens,
+            baseUrl = server.url("/api/api/v1").toString()
+        )
+        return CampusAppState(
+            repository = CampusRepository(),
+            syncService = RemoteCampusSyncService(apiClient, tokens)
+        )
+    }
+
+    @Test
+    fun appState_startsUnauthenticatedWithEmptySnapshotAndFailsClosedWithoutBackend() {
+        val state = CampusAppState()
+        val initial = state.uiState.value
+
+        assertFalse(initial.isAuthenticated)
+        assertEquals(CampusRoute.Splash, initial.currentRoute)
+        assertTrue(initial.data.courses.isEmpty())
+        assertTrue(initial.data.grades.isEmpty())
+        assertTrue(initial.data.announcements.isEmpty())
+        assertTrue(initial.data.adminRequests.isEmpty())
+        assertTrue(initial.data.users.isEmpty())
+        assertTrue(initial.data.socialPosts.isEmpty())
+
+        assertFalse(state.navigateTo(CampusRoute.CoursesList))
+        assertEquals(CampusRoute.Welcome, state.uiState.value.currentRoute)
+
+        var createdRequest: AdminRequest? = null
+        var requestCallbackCalled = false
+        state.submitServiceRequest("svc-cert", "Need letter") { req ->
+            requestCallbackCalled = true
+            createdRequest = req
+        }
+        assertTrue(requestCallbackCalled)
+        assertNull(createdRequest)
+        assertTrue(state.uiState.value.isBannerError)
+
+        var assignmentSubmitted: Boolean? = null
+        state.submitAssignment("a-1", "Submission note") { ok -> assignmentSubmitted = ok }
+        assertEquals(false, assignmentSubmitted)
+
+        var adminCreated: Any? = Unit
+        state.adminCreateUser("Test", "test@sgu.edu.eg", "Pass123!", UserRole.STUDENT) { u ->
+            adminCreated = u
+        }
+        assertNull(adminCreated)
+    }
+
+    @Test
+    fun loginAndServiceRequest_hydrateLiveBackendStateAndClearOnLogout() {
+        val state = buildConnectedState(roleSlug = "student")
+
+        assertTrue(state.loginWithCredentials("yousef@sgu.edu.eg", "Secret123!"))
+        awaitCondition { state.uiState.value.isAuthenticated }
+
+        val authed = state.uiState.value
+        assertEquals("01JU1", authed.currentUser.id)
+        assertEquals(UserRole.STUDENT, authed.currentUser.role)
+        assertEquals(CampusRoute.StudentHome, authed.currentRoute)
+        assertFalse(authed.isBannerError)
+
+        val latch = CountDownLatch(1)
+        var submitted: AdminRequest? = null
+        state.submitServiceRequest("svc-cert", "Embassy visa") { req ->
+            submitted = req
+            latch.countDown()
+        }
+        assertTrue("Service request callback timed out", latch.await(5, TimeUnit.SECONDS))
+        assertNotNull(submitted)
+        assertEquals(1, state.uiState.value.data.adminRequests.size)
+        assertFalse(state.uiState.value.isBannerError)
+
+        state.logout()
+        val loggedOut = state.uiState.value
+        assertFalse(loggedOut.isAuthenticated)
+        assertEquals(CampusRoute.Welcome, loggedOut.currentRoute)
+        assertTrue(loggedOut.data.adminRequests.isEmpty())
+        assertTrue(loggedOut.currentUser.id.isBlank())
+    }
+
+    @Test
+    fun failedBackendRequest_surfacesErrorBannerAndDoesNotMutateLocalData() {
+        val errorResponse = MockResponse()
+            .setResponseCode(422)
+            .setBody("""{"error":{"code":"VALIDATION_ERROR","message":"Service catalogue item is invalid."}}""")
+        val state = buildConnectedState(roleSlug = "student", serviceRequestResponse = errorResponse)
+
+        assertTrue(state.loginWithCredentials("yousef@sgu.edu.eg", "Secret123!"))
+        awaitCondition { state.uiState.value.isAuthenticated }
+
+        val latch = CountDownLatch(1)
+        var submitted: AdminRequest? = AdminRequest(
+            id = "sentinel",
             titleEn = "",
             titleAr = "",
             typeEn = "",
             typeAr = "",
-            descriptionEn = "Need stamped transcript for scholarship.",
-            descriptionAr = "مطلوب بيان درجات مختوم للمنحة.",
-            attachments = listOf("id_card.pdf")
+            requesterNameEn = "",
+            requesterNameAr = "",
+            requesterId = "",
+            status = com.example.sgumobile.model.RequestStatus.PENDING,
+            createdAt = "",
+            updatedAt = "",
+            descriptionEn = "",
+            descriptionAr = "",
+            timeline = emptyList()
         )
-        assertEquals(RequestStatus.PENDING, created.status)
-        assertEquals(1, created.timeline.size)
-
-        // Student Affairs requests additional info
-        state.loginAsRole(UserRole.STAFF_STUDENT_AFFAIRS)
-        assertTrue(
-            state.updateRequestStatus(
-                created.id,
-                RequestStatus.INFO_REQUESTED,
-                "Please attach scholarship invitation letter.",
-                "يرجى إرفاق خطاب المنحة."
-            )
-        )
-        val afterRequestInfo = state.uiState.value.data.adminRequests.first { it.id == created.id }
-        assertEquals(RequestStatus.INFO_REQUESTED, afterRequestInfo.status)
-        assertEquals(2, afterRequestInfo.timeline.size)
-
-        // Student provides requested info -> moves back to IN_REVIEW with attachment appended
-        state.loginAsRole(UserRole.STUDENT)
-        state.provideRequestedInfo(
-            requestId = created.id,
-            responseEn = "Uploaded official scholarship letter.",
-            responseAr = "تم رفع خطاب المنحة الرسمي.",
-            attachmentName = "scholarship_letter.pdf"
-        )
-        val afterResponse = state.uiState.value.data.adminRequests.first { it.id == created.id }
-        assertEquals(RequestStatus.IN_REVIEW, afterResponse.status)
-        assertEquals(3, afterResponse.timeline.size)
-        assertTrue("scholarship_letter.pdf" in afterResponse.attachments)
-        assertTrue("id_card.pdf" in afterResponse.attachments)
+        state.submitServiceRequest("bad-id", "Embassy visa") { req ->
+            submitted = req
+            latch.countDown()
+        }
+        assertTrue("Failure callback timed out", latch.await(5, TimeUnit.SECONDS))
+        assertNull(submitted)
+        assertTrue(state.uiState.value.isBannerError)
+        assertEquals("Service catalogue item is invalid.", state.uiState.value.lastBannerMessageEn)
+        assertTrue(state.uiState.value.data.adminRequests.isEmpty())
     }
 
     @Test
-    fun batchGradeWorkflow_andAttendance_enforceRbacAndUpdateCounts() {
-        val state = CampusAppState()
-
-        // Student cannot mark attendance or save attendance session
-        state.loginAsRole(UserRole.STUDENT)
-        assertFalse(state.markStudentAttendance("c-cs401", "u-student-1", AttendanceStatus.ABSENT))
-        assertFalse(state.saveAttendanceSession("c-cs401", "Lab 9", "معمل ٩"))
-
-        // TA marks attendance, saves session, and batch-submits drafts in SE302 (gr-6 is DRAFT)
-        state.loginAsRole(UserRole.TEACHING_ASSISTANT)
-        assertTrue(state.markStudentAttendance("c-cs401", "u-student-1", AttendanceStatus.PRESENT))
-        assertTrue(state.saveAttendanceSession("c-cs401", "Lab 9", "معمل ٩"))
-        val submittedCount = state.submitCourseGradesBatch("c-se302")
-        assertTrue("Expected at least 1 draft grade submitted in c-se302", submittedCount >= 1)
-
-        // Academic Affairs batch-publishes all APPROVED grades in CS405
-        state.loginAsRole(UserRole.STAFF_ACADEMIC_AFFAIRS)
-        val publishedCount = state.publishCourseGradesBatch("c-cs405")
-        assertTrue("Expected at least 1 approved grade published in c-cs405", publishedCount >= 1)
-    }
-
-    @Test
-    fun announcements_createEditPinDelete_enforcesRoleRestrictions() {
-        val state = CampusAppState()
-        state.loginAsRole(UserRole.STUDENT)
-        assertFalse(state.createAnnouncement("Unauthorized", "غير مصرح", "Body", "نص", AnnouncementScope.COURSE))
-
-        state.loginAsRole(UserRole.STAFF_DEPT_HEAD)
-        val beforeCount = state.uiState.value.data.announcements.size
-        assertTrue(
-            state.createAnnouncement(
-                titleEn = "CS401 Lab Rescheduled",
-                titleAr = "تعديل موعد معمل CS401",
-                bodyEn = "Moved to Tuesday 14:00 in Lab 3.",
-                bodyAr = "تم النقل إلى الثلاثاء ١٤:٠٠ في معمل ٣.",
-                scope = AnnouncementScope.COURSE,
-                courseCode = "CS401",
-                isPinned = false
-            )
-        )
-        assertEquals(beforeCount + 1, state.uiState.value.data.announcements.size)
-        val created = state.uiState.value.data.announcements.first()
-        assertTrue(state.togglePinAnnouncement(created.id))
-        assertTrue(state.uiState.value.data.announcements.first { it.id == created.id }.isPinned)
-        assertTrue(state.editAnnouncement(created.id, "CS401 Lab Updated", "تحديث موعد معمل CS401", "Room Lab 4.", "معمل ٤.", AnnouncementScope.COURSE, true))
-        assertEquals("CS401 Lab Updated", state.uiState.value.data.announcements.first { it.id == created.id }.titleEn)
-        assertTrue(state.deleteAnnouncement(created.id))
-        assertEquals(beforeCount, state.uiState.value.data.announcements.size)
-    }
-
-    @Test
-    fun chatGroupsClubsLibraryAndPreferences_mutationsUpdateSnapshotCleanly() {
-        val state = CampusAppState()
-        state.loginAsRole(UserRole.STUDENT)
-
-        // Start new conversation with support agent & mark read
-        val newConvId = state.startNewConversation("u-sup-1", "Hello, I need VPN setup help.")
-        assertTrue(state.uiState.value.data.conversations.any { it.id == newConvId })
-        state.markConversationRead(newConvId)
-        assertEquals(0, state.uiState.value.data.conversations.first { it.id == newConvId }.unreadCount)
-
-        // Group join & discussion + Club join
-        val group = state.uiState.value.data.studentGroups.first()
-        val wasJoined = group.isJoined
-        state.toggleJoinGroup(group.id)
-        assertEquals(!wasJoined, state.uiState.value.data.studentGroups.first { it.id == group.id }.isJoined)
-        state.createGroupDiscussion(group.id, "Exam Prep Notes", "ملخصات الامتحان", "Sharing slides.", "مشاركة الشرائح.")
-        assertEquals("Exam Prep Notes", state.uiState.value.data.studentGroups.first { it.id == group.id }.discussions.first().titleEn)
-
-        val club = state.uiState.value.data.universityClubs.first()
-        val wasClubMember = club.isMember
-        state.toggleJoinClub(club.id)
-        assertEquals(!wasClubMember, state.uiState.value.data.universityClubs.first { it.id == club.id }.isMember)
-
-        // Library reserve & duplicate borrow guard
-        val book = state.uiState.value.data.libraryBooks.first { it.isAvailable && !it.borrowedByMe }
-        val wasReserved = book.isReserved
-        state.reserveBook(book.id)
-        assertEquals(!wasReserved, state.uiState.value.data.libraryBooks.first { it.id == book.id }.isReserved)
-        assertTrue(state.borrowBook(book.id))
-        assertFalse("Borrowing an already-borrowed book must fail", state.borrowBook(book.id))
-        assertTrue(state.returnBook(book.id))
-
-        // Preferences, Privacy, 2FA, Notification delete & FAQ helpful toggle
-        val prefs = NotificationPreferences(quietHoursEnabled = true, socialActivity = true)
-        state.updateNotificationPreferences(prefs)
-        assertTrue(state.uiState.value.notificationPreferences.quietHoursEnabled)
-
-        val privacy = PrivacySettings(showPhone = true, allowDirectMessages = false)
-        state.updatePrivacySettings(privacy)
-        assertTrue(state.uiState.value.privacySettings.showPhone)
-
-        val twoFaBefore = state.uiState.value.currentUser.twoFactorEnabled
-        state.toggleTwoFactor()
-        assertEquals(!twoFaBefore, state.uiState.value.currentUser.twoFactorEnabled)
-
-        val faq = state.uiState.value.data.faqs.first()
-        val helpfulBefore = faq.isMarkedHelpful
-        state.toggleFaqHelpful(faq.id)
-        assertEquals(!helpfulBefore, state.uiState.value.data.faqs.first { it.id == faq.id }.isMarkedHelpful)
-
-        val notifCount = state.uiState.value.data.notifications.size
-        state.deleteNotification(state.uiState.value.data.notifications.first().id)
-        assertEquals(notifCount - 1, state.uiState.value.data.notifications.size)
-    }
-
-    @Test
-    fun navigationAndSimulationModes_coverAllStatesAndAuthRoutes() {
-        val state = CampusAppState()
+    fun rbacNavigationAndBilingualLocalization_allRolesProtectedAndBiSelectsLocale() {
         assertTrue(CampusRbac.isAuthRoute(CampusRoute.Splash))
-        assertTrue(CampusRbac.isAuthRoute(CampusRoute.Welcome))
+        assertTrue(CampusRbac.isAuthRoute(CampusRoute.Login))
         assertFalse(CampusRbac.isAuthRoute(CampusRoute.StudentHome))
         assertFalse(CampusRbac.isAuthRoute(CampusRoute.AdminDashboard))
 
-        // Every simulation mode can be activated and reset
-        UiSimulationMode.entries.forEach { mode ->
-            state.setSimulationMode(mode)
-            assertEquals(mode, state.uiState.value.simulationMode)
-            assertTrue(mode.labelEn.isNotBlank() && mode.labelAr.isNotBlank())
-        }
-        state.setSimulationMode(UiSimulationMode.NORMAL)
+        assertTrue(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.StudentHome))
+        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.AdminDashboard))
+        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.GradeManagement))
+        assertTrue(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.GradeManagement))
+        assertFalse(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.GradePublishing))
+        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, CampusRoute.GradeApprovalQueue))
+        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_ACADEMIC_AFFAIRS, CampusRoute.GradePublishing))
+        assertTrue(CampusRbac.canAccessRoute(UserRole.ADMIN, CampusRoute.SystemAnalytics))
 
-        // Bottom tab resets back stack cleanly, navigateTo pushes, navigateBack pops
-        state.loginAsRole(UserRole.STUDENT)
-        assertTrue(state.navigateTo(CampusRoute.ServicesHub))
-        assertTrue(state.navigateTo(CampusRoute.LibraryCatalog))
-        assertEquals(3, state.uiState.value.backStack.size)
-        assertTrue(state.navigateBack())
-        assertEquals(CampusRoute.ServicesHub, state.uiState.value.currentRoute)
-        assertTrue(state.selectBottomTab(CampusRoute.CoursesList))
-        assertEquals(listOf(CampusRoute.CoursesList), state.uiState.value.backStack)
+        UserRole.entries.forEach { role ->
+            val tabs = bottomNavTabsForRole(role)
+            assertEquals("Expected 5 tabs for $role", 5, tabs.size)
+            assertEquals("Home tab should sit at center index 2 for $role", homeRouteForRole(role), tabs[2].route)
+        }
+
+        assertEquals("Courses", bi("Courses", "المقررات", isArabic = false))
+        assertEquals("المقررات", bi("Courses", "المقررات", isArabic = true))
     }
 }

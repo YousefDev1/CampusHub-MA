@@ -39,7 +39,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.state.CampusUiState
@@ -218,14 +217,13 @@ fun GlobalSearchScreen(
         }
     }
 
-    val suggestedQueries = listOf(
-        bi("CS401", "CS401"),
-        bi("Transcript", "بيان درجات"),
-        bi("Lab 3", "Lab 3"),
-        bi("Career Fair", "معرض التوظيف"),
-        bi("Clean Architecture", "المعمارية النظيفة"),
-        bi("Registration", "التسجيل")
-    )
+    val suggestedQueries = remember(uiState.data) {
+        buildList {
+            uiState.data.courses.take(2).forEach { add(it.code) }
+            uiState.data.campusEvents.firstOrNull()?.let { add(it.titleEn.split(" ").take(2).joinToString(" ")) }
+            uiState.data.libraryBooks.firstOrNull()?.let { add(it.titleEn.split(" ").take(2).joinToString(" ")) }
+        }.filter { it.isNotBlank() }.distinct()
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -243,13 +241,16 @@ fun GlobalSearchScreen(
         }
     ) { innerPadding ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading,
+            isOffline = uiState.isOffline && allSearchableItems.isEmpty(),
+            errorMessage = if (allSearchableItems.isEmpty()) uiState.screenErrorEn else null,
+            isEmpty = false,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             emptyTitle = bi("Search index empty", "لا توجد بيانات للبحث"),
             emptyDescription = bi("Campus records will appear here once synced.", "ستظهر بيانات الحرم الجامعي هنا بعد المزامنة."),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             Column(
                 modifier = Modifier.fillMaxSize()
@@ -310,7 +311,7 @@ fun GlobalSearchScreen(
                         ),
                         verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
                     ) {
-                        if (trimmedQuery.isEmpty() && selectedCategory == 0) {
+                        if (trimmedQuery.isEmpty() && selectedCategory == 0 && suggestedQueries.isNotEmpty()) {
                             item(key = "suggested_searches") {
                                 GlassCard(
                                     modifier = Modifier.fillMaxWidth(),
@@ -370,18 +371,12 @@ fun GlobalSearchScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
                                 ) {
-                                    Surface(
-                                        modifier = Modifier.size(42.dp),
-                                        shape = GlassShapes.iconContainer,
-                                        color = MaterialTheme.colorScheme.primaryContainer
-                                    ) {
-                                        Icon(
-                                            imageVector = result.icon,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(10.dp)
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = result.icon,
+                                        contentDescription = null,
+                                        tint = GlassTheme.colors.textPrimary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
                                     Column(
                                         modifier = Modifier.weight(1f),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)

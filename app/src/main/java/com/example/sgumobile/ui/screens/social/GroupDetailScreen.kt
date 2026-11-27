@@ -47,6 +47,7 @@ import com.example.sgumobile.ui.components.CampusTagChip
 import com.example.sgumobile.ui.components.CampusTextField
 import com.example.sgumobile.ui.components.CampusTopBar
 import com.example.sgumobile.ui.components.EmptyStateView
+import com.example.sgumobile.ui.components.ErrorBanner
 import com.example.sgumobile.ui.components.GlassButton
 import com.example.sgumobile.ui.components.GlassCard
 import com.example.sgumobile.ui.components.GlassHeroBackdropCard
@@ -72,6 +73,7 @@ fun GroupDetailScreen(
 
     val group = uiState.data.studentGroups.firstOrNull { it.id == groupId }
     var showNewDiscussionSheet by remember { mutableStateOf(false) }
+    var discussionError by remember { mutableStateOf<String?>(null) }
     var showLeaveDialog by remember { mutableStateOf(false) }
 
     if (group == null) {
@@ -148,6 +150,11 @@ fun GroupDetailScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
         ) {
+            if (!discussionError.isNullOrBlank()) {
+                item(key = "discussion_error") {
+                    ErrorBanner(message = discussionError!!)
+                }
+            }
             item(key = "group_overview") {
                 GlassHeroBackdropCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -343,13 +350,11 @@ fun GroupDetailScreen(
         NewGroupDiscussionSheet(
             isArabic = isArabic,
             onDismiss = { showNewDiscussionSheet = false },
-            onSubmit = { title, body ->
-                appState.createGroupDiscussion(
-                    groupId = group.id,
-                    titleEn = title,
-                    titleAr = title,
-                    bodyEn = body,
-                    bodyAr = body
+            onSubmit = { _, _ ->
+                discussionError = bi(
+                    "Creating group discussions is not yet supported by the server.",
+                    "إنشاء نقاشات المجموعات غير مدعوم بعد من الخادم.",
+                    isArabic
                 )
                 showNewDiscussionSheet = false
             }

@@ -44,7 +44,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.GradeItem
 import com.example.sgumobile.model.TranscriptEntry
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
@@ -89,12 +88,22 @@ fun GradesOverviewScreen(
     // Strictly respect RBAC visibility: students only see PUBLISHED grades
     val visibleGrades = uiState.visibleGradesForCurrentUser
 
-    val semesterFilters = listOf(
-        bi("All semesters", "كل الفصول"),
-        bi("Fall 2026", "خريف ٢٠٢٦"),
-        bi("Spring 2026", "ربيع ٢٠٢٦"),
-        bi("Fall 2025", "خريف ٢٠٢٥")
-    )
+    val currentTermLabel = uiState.data.currentTermLabel.trim()
+    val pastSemestersList = remember(uiState.data.transcriptEntries, currentTermLabel) {
+        uiState.data.transcriptEntries
+            .map { it.semesterEn.trim() to it.semesterAr.trim() }
+            .filter { it.first.isNotEmpty() && !it.first.equals(currentTermLabel, ignoreCase = true) }
+            .distinctBy { it.first.lowercase() }
+    }
+    val semesterFilters = remember(pastSemestersList, currentTermLabel, isArabic) {
+        buildList {
+            add(bi("All semesters", "كل الفصول", isArabic = isArabic))
+            add(currentTermLabel.ifBlank { bi("Current semester", "الفصل الحالي", isArabic = isArabic) })
+            pastSemestersList.forEach { (en, ar) ->
+                add(if (isArabic) ar.ifBlank { en } else en)
+            }
+        }
+    }
 
     val filteredCurrentGrades = remember(visibleGrades, selectedSemesterIndex) {
         when (selectedSemesterIndex) {
@@ -103,12 +112,14 @@ fun GradesOverviewScreen(
         }
     }
 
-    val filteredHistory = remember(uiState.data.transcriptEntries, selectedSemesterIndex) {
+    val selectedPastSemesterEn = pastSemestersList.getOrNull(selectedSemesterIndex - 2)?.first
+    val filteredHistory = remember(uiState.data.transcriptEntries, selectedSemesterIndex, selectedPastSemesterEn) {
         when (selectedSemesterIndex) {
             0 -> uiState.data.transcriptEntries
-            2 -> uiState.data.transcriptEntries.filter { it.semesterEn.equals("Spring 2026", ignoreCase = true) }
-            3 -> uiState.data.transcriptEntries.filter { it.semesterEn.equals("Fall 2025", ignoreCase = true) }
-            else -> emptyList()
+            1 -> emptyList()
+            else -> selectedPastSemesterEn?.let { target ->
+                uiState.data.transcriptEntries.filter { it.semesterEn.trim().equals(target, ignoreCase = true) }
+            } ?: emptyList()
         }
     }
 
@@ -116,17 +127,18 @@ fun GradesOverviewScreen(
         filteredCurrentGrades.groupBy { it.courseId }
     }
 
-    val semesterGpaTrend = remember(uiState.data.transcriptEntries, user.gpa) {
-        val pastSemesters = uiState.data.transcriptEntries
+    val semesterGpaTrend = remember(uiState.data.transcriptEntries) {
+        uiState.data.transcriptEntries
             .groupBy { it.semesterEn }
-            .map { (semEn, list) ->
+            .mapNotNull { (semEn, list) ->
+                val semGpa = list.firstOrNull()?.semesterGpa ?: return@mapNotNull null
                 val semAr = list.firstOrNull()?.semesterAr ?: semEn
-                val semGpa = list.firstOrNull()?.semesterGpa ?: 3.7
                 Triple(semEn, semAr, semGpa)
             }
             .reversed()
-        pastSemesters + Triple("Fall 2026", "خريف ٢٠٢٦", 3.92)
     }
+
+    val hasAnyAcademicData = visibleGrades.isNotEmpty() || uiState.data.transcriptEntries.isNotEmpty() || user.gpa != null
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -141,7 +153,12 @@ fun GradesOverviewScreen(
         }
     ) { innerPadding ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && !hasAnyAcademicData,
+            isOffline = uiState.isOffline && !hasAnyAcademicData,
+            errorMessage = if (!hasAnyAcademicData) {
+                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            } else null,
+            isEmpty = false,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
@@ -150,7 +167,7 @@ fun GradesOverviewScreen(
                 "Published grades will appear here once approved by the Department Head and released by Academic Affairs.",
                 "ستظهر الدرجات هنا بعد اعتمادها من رئيس القسم ونشرها من الشؤون الأكاديمية."
             ),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -184,7 +201,7 @@ fun GradesOverviewScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(
-                                        text = String.format(Locale.US, "%.2f", user.gpa ?: 3.78),
+                                        text = user.gpa?.let { String.format(Locale.US, "%.2f", it) } ?: "—",
                                         style = GlassTypography.heroNumber.copy(fontWeight = FontWeight.Bold),
                                         color = Color.White
                                     )
@@ -196,28 +213,30 @@ fun GradesOverviewScreen(
                                     )
                                 }
                             }
-                            // High-contrast Honor List badge (10.2:1 OnCyanBrand on CyanAccent)
-                            Surface(
-                                shape = GlassShapes.pill,
-                                color = CyanAccent,
-                                shadowElevation = 0.dp
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            if ((user.gpa ?: 0.0) >= 3.5) {
+                                // High-contrast Honor List badge (10.2:1 OnCyanBrand on CyanAccent)
+                                Surface(
+                                    shape = GlassShapes.pill,
+                                    color = CyanAccent,
+                                    shadowElevation = 0.dp
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        tint = OnCyanBrand,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = bi("Honor list", "قائمة الشرف"),
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = OnCyanBrand
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = null,
+                                            tint = OnCyanBrand,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = bi("Honor list", "قائمة الشرف"),
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = OnCyanBrand
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -409,44 +428,46 @@ fun GradesOverviewScreen(
                 }
 
                 // 2. Academic Performance Trend Breakdown (Frosted Glass Container)
-                item(key = "performance_breakdown") {
-                    GlassContainer(
-                        title = bi("GPA progression", "تطور المعدل الفصلي"),
-                        subtitle = bi("Semester-by-semester comparison (4.00 scale)", "مقارنة الفصول الدراسية على مقياس ٤.٠٠"),
-                        intensity = GlassIntensity.Regular
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)) {
-                            semesterGpaTrend.forEach { (semEn, semAr, semGpa) ->
-                                val ratio = (semGpa / 4.0).toFloat().coerceIn(0f, 1f)
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = if (isArabic) semAr else semEn,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = glass.textPrimary
-                                        )
-                                        Text(
-                                            text = String.format(Locale.US, "%.2f / 4.00", semGpa),
-                                            style = MaterialTheme.typography.labelLarge.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                fontFeatureSettings = "tnum"
-                                            ),
-                                            color = MaterialTheme.colorScheme.primary
+                if (semesterGpaTrend.isNotEmpty()) {
+                    item(key = "performance_breakdown") {
+                        GlassContainer(
+                            title = bi("GPA progression", "تطور المعدل الفصلي"),
+                            subtitle = bi("Semester-by-semester comparison (4.00 scale)", "مقارنة الفصول الدراسية على مقياس ٤.٠٠"),
+                            intensity = GlassIntensity.Regular
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)) {
+                                semesterGpaTrend.forEach { (semEn, semAr, semGpa) ->
+                                    val ratio = (semGpa / 4.0).toFloat().coerceIn(0f, 1f)
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = if (isArabic) semAr else semEn,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = glass.textPrimary
+                                            )
+                                            Text(
+                                                text = String.format(Locale.US, "%.2f / 4.00", semGpa),
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontFeatureSettings = "tnum"
+                                                ),
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                        LinearProgressIndicator(
+                                            progress = { ratio },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(10.dp)
+                                                .clip(MaterialTheme.shapes.extraLarge),
+                                            color = MaterialTheme.colorScheme.primary,
+                                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                            strokeCap = StrokeCap.Round
                                         )
                                     }
-                                    LinearProgressIndicator(
-                                        progress = { ratio },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(10.dp)
-                                            .clip(MaterialTheme.shapes.extraLarge),
-                                        color = MaterialTheme.colorScheme.primary,
-                                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        strokeCap = StrokeCap.Round
-                                    )
                                 }
                             }
                         }
@@ -465,8 +486,13 @@ fun GradesOverviewScreen(
                 // 4. Current Semester Published Grades (grouped by course)
                 if (groupedByCourse.isNotEmpty()) {
                     item(key = "current_grades_header") {
+                        val headerText = if (currentTermLabel.isNotBlank()) {
+                            bi("Current semester · $currentTermLabel", "الفصل الحالي · $currentTermLabel")
+                        } else {
+                            bi("Current semester", "الفصل الحالي")
+                        }
                         Text(
-                            text = bi("Current semester · Fall 2026", "الفصل الحالي · خريف ٢٠٢٦"),
+                            text = headerText,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -480,10 +506,10 @@ fun GradesOverviewScreen(
                             )
                         }
                     }
-                } else if (selectedSemesterIndex == 1) {
+                } else if (selectedSemesterIndex == 1 || (selectedSemesterIndex == 0 && filteredHistory.isEmpty())) {
                     item(key = "fall_empty") {
                         EmptyStateView(
-                            title = bi("No published grades for Fall 2026", "لا توجد درجات منشورة لخريف ٢٠٢٦"),
+                            title = bi("No published grades yet", "لا توجد درجات منشورة بعد"),
                             description = bi("Published results will appear as soon as Academic Affairs releases them.", "ستظهر النتائج فور نشرها من الشؤون الأكاديمية."),
                             icon = Icons.Default.Grade
                         )
@@ -710,13 +736,18 @@ fun CourseGradesDetailScreen(
         }
     ) { innerPadding ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && courseGrades.isEmpty(),
+            isOffline = uiState.isOffline && courseGrades.isEmpty(),
+            errorMessage = if (courseGrades.isEmpty()) {
+                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            } else null,
+            isEmpty = false,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             emptyTitle = bi("No grades released yet", "لم تُنشر درجات بعد"),
             emptyDescription = bi("Published assessment scores for this course will appear here.", "ستظهر درجات التقييمات المنشورة لهذا المقرر هنا."),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             if (courseGrades.isEmpty()) {
                 EmptyStateView(

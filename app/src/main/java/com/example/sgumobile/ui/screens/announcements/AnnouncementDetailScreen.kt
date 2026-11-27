@@ -15,14 +15,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,7 +28,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,14 +42,12 @@ import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.ui.components.CampusAvatar
 import com.example.sgumobile.ui.components.CampusConfirmationDialog
 import com.example.sgumobile.ui.components.CampusDestructiveButton
-import com.example.sgumobile.ui.components.CampusOutlinedButton
 import com.example.sgumobile.ui.components.CampusSecondaryButton
 import com.example.sgumobile.ui.components.CampusTagChip
 import com.example.sgumobile.ui.components.CampusTopBar
 import com.example.sgumobile.ui.components.EmptyStateView
 import com.example.sgumobile.ui.components.GlassCard
 import com.example.sgumobile.ui.components.GlassContainer
-import com.example.sgumobile.ui.components.SuccessBanner
 import com.example.sgumobile.ui.theme.CampusSpacing
 import com.example.sgumobile.ui.theme.CampusTheme
 import com.example.sgumobile.ui.theme.GlassIntensity
@@ -71,15 +65,8 @@ fun AnnouncementDetailScreen(
     val canManage = uiState.currentUser.role.canPostOfficialAnnouncements
     val announcement = uiState.data.announcements.firstOrNull { it.id == announcementId }
 
-    var isBookmarked by rememberSaveable(announcementId) { mutableStateOf(false) }
     var attachmentSaved by rememberSaveable(announcementId) { mutableStateOf(false) }
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(announcementId) {
-        if (announcement != null && !announcement.isRead) {
-            appState.markAnnouncementRead(announcementId)
-        }
-    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -90,47 +77,17 @@ fun AnnouncementDetailScreen(
                 onBack = { appState.navigateBack() },
                 backContentDescription = bi("Navigate back", "العودة"),
                 actions = {
-                    if (announcement != null) {
+                    if (announcement != null && canManage) {
                         IconButton(
-                            onClick = { isBookmarked = !isBookmarked },
+                            onClick = {
+                                appState.navigateTo(CampusRoute.CreateAnnouncement(announcement.id))
+                            },
                             modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         ) {
                             Icon(
-                                imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                                contentDescription = if (isBookmarked) {
-                                    bi("Remove bookmark", "إزالة من المحفوظات")
-                                } else {
-                                    bi("Bookmark announcement", "حفظ الإعلان")
-                                },
-                                tint = if (isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = bi("Edit announcement", "تعديل الإعلان")
                             )
-                        }
-                        if (canManage) {
-                            IconButton(
-                                onClick = { appState.togglePinAnnouncement(announcement.id) },
-                                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.PushPin,
-                                    contentDescription = if (announcement.isPinned) {
-                                        bi("Unpin announcement", "إلغاء تثبيت الإعلان")
-                                    } else {
-                                        bi("Pin announcement", "تثبيت الإعلان")
-                                    },
-                                    tint = if (announcement.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    appState.navigateTo(CampusRoute.CreateAnnouncement(announcement.id))
-                                },
-                                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Edit,
-                                    contentDescription = bi("Edit announcement", "تعديل الإعلان")
-                                )
-                            }
                         }
                     }
                 }
@@ -161,15 +118,6 @@ fun AnnouncementDetailScreen(
                     .padding(CampusSpacing.screenHorizontal),
                 verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
             ) {
-                if (isBookmarked) {
-                    SuccessBanner(
-                        message = bi(
-                            "Saved to your bookmarked notices.",
-                            "تم حفظ الإعلان في قائمتك المحفوظة."
-                        )
-                    )
-                }
-
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     intensity = if (announcement.isPinned) GlassIntensity.Hero else GlassIntensity.Regular,
@@ -204,25 +152,27 @@ fun AnnouncementDetailScreen(
                                 }
                             }
                         }
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = extended.successContainer,
-                            contentColor = extended.onSuccessContainer
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        if (announcement.isRead) {
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = extended.successContainer,
+                                contentColor = extended.onSuccessContainer
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.CheckCircle,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                                Text(
-                                    text = bi("Read", "مقروء"),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.CheckCircle,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = bi("Read", "مقروء"),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
                             }
                         }
                     }
@@ -322,46 +272,18 @@ fun AnnouncementDetailScreen(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            Icon(
+                                imageVector = Icons.Filled.AttachFile,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = announcement.attachmentName,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = GlassTheme.colors.textPrimary,
                                 modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.AttachFile,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Column {
-                                    Text(
-                                        text = announcement.attachmentName,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = GlassTheme.colors.textPrimary
-                                    )
-                                    Text(
-                                        text = if (attachmentSaved) {
-                                            bi("Saved for offline viewing", "تم الحفظ للعرض دون اتصال")
-                                        } else {
-                                            bi("PDF document · 1.4 MB", "ملف PDF · ١.٤ ميجابايت")
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = GlassTheme.colors.textSecondary
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            CampusSecondaryButton(
-                                text = if (attachmentSaved) bi("Saved", "محفوظ") else bi("Download", "تنزيل"),
-                                onClick = { attachmentSaved = !attachmentSaved },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = if (attachmentSaved) Icons.Filled.CheckCircle else Icons.Filled.Download,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
                             )
                         }
                     }
@@ -377,41 +299,20 @@ fun AnnouncementDetailScreen(
                         )
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                CampusSecondaryButton(
-                                    text = bi("Edit notice", "تعديل"),
-                                    onClick = {
-                                        appState.navigateTo(CampusRoute.CreateAnnouncement(announcement.id))
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Filled.Edit,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                CampusOutlinedButton(
-                                    text = if (announcement.isPinned) {
-                                        bi("Unpin", "إلغاء التثبيت")
-                                    } else {
-                                        bi("Pin to top", "تثبيت بالأعلى")
-                                    },
-                                    onClick = { appState.togglePinAnnouncement(announcement.id) },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Filled.PushPin,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
+                            CampusSecondaryButton(
+                                text = bi("Edit notice", "تعديل"),
+                                onClick = {
+                                    appState.navigateTo(CampusRoute.CreateAnnouncement(announcement.id))
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Filled.Edit,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
                             CampusDestructiveButton(
                                 text = bi("Delete announcement", "حذف الإعلان"),
                                 onClick = { showDeleteDialog = true },

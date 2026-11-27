@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.RoomBuildingInfo
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.state.CampusUiState
@@ -110,13 +109,18 @@ fun RoomDirectoryScreen(
         }
     ) { innerPadding ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && uiState.data.roomsAndBuildings.isEmpty(),
+            isOffline = uiState.isOffline && uiState.data.roomsAndBuildings.isEmpty(),
+            errorMessage = if (uiState.data.roomsAndBuildings.isEmpty()) {
+                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            } else null,
+            isEmpty = uiState.data.roomsAndBuildings.isEmpty(),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             emptyTitle = bi("No rooms listed", "لا توجد قاعات مسجلة"),
             emptyDescription = bi("Campus building information will appear here once synced.", "ستظهر بيانات المباني والقاعات هنا بعد المزامنة."),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -253,7 +257,6 @@ fun RoomDetailScreen(
     val glass = GlassTheme.colors
     val room = remember(uiState.data.roomsAndBuildings, roomId) {
         uiState.data.roomsAndBuildings.firstOrNull { it.id == roomId }
-            ?: uiState.data.roomsAndBuildings.firstOrNull()
     }
 
     Scaffold(
@@ -269,13 +272,18 @@ fun RoomDetailScreen(
         }
     ) { innerPadding ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && room == null,
+            isOffline = uiState.isOffline && room == null,
+            errorMessage = if (room == null) {
+                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            } else null,
+            isEmpty = false,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             emptyTitle = bi("Room not found", "القاعة غير موجودة"),
             emptyDescription = bi("Return to the campus directory to locate another room.", "عد إلى دليل القاعات لاختيار قاعة أخرى."),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             if (room == null) {
                 EmptyStateView(

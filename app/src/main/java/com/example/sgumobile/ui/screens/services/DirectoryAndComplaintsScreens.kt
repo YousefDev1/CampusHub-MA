@@ -61,7 +61,6 @@ import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.ComplaintItem
 import com.example.sgumobile.model.DepartmentContact
 import com.example.sgumobile.model.RequestStatus
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
@@ -153,33 +152,15 @@ fun DepartmentDirectoryScreen(
                 )
             }
 
-            when (uiState.simulationMode) {
-                UiSimulationMode.LOADING -> {
+            val dirError = if (uiState.isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            when {
+                uiState.isLoading && contacts.isEmpty() -> {
                     SkeletonCardList(modifier = Modifier.padding(CampusSpacing.screenHorizontal))
                 }
-                UiSimulationMode.EMPTY -> {
-                    EmptyStateView(
-                        icon = Icons.Filled.Business,
-                        title = bi("Directory unavailable", "الدليل غير متاح"),
-                        description = bi("University office contacts will appear here.", "ستظهر بيانات التواصل هنا."),
-                        actionLabel = bi("Reload", "تحديث"),
-                        onAction = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                UiSimulationMode.ERROR -> {
-                    ErrorStateView(
-                        title = bi("Unable to load directory", "تعذر تحميل الدليل"),
-                        description = bi("Check your connection and try again.", "تحقق من الاتصال وأعد المحاولة."),
-                        retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                UiSimulationMode.OFFLINE -> {
+                uiState.isOffline && contacts.isEmpty() -> {
                     Column(modifier = Modifier.fillMaxSize()) {
                         OfflineBanner(
-                            message = bi("You are offline. Office hours may have changed.", "أنت غير متصل بالإنترنت."),
+                            message = bi("You are offline. Reconnect to refresh office contacts.", "أنت غير متصل بالإنترنت."),
                             modifier = Modifier.padding(
                                 horizontal = CampusSpacing.screenHorizontal,
                                 vertical = CampusSpacing.sm
@@ -189,12 +170,31 @@ fun DepartmentDirectoryScreen(
                             title = bi("Directory offline", "الدليل غير متصل"),
                             description = bi("Reconnect to refresh office contacts.", "أعد الاتصال لتحديث البيانات."),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
+                            onRetry = { appState.refreshFromBackend() },
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
-                UiSimulationMode.NORMAL -> {
+                !dirError.isNullOrBlank() && contacts.isEmpty() -> {
+                    ErrorStateView(
+                        title = bi("Unable to load directory", "تعذر تحميل الدليل"),
+                        description = dirError,
+                        retryLabel = bi("Try again", "إعادة المحاولة"),
+                        onRetry = { appState.refreshFromBackend() },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                contacts.isEmpty() -> {
+                    EmptyStateView(
+                        icon = Icons.Filled.Business,
+                        title = bi("Directory unavailable", "الدليل غير متاح"),
+                        description = bi("University office contacts will appear here.", "ستظهر بيانات التواصل هنا."),
+                        actionLabel = bi("Reload", "تحديث"),
+                        onAction = { appState.refreshFromBackend() },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(CampusSpacing.screenHorizontal),
@@ -458,6 +458,7 @@ fun ComplaintsListScreen(
                     message = bannerText,
                     dismissDescription = bi("Dismiss message", "إغلاق الرسالة"),
                     onDismiss = { appState.clearBannerMessage() },
+                    isError = uiState.isBannerError,
                     modifier = Modifier.padding(
                         horizontal = CampusSpacing.screenHorizontal,
                         vertical = CampusSpacing.sm
@@ -465,34 +466,43 @@ fun ComplaintsListScreen(
                 )
             }
 
-            when (uiState.simulationMode) {
-                UiSimulationMode.LOADING -> SkeletonCardList(modifier = Modifier.padding(CampusSpacing.screenHorizontal))
-                UiSimulationMode.EMPTY -> EmptyStateView(
-                    icon = Icons.Filled.Feedback,
-                    title = bi("No submissions yet", "لا توجد شكاوى أو مقترحات"),
-                    description = bi(
-                        "Share campus improvement ideas or report facility concerns confidentially.",
-                        "شارك مقترحات تطوير الحرم الجامعي أو أبلغ عن أي مشكلة بسرية تامة."
-                    ),
-                    actionLabel = bi("Submit feedback", "إرسال مقترح"),
-                    onAction = { appState.navigateTo(CampusRoute.SubmitComplaint) },
-                    modifier = Modifier.fillMaxSize()
-                )
-                UiSimulationMode.ERROR -> ErrorStateView(
-                    title = bi("Unable to load submissions", "تعذر تحميل القائمة"),
-                    description = bi("Check your connection and try again.", "تحقق من اتصالك وأعد المحاولة."),
-                    retryLabel = bi("Try again", "إعادة المحاولة"),
-                    onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                    modifier = Modifier.fillMaxSize()
-                )
-                UiSimulationMode.OFFLINE -> OfflineStateView(
-                    title = bi("Offline mode", "غير متصل بالإنترنت"),
-                    description = bi("Reconnect to view or submit complaints.", "أعد الاتصال لعرض أو تقديم الشكاوى."),
-                    retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                    onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                    modifier = Modifier.fillMaxSize()
-                )
-                UiSimulationMode.NORMAL -> {
+            val errMsg = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty())
+            when {
+                uiState.isLoading && complaints.isEmpty() -> {
+                    SkeletonCardList(modifier = Modifier.padding(CampusSpacing.screenHorizontal))
+                }
+                uiState.isOffline && complaints.isEmpty() -> {
+                    OfflineStateView(
+                        title = bi("Offline mode", "غير متصل بالإنترنت"),
+                        description = errMsg.ifBlank { bi("Reconnect to view or submit complaints.", "أعد الاتصال لعرض أو تقديم الشكاوى.") },
+                        retryLabel = bi("Reconnect", "إعادة الاتصال"),
+                        onRetry = { appState.refreshFromBackend() },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                errMsg.isNotBlank() && complaints.isEmpty() -> {
+                    ErrorStateView(
+                        title = bi("Unable to load submissions", "تعذر تحميل القائمة"),
+                        description = errMsg,
+                        retryLabel = bi("Try again", "إعادة المحاولة"),
+                        onRetry = { appState.refreshFromBackend() },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                complaints.isEmpty() -> {
+                    EmptyStateView(
+                        icon = Icons.Filled.Feedback,
+                        title = bi("No submissions yet", "لا توجد شكاوى أو مقترحات"),
+                        description = bi(
+                            "Share campus improvement ideas or report facility concerns confidentially.",
+                            "شارك مقترحات تطوير الحرم الجامعي أو أبلغ عن أي مشكلة بسرية تامة."
+                        ),
+                        actionLabel = bi("Submit feedback", "إرسال مقترح"),
+                        onAction = { appState.navigateTo(CampusRoute.SubmitComplaint) },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
@@ -637,8 +647,9 @@ fun ComplaintsListScreen(
                             appState.updateComplaintStatus(
                                 complaintId = activeDetail.id,
                                 status = RequestStatus.COMPLETED,
-                                resolutionNoteEn = staffResolutionNote.trim().ifBlank { "Reviewed and addressed by campus office." },
-                                resolutionNoteAr = staffResolutionNote.trim().ifBlank { "تمت المراجعة والمعالجة من الإدارة المختصة." }
+                                note = staffResolutionNote.trim().ifBlank {
+                                    "Reviewed and addressed by campus office."
+                                }
                             )
                             staffResolutionNote = ""
                             activeDetailId = null
@@ -920,20 +931,17 @@ fun SubmitComplaintScreen(
                         onClick = {
                             attemptedSubmit = true
                             if (subject.trim().length >= 5 && description.trim().length >= 15) {
-                                val (catEn, catAr) = categories[selectedCategoryIdx]
-                                val dept = departments.getOrNull(selectedDeptIdx)
-                                val created = appState.submitComplaint(
-                                    subjectEn = subject.trim(),
-                                    subjectAr = subject.trim(),
-                                    categoryEn = catEn,
-                                    categoryAr = catAr,
-                                    descriptionEn = description.trim(),
-                                    descriptionAr = description.trim(),
-                                    targetDepartmentEn = dept?.departmentEn ?: "Student Affairs Directorate",
-                                    targetDepartmentAr = dept?.departmentAr ?: "إدارة شؤون الطلاب",
+                                val (catEn, _) = categories[selectedCategoryIdx]
+                                appState.submitComplaint(
+                                    subject = subject.trim(),
+                                    category = catEn,
+                                    description = description.trim(),
                                     isAnonymous = isAnonymous
-                                )
-                                submittedId = created.id
+                                ) { created ->
+                                    if (created != null) {
+                                        submittedId = created.id
+                                    }
+                                }
                             }
                         },
                         leadingIcon = {

@@ -41,7 +41,6 @@ import com.example.sgumobile.model.Course
 import com.example.sgumobile.model.DepartmentItem
 import com.example.sgumobile.model.EnrollmentRecord
 import com.example.sgumobile.model.FacultyItem
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
@@ -112,9 +111,12 @@ fun FacultyManagementScreen(
         }
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && faculties.isEmpty(),
+            isOffline = uiState.isOffline && faculties.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = false,
             modifier = contentModifier.then(modifier),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -219,9 +221,10 @@ fun FacultyManagementScreen(
         CreateFacultyModalSheet(
             isArabic = uiState.isArabic,
             onDismiss = { showCreateSheet = false },
-            onCreate = { code, nameEn, nameAr, deanEn, deanAr ->
-                appState.adminCreateFaculty(code, nameEn, nameAr, deanEn, deanAr)
-                showCreateSheet = false
+            onCreate = { code, name ->
+                appState.adminCreateFaculty(code, name) { created ->
+                    if (created != null) showCreateSheet = false
+                }
             }
         )
     }
@@ -301,9 +304,12 @@ fun DepartmentManagementScreen(
         }
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && departments.isEmpty(),
+            isOffline = uiState.isOffline && departments.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = false,
             modifier = contentModifier.then(modifier),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -414,9 +420,10 @@ fun DepartmentManagementScreen(
         CreateDepartmentModalSheet(
             uiState = uiState,
             onDismiss = { showCreateSheet = false },
-            onCreate = { facultyId, code, nameEn, nameAr, headEn, headAr ->
-                appState.adminCreateDepartment(facultyId, code, nameEn, nameAr, headEn, headAr)
-                showCreateSheet = false
+            onCreate = { facultyId, code, name ->
+                appState.adminCreateDepartment(facultyId, code, name) { created ->
+                    if (created != null) showCreateSheet = false
+                }
             }
         )
     }
@@ -485,9 +492,12 @@ fun CourseManagementAdminScreen(
         }
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && courses.isEmpty(),
+            isOffline = uiState.isOffline && courses.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = false,
             modifier = contentModifier.then(modifier),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -612,9 +622,10 @@ fun CourseManagementAdminScreen(
         CreateCourseModalSheet(
             uiState = uiState,
             onDismiss = { showCreateSheet = false },
-            onCreate = { code, nameEn, nameAr, credits, instrEn, instrAr, depEn, depAr, cap ->
-                appState.adminCreateCourse(code, nameEn, nameAr, credits, instrEn, instrAr, depEn, depAr, cap)
-                showCreateSheet = false
+            onCreate = { departmentId, code, title, credits ->
+                appState.adminCreateCourse(departmentId, code, title, credits) { created ->
+                    if (created != null) showCreateSheet = false
+                }
             }
         )
     }
@@ -635,7 +646,7 @@ fun CourseManagementAdminScreen(
             )
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = bi("Instructor: ${course.instructorEn} · TA: ${course.taNameEn}", "المحاضر: ${course.instructorAr} · المعيد: ${course.taNameAr}"),
+                text = bi("Instructor: ${course.instructorEn}", "المحاضر: ${course.instructorAr}"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -678,8 +689,8 @@ fun CourseManagementAdminScreen(
         CampusConfirmationDialog(
             title = bi("Delete course ${target.code}?", "حذف مقرر ${target.code}؟"),
             message = bi(
-                "Remove ${target.nameEn} from the Fall 2026 catalog. Existing grade history remains archived in audit logs.",
-                "سيتم حذف مقرر ${target.nameAr} من دليل خريف ٢٠٢٦ مع بقاء السجلات المؤرشفة في سجل التدقيق."
+                "Remove ${target.nameEn} from the course catalog.",
+                "سيتم حذف مقرر ${target.nameAr} من دليل المقررات."
             ),
             confirmLabel = bi("Delete course", "حذف المقرر"),
             dismissLabel = bi("Cancel", "إلغاء"),
@@ -749,9 +760,12 @@ fun EnrollmentManagementScreen(
         }
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && records.isEmpty(),
+            isOffline = uiState.isOffline && records.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = false,
             modifier = contentModifier.then(modifier),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -926,13 +940,10 @@ private fun GovernanceStatPair(label: String, value: String) {
 private fun CreateFacultyModalSheet(
     isArabic: Boolean,
     onDismiss: () -> Unit,
-    onCreate: (code: String, nameEn: String, nameAr: String, deanEn: String, deanAr: String) -> Unit
+    onCreate: (code: String, name: String) -> Unit
 ) {
     var code by remember { mutableStateOf("") }
-    var nameEn by remember { mutableStateOf("") }
-    var nameAr by remember { mutableStateOf("") }
-    var deanEn by remember { mutableStateOf("") }
-    var deanAr by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
     CampusModalBottomSheet(
@@ -947,31 +958,10 @@ private fun CreateFacultyModalSheet(
         )
         Spacer(modifier = Modifier.height(8.dp))
         CampusTextField(
-            value = nameEn,
-            onValueChange = { nameEn = it; error = null },
-            label = bi("Faculty name (English)", "اسم الكلية (بالإنجليزية)"),
-            placeholder = "Faculty of Biotechnology"
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        CampusTextField(
-            value = nameAr,
-            onValueChange = { nameAr = it },
-            label = bi("Faculty name (Arabic)", "اسم الكلية (بالعربية)"),
-            placeholder = "كلية التكنولوجيا الحيوية"
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        CampusTextField(
-            value = deanEn,
-            onValueChange = { deanEn = it; error = null },
-            label = bi("Dean name (English)", "اسم العميد (بالإنجليزية)"),
-            placeholder = "Prof. Samira El-Masry"
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        CampusTextField(
-            value = deanAr,
-            onValueChange = { deanAr = it },
-            label = bi("Dean name (Arabic)", "اسم العميد (بالعربية)"),
-            placeholder = "أ.د. سميرة المصري"
+            value = name,
+            onValueChange = { name = it; error = null },
+            label = bi("Faculty name", "اسم الكلية"),
+            placeholder = bi("Enter faculty name", "أدخل اسم الكلية")
         )
         if (error != null) {
             Spacer(modifier = Modifier.height(6.dp))
@@ -986,10 +976,10 @@ private fun CreateFacultyModalSheet(
             CampusPrimaryButton(
                 text = bi("Add faculty", "إضافة الكلية"),
                 onClick = {
-                    if (code.isBlank() || nameEn.isBlank() || deanEn.isBlank()) {
-                        error = bi("Complete code, faculty name, and dean.", "أكمل كود الكلية واسمها واسم العميد.", isArabic)
+                    if (code.isBlank() || name.isBlank()) {
+                        error = bi("Enter faculty code and name.", "أدخل كود الكلية واسمها.", isArabic)
                     } else {
-                        onCreate(code.trim(), nameEn.trim(), nameAr.trim(), deanEn.trim(), deanAr.trim())
+                        onCreate(code.trim(), name.trim())
                     }
                 },
                 modifier = Modifier.weight(1f)
@@ -1002,14 +992,11 @@ private fun CreateFacultyModalSheet(
 private fun CreateDepartmentModalSheet(
     uiState: CampusUiState,
     onDismiss: () -> Unit,
-    onCreate: (facultyId: String, code: String, nameEn: String, nameAr: String, headEn: String, headAr: String) -> Unit
+    onCreate: (facultyId: String, code: String, name: String) -> Unit
 ) {
     var selectedFaculty by remember { mutableStateOf(uiState.data.faculties.firstOrNull()) }
     var code by remember { mutableStateOf("") }
-    var nameEn by remember { mutableStateOf("") }
-    var nameAr by remember { mutableStateOf("") }
-    var headEn by remember { mutableStateOf("") }
-    var headAr by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
     CampusModalBottomSheet(
@@ -1032,31 +1019,10 @@ private fun CreateDepartmentModalSheet(
         )
         Spacer(modifier = Modifier.height(8.dp))
         CampusTextField(
-            value = nameEn,
-            onValueChange = { nameEn = it; error = null },
-            label = bi("Department name (English)", "اسم القسم (بالإنجليزية)"),
-            placeholder = "Data Science"
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        CampusTextField(
-            value = nameAr,
-            onValueChange = { nameAr = it },
-            label = bi("Department name (Arabic)", "اسم القسم (بالعربية)"),
-            placeholder = "علوم البيانات"
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        CampusTextField(
-            value = headEn,
-            onValueChange = { headEn = it; error = null },
-            label = bi("Department head (English)", "رئيس القسم (بالإنجليزية)"),
-            placeholder = "Dr. Tamer El-Kholy"
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        CampusTextField(
-            value = headAr,
-            onValueChange = { headAr = it },
-            label = bi("Department head (Arabic)", "رئيس القسم (بالعربية)"),
-            placeholder = "د. تامر الخولي"
+            value = name,
+            onValueChange = { name = it; error = null },
+            label = bi("Department name", "اسم القسم"),
+            placeholder = bi("Enter department name", "أدخل اسم القسم")
         )
         if (error != null) {
             Spacer(modifier = Modifier.height(6.dp))
@@ -1072,10 +1038,10 @@ private fun CreateDepartmentModalSheet(
                 text = bi("Add department", "إضافة القسم"),
                 onClick = {
                     val fac = selectedFaculty
-                    if (fac == null || code.isBlank() || nameEn.isBlank() || headEn.isBlank()) {
-                        error = bi("Complete faculty, code, name, and department head.", "أكمل الكلية والكود واسم القسم ورئيس القسم.", uiState.isArabic)
+                    if (fac == null || code.isBlank() || name.isBlank()) {
+                        error = bi("Select a faculty and enter code and name.", "اختر الكلية وأدخل الكود واسم القسم.", uiState.isArabic)
                     } else {
-                        onCreate(fac.id, code.trim(), nameEn.trim(), nameAr.trim(), headEn.trim(), headAr.trim())
+                        onCreate(fac.id, code.trim(), name.trim())
                     }
                 },
                 modifier = Modifier.weight(1f)
@@ -1088,25 +1054,11 @@ private fun CreateDepartmentModalSheet(
 private fun CreateCourseModalSheet(
     uiState: CampusUiState,
     onDismiss: () -> Unit,
-    onCreate: (
-        code: String,
-        nameEn: String,
-        nameAr: String,
-        credits: Int,
-        instructorEn: String,
-        instructorAr: String,
-        departmentEn: String,
-        departmentAr: String,
-        capacity: Int
-    ) -> Unit
+    onCreate: (departmentId: String, code: String, title: String, credits: Int) -> Unit
 ) {
     var code by remember { mutableStateOf("") }
-    var nameEn by remember { mutableStateOf("") }
-    var nameAr by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
     var credits by remember { mutableStateOf("3") }
-    var capacity by remember { mutableStateOf("60") }
-    var instructorEn by remember { mutableStateOf("") }
-    var instructorAr by remember { mutableStateOf("") }
     var selectedDept by remember { mutableStateOf(uiState.data.departments.firstOrNull()) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -1132,34 +1084,13 @@ private fun CreateCourseModalSheet(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(0.7f)
             )
-            CampusTextField(
-                value = capacity,
-                onValueChange = { capacity = it.filter(Char::isDigit).take(3) },
-                label = bi("Capacity", "السعة"),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.weight(0.8f)
-            )
         }
         Spacer(modifier = Modifier.height(8.dp))
         CampusTextField(
-            value = nameEn,
-            onValueChange = { nameEn = it; error = null },
-            label = bi("Course title (English)", "اسم المقرر (بالإنجليزية)"),
-            placeholder = "Cloud Security & Cryptography"
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        CampusTextField(
-            value = nameAr,
-            onValueChange = { nameAr = it },
-            label = bi("Course title (Arabic)", "اسم المقرر (بالعربية)"),
-            placeholder = "أمن الحوسبة السحابية والتشفير"
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        CampusTextField(
-            value = instructorEn,
-            onValueChange = { instructorEn = it; error = null },
-            label = bi("Instructor (English)", "المحاضر (بالإنجليزية)"),
-            placeholder = "Dr. Ahmed El-Sayed"
+            value = title,
+            onValueChange = { title = it; error = null },
+            label = bi("Course title", "اسم المقرر"),
+            placeholder = bi("Enter course title", "أدخل اسم المقرر")
         )
         Spacer(modifier = Modifier.height(8.dp))
         CampusDropdownField(
@@ -1182,19 +1113,15 @@ private fun CreateCourseModalSheet(
             CampusPrimaryButton(
                 text = bi("Create course", "إنشاء المقرر"),
                 onClick = {
-                    if (code.isBlank() || nameEn.isBlank() || instructorEn.isBlank()) {
-                        error = bi("Enter course code, title, and instructor.", "أدخل كود المقرر واسمه والمحاضر.", uiState.isArabic)
+                    val dept = selectedDept
+                    if (dept == null || code.isBlank() || title.isBlank()) {
+                        error = bi("Select a department and enter code and title.", "اختر القسم وأدخل كود المقرر واسمه.", uiState.isArabic)
                     } else {
                         onCreate(
+                            dept.id,
                             code.trim(),
-                            nameEn.trim(),
-                            nameAr.trim().ifBlank { nameEn.trim() },
-                            credits.toIntOrNull() ?: 3,
-                            instructorEn.trim(),
-                            instructorAr.trim().ifBlank { instructorEn.trim() },
-                            selectedDept?.nameEn ?: "Computer Science & AI",
-                            selectedDept?.nameAr ?: "علوم الحاسب والذكاء الاصطناعي",
-                            capacity.toIntOrNull() ?: 60
+                            title.trim(),
+                            credits.toIntOrNull()?.coerceIn(1, 6) ?: 3
                         )
                     }
                 },

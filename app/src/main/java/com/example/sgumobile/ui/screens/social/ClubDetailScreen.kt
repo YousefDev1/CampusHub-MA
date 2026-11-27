@@ -299,7 +299,10 @@ fun ClubDetailScreen(
                     badgeText = bi("Upcoming club session", "النشاط القادم للنادي"),
                     title = upcoming,
                     subtitle = "${bi(club.meetingScheduleEn, club.meetingScheduleAr, isArabic)} · ${bi(club.locationEn, club.locationAr, isArabic)}",
-                    timeWindow = bi("Fall 2026", "خريف ٢٠٢٦")
+                    timeWindow = bi(
+                        uiState.data.currentTermLabel.ifBlank { "Scheduled" },
+                        uiState.data.currentTermLabel.ifBlank { "مجدول" }
+                    )
                 )
             }
 
@@ -385,8 +388,11 @@ fun ClubDetailScreen(
                             text = bi("Message", "مراسلة"),
                             prominent = false,
                             onClick = {
-                                val convId = appState.startNewConversation(presidentUser.id, "")
-                                onStartChat(convId)
+                                appState.startNewConversation(presidentUser.id, "") { convId ->
+                                    if (!convId.isNullOrBlank()) {
+                                        onStartChat(convId)
+                                    }
+                                }
                             }
                         )
                     }

@@ -54,7 +54,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.FaqItem
 import com.example.sgumobile.model.TicketStatus
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.ui.components.CampusFrostedCircleBadge
@@ -62,6 +61,7 @@ import com.example.sgumobile.ui.components.CampusOutlinedButton
 import com.example.sgumobile.ui.components.CampusPrimaryButton
 import com.example.sgumobile.ui.components.CampusSearchBar
 import com.example.sgumobile.ui.components.CampusSecondaryButton
+import com.example.sgumobile.ui.components.CampusStateScaffold
 import com.example.sgumobile.ui.components.CampusTagChip
 import com.example.sgumobile.ui.components.CampusTopBar
 import com.example.sgumobile.ui.components.EmptyStateView
@@ -160,29 +160,14 @@ fun SupportHomeScreen(
                 )
             }
 
-            when (uiState.simulationMode) {
-                UiSimulationMode.LOADING -> SkeletonCardList(modifier = Modifier.padding(CampusSpacing.screenHorizontal))
-                UiSimulationMode.EMPTY -> EmptyStateView(
-                    icon = Icons.Filled.SupportAgent,
-                    title = bi("Help center ready", "مركز المساعدة جاهز"),
-                    description = bi(
-                        "No support articles loaded yet. Open a ticket to reach SGU IT Support directly.",
-                        "لا توجد مقالات حالياً. يمكنك فتح تذكرة للتواصل المباشر مع الدعم الفني."
-                    ),
-                    actionLabel = bi("Create support ticket", "فتح تذكرة دعم"),
-                    onAction = { appState.navigateTo(CampusRoute.CreateTicket) },
-                    modifier = Modifier.fillMaxSize()
-                )
-                UiSimulationMode.ERROR -> ErrorStateView(
-                    title = bi("Unable to load help center", "تعذر تحميل مركز المساعدة"),
-                    description = bi("Check your connection and try again.", "تحقق من اتصالك وأعد المحاولة."),
-                    retryLabel = bi("Try again", "إعادة المحاولة"),
-                    onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                    modifier = Modifier.fillMaxSize()
-                )
-                UiSimulationMode.OFFLINE -> Column(modifier = Modifier.fillMaxSize()) {
+            val supportError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            when {
+                uiState.isLoading && faqs.isEmpty() && tickets.isEmpty() -> {
+                    SkeletonCardList(modifier = Modifier.padding(CampusSpacing.screenHorizontal))
+                }
+                uiState.isOffline && faqs.isEmpty() && tickets.isEmpty() -> Column(modifier = Modifier.fillMaxSize()) {
                     OfflineBanner(
-                        message = bi("You are offline. New tickets will submit when reconnected.", "أنت غير متصل بالإنترنت."),
+                        message = bi("You are offline. Reconnect to reach IT support.", "أنت غير متصل بالإنترنت."),
                         modifier = Modifier.padding(
                             horizontal = CampusSpacing.screenHorizontal,
                             vertical = CampusSpacing.sm
@@ -192,11 +177,18 @@ fun SupportHomeScreen(
                         title = bi("Support portal offline", "بوابة الدعم غير متصلة"),
                         description = bi("Reconnect to chat with campus IT support.", "أعد الاتصال للتواصل مع الدعم الفني."),
                         retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                        onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
+                        onRetry = { appState.refreshFromBackend() },
                         modifier = Modifier.weight(1f)
                     )
                 }
-                UiSimulationMode.NORMAL -> {
+                !supportError.isNullOrBlank() && faqs.isEmpty() && tickets.isEmpty() -> ErrorStateView(
+                    title = bi("Unable to load help center", "تعذر تحميل مركز المساعدة"),
+                    description = supportError,
+                    retryLabel = bi("Try again", "إعادة المحاولة"),
+                    onRetry = { appState.refreshFromBackend() },
+                    modifier = Modifier.fillMaxSize()
+                )
+                else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
@@ -476,123 +468,103 @@ fun FaqListScreen(
             )
         }
     ) { innerPadding ->
-        when (uiState.simulationMode) {
-            UiSimulationMode.LOADING -> SkeletonCardList(
-                modifier = Modifier
-                    .padding(innerPadding)
-                    .padding(CampusSpacing.screenHorizontal)
-            )
-            UiSimulationMode.EMPTY -> EmptyStateView(
-                icon = Icons.AutoMirrored.Filled.HelpOutline,
-                title = bi("No FAQs available", "لا توجد أسئلة شائعة"),
-                description = bi("Open a ticket for direct assistance from IT Support.", "افتح تذكرة للحصول على مساعدة مباشرة."),
-                actionLabel = bi("Create ticket", "فتح تذكرة"),
-                onAction = { appState.navigateTo(CampusRoute.CreateTicket) },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            )
-            UiSimulationMode.ERROR -> ErrorStateView(
-                title = bi("Unable to load FAQs", "تعذر تحميل الأسئلة الشائعة"),
-                description = bi("Check your connection and retry.", "تحقق من اتصالك وحاول مجدداً."),
-                retryLabel = bi("Try again", "إعادة المحاولة"),
-                onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            )
-            UiSimulationMode.OFFLINE -> OfflineStateView(
-                title = bi("FAQs offline", "الأسئلة غير متاحة دون اتصال"),
-                description = bi("Reconnect to view the latest campus help guides.", "أعد الاتصال لعرض أحدث الأدلة."),
-                retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            )
-            UiSimulationMode.NORMAL -> {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                    contentPadding = PaddingValues(CampusSpacing.screenHorizontal),
-                    verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
-                ) {
-                    item(key = "faq_search_filter") {
-                        Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-                            CampusSearchBar(
-                                query = searchQuery,
-                                onQueryChange = { searchQuery = it },
-                                placeholder = bi("Search questions and guides...", "ابحث في الأسئلة والأدلة...")
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
-                            ) {
-                                categories.forEach { (en, ar) ->
-                                    FilterChip(
-                                        selected = selectedCategory == en,
-                                        onClick = { selectedCategory = en },
-                                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            containerColor = GlassTheme.colors.fillUltraThin,
-                                            labelColor = GlassTheme.colors.textPrimary
-                                        ),
-                                        label = {
-                                            Text(
-                                                text = if (en == "ALL") bi("All", "الكل") else bi(en, ar),
-                                                style = MaterialTheme.typography.labelMedium
-                                            )
-                                        }
-                                    )
-                                }
+        CampusStateScaffold(
+            isLoading = uiState.isLoading && uiState.data.faqs.isEmpty(),
+            isOffline = uiState.isOffline,
+            errorMessage = bi(
+                uiState.screenErrorEn.orEmpty(),
+                uiState.screenErrorAr.orEmpty()
+            ).ifBlank { null },
+            isEmpty = uiState.data.faqs.isEmpty(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            emptyTitle = bi("No FAQs available", "لا توجد أسئلة شائعة"),
+            emptyDescription = bi(
+                "FAQs are not yet populated from the server. Open a ticket for direct assistance from IT Support.",
+                "لم تُحمل الأسئلة الشائعة من الخادم بعد. افتح تذكرة للحصول على مساعدة مباشرة."
+            ),
+            onRetry = { appState.refreshFromBackend() }
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(CampusSpacing.screenHorizontal),
+                verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+            ) {
+                item(key = "faq_search_filter") {
+                    Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
+                        CampusSearchBar(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            placeholder = bi("Search questions and guides...", "ابحث في الأسئلة والأدلة...")
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                        ) {
+                            categories.forEach { (en, ar) ->
+                                FilterChip(
+                                    selected = selectedCategory == en,
+                                    onClick = { selectedCategory = en },
+                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = GlassTheme.colors.fillUltraThin,
+                                        labelColor = GlassTheme.colors.textPrimary
+                                    ),
+                                    label = {
+                                        Text(
+                                            text = if (en == "ALL") bi("All", "الكل") else bi(en, ar),
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    }
+                                )
                             }
                         }
                     }
+                }
 
-                    if (filtered.isEmpty()) {
-                        item(key = "faq_empty") {
-                            EmptyStateView(
-                                icon = Icons.Filled.SearchOff,
-                                title = bi("No matching articles", "لا توجد مقالات مطابقة"),
-                                description = bi("Try a broader term or contact campus IT Support directly.", "جرب كلمة أخرى أو تواصل مع الدعم الفني."),
-                                actionLabel = bi("Clear search", "مسح البحث"),
-                                onAction = {
-                                    searchQuery = ""
-                                    selectedCategory = "ALL"
-                                }
-                            )
-                        }
-                    } else {
-                        items(filtered, key = { it.id }) { faq ->
-                            FaqAccordionCard(
-                                faq = faq,
-                                expanded = expandedFaqIds[faq.id] == true,
-                                onToggleExpand = {
-                                    expandedFaqIds[faq.id] = !(expandedFaqIds[faq.id] ?: false)
-                                },
-                                onToggleHelpful = { appState.toggleFaqHelpful(faq.id) }
-                            )
-                        }
+                if (filtered.isEmpty()) {
+                    item(key = "faq_empty") {
+                        EmptyStateView(
+                            icon = Icons.Filled.SearchOff,
+                            title = bi("No matching articles", "لا توجد مقالات مطابقة"),
+                            description = bi("Try a broader term or contact campus IT Support directly.", "جرب كلمة أخرى أو تواصل مع الدعم الفني."),
+                            actionLabel = bi("Clear search", "مسح البحث"),
+                            onAction = {
+                                searchQuery = ""
+                                selectedCategory = "ALL"
+                            }
+                        )
                     }
+                } else {
+                    items(filtered, key = { it.id }) { faq ->
+                        FaqAccordionCard(
+                            faq = faq,
+                            expanded = expandedFaqIds[faq.id] == true,
+                            onToggleExpand = {
+                                expandedFaqIds[faq.id] = !(expandedFaqIds[faq.id] ?: false)
+                            },
+                            onToggleHelpful = { appState.toggleFaqHelpful(faq.id) }
+                        )
+                    }
+                }
 
-                    item(key = "still_need_help") {
-                        GlassContainer(
-                            title = bi("Still need help?", "هل ما زلت بحاجة لمساعدة؟"),
-                            subtitle = bi(
-                                "Campus IT Support responds within 24 hours.",
-                                "يرد فريق الدعم الفني الجامعي خلال ٢٤ ساعة."
-                            ),
-                            intensity = GlassIntensity.Hero
-                        ) {
-                            CampusOutlinedButton(
-                                text = bi("Create support ticket", "فتح تذكرة دعم فني"),
-                                onClick = { appState.navigateTo(CampusRoute.CreateTicket) },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
+                item(key = "still_need_help") {
+                    GlassContainer(
+                        title = bi("Still need help?", "هل ما زلت بحاجة لمساعدة؟"),
+                        subtitle = bi(
+                            "Campus IT Support responds within 24 hours.",
+                            "يرد فريق الدعم الفني الجامعي خلال ٢٤ ساعة."
+                        ),
+                        intensity = GlassIntensity.Hero
+                    ) {
+                        CampusOutlinedButton(
+                            text = bi("Create support ticket", "فتح تذكرة دعم فني"),
+                            onClick = { appState.navigateTo(CampusRoute.CreateTicket) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }

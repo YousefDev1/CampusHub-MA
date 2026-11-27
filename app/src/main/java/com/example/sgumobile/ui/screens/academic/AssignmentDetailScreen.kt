@@ -1,5 +1,9 @@
 package com.example.sgumobile.ui.screens.academic
 
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,7 +24,6 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Grade
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.UploadFile
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,10 +43,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.AssignmentStatus
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.navigation.CampusRoute
+import com.example.sgumobile.network.ApiResult
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.state.CampusUiState
 import com.example.sgumobile.ui.components.CampusOutlinedButton
@@ -54,6 +58,7 @@ import com.example.sgumobile.ui.components.CampusTagChip
 import com.example.sgumobile.ui.components.CampusTextField
 import com.example.sgumobile.ui.components.CampusTopBar
 import com.example.sgumobile.ui.components.EmptyStateView
+import com.example.sgumobile.ui.components.ErrorBanner
 import com.example.sgumobile.ui.components.GlassCard
 import com.example.sgumobile.ui.components.GlassContainer
 import com.example.sgumobile.ui.components.StatusBadge
@@ -75,9 +80,9 @@ fun AssignmentDetailScreen(
 ) {
     val isArabic = uiState.isArabic
     val glass = GlassTheme.colors
+    val context = LocalContext.current
     val assignment = remember(uiState.data.assignments, assignmentId) {
         uiState.data.assignments.firstOrNull { it.id == assignmentId }
-            ?: uiState.data.assignments.firstOrNull()
     }
 
     var submissionNote by rememberSaveable(assignmentId) {
@@ -86,17 +91,72 @@ fun AssignmentDetailScreen(
     var selectedAttachment by rememberSaveable(assignmentId) {
         mutableStateOf(assignment?.attachmentName ?: "")
     }
+    var selectedMediaPublicId by rememberSaveable(assignmentId) {
+        mutableStateOf<String?>(null)
+    }
+    var isUploadingAttachment by remember { mutableStateOf(false) }
     var showResubmitForm by rememberSaveable(assignmentId) { mutableStateOf(false) }
     var justSubmitted by rememberSaveable(assignmentId) { mutableStateOf(false) }
     var validationError by remember { mutableStateOf<String?>(null) }
 
-    val presetFiles = remember(assignment?.courseCode) {
-        val code = assignment?.courseCode ?: "SGU"
-        listOf(
-            "${code}_Submission_20230418.pdf",
-            "${code}_Source_Archive.zip",
-            "${code}_Design_Report.docx"
-        )
+    val docPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val resolver = context.contentResolver
+        val fileName = resolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) cursor.getString(idx) else null
+            } else null
+        } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "submission_file"
+        val mimeType = resolver.getType(uri) ?: "application/octet-stream"
+        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
+        if (bytes == null || bytes.isEmpty()) {
+            validationError = bi(
+                "Unable to read the selected file.",
+                "تعذر قراءة الملف المختار.",
+                isArabic = isArabic
+            )
+            return@rememberLauncherForActivityResult
+        }
+        isUploadingAttachment = true
+        validationError = null
+        appState.uploadMedia(
+            bytes = bytes,
+            filename = fileName,
+            mimeType = mimeType,
+            category = "assignments"
+        ) { result ->
+            isUploadingAttachment = false
+            when (result) {
+                is ApiResult.Success -> {
+                    selectedAttachment = fileName
+                    selectedMediaPublicId = result.data.effectiveMediaId.ifBlank { null }
+                    validationError = null
+                }
+                is ApiResult.HttpError -> {
+                    selectedAttachment = ""
+                    selectedMediaPublicId = null
+                    validationError = result.message.ifBlank {
+                        bi("Server rejected file upload.", "رفض الخادم رفع الملف.", isArabic = isArabic)
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    selectedAttachment = ""
+                    selectedMediaPublicId = null
+                    validationError = result.message.ifBlank {
+                        bi("Network error during file upload.", "حدث خطأ في الشبكة أثناء رفع الملف.", isArabic = isArabic)
+                    }
+                }
+            }
+        }
     }
 
     Scaffold(
@@ -112,13 +172,18 @@ fun AssignmentDetailScreen(
         }
     ) { innerPadding ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && assignment == null,
+            isOffline = uiState.isOffline && assignment == null,
+            errorMessage = if (assignment == null) {
+                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            } else null,
+            isEmpty = false,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             emptyTitle = bi("Assignment unavailable", "الواجب غير متاح"),
             emptyDescription = bi("Return to your course to check other assignments.", "عد إلى المقرر للاطلاع على بقية الواجبات."),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             if (assignment == null) {
                 EmptyStateView(
@@ -146,7 +211,12 @@ fun AssignmentDetailScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
                 ) {
-                    if (justSubmitted) {
+                    val bannerMsg = if (isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
+                    if (uiState.isBannerError && !bannerMsg.isNullOrBlank()) {
+                        item(key = "submission_error_banner") {
+                            ErrorBanner(message = bannerMsg)
+                        }
+                    } else if (justSubmitted) {
                         item(key = "submission_confirmation_banner") {
                             SuccessBanner(
                                 message = bi(
@@ -366,40 +436,29 @@ fun AssignmentDetailScreen(
                                 intensity = GlassIntensity.Regular
                             ) {
                                 Text(
-                                    text = bi("Select attachment", "اختيار ملف مرفق"),
+                                    text = bi("Attachment", "ملف مرفق"),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = glass.textPrimary
                                 )
                                 Spacer(modifier = Modifier.height(CampusSpacing.sm))
 
-                                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.xs)) {
-                                    presetFiles.forEach { fileName ->
-                                        val isSelected = selectedAttachment == fileName
-                                        FilterChip(
-                                            selected = isSelected,
-                                            onClick = {
-                                                selectedAttachment = if (isSelected) "" else fileName
-                                                validationError = null
-                                            },
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .defaultMinSize(minHeight = 48.dp),
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = Icons.Default.AttachFile,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            },
-                                            label = {
-                                                Text(
-                                                    text = fileName,
-                                                    style = MaterialTheme.typography.bodySmall
-                                                )
-                                            }
+                                CampusOutlinedButton(
+                                    text = if (isUploadingAttachment) {
+                                        bi("Uploading file...", "جاري رفع الملف...")
+                                    } else {
+                                        bi("Choose file from device", "اختيار ملف من الجهاز")
+                                    },
+                                    onClick = { docPickerLauncher.launch(arrayOf("*/*")) },
+                                    enabled = !isUploadingAttachment && !uiState.isLoading,
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.AttachFile,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
                                         )
-                                    }
-                                }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
 
                                 if (selectedAttachment.isNotBlank()) {
                                     Spacer(modifier = Modifier.height(CampusSpacing.sm))
@@ -430,7 +489,10 @@ fun AssignmentDetailScreen(
                                                 )
                                             }
                                             IconButton(
-                                                onClick = { selectedAttachment = "" },
+                                                onClick = {
+                                                    selectedAttachment = ""
+                                                    selectedMediaPublicId = null
+                                                },
                                                 modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                             ) {
                                                 Icon(
@@ -465,21 +527,27 @@ fun AssignmentDetailScreen(
 
                                 CampusPrimaryButton(
                                     text = bi("Submit assignment", "تسليم الواجب"),
+                                    loading = uiState.isLoading,
+                                    enabled = !isUploadingAttachment,
                                     onClick = {
                                         if (selectedAttachment.isBlank() && submissionNote.trim().length < 5) {
                                             validationError = if (isArabic) {
-                                                "اختر ملفاً مرفقاً أو اكتب ملاحظة تسليم (٥ أحرف على الأقل)."
+                                                "أرفق ملفاً أو اكتب ملاحظة تسليم (٥ أحرف على الأقل)."
                                             } else {
-                                                "Select an attachment or add a brief submission note (at least 5 characters)."
+                                                "Attach a file or add a brief submission note (at least 5 characters)."
                                             }
                                         } else {
                                             appState.submitAssignment(
                                                 assignmentId = assignment.id,
                                                 note = submissionNote.trim(),
+                                                mediaPublicId = selectedMediaPublicId,
                                                 attachmentName = selectedAttachment.ifBlank { null }
-                                            )
-                                            showResubmitForm = false
-                                            justSubmitted = true
+                                            ) { ok ->
+                                                if (ok) {
+                                                    showResubmitForm = false
+                                                    justSubmitted = true
+                                                }
+                                            }
                                         }
                                     },
                                     leadingIcon = {

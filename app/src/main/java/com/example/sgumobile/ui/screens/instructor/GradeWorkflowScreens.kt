@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.sgumobile.model.GradeStatus
 import com.example.sgumobile.model.StudentGradeRow
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.state.CampusUiState
 import com.example.sgumobile.ui.components.CampusCard
@@ -105,14 +104,17 @@ fun GradeApprovalQueueScreen(
         showBack = uiState.backStack.size > 1
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && allRows.isEmpty(),
+            isOffline = uiState.isOffline && allRows.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = allRows.isEmpty(),
             modifier = contentModifier.then(modifier),
             emptyTitle = bi("No grades waiting for approval", "لا توجد درجات بانتظار الاعتماد"),
             emptyDescription = bi(
                 "Submitted course grades from instructors will appear here.",
                 "ستظهر الدرجات المُرسلة من المحاضرين هنا للمراجعة والاعتماد."
             ),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 CampusTabBar(
@@ -282,7 +284,7 @@ fun GradeApprovalQueueScreen(
             isArabic = uiState.isArabic,
             onDismiss = { rejectTarget = null },
             onConfirmReturn = { reason ->
-                appState.rejectGradeToDraft(target.id, reason, reason)
+                appState.rejectGradeToDraft(target.id, reason)
                 rejectTarget = null
             }
         )
@@ -472,13 +474,11 @@ fun GradePublishingScreen(
 ) {
     val isAllowed = uiState.currentUser.role.canPublishGrades
     var selectedTab by remember { mutableIntStateOf(0) }
-    var publishCourseBatch by remember { mutableStateOf<Pair<String, String>?>(null) }
     var publishSingleRow by remember { mutableStateOf<StudentGradeRow?>(null) }
 
     val allRows = uiState.data.studentGradeRows
     val approvedRows = allRows.filter { it.status == GradeStatus.APPROVED }
     val publishedRows = allRows.filter { it.status == GradeStatus.PUBLISHED }
-    val approvedByCourse = remember(approvedRows) { approvedRows.groupBy { it.courseId } }
 
     InstructorRoleGuard(
         isAllowed = isAllowed,
@@ -489,14 +489,17 @@ fun GradePublishingScreen(
         showBack = uiState.backStack.size > 1
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && allRows.isEmpty(),
+            isOffline = uiState.isOffline && allRows.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = allRows.isEmpty(),
             modifier = contentModifier.then(modifier),
             emptyTitle = bi("No grades ready to publish", "لا توجد درجات جاهزة للنشر"),
             emptyDescription = bi(
                 "Department-approved grade batches will appear here for final release.",
                 "ستظهر دفعات الدرجات المعتمدة من الأقسام هنا للنشر النهائي للطلاب."
             ),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 CampusTabBar(
@@ -547,66 +550,10 @@ fun GradePublishingScreen(
                                 )
                             }
                         } else {
-                            // Course Batch Release Cards
+                            // Approved grade records released individually via POST /grades/{id}/publish
                             item {
                                 InstructorSectionHeader(
-                                    title = bi("Course batches ready for release", "دفعات المقررات الجاهزة للنشر")
-                                )
-                            }
-                            approvedByCourse.forEach { (cId, rows) ->
-                                val code = rows.first().courseCode
-                                val courseObj = uiState.data.courses.firstOrNull { it.id == cId }
-                                item(key = "batch-$cId") {
-                                    val glassColors = GlassTheme.colors
-                                    GlassCard(
-                                        intensity = GlassIntensity.Hero,
-                                        accentGlow = CampusTheme.extendedColors.success
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                CampusTagChip(text = code)
-                                                Spacer(modifier = Modifier.height(6.dp))
-                                                Text(
-                                                    text = courseObj?.let { bi(it.nameEn, it.nameAr) } ?: code,
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    color = glassColors.textPrimary
-                                                )
-                                                Text(
-                                                    text = bi(
-                                                        "${rows.size} approved student record(s)",
-                                                        "${rows.size} سجل درجات معتمد"
-                                                    ),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = glassColors.textSecondary
-                                                )
-                                            }
-                                            WorkflowGradeBadge(status = GradeStatus.APPROVED)
-                                        }
-                                        Spacer(modifier = Modifier.height(12.dp))
-                                        CampusPrimaryButton(
-                                            text = bi("Publish course batch (${rows.size})", "نشر دفعة المقرر (${rows.size})"),
-                                            onClick = { publishCourseBatch = cId to code },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Publish,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            },
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Individual Approved Records
-                            item {
-                                InstructorSectionHeader(
-                                    title = bi("Individual approved records", "سجلات الدرجات المعتمدة")
+                                    title = bi("Approved records ready for release", "سجلات الدرجات المعتمدة للنشر")
                                 )
                             }
                             items(approvedRows, key = { it.id }) { row ->
@@ -639,25 +586,6 @@ fun GradePublishingScreen(
                 }
             }
         }
-    }
-
-    // Batch Publish Confirmation Dialog
-    publishCourseBatch?.let { (cId, code) ->
-        val batchCount = approvedRows.count { it.courseId == cId }
-        CampusConfirmationDialog(
-            title = bi("Publish $code grade batch?", "نشر درجات مقرر $code رسمياً؟"),
-            message = bi(
-                "Publishing releases $batchCount approved grade record(s) directly to student transcripts and triggers instant notifications. This action cannot be undone by instructors.",
-                "سيتم نشر $batchCount سجل درجات معتمد مباشرة في كشوف الطلاب وإرسال إشعارات فورية. لا يمكن للمحاضرين التراجع عن هذا الإجراء."
-            ),
-            confirmLabel = bi("Publish grades", "نشر الدرجات"),
-            dismissLabel = bi("Cancel", "إلغاء"),
-            onConfirm = {
-                appState.publishCourseGradesBatch(cId)
-                publishCourseBatch = null
-            },
-            onDismiss = { publishCourseBatch = null }
-        )
     }
 
     // Single Record Publish Confirmation Dialog

@@ -1,5 +1,6 @@
 package com.example.sgumobile.ui.components
 
+import android.graphics.BitmapFactory
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -35,11 +36,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -169,20 +172,6 @@ fun AcademicPulseCard(
     }
 }
 
-private fun resolveDemoAvatarRes(initials: String): Int? = when (initials.trim().uppercase()) {
-    "YM" -> R.drawable.avatar_ym
-    "SE" -> R.drawable.avatar_se
-    "KH" -> R.drawable.avatar_kh
-    "NA" -> R.drawable.avatar_na
-    "TS" -> R.drawable.avatar_ts
-    "HG" -> R.drawable.avatar_hg
-    "OF" -> R.drawable.avatar_of
-    "MT" -> R.drawable.avatar_mt
-    "KN" -> R.drawable.avatar_kn
-    "GD" -> R.drawable.avatar_gd
-    else -> null
-}
-
 @Composable
 fun CampusAvatar(
     initials: String,
@@ -191,17 +180,32 @@ fun CampusAvatar(
     isOnline: Boolean = false,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
-    avatarRes: Int? = null
+    avatarRes: Int? = null,
+    avatarPath: String? = null
 ) {
     val extended = CampusTheme.extendedColors
-    val resolvedRes = avatarRes ?: resolveDemoAvatarRes(initials)
+    val localBitmap = remember(avatarPath) {
+        avatarPath?.let { path ->
+            runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+        }
+    }
+    val resolvedRes = avatarRes
     Box(modifier = modifier.size(size)) {
         Surface(
             modifier = Modifier.size(size),
             shape = CircleShape,
             color = containerColor
         ) {
-            if (resolvedRes != null) {
+            if (localBitmap != null) {
+                Image(
+                    bitmap = localBitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                )
+            } else if (resolvedRes != null) {
                 Image(
                     painter = painterResource(id = resolvedRes),
                     contentDescription = null,

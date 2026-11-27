@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.SupportTicket
 import com.example.sgumobile.model.TicketPriority
 import com.example.sgumobile.model.TicketStatus
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
@@ -121,10 +120,18 @@ fun SupportAgentDashboardScreen(
             }
         }
     ) { contentModifier ->
+        val resolvedCount = tickets.count {
+            it.status == TicketStatus.RESOLVED || it.status == TicketStatus.CLOSED
+        }
+        val resolutionRatePct = if (tickets.isNotEmpty()) (resolvedCount * 100) / tickets.size else 0
+
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && tickets.isEmpty(),
+            isOffline = uiState.isOffline && tickets.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = tickets.isEmpty(),
             modifier = contentModifier.then(modifier),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -154,16 +161,19 @@ fun SupportAgentDashboardScreen(
                         },
                         subtitle = if (priorityTicket != null) {
                             bi(
-                                "${priorityTicket.requesterNameEn} · ${priorityTicket.categoryEn} · SLA target < 4h",
-                                "${priorityTicket.requesterNameAr} · ${priorityTicket.categoryAr} · هدف الاستجابة < ٤ ساعات"
+                                "${priorityTicket.requesterNameEn} · ${priorityTicket.categoryEn}",
+                                "${priorityTicket.requesterNameAr} · ${priorityTicket.categoryAr}"
                             )
                         } else {
-                            bi("94.5% tickets resolved within 24h SLA", "تم حل 94.5% من التذاكر خلال ٢٤ ساعة")
+                            bi(
+                                "$resolvedCount of ${tickets.size} ticket(s) resolved",
+                                "تم حل $resolvedCount من أصل ${tickets.size} تذكرة"
+                            )
                         },
                         timeWindow = if (priorityTicket != null) {
                             bi(priorityTicket.priority.labelEn, priorityTicket.priority.labelAr)
                         } else {
-                            bi("SLA 1.4h", "متوسط ١.٤س")
+                            bi("${tickets.size} total", "${tickets.size} إجمالي")
                         },
                         actionLabel = if (priorityTicket != null) bi("Quick reply", "رد سريع") else bi("All tickets", "كل التذاكر"),
                         onAction = {
@@ -208,17 +218,17 @@ fun SupportAgentDashboardScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             StaffKpiTile(
-                                label = bi("Avg response SLA", "متوسط الاستجابة"),
-                                value = "1.4h",
-                                supporting = bi("Target <= 2.0h", "الهدف <= ٢.٠ ساعة"),
+                                label = bi("Resolved tickets", "التذاكر المحلولة"),
+                                value = resolvedCount.toString(),
+                                supporting = bi("Completed cases", "حالات مكتملة"),
                                 icon = Icons.Filled.Schedule,
                                 accentColor = extended.info,
                                 modifier = Modifier.weight(1f)
                             )
                             StaffKpiTile(
-                                label = bi("24h resolution", "نسبة الحل خلال ٢٤س"),
-                                value = "94.5%",
-                                supporting = bi("+2.1% this week", "+2.1% هذا الأسبوع"),
+                                label = bi("Resolution rate", "نسبة الحل"),
+                                value = "$resolutionRatePct%",
+                                supporting = bi("Across synced queue", "من إجمالي التذاكر"),
                                 icon = Icons.Filled.CheckCircle,
                                 accentColor = extended.success,
                                 modifier = Modifier.weight(1f)
@@ -360,12 +370,6 @@ private fun QuickTicketReplySheet(
     var replyText by remember(ticket.id) { mutableStateOf("") }
     var replyError by remember { mutableStateOf<String?>(null) }
 
-    val quickTemplates = listOf(
-        bi("Set CA Certificate to System & Domain radius.sgu.edu.eg.", "اضبط شهادة النظام والنطاق radius.sgu.edu.eg."),
-        bi("Technician dispatched to inspect classroom AV.", "تم إرسال فني لفحص تجهيزات القاعة."),
-        bi("Quota increased and verified on SGU mail server.", "تمت زيادة مساحة البريد الجامعي بنجاح.")
-    )
-
     CampusModalBottomSheet(
         onDismissRequest = onDismiss,
         title = "${ticket.id} · ${bi("Quick reply", "رد سريع")}"
@@ -397,25 +401,6 @@ private fun QuickTicketReplySheet(
                 )
             }
         }
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = bi("Quick reply templates", "قوالب ردود سريعة"),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        CampusFilterChipRow(
-            options = listOf(
-                bi("Wi-Fi fix", "حل Wi-Fi"),
-                bi("AV technician", "فني قاعات"),
-                bi("Quota upgraded", "ترقية البريد")
-            ),
-            selectedIndex = -1,
-            onSelected = { idx ->
-                replyText = quickTemplates[idx]
-                replyError = null
-            }
-        )
         Spacer(modifier = Modifier.height(10.dp))
         CampusTextField(
             value = replyText,

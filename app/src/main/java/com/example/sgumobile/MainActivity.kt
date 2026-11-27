@@ -17,7 +17,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
-import com.example.sgumobile.data.SampleData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -144,13 +143,12 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // Pre-warm SampleData & Typeface cache strictly on a background thread near the
+        // Pre-warm Typeface cache strictly on a background thread near the
         // tail of the animation so early frames render with zero GC/IO contention.
         lifecycleScope.launch(Dispatchers.IO) {
             delay(2000L)
             if (isFinishing || isDestroyed) return@launch
             Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
-            SampleData.users.size
             PREWARM_FONT_IDS.forEach { fontId ->
                 runCatching { ResourcesCompat.getFont(appContext, fontId) }
             }

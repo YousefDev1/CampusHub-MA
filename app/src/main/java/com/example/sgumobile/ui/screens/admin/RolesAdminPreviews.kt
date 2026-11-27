@@ -21,9 +21,7 @@ import com.example.sgumobile.ui.theme.CampusTheme
 )
 @Composable
 private fun PreviewInstructorGradeManagementLightLtr() {
-    val appState = remember {
-        CampusAppState().apply { loginAsRole(UserRole.TEACHING_ASSISTANT) }
-    }
+    val appState = remember { CampusAppState() }
     val uiState = remember {
         CampusUiState(
             isAuthenticated = true,
@@ -47,13 +45,7 @@ private fun PreviewInstructorGradeManagementLightLtr() {
 )
 @Composable
 private fun PreviewAdminDashboardDarkRtl() {
-    val appState = remember {
-        CampusAppState().apply {
-            loginAsRole(UserRole.ADMIN)
-            setDarkTheme(true)
-            setArabic(true)
-        }
-    }
+    val appState = remember { CampusAppState() }
     val uiState = remember {
         CampusUiState(
             isAuthenticated = true,
@@ -77,9 +69,7 @@ private fun PreviewAdminDashboardDarkRtl() {
 )
 @Composable
 private fun PreviewDeptHeadDashboardLightLtr() {
-    val appState = remember {
-        CampusAppState().apply { loginAsRole(UserRole.STAFF_DEPT_HEAD) }
-    }
+    val appState = remember { CampusAppState() }
     val uiState = remember {
         CampusUiState(
             isAuthenticated = true,
@@ -103,13 +93,7 @@ private fun PreviewDeptHeadDashboardLightLtr() {
 )
 @Composable
 private fun PreviewSupportAgentDashboardDarkRtl() {
-    val appState = remember {
-        CampusAppState().apply {
-            loginAsRole(UserRole.STAFF_SUPPORT)
-            setDarkTheme(true)
-            setArabic(true)
-        }
-    }
+    val appState = remember { CampusAppState() }
     val uiState = remember {
         CampusUiState(
             isAuthenticated = true,

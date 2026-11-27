@@ -47,7 +47,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,7 +58,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.Announcement
 import com.example.sgumobile.model.AnnouncementScope
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.ui.components.CampusCard
@@ -84,8 +82,6 @@ import com.example.sgumobile.ui.theme.GlassTheme
 import com.example.sgumobile.ui.theme.GoldAccent
 import com.example.sgumobile.ui.theme.LocalBottomBarHeight
 import com.example.sgumobile.ui.theme.bi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @Composable
 fun AnnouncementsFeedScreen(
@@ -100,9 +96,7 @@ fun AnnouncementsFeedScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedScopeIndex by rememberSaveable { mutableIntStateOf(0) }
     var selectedCategoryIndex by rememberSaveable { mutableIntStateOf(0) }
-    var isRefreshing by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Announcement?>(null) }
-    val coroutineScope = rememberCoroutineScope()
 
     val scopes: List<AnnouncementScope?> = listOf(
         null,
@@ -204,6 +198,7 @@ fun AnnouncementsFeedScreen(
                     message = bannerText,
                     dismissDescription = bi("Dismiss message", "إغلاق التنبيه"),
                     onDismiss = { appState.clearBannerMessage() },
+                    isError = uiState.isBannerError,
                     modifier = Modifier.padding(
                         horizontal = CampusSpacing.screenHorizontal,
                         vertical = CampusSpacing.sm
@@ -211,15 +206,52 @@ fun AnnouncementsFeedScreen(
                 )
             }
 
-            when (uiState.simulationMode) {
-                UiSimulationMode.LOADING -> {
+            val annError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            val announcements = uiState.data.announcements
+            when {
+                uiState.isLoading && announcements.isEmpty() -> {
                     SkeletonCardList(
                         count = 4,
                         modifier = Modifier.padding(CampusSpacing.screenHorizontal)
                     )
                 }
 
-                UiSimulationMode.EMPTY -> {
+                uiState.isOffline && announcements.isEmpty() -> {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        OfflineBanner(
+                            message = bi(
+                                "You are offline. Reconnect to view campus notices.",
+                                "أنت غير متصل بالإنترنت. أعد الاتصال لعرض الإعلانات."
+                            ),
+                            modifier = Modifier.padding(
+                                horizontal = CampusSpacing.screenHorizontal,
+                                vertical = CampusSpacing.sm
+                            )
+                        )
+                        OfflineStateView(
+                            title = bi("No network connection", "لا يوجد اتصال بالشبكة"),
+                            description = bi(
+                                "Reconnect to receive official announcements and alerts.",
+                                "أعد الاتصال لاستلام أحدث الإعلانات والتنبيهات الرسمية."
+                            ),
+                            retryLabel = bi("Reconnect", "إعادة الاتصال"),
+                            onRetry = { appState.refreshFromBackend() },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                !annError.isNullOrBlank() && announcements.isEmpty() -> {
+                    ErrorStateView(
+                        title = bi("Unable to load announcements", "تعذر تحميل الإعلانات"),
+                        description = annError,
+                        retryLabel = bi("Try again", "إعادة المحاولة"),
+                        onRetry = { appState.refreshFromBackend() },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                announcements.isEmpty() -> {
                     EmptyStateView(
                         icon = Icons.Filled.Campaign,
                         title = bi("No announcements yet", "لا توجد إعلانات حالياً"),
@@ -232,61 +264,17 @@ fun AnnouncementsFeedScreen(
                             if (canManage) {
                                 appState.navigateTo(CampusRoute.CreateAnnouncement())
                             } else {
-                                appState.setSimulationMode(UiSimulationMode.NORMAL)
+                                appState.refreshFromBackend()
                             }
                         },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
 
-                UiSimulationMode.ERROR -> {
-                    ErrorStateView(
-                        title = bi("Unable to load announcements", "تعذر تحميل الإعلانات"),
-                        description = bi(
-                            "Check your connection and try loading the campus feed again.",
-                            "تحقق من اتصالك بالشبكة وأعد محاولة تحميل الإعلانات."
-                        ),
-                        retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                UiSimulationMode.OFFLINE -> {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        OfflineBanner(
-                            message = bi(
-                                "You are offline. Showing saved campus notices.",
-                                "أنت غير متصل بالإنترنت. يتم عرض الإعلانات المحفوظة."
-                            ),
-                            modifier = Modifier.padding(
-                                horizontal = CampusSpacing.screenHorizontal,
-                                vertical = CampusSpacing.sm
-                            )
-                        )
-                        OfflineStateView(
-                            title = bi("No network connection", "لا يوجد اتصال بالشبكة"),
-                            description = bi(
-                                "Reconnect to receive new official announcements and alerts.",
-                                "أعد الاتصال لاستلام أحدث الإعلانات والتنبيهات الرسمية."
-                            ),
-                            retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                UiSimulationMode.NORMAL -> {
+                else -> {
                     CampusPullToRefreshBox(
-                        isRefreshing = isRefreshing,
-                        onRefresh = {
-                            coroutineScope.launch {
-                                isRefreshing = true
-                                delay(450)
-                                isRefreshing = false
-                            }
-                        },
+                        isRefreshing = uiState.isSyncing,
+                        onRefresh = { appState.refreshFromBackend() },
                         modifier = Modifier.fillMaxSize()
                     ) {
                         LazyColumn(
@@ -431,10 +419,9 @@ fun AnnouncementsFeedScreen(
                                         announcement = item,
                                         showManageControls = canManage && selectedTab == 1,
                                         onOpen = {
-                                            appState.markAnnouncementRead(item.id)
                                             appState.navigateTo(CampusRoute.AnnouncementDetail(item.id))
                                         },
-                                        onTogglePin = { appState.togglePinAnnouncement(item.id) },
+                                        onTogglePin = null,
                                         onEdit = {
                                             appState.navigateTo(CampusRoute.CreateAnnouncement(item.id))
                                         },
@@ -473,9 +460,9 @@ internal fun AnnouncementFeedCard(
     announcement: Announcement,
     showManageControls: Boolean,
     onOpen: () -> Unit,
-    onTogglePin: () -> Unit,
     onEdit: () -> Unit,
-    onRequestDelete: () -> Unit
+    onRequestDelete: () -> Unit,
+    onTogglePin: (() -> Unit)? = null
 ) {
     val cardContent: @Composable () -> Unit = {
         val extended = CampusTheme.extendedColors
@@ -625,19 +612,21 @@ internal fun AnnouncementFeedCard(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(
-                    onClick = onTogglePin,
-                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.PushPin,
-                        contentDescription = if (announcement.isPinned) {
-                            bi("Unpin announcement", "إلغاء تثبيت الإعلان")
-                        } else {
-                            bi("Pin announcement", "تثبيت الإعلان")
-                        },
-                        tint = if (announcement.isPinned) MaterialTheme.colorScheme.primary else GlassTheme.colors.textSecondary
-                    )
+                if (onTogglePin != null) {
+                    IconButton(
+                        onClick = onTogglePin,
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PushPin,
+                            contentDescription = if (announcement.isPinned) {
+                                bi("Unpin announcement", "إلغاء تثبيت الإعلان")
+                            } else {
+                                bi("Pin announcement", "تثبيت الإعلان")
+                            },
+                            tint = if (announcement.isPinned) MaterialTheme.colorScheme.primary else GlassTheme.colors.textSecondary
+                        )
+                    }
                 }
                 IconButton(
                     onClick = onEdit,
@@ -730,14 +719,15 @@ internal fun AnnouncementFeedbackBanner(
     message: String,
     dismissDescription: String,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isError: Boolean = false
 ) {
     val extended = CampusTheme.extendedColors
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = extended.successContainer,
-        contentColor = extended.onSuccessContainer
+        color = if (isError) MaterialTheme.colorScheme.errorContainer else extended.successContainer,
+        contentColor = if (isError) MaterialTheme.colorScheme.onErrorContainer else extended.onSuccessContainer
     ) {
         Row(
             modifier = Modifier

@@ -401,12 +401,14 @@ fun InlineBannerFeedback(
     if (message.isBlank()) return
     val extended = CampusTheme.extendedColors
     val glassColors = GlassTheme.colors
+    val isError = uiState.isBannerError
+    val accent = if (isError) MaterialTheme.colorScheme.error else extended.success
     GlassSurface(
         modifier = modifier.fillMaxWidth(),
         intensity = GlassIntensity.Thick,
         shape = MaterialTheme.shapes.medium,
         elevation = GlassElevation.card,
-        accentGlow = extended.success
+        accentGlow = accent
     ) {
         Row(
             modifier = Modifier
@@ -421,9 +423,9 @@ fun InlineBannerFeedback(
                 modifier = Modifier.weight(1f)
             ) {
                 Icon(
-                    imageVector = Icons.Filled.CheckCircle,
+                    imageVector = if (isError) Icons.Filled.Cancel else Icons.Filled.CheckCircle,
                     contentDescription = null,
-                    tint = extended.success,
+                    tint = accent,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(

@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.Assignment
 import com.example.sgumobile.model.AssignmentStatus
 import com.example.sgumobile.model.GradeStatus
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
@@ -86,20 +85,27 @@ fun InstructorHomeScreen(
 
     var reviewAssignment by remember { mutableStateOf<Assignment?>(null) }
 
-    val teachingCourses = remember(uiState.data.courses, uiState.currentUser) {
-        val matched = uiState.data.courses.filter {
-            it.taNameEn.equals(uiState.currentUser.nameEn, ignoreCase = true) ||
-                it.instructorEn.equals(uiState.currentUser.nameEn, ignoreCase = true)
+    val teachingCourses = remember(uiState.data.courses, uiState.currentUser, role) {
+        if (role == UserRole.ADMIN) {
+            uiState.data.courses
+        } else {
+            val matching = uiState.data.courses.filter {
+                it.instructorEn.equals(uiState.currentUser.nameEn, ignoreCase = true) ||
+                    it.instructorAr.equals(uiState.currentUser.nameAr, ignoreCase = true)
+            }
+            matching.ifEmpty { uiState.data.courses }
         }
-        matched.ifEmpty { uiState.data.courses.take(3) }
     }
-    val primaryCourse = teachingCourses.firstOrNull() ?: uiState.data.courses.firstOrNull()
+    val primaryCourse = teachingCourses.firstOrNull()
 
-    val teachingSessions = remember(uiState.data.timetable, uiState.currentUser) {
-        val matched = uiState.data.timetable.filter {
-            it.instructorEn.equals(uiState.currentUser.nameEn, ignoreCase = true)
+    val teachingSessions = remember(uiState.data.timetable, uiState.currentUser, role) {
+        if (role == UserRole.ADMIN) {
+            uiState.data.timetable
+        } else {
+            uiState.data.timetable.filter {
+                it.instructorEn.equals(uiState.currentUser.nameEn, ignoreCase = true)
+            }
         }
-        matched.ifEmpty { uiState.data.timetable.take(3) }
     }
     val nextSession = teachingSessions.firstOrNull()
 
@@ -130,14 +136,17 @@ fun InstructorHomeScreen(
         }
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && uiState.data.courses.isEmpty() && uiState.data.timetable.isEmpty(),
+            isOffline = uiState.isOffline && uiState.data.courses.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = uiState.data.courses.isEmpty() && uiState.data.timetable.isEmpty() && uiState.data.assignments.isEmpty(),
             modifier = contentModifier.then(modifier),
             emptyTitle = bi("No teaching sections assigned", "لا توجد مقررات مسندة حالياً"),
             emptyDescription = bi(
                 "Assigned labs, rosters, and grading queues will appear here once scheduled.",
                 "ستظهر المعامل وقوائم الطلاب ومهام رصد الدرجات هنا فور جدولتها."
             ),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -171,7 +180,9 @@ fun InstructorHomeScreen(
                             CampusAvatar(
                                 initials = uiState.currentUser.avatarInitials,
                                 size = 48.dp,
-                                isOnline = true
+                                isOnline = true,
+                                avatarRes = uiState.currentUser.avatarRes,
+                                avatarPath = uiState.currentUser.avatarLocalPath
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -224,7 +235,10 @@ fun InstructorHomeScreen(
                             InstructorStatTile(
                                 label = bi("Courses taught", "المقررات المُدرَّسة"),
                                 value = teachingCourses.size.toString(),
-                                supporting = bi("Fall 2026 active", "نشط خريف ٢٠٢٦"),
+                                supporting = bi(
+                                    uiState.data.currentTermLabel.ifBlank { "Assigned courses" },
+                                    uiState.data.currentTermLabel.ifBlank { "المقررات المسندة" }
+                                ),
                                 accentColor = MaterialTheme.colorScheme.primary,
                                 onClick = { appState.navigateTo(CampusRoute.CoursesList) },
                                 modifier = Modifier.weight(1f)

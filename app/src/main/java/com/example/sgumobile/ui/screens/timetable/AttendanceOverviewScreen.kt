@@ -47,7 +47,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.AttendanceRecord
 import com.example.sgumobile.model.AttendanceStatus
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.state.CampusUiState
@@ -106,10 +105,10 @@ fun AttendanceOverviewScreen(
         uiState.data.attendanceRecords.sumOf { it.attendedSessions }
     }
     val totalSessions = remember(uiState.data.attendanceRecords) {
-        uiState.data.attendanceRecords.sumOf { it.totalSessions }.coerceAtLeast(1)
+        uiState.data.attendanceRecords.sumOf { it.totalSessions }
     }
-    val overallRatio = (totalAttended.toFloat() / totalSessions).coerceIn(0f, 1f)
-    val overallPercent = (overallRatio * 100f).roundToInt()
+    val overallRatio = if (totalSessions > 0) (totalAttended.toFloat() / totalSessions).coerceIn(0f, 1f) else 0f
+    val overallPercent = if (totalSessions > 0) (overallRatio * 100f).roundToInt() else 0
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -117,20 +116,27 @@ fun AttendanceOverviewScreen(
         topBar = {
             CampusTopBar(
                 title = bi("Attendance", "سجل الحضور والغياب"),
-                subtitle = bi("Fall 2026 · Minimum policy 75%", "خريف ٢٠٢٦ · الحد الأدنى المطلوب ٧٥٪"),
+                subtitle = uiState.data.currentTermLabel.takeIf { it.isNotBlank() }?.let {
+                    bi("$it · Minimum policy 75%", "$it · الحد الأدنى المطلوب ٧٥٪")
+                } ?: bi("Minimum policy 75%", "الحد الأدنى المطلوب ٧٥٪"),
                 onBack = { appState.navigateBack() },
                 backContentDescription = bi("Back", "رجوع")
             )
         }
     ) { innerPadding ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && uiState.data.attendanceRecords.isEmpty(),
+            isOffline = uiState.isOffline && uiState.data.attendanceRecords.isEmpty(),
+            errorMessage = if (uiState.data.attendanceRecords.isEmpty()) {
+                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            } else null,
+            isEmpty = uiState.data.attendanceRecords.isEmpty(),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             emptyTitle = bi("No attendance recorded yet", "لا توجد سجلات حضور بعد"),
             emptyDescription = bi("Attendance records will appear here after your instructors log each session.", "ستظهر سجلات الحضور هنا بعد رصد الجلسات من المحاضرين."),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -274,7 +280,14 @@ fun AttendanceOverviewScreen(
     // Per-session Attendance Details Frosted Bottom Sheet
     selectedRecord?.let { record ->
         val sessionLogs = remember(record) {
-            buildSessionHistoryForRecord(record)
+            listOf(
+                SessionAttendanceLog(
+                    date = record.date,
+                    titleEn = record.sessionTitleEn,
+                    titleAr = record.sessionTitleAr,
+                    status = record.status
+                )
+            )
         }
         val pct = ((record.attendedSessions.toFloat() / record.totalSessions.coerceAtLeast(1)) * 100f).roundToInt()
 
@@ -478,34 +491,4 @@ private fun AttendanceStatusPill(
             )
         }
     }
-}
-
-private fun buildSessionHistoryForRecord(record: AttendanceRecord): List<SessionAttendanceLog> {
-    val missed = (record.totalSessions - record.attendedSessions).coerceAtLeast(0)
-    return listOf(
-        SessionAttendanceLog(
-            date = record.date,
-            titleEn = record.sessionTitleEn,
-            titleAr = record.sessionTitleAr,
-            status = record.status
-        ),
-        SessionAttendanceLog(
-            date = "Nov 17, 2026",
-            titleEn = "Week 8 Lecture",
-            titleAr = "محاضرة الأسبوع ٨",
-            status = AttendanceStatus.PRESENT
-        ),
-        SessionAttendanceLog(
-            date = "Nov 10, 2026",
-            titleEn = "Week 7 Practical Lab",
-            titleAr = "معمل الأسبوع ٧ العملي",
-            status = if (missed > 1) AttendanceStatus.LATE else AttendanceStatus.PRESENT
-        ),
-        SessionAttendanceLog(
-            date = "Nov 03, 2026",
-            titleEn = "Week 6 Review Session",
-            titleAr = "جلسة مراجعة الأسبوع ٦",
-            status = if (missed > 0 && record.status == AttendanceStatus.PRESENT) AttendanceStatus.ABSENT else AttendanceStatus.PRESENT
-        )
-    )
 }

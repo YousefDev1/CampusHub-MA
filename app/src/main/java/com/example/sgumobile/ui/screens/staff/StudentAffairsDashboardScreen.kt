@@ -38,7 +38,6 @@ import androidx.compose.ui.window.Dialog
 import com.example.sgumobile.model.AdminRequest
 import com.example.sgumobile.model.ComplaintItem
 import com.example.sgumobile.model.RequestStatus
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
@@ -120,10 +119,16 @@ fun StudentAffairsDashboardScreen(
             }
         }
     ) { contentModifier ->
+        val completedRequestsCount = allRequests.count {
+            it.status == RequestStatus.COMPLETED || it.status == RequestStatus.APPROVED
+        }
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && allRequests.isEmpty() && uiState.data.complaints.isEmpty(),
+            isOffline = uiState.isOffline && allRequests.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = allRequests.isEmpty() && uiState.data.complaints.isEmpty() && events.isEmpty(),
             modifier = contentModifier.then(modifier),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -142,23 +147,26 @@ fun StudentAffairsDashboardScreen(
                     )
                 }
 
-                // SLA Pulse Strip
+                // Queue Pulse Strip
                 item {
                     val urgentReq = activeRequests.firstOrNull()
                     StaffHeroPulseCard(
-                        badgeText = bi("SLA deadline monitor", "متابعة مهلة الإنجاز SLA"),
+                        badgeText = bi("Student affairs queue", "متابعة شؤون الطلاب"),
                         title = if (urgentReq != null) {
                             "${urgentReq.id} · ${bi(urgentReq.titleEn, urgentReq.titleAr)}"
                         } else {
-                            bi("All student requests within SLA", "جميع طلبات الطلاب ضمن المهلة المحددة")
+                            bi("No pending student requests", "لا توجد طلبات معلقة")
                         },
                         subtitle = if (urgentReq != null) {
                             bi(
-                                "Requested by ${urgentReq.requesterNameEn} · Target SLA: 2 business days",
-                                "مُقدّم من ${urgentReq.requesterNameAr} · المهلة المستهدفة: يومان عمل"
+                                "Requested by ${urgentReq.requesterNameEn}",
+                                "مُقدّم من ${urgentReq.requesterNameAr}"
                             )
                         } else {
-                            bi("Average turnaround: 1.8 business days", "متوسط الإنجاز: ١.٨ يوم عمل")
+                            bi(
+                                "$completedRequestsCount completed request(s) · ${openComplaints.size} open complaint(s)",
+                                "$completedRequestsCount طلب مكتمل · ${openComplaints.size} شكوى مفتوحة"
+                            )
                         },
                         timeWindow = bi("${activeRequests.size} open", "${activeRequests.size} مفتوح"),
                         actionLabel = if (urgentReq != null) bi("Inspect request", "فحص الطلب") else bi("All requests", "كل الطلبات"),
@@ -213,9 +221,9 @@ fun StudentAffairsDashboardScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             StaffKpiTile(
-                                label = bi("Avg SLA turnaround", "متوسط الإنجاز"),
-                                value = "1.8d",
-                                supporting = bi("Target <= 2.0 days", "الهدف <= ٢.٠ يوم"),
+                                label = bi("Completed", "الطلبات المكتملة"),
+                                value = completedRequestsCount.toString(),
+                                supporting = bi("Out of ${allRequests.size} total", "من أصل ${allRequests.size}"),
                                 icon = Icons.Filled.Schedule,
                                 accentColor = extended.success,
                                 modifier = Modifier.weight(1f)
@@ -356,10 +364,9 @@ fun StudentAffairsDashboardScreen(
                                     text = bi("Mark in review", "قيد المراجعة"),
                                     onClick = {
                                         appState.updateComplaintStatus(
-                                            complaint.id,
-                                            RequestStatus.IN_REVIEW,
-                                            "Assigned to Student Affairs investigator.",
-                                            "تمت الإحالة لمراجع شؤون الطلاب."
+                                            complaintId = complaint.id,
+                                            status = RequestStatus.IN_REVIEW,
+                                            note = "Assigned to Student Affairs investigator."
                                         )
                                     },
                                     modifier = Modifier.weight(1f)
@@ -374,10 +381,10 @@ fun StudentAffairsDashboardScreen(
                     }
                 }
 
-                // Event Approvals & Operations
+                // Event Operations
                 item {
                     StaffSectionHeader(
-                        title = bi("Event approvals & check-in", "اعتماد الفعاليات وتسجيل الحضور"),
+                        title = bi("Event check-in desk", "تسجيل حضور الفعاليات"),
                         actionLabel = bi("Events hub", "مركز الفعاليات"),
                         onAction = { appState.navigateTo(CampusRoute.EventsList) }
                     )
@@ -411,28 +418,11 @@ fun StudentAffairsDashboardScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            CampusOutlinedButton(
-                                text = bi("Approve venue", "اعتماد القاعة"),
-                                onClick = {
-                                    appState.logAudit(
-                                        actionEn = "Approved venue & logistics for ${event.titleEn}",
-                                        actionAr = "اعتماد قاعة وتجهيزات فعالية ${event.titleAr}",
-                                        targetEn = event.id,
-                                        targetAr = event.id
-                                    )
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
-                            CampusPrimaryButton(
-                                text = bi("Check-in desk", "تسجيل الحضور"),
-                                onClick = { appState.navigateTo(CampusRoute.EventCheckIn(event.id)) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
+                        CampusPrimaryButton(
+                            text = bi("Check-in desk", "تسجيل الحضور"),
+                            onClick = { appState.navigateTo(CampusRoute.EventCheckIn(event.id)) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
 
@@ -454,8 +444,7 @@ fun StudentAffairsDashboardScreen(
                 appState.updateRequestStatus(
                     requestId = target.id,
                     newStatus = RequestStatus.APPROVED,
-                    noteEn = "Verified and approved by Student Affairs Directorate.",
-                    noteAr = "تمت المراجعة والموافقة من إدارة شؤون الطلاب."
+                    note = "Verified and approved by Student Affairs Directorate."
                 )
                 approveRequestTarget = null
             },
@@ -475,7 +464,7 @@ fun StudentAffairsDashboardScreen(
             isArabic = uiState.isArabic,
             onDismiss = { infoRequestTarget = null },
             onConfirm = { note ->
-                appState.updateRequestStatus(target.id, RequestStatus.INFO_REQUESTED, note, note)
+                appState.updateRequestStatus(target.id, RequestStatus.INFO_REQUESTED, note)
                 infoRequestTarget = null
             }
         )
@@ -493,7 +482,7 @@ fun StudentAffairsDashboardScreen(
             isArabic = uiState.isArabic,
             onDismiss = { rejectRequestTarget = null },
             onConfirm = { reason ->
-                appState.updateRequestStatus(target.id, RequestStatus.REJECTED, reason, reason)
+                appState.updateRequestStatus(target.id, RequestStatus.REJECTED, reason)
                 rejectRequestTarget = null
             }
         )
@@ -511,7 +500,7 @@ fun StudentAffairsDashboardScreen(
             isArabic = uiState.isArabic,
             onDismiss = { resolveComplaintTarget = null },
             onConfirm = { resolution ->
-                appState.updateComplaintStatus(target.id, RequestStatus.COMPLETED, resolution, resolution)
+                appState.updateComplaintStatus(target.id, RequestStatus.COMPLETED, resolution)
                 resolveComplaintTarget = null
             }
         )

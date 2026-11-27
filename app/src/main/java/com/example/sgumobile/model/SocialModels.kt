@@ -27,8 +27,8 @@ data class SocialPost(
     val isLiked: Boolean,
     val tags: List<String> = emptyList(),
     val authorId: String = "",
-    val categoryEn: String = "Campus Life",
-    val categoryAr: String = "الحياة الجامعية",
+    val categoryEn: String = "",
+    val categoryAr: String = "",
     val isSaved: Boolean = false,
     val attachmentLabelEn: String? = null,
     val attachmentLabelAr: String? = null,
@@ -63,8 +63,8 @@ data class StudentGroup(
     val isJoined: Boolean,
     val categoryEn: String,
     val categoryAr: String,
-    val adminNameEn: String = "Yousef Mansour",
-    val adminNameAr: String = "يوسف منصور",
+    val adminNameEn: String = "",
+    val adminNameAr: String = "",
     val discussions: List<GroupDiscussion> = emptyList()
 )
 
@@ -84,6 +84,6 @@ data class UniversityClub(
     val meetingScheduleAr: String,
     val upcomingActivityEn: String? = null,
     val upcomingActivityAr: String? = null,
-    val locationEn: String = "Student Activities Center",
-    val locationAr: String = "مركز الأنشطة الطلابية"
+    val locationEn: String = "",
+    val locationAr: String = ""
 )

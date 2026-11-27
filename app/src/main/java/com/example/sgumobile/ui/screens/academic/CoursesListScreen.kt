@@ -48,7 +48,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.Course
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.state.CampusUiState
@@ -92,12 +91,17 @@ fun CoursesListScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var semesterFilterIndex by rememberSaveable { mutableIntStateOf(0) }
 
-    val semesterOptions = listOf(
-        bi("Enrolled", "المسجلة"),
-        bi("Fall 2026", "خريف ٢٠٢٦"),
-        bi("Spring 2027", "ربيع ٢٠٢٧"),
-        bi("All courses", "كل المقررات")
-    )
+    val semesterPairs = remember(uiState.data.courses) {
+        uiState.data.courses
+            .map { it.semesterEn.trim() to it.semesterAr.trim() }
+            .filter { it.first.isNotEmpty() }
+            .distinctBy { it.first.lowercase() }
+    }
+    val semesterOptions = remember(semesterPairs, isArabic) {
+        listOf(bi("Enrolled", "المسجلة", isArabic = isArabic)) +
+            semesterPairs.map { (en, ar) -> if (isArabic) ar.ifBlank { en } else en } +
+            listOf(bi("All courses", "كل المقررات", isArabic = isArabic))
+    }
 
     val academicTools = listOf(
         AcademicShortcutPill("Grades", "الدرجات", Icons.Default.Grade, CampusRoute.GradesOverview),
@@ -117,13 +121,13 @@ fun CoursesListScreen(
         if (enrolledCourses.isEmpty()) 0 else (enrolledCourses.map { it.progress }.average() * 100).roundToInt()
     }
 
-    val filteredCourses = remember(uiState.data.courses, semesterFilterIndex, query) {
+    val filteredCourses = remember(uiState.data.courses, semesterPairs, semesterFilterIndex, query) {
         val q = query.trim().lowercase()
         uiState.data.courses.filter { course ->
-            val semesterMatch = when (semesterFilterIndex) {
-                0 -> course.isEnrolled
-                1 -> course.semesterEn.equals("Fall 2026", ignoreCase = true)
-                2 -> course.semesterEn.equals("Spring 2027", ignoreCase = true)
+            val semesterMatch = when {
+                semesterFilterIndex == 0 -> course.isEnrolled
+                semesterFilterIndex in 1..semesterPairs.size ->
+                    course.semesterEn.trim().equals(semesterPairs[semesterFilterIndex - 1].first, ignoreCase = true)
                 else -> true
             }
             val queryMatch = q.isEmpty() ||
@@ -136,16 +140,20 @@ fun CoursesListScreen(
         }
     }
 
+    val departmentLabel = uiState.currentUser.displayDepartment(isArabic)
+    val termLabel = uiState.data.currentTermLabel
+    val topBarSubtitle = listOf(departmentLabel, termLabel)
+        .filter { it.isNotBlank() }
+        .joinToString(" · ")
+        .ifBlank { null }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
             CampusTopBar(
                 title = bi("My courses", "مقرراتي الدراسية"),
-                subtitle = bi(
-                    "${uiState.currentUser.departmentEn} · Fall 2026",
-                    "${uiState.currentUser.departmentAr} · خريف ٢٠٢٦"
-                ),
+                subtitle = topBarSubtitle,
                 actions = {
                     GlassIconButton(
                         onClick = { appState.navigateTo(CampusRoute.GlobalSearch) },
@@ -157,16 +165,21 @@ fun CoursesListScreen(
         }
     ) { innerPadding ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && uiState.data.courses.isEmpty(),
+            isOffline = uiState.isOffline && uiState.data.courses.isEmpty(),
+            errorMessage = if (uiState.data.courses.isEmpty()) {
+                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            } else null,
+            isEmpty = false,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             emptyTitle = bi("No enrolled courses", "لا توجد مقررات مسجلة"),
             emptyDescription = bi(
-                "Browse available Fall and Spring courses to build your semester schedule.",
+                "Browse available courses to build your semester schedule.",
                 "تصفح المقررات المتاحة لبناء جدولك الدراسي لهذا الفصل."
             ),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -262,7 +275,9 @@ fun CoursesListScreen(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = bi("Week 9 of 14", "الأسبوع ٩ من ١٤"),
+                                text = termLabel.ifBlank {
+                                    bi("${enrolledCourses.size} active", "${enrolledCourses.size} نشط")
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = glass.textSecondary
                             )

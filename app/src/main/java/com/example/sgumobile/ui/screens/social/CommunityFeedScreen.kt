@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -37,7 +36,6 @@ import androidx.compose.material.icons.filled.PersonSearch
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Share
@@ -77,7 +75,6 @@ import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.Course
 import com.example.sgumobile.model.SocialPost
 import com.example.sgumobile.model.StudentGroup
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UniversityClub
 import com.example.sgumobile.model.User
 import com.example.sgumobile.model.UserRole
@@ -134,7 +131,6 @@ fun CommunityFeedScreen(
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var feedTopicIndex by rememberSaveable { mutableIntStateOf(0) }
-    var savedOnly by rememberSaveable { mutableStateOf(false) }
     var peopleQuery by rememberSaveable { mutableStateOf("") }
     var peopleFilterIndex by rememberSaveable { mutableIntStateOf(0) }
     var groupsQuery by rememberSaveable { mutableStateOf("") }
@@ -160,9 +156,8 @@ fun CommunityFeedScreen(
         bi("Campus life", "الحياة الجامعية")
     )
 
-    val filteredPosts = remember(uiState.data.socialPosts, feedTopicIndex, savedOnly) {
+    val filteredPosts = remember(uiState.data.socialPosts, feedTopicIndex) {
         uiState.data.socialPosts.filter { post ->
-            if (savedOnly && !post.isSaved) return@filter false
             when (feedTopicIndex) {
                 0 -> true
                 1 -> post.categoryEn.contains("Research", true) ||
@@ -243,29 +238,11 @@ fun CommunityFeedScreen(
                     "النقاشات الأكاديمية ومجموعات الدراسة والأندية"
                 ),
                 onBack = onBack,
-                backContentDescription = bi("Go back", "رجوع"),
-                actions = {
-                    if (selectedTab == 0) {
-                        GlassIconButton(
-                            onClick = { savedOnly = !savedOnly },
-                            icon = if (savedOnly) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                            contentDescription = if (savedOnly) {
-                                bi("Show all posts", "عرض جميع المنشورات")
-                            } else {
-                                bi("Show saved posts", "عرض المنشورات المحفوظة")
-                            },
-                            tint = if (savedOnly) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                glass.textPrimary
-                            }
-                        )
-                    }
-                }
+                backContentDescription = bi("Go back", "رجوع")
             )
         },
         floatingActionButton = {
-            if (selectedTab == 0 && uiState.simulationMode == UiSimulationMode.NORMAL) {
+            if (selectedTab == 0 && !uiState.isLoading) {
                 ExtendedFloatingActionButton(
                     onClick = onCreatePost,
                     modifier = Modifier.padding(bottom = LocalBottomBarHeight.current),
@@ -299,49 +276,17 @@ fun CommunityFeedScreen(
                 )
             )
 
-            when (uiState.simulationMode) {
-                UiSimulationMode.LOADING -> {
+            val feedError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            val postsList = uiState.data.socialPosts
+            when {
+                uiState.isLoading && postsList.isEmpty() -> {
                     SkeletonCardList(
                         count = 4,
                         modifier = Modifier.padding(CampusSpacing.screenHorizontal)
                     )
                 }
 
-                UiSimulationMode.EMPTY -> {
-                    EmptyStateView(
-                        title = bi("Community feed is quiet", "لا توجد منشورات بعد"),
-                        description = bi(
-                            "Share a research question, study tip, or project update with fellow SGU scholars.",
-                            "شارك سؤالاً بحثياً أو نصيحة دراسية أو تحديثاً لمشروعك مع زملائك في الجامعة."
-                        ),
-                        icon = Icons.Default.Forum,
-                        actionLabel = bi("Create first post", "إنشاء أول منشور"),
-                        onAction = {
-                            appState.setSimulationMode(UiSimulationMode.NORMAL)
-                            onCreatePost()
-                        },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(CampusSpacing.screenHorizontal)
-                    )
-                }
-
-                UiSimulationMode.ERROR -> {
-                    ErrorStateView(
-                        title = bi("Unable to load community", "تعذر تحميل المجتمع الأكاديمي"),
-                        description = bi(
-                            "Check your network connection and try again.",
-                            "تحقق من اتصالك بالإنترنت ثم أعد المحاولة."
-                        ),
-                        retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(CampusSpacing.screenHorizontal)
-                    )
-                }
-
-                UiSimulationMode.OFFLINE -> {
+                uiState.isOffline && postsList.isEmpty() -> {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -362,12 +307,40 @@ fun CommunityFeedScreen(
                                 "أعد الاتصال بشبكة الجامعة أو البيانات لتصفح النقاشات."
                             ),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+                            onRetry = { appState.refreshFromBackend() }
                         )
                     }
                 }
 
-                UiSimulationMode.NORMAL -> {
+                !feedError.isNullOrBlank() && postsList.isEmpty() -> {
+                    ErrorStateView(
+                        title = bi("Unable to load community", "تعذر تحميل المجتمع الأكاديمي"),
+                        description = feedError,
+                        retryLabel = bi("Try again", "إعادة المحاولة"),
+                        onRetry = { appState.refreshFromBackend() },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(CampusSpacing.screenHorizontal)
+                    )
+                }
+
+                postsList.isEmpty() -> {
+                    EmptyStateView(
+                        title = bi("Community feed is quiet", "لا توجد منشورات بعد"),
+                        description = bi(
+                            "Share a research question, study tip, or project update with fellow SGU scholars.",
+                            "شارك سؤالاً بحثياً أو نصيحة دراسية أو تحديثاً لمشروعك مع زملائك في الجامعة."
+                        ),
+                        icon = Icons.Default.Forum,
+                        actionLabel = bi("Create first post", "إنشاء أول منشور"),
+                        onAction = onCreatePost,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(CampusSpacing.screenHorizontal)
+                    )
+                }
+
+                else -> {
                     when (selectedTab) {
                         0 -> {
                             GlassSurface(
@@ -393,23 +366,6 @@ fun CommunityFeedScreen(
                                         selectedIndex = feedTopicIndex,
                                         onSelected = { feedTopicIndex = it }
                                     )
-                                    if (savedOnly) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = bi("Showing saved posts only", "عرض المنشورات المحفوظة فقط"),
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                            CampusTextButton(
-                                                text = bi("Show all", "عرض الكل"),
-                                                onClick = { savedOnly = false }
-                                            )
-                                        }
-                                    }
                                 }
                             }
 
@@ -421,35 +377,14 @@ fun CommunityFeedScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     EmptyStateView(
-                                        title = if (savedOnly) {
-                                            bi("No saved posts yet", "لا توجد منشورات محفوظة بعد")
-                                        } else {
-                                            bi("No posts in this topic", "لا توجد منشورات في هذا التصنيف")
-                                        },
-                                        description = if (savedOnly) {
-                                            bi(
-                                                "Bookmark helpful study notes or research posts to revisit them quickly.",
-                                                "احفظ الملخصات والمنشورات البحثية المفيدة للرجوع إليها سريعاً."
-                                            )
-                                        } else {
-                                            bi(
-                                                "Be the first to start a discussion in this academic topic.",
-                                                "كن أول من يبدأ نقاشاً في هذا الموضوع الأكاديمي."
-                                            )
-                                        },
+                                        title = bi("No posts in this topic", "لا توجد منشورات في هذا التصنيف"),
+                                        description = bi(
+                                            "Be the first to start a discussion in this academic topic.",
+                                            "كن أول من يبدأ نقاشاً في هذا الموضوع الأكاديمي."
+                                        ),
                                         icon = Icons.Default.Forum,
-                                        actionLabel = if (savedOnly) {
-                                            bi("Browse all posts", "تصفح جميع المنشورات")
-                                        } else {
-                                            bi("Write a post", "كتابة منشور")
-                                        },
-                                        onAction = {
-                                            if (savedOnly) {
-                                                savedOnly = false
-                                            } else {
-                                                onCreatePost()
-                                            }
-                                        }
+                                        actionLabel = bi("Write a post", "كتابة منشور"),
+                                        onAction = onCreatePost
                                     )
                                 }
                             } else {
@@ -482,7 +417,7 @@ fun CommunityFeedScreen(
                                                 )
                                             },
                                             onToggleLike = { appState.togglePostLike(post.id) },
-                                            onToggleSave = { appState.togglePostSave(post.id) },
+                                            onToggleSave = null,
                                             onShare = {
                                                 scope.launch {
                                                     snackbarHostState.showSnackbar(
@@ -780,8 +715,11 @@ fun CommunityFeedScreen(
             isArabic = isArabic,
             onSendMessage = {
                 inspectedUser = null
-                val convId = appState.startNewConversation(profileUser.id, "")
-                onStartChat(convId)
+                appState.startNewConversation(profileUser.id, "") { convId ->
+                    if (!convId.isNullOrBlank()) {
+                        onStartChat(convId)
+                    }
+                }
             },
             onDismiss = { inspectedUser = null }
         )
@@ -856,7 +794,7 @@ internal fun AcademicPostCard(
     onClick: (() -> Unit)?,
     onAuthorClick: () -> Unit,
     onToggleLike: () -> Unit,
-    onToggleSave: () -> Unit,
+    onToggleSave: (() -> Unit)? = null,
     onShare: () -> Unit,
     onDeleteRequest: () -> Unit,
     modifier: Modifier = Modifier
@@ -1119,41 +1057,6 @@ internal fun AcademicPostCard(
                     style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                     color = glass.textSecondary
                 )
-            }
-
-            val saveDesc = if (post.isSaved) {
-                bi("Remove bookmark", "إزالة من المحفوظات", isArabic)
-            } else {
-                bi("Save post", "حفظ المنشور", isArabic)
-            }
-            Box(
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                    .clip(GlassShapes.pill)
-                    .clickable(onClick = onToggleSave)
-                    .semantics {
-                        contentDescription = saveDesc
-                        role = Role.Button
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Surface(
-                    shape = GlassShapes.pill,
-                    color = if (post.isSaved) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                ) {
-                    Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                        Icon(
-                            imageVector = if (post.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                            contentDescription = null,
-                            tint = if (post.isSaved) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                glass.textSecondary
-                            },
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
             }
 
             IconButton(
@@ -1687,18 +1590,18 @@ internal fun resolveUserForAuthor(
         (authorId.isNotBlank() && it.id == authorId) ||
             it.nameEn.equals(authorNameEn, ignoreCase = true)
     } ?: User(
-        id = authorId.ifBlank { "u-guest" },
+        id = authorId,
         nameEn = authorNameEn,
         nameAr = authorNameAr,
-        email = "community@sgu.edu.eg",
+        email = "",
         role = authorRole,
-        universityId = "SGU-CLUB",
-        facultyEn = "El Saleheya El Gadida University",
-        facultyAr = "جامعة الصالحية الجديدة",
-        departmentEn = "Campus Community",
-        departmentAr = "المجتمع الجامعي",
+        universityId = "",
+        facultyEn = "",
+        facultyAr = "",
+        departmentEn = "",
+        departmentAr = "",
         avatarInitials = initials,
-        bioEn = "Official campus community contributor.",
-        bioAr = "مساهم رسمي في مجتمع الجامعة."
+        bioEn = "",
+        bioAr = ""
     )
 }

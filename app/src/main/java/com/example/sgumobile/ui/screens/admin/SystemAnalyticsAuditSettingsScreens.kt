@@ -25,7 +25,6 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.SupportAgent
@@ -57,7 +56,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
@@ -98,50 +96,90 @@ fun SystemAnalyticsScreen(
 ) {
     var periodIndex by remember { mutableIntStateOf(0) }
     val periods = listOf(
-        bi("Fall 2026", "خريف ٢٠٢٦"),
-        bi("Spring 2026", "ربيع ٢٠٢٦"),
-        bi("Full year", "العام الكامل")
+        bi(
+            uiState.data.currentTermLabel.ifBlank { "Live snapshot" },
+            uiState.data.currentTermLabel.ifBlank { "اللقطة المباشرة" }
+        )
     )
-    val multiplier = when (periodIndex) {
-        1 -> 0.94f
-        2 -> 1.06f
-        else -> 1.0f
-    }
+    val multiplier = 1.0f
 
     val faculties = uiState.data.faculties
-    val totalEnrollment = (faculties.sumOf { it.studentsCount } * multiplier).toInt()
-    val avgAttendance = when (periodIndex) {
-        1 -> 87.6f
-        2 -> 88.9f
-        else -> 89.4f
-    }
-    val slaResolutionRate = when (periodIndex) {
-        1 -> 90.2f
-        2 -> 93.4f
-        else -> 92.5f
-    }
+    val totalEnrollment = faculties.sumOf { it.studentsCount }.coerceAtLeast(uiState.data.enrollmentRecords.size)
+    val attRecords = uiState.data.attendanceRecords
+    val avgAttendance = if (attRecords.isNotEmpty()) {
+        val attended = attRecords.count {
+            it.status == com.example.sgumobile.model.AttendanceStatus.PRESENT ||
+                it.status == com.example.sgumobile.model.AttendanceStatus.LATE ||
+                it.status == com.example.sgumobile.model.AttendanceStatus.EXCUSED
+        }
+        ((attended * 1000f) / attRecords.size).toInt() / 10f
+    } else 0f
 
-    val gradeBands = remember(periodIndex) {
-        when (periodIndex) {
-            1 -> listOf("A+/A" to 26, "A-/B+" to 31, "B/B-" to 24, "C+/C" to 13, "D/F" to 6)
-            2 -> listOf("A+/A" to 30, "A-/B+" to 32, "B/B-" to 21, "C+/C" to 12, "D/F" to 5)
-            else -> listOf("A+/A" to 28, "A-/B+" to 33, "B/B-" to 22, "C+/C" to 12, "D/F" to 5)
+    val allTickets = uiState.data.supportTickets
+    val resolvedTickets = allTickets.count {
+        it.status == com.example.sgumobile.model.TicketStatus.RESOLVED ||
+            it.status == com.example.sgumobile.model.TicketStatus.CLOSED
+    }
+    val allRequests = uiState.data.adminRequests
+    val completedRequests = allRequests.count {
+        it.status == com.example.sgumobile.model.RequestStatus.COMPLETED ||
+            it.status == com.example.sgumobile.model.RequestStatus.APPROVED
+    }
+    val totalServiceItems = allTickets.size + allRequests.size
+    val slaResolutionRate = if (totalServiceItems > 0) {
+        (((resolvedTickets + completedRequests) * 1000f) / totalServiceItems).toInt() / 10f
+    } else 0f
+
+    val gradeRows = uiState.data.studentGradeRows
+    val gradeBands = remember(gradeRows) {
+        if (gradeRows.isEmpty()) {
+            listOf("A+/A" to 0, "A-/B+" to 0, "B/B-" to 0, "C+/C" to 0, "D/F" to 0)
+        } else {
+            val total = gradeRows.size
+            val bandA = gradeRows.count { it.letterGrade in listOf("A+", "A") } * 100 / total
+            val bandBPlus = gradeRows.count { it.letterGrade in listOf("A-", "B+") } * 100 / total
+            val bandB = gradeRows.count { it.letterGrade in listOf("B", "B-") } * 100 / total
+            val bandC = gradeRows.count { it.letterGrade in listOf("C+", "C", "C-") } * 100 / total
+            val bandDF = gradeRows.count { it.letterGrade in listOf("D+", "D", "F") } * 100 / total
+            listOf("A+/A" to bandA, "A-/B+" to bandBPlus, "B/B-" to bandB, "C+/C" to bandC, "D/F" to bandDF)
         }
     }
 
+    val ticketRate = if (allTickets.isNotEmpty()) resolvedTickets.toFloat() / allTickets.size else 0f
+    val requestRate = if (allRequests.isNotEmpty()) completedRequests.toFloat() / allRequests.size else 0f
+    val gradeRowsList = uiState.data.studentGradeRows
+    val publishedGrades = gradeRowsList.count { it.status == com.example.sgumobile.model.GradeStatus.PUBLISHED }
+    val gradePublishRate = if (gradeRowsList.isNotEmpty()) publishedGrades.toFloat() / gradeRowsList.size else 0f
     val officeSlaMetrics = listOf(
-        Triple(bi("IT & Support Helpdesk", "الدعم الفني"), 0.945f, bi("1.4h avg", "١.٤ ساعة")),
-        Triple(bi("Student Affairs", "شؤون الطلاب"), 0.920f, bi("1.8d avg", "١.٨ يوم")),
-        Triple(bi("Academic Affairs", "الشؤون الأكاديمية"), 0.910f, bi("2.1d avg", "٢.١ يوم")),
-        Triple(bi("Department Heads", "رؤساء الأقسام"), 0.885f, bi("2.4d avg", "٢.٤ يوم"))
+        Triple(
+            bi("IT & Support Helpdesk", "الدعم الفني"),
+            ticketRate,
+            "$resolvedTickets/${allTickets.size}"
+        ),
+        Triple(
+            bi("Student Affairs Requests", "طلبات شؤون الطلاب"),
+            requestRate,
+            "$completedRequests/${allRequests.size}"
+        ),
+        Triple(
+            bi("Published Grades", "الدرجات المنشورة"),
+            gradePublishRate,
+            "$publishedGrades/${gradeRowsList.size}"
+        )
     )
 
-    val attendanceCourses = listOf(
-        "CS401" to (92f * (if (periodIndex == 1) 0.97f else 1f)).toInt(),
-        "CS405" to (87f * (if (periodIndex == 1) 0.98f else 1f)).toInt(),
-        "AI310" to (91f * (if (periodIndex == 1) 0.96f else 1f)).toInt(),
-        "SE302" to (84f * (if (periodIndex == 2) 1.03f else 1f)).toInt()
-    )
+    val attendanceCourses = uiState.data.courses.map { course ->
+        val courseAtt = attRecords.filter { it.courseId == course.id }
+        val pct = if (courseAtt.isNotEmpty()) {
+            val okCount = courseAtt.count {
+                it.status == com.example.sgumobile.model.AttendanceStatus.PRESENT ||
+                    it.status == com.example.sgumobile.model.AttendanceStatus.LATE ||
+                    it.status == com.example.sgumobile.model.AttendanceStatus.EXCUSED
+            }
+            (okCount * 100) / courseAtt.size
+        } else 0
+        course.code to pct
+    }
 
     AdminRoleGuard(
         title = bi("Reports & analytics", "التقارير والتحليلات"),
@@ -150,9 +188,12 @@ fun SystemAnalyticsScreen(
         uiState = uiState
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && faculties.isEmpty() && uiState.data.courses.isEmpty(),
+            isOffline = uiState.isOffline && faculties.isEmpty() && uiState.data.courses.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = faculties.isEmpty() && uiState.data.courses.isEmpty() && totalServiceItems == 0,
             modifier = contentModifier.then(modifier),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -542,29 +583,6 @@ fun SystemAnalyticsScreen(
                     }
                 }
 
-                // Export Audit Action
-                item {
-                    CampusOutlinedButton(
-                        text = bi("Export analytics summary (PDF)", "تصدير ملخص التحليلات (PDF)"),
-                        onClick = {
-                            appState.logAudit(
-                                actionEn = "Exported institutional analytics report (${periods[periodIndex]})",
-                                actionAr = "تصدير تقرير التحليلات المؤسسية (${periods[periodIndex]})",
-                                targetEn = "System Analytics",
-                                targetAr = "تحليلات النظام"
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Filled.Download,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
                 item { Spacer(modifier = Modifier.height(16.dp)) }
             }
         }
@@ -621,9 +639,17 @@ fun AuditLogsScreen(
         showBack = uiState.backStack.size > 1
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && logs.isEmpty() && uiState.data.systemActivities.isEmpty(),
+            isOffline = uiState.isOffline && logs.isEmpty() && uiState.data.systemActivities.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = logs.isEmpty() && uiState.data.systemActivities.isEmpty(),
             modifier = contentModifier.then(modifier),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            emptyTitle = bi("No audit logs available", "لا توجد سجلات تدقيق"),
+            emptyDescription = bi(
+                "Audit log records from the server will appear here once synced.",
+                "ستظهر سجلات التدقيق من الخادم هنا فور مزامنتها."
+            ),
+            onRetry = { appState.refreshFromBackend() }
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 CampusTabBar(
@@ -795,35 +821,23 @@ fun SystemSettingsScreen(
     uiState: CampusUiState,
     modifier: Modifier = Modifier
 ) {
-    val terms = listOf(
-        "Fall 2026" to "خريف ٢٠٢٦",
-        "Spring 2027" to "ربيع ٢٠٢٧",
-        "Summer 2027" to "صيف ٢٠٢٧"
-    )
-    var activeTerm by remember { mutableStateOf(terms.first()) }
-    var earlyRegistrationOpen by remember { mutableStateOf(true) }
-    var requireDeptApproval by remember { mutableStateOf(true) }
-    var maintenanceBannerEnabled by remember { mutableStateOf(false) }
-    var maintenanceMessage by remember {
-        mutableStateOf(
-            if (uiState.isArabic) {
-                "صيانة مجدولة لبوابة التسجيل يوم الجمعة من ٢:٠٠ إلى ٤:٠٠ صباحاً."
-            } else {
-                "Scheduled portal maintenance Friday 2:00 – 4:00 AM Cairo time."
-            }
-        )
+    val activeTermLabel = uiState.data.currentTermLabel.ifBlank {
+        bi("Synced with server", "متزامن مع الخادم")
     }
 
     AdminRoleGuard(
         title = bi("System settings", "إعدادات النظام"),
-        subtitle = bi("Semester rules, banners & campus management", "إعدادات الفصل وتنبيهات الصيانة وإدارة المحتوى"),
+        subtitle = bi("Campus management & language settings", "إدارة المنصة وإعدادات اللغة"),
         appState = appState,
         uiState = uiState
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && uiState.data.faculties.isEmpty() && uiState.data.users.isEmpty(),
+            isOffline = uiState.isOffline && uiState.data.faculties.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = false,
             modifier = contentModifier.then(modifier),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -840,107 +854,28 @@ fun SystemSettingsScreen(
                     )
                 }
 
-                // Maintenance Banner Live Preview
-                if (maintenanceBannerEnabled) {
-                    item {
-                        val extended = CampusTheme.extendedColors
-                        GlassSurface(
-                            modifier = Modifier.fillMaxWidth(),
-                            intensity = GlassIntensity.Thick,
-                            shape = GlassShapes.card,
-                            elevation = GlassElevation.card,
-                            accentGlow = extended.warning
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Warning,
-                                    contentDescription = null,
-                                    tint = extended.warning,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Text(
-                                    text = maintenanceMessage,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                    color = GlassTheme.colors.textPrimary
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Semester Configuration
+                // Active Server Term Summary
                 item {
                     GlassCard(intensity = GlassIntensity.Regular) {
                         Text(
-                            text = bi("Academic term configuration", "إعدادات الفصل الدراسي"),
+                            text = bi("Academic term status", "حالة الفصل الدراسي"),
                             style = MaterialTheme.typography.titleMedium,
                             color = GlassTheme.colors.textPrimary
                         )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        CampusDropdownField(
-                            label = bi("Active academic semester", "الفصل الدراسي النشط"),
-                            options = terms,
-                            selectedOption = activeTerm,
-                            onOptionSelected = { activeTerm = it },
-                            optionLabel = { bi(it.first, it.second, uiState.isArabic) }
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        SettingsSwitchItem(
-                            title = bi("Open early registration window", "فتح نافذة التسجيل المبكر"),
-                            subtitle = bi("Allows eligible students (GPA 3.0+) to register courses.", "يتيح للطلاب المؤهلين تسجيل المقررات مبكراً."),
-                            checked = earlyRegistrationOpen,
-                            onCheckedChange = { earlyRegistrationOpen = it }
-                        )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        SettingsSwitchItem(
-                            title = bi("Enforce Department Head grade approval", "إلزام اعتماد رئيس القسم للدرجات"),
-                            subtitle = bi("Blocks grade publishing until approved by Department Head.", "يمنع نشر الدرجات قبل اعتماد رئيس القسم."),
-                            checked = requireDeptApproval,
-                            onCheckedChange = { requireDeptApproval = it }
-                        )
-                    }
-                }
-
-                // Maintenance Banner Config
-                item {
-                    GlassCard(intensity = GlassIntensity.Regular) {
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = bi("Campus-wide maintenance banner", "شريط تنبيه الصيانة العام"),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = GlassTheme.colors.textPrimary
+                            text = activeTermLabel,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        SettingsSwitchItem(
-                            title = bi("Display maintenance banner", "عرض شريط الصيانة"),
-                            subtitle = bi("Visible to all signed-in roles across SGU.", "يظهر لجميع المستخدمين المسجلين على المنصة."),
-                            checked = maintenanceBannerEnabled,
-                            onCheckedChange = { maintenanceBannerEnabled = it }
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        CampusTextField(
-                            value = maintenanceMessage,
-                            onValueChange = { maintenanceMessage = it },
-                            label = bi("Banner message", "نص رسالة التنبيه"),
-                            singleLine = false,
-                            maxLines = 3
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        CampusPrimaryButton(
-                            text = bi("Save system configuration", "حفظ إعدادات النظام"),
-                            onClick = {
-                                appState.logAudit(
-                                    actionEn = "Updated system settings (Term: ${activeTerm.first}, Banner: ${if (maintenanceBannerEnabled) "ON" else "OFF"})",
-                                    actionAr = "تحديث إعدادات النظام (الفصل: ${activeTerm.second})",
-                                    targetEn = "System Settings",
-                                    targetAr = "إعدادات النظام",
-                                    severity = "WARN"
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth()
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = bi(
+                                "Server-side term switching and maintenance banner configuration endpoints are not yet exposed by the API.",
+                                "نقاط ربط تعديل الفصل الدراسي وإعدادات شريط الصيانة على الخادم غير متاحة حالياً في واجهة البرمجة."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -997,11 +932,11 @@ fun SystemSettingsScreen(
                     }
                 }
 
-                // Appearance, RTL & QA Simulation Diagnostics
+                // Language & RTL
                 item {
                     GlassCard(intensity = GlassIntensity.Regular) {
                         Text(
-                            text = bi("Preview & QA diagnostics", "أدوات المعاينة والاختبار"),
+                            text = bi("Language & display", "اللغة والعرض"),
                             style = MaterialTheme.typography.titleMedium,
                             color = GlassTheme.colors.textPrimary
                         )
@@ -1011,14 +946,6 @@ fun SystemSettingsScreen(
                             subtitle = bi("Switch bilingual interface and mirrored layout.", "التبديل للواجهة العربية وانعكاس التخطيط."),
                             checked = uiState.isArabic,
                             onCheckedChange = { appState.setArabic(it) }
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        CampusFilterChipRow(
-                            options = UiSimulationMode.entries.map { bi(it.labelEn, it.labelAr, uiState.isArabic) },
-                            selectedIndex = UiSimulationMode.entries.indexOf(uiState.simulationMode),
-                            onSelected = { idx ->
-                                appState.setSimulationMode(UiSimulationMode.entries[idx])
-                            }
                         )
                     }
                 }

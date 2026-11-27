@@ -47,7 +47,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,7 +58,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.AdminRequest
 import com.example.sgumobile.model.RequestStatus
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
@@ -92,8 +90,6 @@ import com.example.sgumobile.ui.theme.GlassIntensity
 import com.example.sgumobile.ui.theme.GlassTheme
 import com.example.sgumobile.ui.theme.LocalBottomBarHeight
 import com.example.sgumobile.ui.theme.bi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @Composable
 fun MyRequestsScreen(
@@ -107,8 +103,6 @@ fun MyRequestsScreen(
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedStatusIndex by rememberSaveable { mutableIntStateOf(0) }
-    var isRefreshing by remember { mutableStateOf(false) }
-    val coroutineScope = rememberCoroutineScope()
 
     val statusFilters: List<RequestStatus?> = listOf(
         null,
@@ -185,6 +179,7 @@ fun MyRequestsScreen(
                     message = bannerText,
                     dismissDescription = bi("Dismiss message", "إغلاق الرسالة"),
                     onDismiss = { appState.clearBannerMessage() },
+                    isError = uiState.isBannerError,
                     modifier = Modifier.padding(
                         horizontal = CampusSpacing.screenHorizontal,
                         vertical = CampusSpacing.sm
@@ -192,42 +187,16 @@ fun MyRequestsScreen(
                 )
             }
 
-            when (uiState.simulationMode) {
-                UiSimulationMode.LOADING -> {
+            val reqError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            when {
+                uiState.isLoading && requests.isEmpty() -> {
                     SkeletonCardList(
                         count = 4,
                         modifier = Modifier.padding(CampusSpacing.screenHorizontal)
                     )
                 }
 
-                UiSimulationMode.EMPTY -> {
-                    EmptyStateView(
-                        icon = Icons.AutoMirrored.Filled.Assignment,
-                        title = bi("No service requests yet", "لا توجد طلبات حالياً"),
-                        description = bi(
-                            "Request official enrollment letters, transcripts, or petitions online.",
-                            "قدّم طلبات شهادات القيد وبيانات الدرجات والالتماسات إلكترونياً."
-                        ),
-                        actionLabel = bi("Browse services", "تصفح الخدمات"),
-                        onAction = { appState.navigateTo(CampusRoute.ServiceCatalog) },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                UiSimulationMode.ERROR -> {
-                    ErrorStateView(
-                        title = bi("Unable to load requests", "تعذر تحميل الطلبات"),
-                        description = bi(
-                            "Check your connection and try reloading your request history.",
-                            "تحقق من الاتصال بالشبكة وأعد محاولة تحميل الطلبات."
-                        ),
-                        retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                UiSimulationMode.OFFLINE -> {
+                uiState.isOffline && requests.isEmpty() -> {
                     Column(modifier = Modifier.fillMaxSize()) {
                         OfflineBanner(
                             message = bi(
@@ -246,22 +215,40 @@ fun MyRequestsScreen(
                                 "أعد الاتصال لمتابعة الموافقات وإرسال المستندات."
                             ),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
+                            onRetry = { appState.refreshFromBackend() },
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
 
-                UiSimulationMode.NORMAL -> {
+                !reqError.isNullOrBlank() && requests.isEmpty() -> {
+                    ErrorStateView(
+                        title = bi("Unable to load requests", "تعذر تحميل الطلبات"),
+                        description = reqError,
+                        retryLabel = bi("Try again", "إعادة المحاولة"),
+                        onRetry = { appState.refreshFromBackend() },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                requests.isEmpty() -> {
+                    EmptyStateView(
+                        icon = Icons.AutoMirrored.Filled.Assignment,
+                        title = bi("No service requests yet", "لا توجد طلبات حالياً"),
+                        description = bi(
+                            "Request official enrollment letters, transcripts, or petitions online.",
+                            "قدّم طلبات شهادات القيد وبيانات الدرجات والالتماسات إلكترونياً."
+                        ),
+                        actionLabel = bi("Browse services", "تصفح الخدمات"),
+                        onAction = { appState.navigateTo(CampusRoute.ServiceCatalog) },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                else -> {
                     CampusPullToRefreshBox(
-                        isRefreshing = isRefreshing,
-                        onRefresh = {
-                            coroutineScope.launch {
-                                isRefreshing = true
-                                delay(450)
-                                isRefreshing = false
-                            }
-                        },
+                        isRefreshing = uiState.isSyncing,
+                        onRefresh = { appState.refreshFromBackend() },
                         modifier = Modifier.fillMaxSize()
                     ) {
                         LazyColumn(
@@ -445,14 +432,6 @@ fun RequestDetailScreen(
     val isStaffReviewer = uiState.currentUser.role.isStaff || uiState.currentUser.role == UserRole.ADMIN
     val request = uiState.data.adminRequests.firstOrNull { it.id == requestId }
 
-    var infoResponse by rememberSaveable(requestId) { mutableStateOf("") }
-    var attachSupportingDoc by rememberSaveable(requestId) { mutableStateOf(true) }
-    var attemptedInfoSubmit by rememberSaveable(requestId) { mutableStateOf(false) }
-
-    val responseError = if (attemptedInfoSubmit && infoResponse.trim().length < 5) {
-        bi("Enter the requested details (at least 5 characters).", "أدخل البيانات المطلوبة (٥ أحرف على الأقل).")
-    } else null
-
     val bannerText = if (isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
 
     Scaffold(
@@ -512,7 +491,8 @@ fun RequestDetailScreen(
                     ServiceInlineBanner(
                         message = bannerText,
                         dismissDescription = bi("Dismiss message", "إغلاق الرسالة"),
-                        onDismiss = { appState.clearBannerMessage() }
+                        onDismiss = { appState.clearBannerMessage() },
+                        isError = uiState.isBannerError
                     )
                 }
 
@@ -612,74 +592,14 @@ fun RequestDetailScreen(
                                     color = extended.onWarningContainer
                                 )
                             }
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.medium,
-                                color = MaterialTheme.colorScheme.surface
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    CampusTextField(
-                                        value = infoResponse,
-                                        onValueChange = { infoResponse = it },
-                                        label = bi("Your response", "ردك للمراجع"),
-                                        placeholder = bi(
-                                            "Enter the requested company details or clarification...",
-                                            "أدخل التفاصيل أو التوضيح المطلوب..."
-                                        ),
-                                        singleLine = false,
-                                        maxLines = 4,
-                                        errorText = responseError
-                                    )
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .defaultMinSize(minHeight = 48.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Checkbox(
-                                            checked = attachSupportingDoc,
-                                            onCheckedChange = { attachSupportingDoc = it }
-                                        )
-                                        Text(
-                                            text = bi(
-                                                "Attach Supporting_Info_${request.id}.pdf",
-                                                "إرفاق Supporting_Info_${request.id}.pdf"
-                                            ),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                    CampusPrimaryButton(
-                                        text = bi("Send requested info", "إرسال البيانات المطلوبة"),
-                                        onClick = {
-                                            attemptedInfoSubmit = true
-                                            if (infoResponse.trim().length >= 5) {
-                                                appState.provideRequestedInfo(
-                                                    requestId = request.id,
-                                                    responseEn = infoResponse.trim(),
-                                                    responseAr = infoResponse.trim(),
-                                                    attachmentName = if (attachSupportingDoc) {
-                                                        "Supporting_Info_${request.id}.pdf"
-                                                    } else null
-                                                )
-                                                infoResponse = ""
-                                                attemptedInfoSubmit = false
-                                            }
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.Send,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            }
+                            Text(
+                                text = bi(
+                                    "Direct document replies to information requests are not yet supported on the server. Please follow up with ${request.assignedOfficeEn}.",
+                                    "الرد المباشر بالملفات على طلبات الاستكمال غير مدعوم حالياً في الخادم. يرجى مراجعة ${request.assignedOfficeAr}."
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = extended.onWarningContainer
+                            )
                         }
                     }
                 }
@@ -912,8 +832,7 @@ fun StaffRequestReviewScreen(
                                     appState.updateRequestStatus(
                                         requestId = request.id,
                                         newStatus = RequestStatus.INFO_REQUESTED,
-                                        noteEn = staffNote.trim(),
-                                        noteAr = staffNote.trim()
+                                        note = staffNote.trim()
                                     )
                                     appState.navigateBack()
                                 }
@@ -977,8 +896,7 @@ fun StaffRequestReviewScreen(
                         appState.updateRequestStatus(
                             requestId = request.id,
                             newStatus = nextApproveStatus,
-                            noteEn = staffNote.trim().ifBlank { null },
-                            noteAr = staffNote.trim().ifBlank { null }
+                            note = staffNote.trim().ifBlank { null }
                         )
                         showApproveDialog = false
                         appState.navigateBack()
@@ -1001,8 +919,7 @@ fun StaffRequestReviewScreen(
                         appState.updateRequestStatus(
                             requestId = request.id,
                             newStatus = RequestStatus.REJECTED,
-                            noteEn = staffNote.trim(),
-                            noteAr = staffNote.trim()
+                            note = staffNote.trim()
                         )
                         showRejectDialog = false
                         appState.navigateBack()

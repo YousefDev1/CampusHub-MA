@@ -15,17 +15,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -33,7 +28,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -255,10 +249,10 @@ fun SubmitServiceRequestScreen(
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
     val services = uiState.data.universityServices
-    val initialService = serviceId?.let { id -> services.firstOrNull { it.id == id } } ?: services.firstOrNull()
+    val initialService = serviceId?.let { id -> services.firstOrNull { it.id == id } }
 
     var selectedServiceId by rememberSaveable(serviceId) { mutableStateOf(initialService?.id ?: "") }
-    val selectedService = services.firstOrNull { it.id == selectedServiceId } ?: initialService
+    val selectedService = services.firstOrNull { it.id == selectedServiceId }
 
     var title by rememberSaveable(serviceId) {
         mutableStateOf(
@@ -266,22 +260,8 @@ fun SubmitServiceRequestScreen(
         )
     }
     var details by rememberSaveable(serviceId) { mutableStateOf("") }
-    var customDocName by rememberSaveable { mutableStateOf("") }
-    val attachments = remember(serviceId) {
-        mutableStateListOf("Student_ID_${uiState.currentUser.universityId}.pdf")
-    }
     var attemptedSubmit by rememberSaveable { mutableStateOf(false) }
     var createdRequestId by rememberSaveable { mutableStateOf<String?>(null) }
-
-    val presetDocuments = remember(uiState.currentUser.universityId) {
-        listOf(
-            "Student_ID_${uiState.currentUser.universityId}.pdf",
-            "Tuition_Clearance_Fall2026.pdf",
-            "Study_Plan_Spring2027.pdf",
-            "ID_Portrait_Photo.jpg",
-            "Advisor_Endorsement.pdf"
-        )
-    }
 
     val titleError = if (attemptedSubmit && title.trim().length < 4) {
         bi("Enter a clear request title (at least 4 characters).", "أدخل عنواناً واضحاً للطلب (٤ أحرف على الأقل).")
@@ -431,124 +411,32 @@ fun SubmitServiceRequestScreen(
                     }
                 }
 
-                // Attach Documents Selector
+                if (uiState.isBannerError) {
+                    val bannerMsg = bi(
+                        uiState.lastBannerMessageEn.orEmpty(),
+                        uiState.lastBannerMessageAr.orEmpty()
+                    )
+                    if (bannerMsg.isNotBlank()) {
+                        com.example.sgumobile.ui.components.ErrorBanner(message = bannerMsg)
+                    }
+                }
+
+                // Request submission attachments info
                 GlassContainer(
-                    title = bi("Attach documents (${attachments.size})", "المستندات المرفقة (${attachments.size})"),
+                    title = bi("Supporting documents", "المستندات الداعمة"),
                     subtitle = bi(
-                        "Add your student ID or supporting PDF files",
-                        "أضف بطاقة الطالب أو ملفات PDF الداعمة للطلب"
+                        "File attachments are not yet supported on /requests.",
+                        "إرفاق الملفات مباشرة غير مدعوم حالياً في /requests."
                     )
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (attachments.isEmpty()) {
-                            Text(
-                                text = bi(
-                                    "No documents attached yet. Tap a suggested campus file below to attach.",
-                                    "لم تُرفق مستندات بعد. اختر ملفاً من القائمة أدناه للإرفاق."
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else {
-                            attachments.forEach { fileName ->
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                    contentColor = MaterialTheme.colorScheme.onSurface
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.AttachFile,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Text(
-                                                text = fileName,
-                                                style = MaterialTheme.typography.bodySmall
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = { attachments.remove(fileName) },
-                                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.Close,
-                                                contentDescription = bi(
-                                                    "Remove attachment $fileName",
-                                                    "إزالة المرفق $fileName"
-                                                )
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Text(
-                            text = bi("Quick-attach campus files", "إرفاق سريع لملفات جامعية"),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            presetDocuments.filter { it !in attachments }.forEach { preset ->
-                                AssistChip(
-                                    onClick = { attachments.add(preset) },
-                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Filled.Add,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = preset,
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                    }
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            CampusTextField(
-                                value = customDocName,
-                                onValueChange = { customDocName = it },
-                                label = bi("Other file name", "اسم ملف آخر"),
-                                placeholder = bi("e.g. Receipt_2026.pdf", "مثال: Receipt_2026.pdf"),
-                                modifier = Modifier.weight(1f)
-                            )
-                            CampusOutlinedButton(
-                                text = bi("Attach", "إرفاق"),
-                                enabled = customDocName.trim().isNotEmpty(),
-                                onClick = {
-                                    val clean = customDocName.trim()
-                                    val normalized = if (clean.contains(".")) clean else "$clean.pdf"
-                                    if (normalized !in attachments) attachments.add(normalized)
-                                    customDocName = ""
-                                }
-                            )
-                        }
-                    }
+                    Text(
+                        text = bi(
+                            "Include any reference IDs or required details in Purpose & notes above before submitting to the server.",
+                            "اذكر أي أرقام مرجعية أو بيانات مطلوبة في خانة الغرض والتفاصيل أعلاه قبل الإرسال إلى الخادم."
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 Row(
@@ -562,20 +450,20 @@ fun SubmitServiceRequestScreen(
                     )
                     CampusPrimaryButton(
                         text = bi("Submit request", "إرسال الطلب"),
+                        enabled = !uiState.isSyncing && selectedService != null,
                         onClick = {
                             attemptedSubmit = true
-                            if (title.trim().length >= 4 && details.trim().length >= 10) {
-                                val created = appState.submitServiceRequest(
-                                    serviceId = selectedService?.id,
-                                    titleEn = title.trim(),
-                                    titleAr = title.trim(),
-                                    typeEn = selectedService?.categoryEn ?: "Student Services",
-                                    typeAr = selectedService?.categoryAr ?: "خدمات الطلاب",
-                                    descriptionEn = details.trim(),
-                                    descriptionAr = details.trim(),
-                                    attachments = attachments.toList()
-                                )
-                                createdRequestId = created.id
+                            val targetService = selectedService
+                            if (targetService != null && title.trim().length >= 4 && details.trim().length >= 10) {
+                                val combinedNotes = "${title.trim()}\n${details.trim()}"
+                                appState.submitServiceRequest(
+                                    serviceId = targetService.id,
+                                    notes = combinedNotes
+                                ) { created ->
+                                    if (created != null) {
+                                        createdRequestId = created.id
+                                    }
+                                }
                             }
                         },
                         leadingIcon = {

@@ -50,7 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.ExamItem
 import com.example.sgumobile.model.TimetableEntry
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.state.CampusUiState
@@ -74,6 +73,9 @@ import com.example.sgumobile.ui.theme.GlassIntensity
 import com.example.sgumobile.ui.theme.GlassShapes
 import com.example.sgumobile.ui.theme.GlassTheme
 import com.example.sgumobile.ui.theme.bi
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 private data class CalendarMonthSpec(
     val titleEn: String,
@@ -82,6 +84,50 @@ private data class CalendarMonthSpec(
     val startWeekdayOffset: Int, // 0 = Sun .. 6 = Sat
     val examDayNumbers: Map<Int, List<String>> // dayOfMonth -> list of exam IDs
 )
+
+private fun parseExamCalendar(rawDate: String): Calendar? {
+    val clean = rawDate.trim().substringBefore("T").substringBefore(" · ")
+    if (clean.isBlank()) return null
+    val patterns = listOf("yyyy-MM-dd", "MMM dd, yyyy", "MMM d, yyyy", "dd MMM yyyy", "dd/MM/yyyy")
+    for (pattern in patterns) {
+        try {
+            val fmt = SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }
+            val parsed = fmt.parse(clean)
+            if (parsed != null) {
+                return Calendar.getInstance().apply { time = parsed }
+            }
+        } catch (_: Exception) {
+        }
+    }
+    return null
+}
+
+private fun buildCalendarMonths(exams: List<ExamItem>): List<CalendarMonthSpec> {
+    val enFmt = SimpleDateFormat("MMMM yyyy", Locale.US)
+    val arFmt = SimpleDateFormat("MMMM yyyy", Locale.forLanguageTag("ar"))
+    val examDatesByYm = exams.mapNotNull { exam ->
+        val cal = parseExamCalendar(exam.date) ?: return@mapNotNull null
+        Triple(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH) to exam.id)
+    }.groupBy { (year, month, _) -> year to month }
+
+    val base = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }
+    return (0 until 6).map { offset ->
+        val monthCal = (base.clone() as Calendar).apply { add(Calendar.MONTH, offset) }
+        val year = monthCal.get(Calendar.YEAR)
+        val month = monthCal.get(Calendar.MONTH)
+        val daysInMonth = monthCal.getActualMaximum(Calendar.DAY_OF_MONTH)
+        val startOffset = (monthCal.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY).coerceIn(0, 6)
+        val examMap = examDatesByYm[year to month].orEmpty()
+            .groupBy({ it.third.first }, { it.third.second })
+        CalendarMonthSpec(
+            titleEn = enFmt.format(monthCal.time),
+            titleAr = arFmt.format(monthCal.time),
+            daysInMonth = daysInMonth,
+            startWeekdayOffset = startOffset,
+            examDayNumbers = examMap
+        )
+    }
+}
 
 @Composable
 fun TimetableScreen(
@@ -94,7 +140,8 @@ fun TimetableScreen(
     var viewModeIndex by rememberSaveable { mutableIntStateOf(0) }
     var selectedDayIndex by rememberSaveable { mutableIntStateOf(0) }
     var calendarMonthIndex by rememberSaveable { mutableIntStateOf(0) }
-    var selectedCalendarDay by rememberSaveable { mutableIntStateOf(26) }
+    val todayDay = remember { Calendar.getInstance().get(Calendar.DAY_OF_MONTH) }
+    var selectedCalendarDay by rememberSaveable { mutableIntStateOf(todayDay) }
     var selectedLecture by remember { mutableStateOf<TimetableEntry?>(null) }
 
     val viewTabs = listOf(
@@ -118,35 +165,8 @@ fun TimetableScreen(
         bi("Thursday", "الخميس")
     )
 
-    val calendarMonths = remember {
-        listOf(
-            CalendarMonthSpec(
-                titleEn = "November 2026",
-                titleAr = "نوفمبر ٢٠٢٦",
-                daysInMonth = 30,
-                startWeekdayOffset = 0, // Nov 1, 2026 = Sunday
-                examDayNumbers = emptyMap()
-            ),
-            CalendarMonthSpec(
-                titleEn = "December 2026",
-                titleAr = "ديسمبر ٢٠٢٦",
-                daysInMonth = 31,
-                startWeekdayOffset = 2, // Dec 1, 2026 = Tuesday
-                examDayNumbers = emptyMap()
-            ),
-            CalendarMonthSpec(
-                titleEn = "January 2027",
-                titleAr = "يناير ٢٠٢٧",
-                daysInMonth = 31,
-                startWeekdayOffset = 5, // Jan 1, 2027 = Friday
-                examDayNumbers = mapOf(
-                    12 to listOf("ex-1"),
-                    15 to listOf("ex-2"),
-                    19 to listOf("ex-3"),
-                    22 to listOf("ex-4")
-                )
-            )
-        )
+    val calendarMonths = remember(uiState.data.exams) {
+        buildCalendarMonths(uiState.data.exams)
     }
 
     Scaffold(
@@ -155,7 +175,9 @@ fun TimetableScreen(
         topBar = {
             CampusTopBar(
                 title = bi("Timetable", "الجدول الدراسي"),
-                subtitle = bi("Fall 2026 · Sun – Thu", "خريف ٢٠٢٦ · الأحد – الخميس"),
+                subtitle = uiState.data.currentTermLabel.takeIf { it.isNotBlank() }?.let {
+                    bi("$it · Sun – Thu", "$it · الأحد – الخميس")
+                } ?: bi("Sun – Thu", "الأحد – الخميس"),
                 onBack = { appState.navigateBack() },
                 backContentDescription = bi("Back", "رجوع"),
                 actions = {
@@ -174,13 +196,18 @@ fun TimetableScreen(
         }
     ) { innerPadding ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && uiState.data.timetable.isEmpty(),
+            isOffline = uiState.isOffline && uiState.data.timetable.isEmpty(),
+            errorMessage = if (uiState.data.timetable.isEmpty()) {
+                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            } else null,
+            isEmpty = uiState.data.timetable.isEmpty() && uiState.data.exams.isEmpty(),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             emptyTitle = bi("No scheduled classes", "لا توجد محاضرات مجدولة"),
-            emptyDescription = bi("Enroll in Fall 2026 courses to populate your weekly schedule.", "سجل في مقررات خريف ٢٠٢٦ لعرض جدولك الأسبوعي."),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            emptyDescription = bi("Enroll in courses to populate your weekly schedule.", "سجل في المقررات لعرض جدولك الأسبوعي."),
+            onRetry = { appState.refreshFromBackend() }
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 CampusTabBar(
@@ -386,7 +413,7 @@ fun TimetableScreen(
                                     onNextMonth = {
                                         if (calendarMonthIndex < calendarMonths.lastIndex) {
                                             calendarMonthIndex++
-                                            selectedCalendarDay = if (calendarMonthIndex == 2) 12 else 1
+                                            selectedCalendarDay = calendarMonths[calendarMonthIndex].examDayNumbers.keys.minOrNull() ?: 1
                                         }
                                     },
                                     onSelectDay = { selectedCalendarDay = it }

@@ -39,7 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -69,6 +68,7 @@ import com.example.sgumobile.ui.components.CampusSectionCard
 import com.example.sgumobile.ui.components.CampusTextField
 import com.example.sgumobile.ui.components.CampusTopBar
 import com.example.sgumobile.ui.components.EmptyStateView
+import com.example.sgumobile.ui.components.ErrorBanner
 import com.example.sgumobile.ui.components.GlassCard
 import com.example.sgumobile.ui.components.GlassContainer
 import com.example.sgumobile.ui.components.GlassHeroBackdropCard
@@ -127,16 +127,25 @@ fun EventTicketScreen(
                     .padding(CampusSpacing.screenHorizontal),
                 verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
             ) {
-                SuccessBanner(
-                    message = if (event.isCheckedIn) {
-                        bi("Attendance confirmed. Enjoy the event!", "تم تأكيد حضورك. نتمنى لك وقتاً مفيداً!")
+                val ticketBanner = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
+                if (!ticketBanner.isNullOrBlank()) {
+                    if (uiState.isBannerError) {
+                        ErrorBanner(message = ticketBanner)
                     } else {
-                        bi(
-                            "RSVP confirmed. Present this QR pass at the venue entrance.",
-                            "تم تأكيد التسجيل. أبرز رمز QR عند مدخل القاعة."
-                        )
+                        SuccessBanner(message = ticketBanner)
                     }
-                )
+                } else if (event.isCheckedIn || event.isRegistered) {
+                    SuccessBanner(
+                        message = if (event.isCheckedIn) {
+                            bi("Attendance confirmed. Enjoy the event!", "تم تأكيد حضورك. نتمنى لك وقتاً مفيداً!")
+                        } else {
+                            bi(
+                                "RSVP confirmed. Present this QR pass at the venue entrance.",
+                                "تم تأكيد التسجيل. أبرز رمز QR عند مدخل القاعة."
+                            )
+                        }
+                    )
+                }
 
                 // Floating Glass Digital Pass Card
                 val glass = GlassTheme.colors
@@ -403,18 +412,7 @@ fun EventCheckInScreen(
         role == UserRole.ADMIN
 
     var passCodeInput by rememberSaveable { mutableStateOf("") }
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var verifyMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    val attendeeCheckIns = remember(eventId) {
-        mutableStateMapOf(
-            "u-student-1" to (event?.isCheckedIn == true),
-            "u-student-2" to true,
-            "u-student-3" to false,
-            "u-student-4" to true,
-            "u-student-5" to false,
-            "u-student-6" to false
-        )
-    }
+    var deskErrorMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -440,6 +438,7 @@ fun EventCheckInScreen(
                     .padding(innerPadding)
             )
         } else if (!isOrganizer) {
+            val bannerMsg = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
             // Self check-in view for registered students
             Column(
                 modifier = Modifier
@@ -449,6 +448,13 @@ fun EventCheckInScreen(
                     .padding(CampusSpacing.screenHorizontal),
                 verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
             ) {
+                if (!bannerMsg.isNullOrBlank()) {
+                    if (uiState.isBannerError) {
+                        ErrorBanner(message = bannerMsg)
+                    } else {
+                        SuccessBanner(message = bannerMsg)
+                    }
+                }
                 GlassContainer(
                     title = bi("Self check-in", "تسجيل الحضور الذاتي"),
                     subtitle = bi(event.locationEn, event.locationAr),
@@ -509,19 +515,7 @@ fun EventCheckInScreen(
                 }
             }
         } else {
-            // Authorized Organizer Check-In Desk
-            val roster = uiState.data.courseStudents
-            val checkedInCount = attendeeCheckIns.values.count { it }
-            val filteredRoster = remember(roster, searchQuery) {
-                val q = searchQuery.trim().lowercase()
-                roster.filter {
-                    q.isEmpty() ||
-                        it.nameEn.lowercase().contains(q) ||
-                        it.nameAr.lowercase().contains(q) ||
-                        it.universityId.lowercase().contains(q)
-                }
-            }
-
+            val bannerMsg = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -530,42 +524,24 @@ fun EventCheckInScreen(
                     .padding(CampusSpacing.screenHorizontal),
                 verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
             ) {
-                if (!verifyMessage.isNullOrBlank()) {
-                    SuccessBanner(message = verifyMessage!!)
+                val activeError = deskErrorMessage ?: if (uiState.isBannerError) bannerMsg else null
+                if (!activeError.isNullOrBlank()) {
+                    ErrorBanner(message = activeError)
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
-                ) {
-                    CampusMetricCard(
-                        label = bi("Checked in", "تم الحضور"),
-                        value = checkedInCount.toString(),
-                        supportingText = bi("of ${roster.size} roster", "من ${roster.size} مسجلين"),
-                        accentColor = CampusTheme.extendedColors.success,
-                        modifier = Modifier.weight(1f)
-                    )
-                    CampusMetricCard(
-                        label = bi("Total RSVPs", "إجمالي التسجيل"),
-                        value = event.attendeesCount.toString(),
-                        supportingText = bi("Cap ${event.capacity}", "السعة ${event.capacity}"),
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                LinearProgressIndicator(
-                    progress = { (checkedInCount.toFloat() / roster.size.coerceAtLeast(1)).coerceIn(0f, 1f) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
+                CampusMetricCard(
+                    label = bi("Registered attendees", "المسجلون في الفعالية"),
+                    value = event.attendeesCount.toString(),
+                    supportingText = bi("Cap ${event.capacity}", "السعة ${event.capacity}"),
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 // Pass Code Verification
                 GlassContainer(
                     title = bi("Verify pass code", "التحقق من رمز التذكرة"),
                     subtitle = bi(
-                        "Enter or scan an attendee's pass code (e.g. ${event.ticketCode})",
-                        "أدخل أو امسح رمز التذكرة (مثال: ${event.ticketCode})"
+                        "Organizer attendee roster & pass scanner requires server support",
+                        "يتطلب التحقق من تذاكر الحضور نقطة نهاية من الخادم للمنظمين"
                     )
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -578,15 +554,11 @@ fun EventCheckInScreen(
                         CampusPrimaryButton(
                             text = bi("Verify & check in", "تحقق وسجل الحضور"),
                             onClick = {
-                                val code = passCodeInput.trim().ifBlank { event.ticketCode }
-                                appState.checkInEvent(event.id)
-                                attendeeCheckIns["u-student-1"] = true
-                                verifyMessage = if (uiState.isArabic) {
-                                    "تم التحقق من التذكرة $code وتسجيل الحضور."
+                                deskErrorMessage = if (uiState.isArabic) {
+                                    "التحقق من رموز التذاكر وقائمة حضور المنظمين غير متاح حالياً من الخادم."
                                 } else {
-                                    "Pass $code verified and checked in."
+                                    "Organizer pass verification and attendee roster endpoints are not available on the server."
                                 }
-                                passCodeInput = ""
                             },
                             leadingIcon = {
                                 Icon(
@@ -603,73 +575,16 @@ fun EventCheckInScreen(
                 // Attendee Roster
                 CampusSectionCard(
                     title = bi("Attendee roster", "قائمة الحضور"),
-                    subtitle = bi("Tap an attendee to update check-in status", "اضغط لتحديث حالة الحضور")
+                    subtitle = bi("Synced from event check-in endpoint", "تتم مزامنتها من الخادم")
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CampusSearchBar(
-                            query = searchQuery,
-                            onQueryChange = { searchQuery = it },
-                            placeholder = bi("Search by name or ID...", "ابحث بالاسم أو الرقم الجامعي...")
+                    EmptyStateView(
+                        icon = Icons.Filled.Event,
+                        title = bi("Attendee roster unavailable", "قائمة الحضور غير متاحة"),
+                        description = bi(
+                            "Server-side event attendee roster integration has not been configured yet.",
+                            "لم يتم ربط واجهة قائمة حضور الفعاليات من الخادم بعد."
                         )
-                        filteredRoster.forEach { student ->
-                            val isChecked = attendeeCheckIns[student.id] == true
-                            val extended = CampusTheme.extendedColors
-                            CampusCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                variant = if (isChecked) CampusCardVariant.Tonal else CampusCardVariant.Outlined
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    CampusAvatar(initials = student.avatarInitials, size = 40.dp)
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = bi(student.nameEn, student.nameAr),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = student.universityId,
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                fontFeatureSettings = "tnum"
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Surface(
-                                        onClick = {
-                                            attendeeCheckIns[student.id] = !isChecked
-                                            if (student.id == "u-student-1" && !isChecked) {
-                                                appState.checkInEvent(event.id)
-                                            }
-                                        },
-                                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                        shape = MaterialTheme.shapes.medium,
-                                        color = if (isChecked) extended.successContainer else MaterialTheme.colorScheme.primaryContainer,
-                                        contentColor = if (isChecked) extended.onSuccessContainer else MaterialTheme.colorScheme.onPrimaryContainer
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = if (isChecked) Icons.Filled.Verified else Icons.Filled.Schedule,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = if (isChecked) bi("Checked in", "حضر") else bi("Check in", "تسجيل"),
-                                                style = MaterialTheme.typography.labelMedium
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(CampusSpacing.lg))
@@ -740,11 +655,14 @@ fun EventFeedbackScreen(
                     .padding(CampusSpacing.screenHorizontal),
                 verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
             ) {
-                if (submittedNow) {
+                val feedbackBanner = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
+                if (uiState.isBannerError && !feedbackBanner.isNullOrBlank()) {
+                    ErrorBanner(message = feedbackBanner)
+                } else if (submittedNow) {
                     SuccessBanner(
                         message = bi(
-                            "Thank you! Your review has been added below.",
-                            "شكراً لك! تمت إضافة تقييمك أدناه."
+                            "Thank you! Your review has been submitted.",
+                            "شكراً لك! تم إرسال تقييمك للخادم."
                         )
                     )
                 }
@@ -804,18 +722,23 @@ fun EventFeedbackScreen(
 
                         CampusPrimaryButton(
                             text = bi("Submit feedback", "إرسال التقييم"),
+                            loading = uiState.isLoading,
                             onClick = {
                                 attemptedSubmit = true
                                 if (comment.trim().length >= 5) {
+                                    submittedNow = false
                                     appState.submitEventFeedback(
                                         eventId = event.id,
                                         rating = rating,
                                         commentEn = comment.trim(),
                                         commentAr = comment.trim()
-                                    )
-                                    comment = ""
-                                    attemptedSubmit = false
-                                    submittedNow = true
+                                    ) { ok ->
+                                        if (ok) {
+                                            comment = ""
+                                            attemptedSubmit = false
+                                            submittedNow = true
+                                        }
+                                    }
                                 }
                             },
                             leadingIcon = {

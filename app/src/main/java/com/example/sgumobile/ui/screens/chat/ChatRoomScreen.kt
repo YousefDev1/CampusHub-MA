@@ -1,5 +1,9 @@
 package com.example.sgumobile.ui.screens.chat
 
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -82,6 +86,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -97,6 +102,7 @@ import com.example.sgumobile.model.ChatAttachment
 import com.example.sgumobile.model.ChatConversation
 import com.example.sgumobile.model.ChatMessage
 import com.example.sgumobile.model.User
+import com.example.sgumobile.network.ApiResult
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.ui.components.CampusAvatar
 import com.example.sgumobile.ui.components.CampusModalBottomSheet
@@ -134,9 +140,9 @@ fun ChatRoomScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
     val glass = GlassTheme.colors
+    val context = LocalContext.current
 
     val conversation = uiState.data.conversations.firstOrNull { it.id == conversationId }
-        ?: uiState.data.conversations.firstOrNull()
     val messages = remember(uiState.data.chatMessages, conversationId) {
         uiState.data.chatMessages.filter { it.conversationId == conversationId }
     }
@@ -147,12 +153,95 @@ fun ChatRoomScreen(
     var draftText by rememberSaveable { mutableStateOf("") }
     var replyingToMessageId by rememberSaveable { mutableStateOf<String?>(null) }
     var stagedAttachment by remember { mutableStateOf<ChatAttachment?>(null) }
+    var stagedMediaPublicId by remember { mutableStateOf<String?>(null) }
     var activeMessageActionId by remember { mutableStateOf<String?>(null) }
+
+    val docPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val resolver = context.contentResolver
+        val fileName = resolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) cursor.getString(idx) else null
+            } else null
+        } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "attachment"
+        val mimeType = resolver.getType(uri) ?: "application/octet-stream"
+        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
+        if (bytes == null || bytes.isEmpty()) {
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    bi("Unable to read selected file.", "تعذر قراءة الملف المختار.", isArabic)
+                )
+            }
+            return@rememberLauncherForActivityResult
+        }
+        val sizeLabel = if (bytes.size >= 1024 * 1024) {
+            "${(bytes.size / (1024 * 1024.0)).let { kotlin.math.round(it * 10) / 10 }} MB"
+        } else {
+            "${(bytes.size / 1024).coerceAtLeast(1)} KB"
+        }
+        val fileType = when {
+            mimeType.contains("image", ignoreCase = true) -> "Image"
+            mimeType.contains("pdf", ignoreCase = true) -> "PDF"
+            mimeType.contains("presentation", ignoreCase = true) || mimeType.contains("powerpoint", ignoreCase = true) -> "Slides"
+            else -> "File"
+        }
+        appState.uploadMedia(
+            bytes = bytes,
+            filename = fileName,
+            mimeType = mimeType,
+            category = "chat"
+        ) { result ->
+            when (result) {
+                is ApiResult.Success -> {
+                    val mediaId = result.data.effectiveMediaId.ifBlank { null }
+                    stagedMediaPublicId = mediaId
+                    stagedAttachment = ChatAttachment(
+                        id = mediaId ?: fileName,
+                        fileName = fileName,
+                        fileType = fileType,
+                        fileSize = sizeLabel,
+                        mimeType = mimeType
+                    )
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            bi(
+                                "Attached $fileName. Add a note or tap send.",
+                                "تم إرفاق $fileName. أضف ملاحظة أو اضغط إرسال.",
+                                isArabic
+                            )
+                        )
+                    }
+                }
+                is ApiResult.HttpError -> {
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            result.message.ifBlank { bi("Upload rejected by server.", "رفض الخادم رفع الملف.", isArabic) }
+                        )
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            result.message.ifBlank { bi("Network error during upload.", "خطأ في الشبكة أثناء الرفع.", isArabic) }
+                        )
+                    }
+                }
+            }
+        }
+    }
     var isSearchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var currentMatchCursor by rememberSaveable { mutableIntStateOf(0) }
     var showInfoSheet by remember { mutableStateOf(false) }
-    var showAttachmentSheet by remember { mutableStateOf(false) }
     var isMuted by rememberSaveable(conversationId) { mutableStateOf(false) }
 
     val replyingToMessage = remember(messages, replyingToMessageId) {
@@ -176,7 +265,7 @@ fun ChatRoomScreen(
     }
 
     LaunchedEffect(conversationId) {
-        appState.markConversationRead(conversationId)
+        appState.loadConversationMessages(conversationId)
     }
 
     LaunchedEffect(messages.size) {
@@ -236,12 +325,12 @@ fun ChatRoomScreen(
     val participantUser = remember(uiState.data.users, conversation.participantId) {
         uiState.data.users.firstOrNull { it.id == conversation.participantId }
     }
-    val groupMembers = remember(uiState.data.users) {
+    val groupMembers = remember(uiState.data.users, uiState.currentUser.id, conversation.participantId) {
         uiState.data.users.filter {
-            it.id in listOf("u-student-1", "u-student-2", "u-student-3", "u-ta-1")
+            it.id == uiState.currentUser.id || it.id == conversation.participantId
         }
     }
-    val showLiveTyping = conversation.isTyping || conversation.isOnline
+    val showLiveTyping = conversation.isTyping
 
     val headerSubtitle = when {
         conversation.isGroup -> {
@@ -452,19 +541,31 @@ fun ChatRoomScreen(
                 stagedAttachment = stagedAttachment,
                 isArabic = isArabic,
                 onCancelReply = { replyingToMessageId = null },
-                onRemoveAttachment = { stagedAttachment = null },
-                onOpenAttachmentPicker = { showAttachmentSheet = true },
+                onRemoveAttachment = {
+                    stagedAttachment = null
+                    stagedMediaPublicId = null
+                },
+                onOpenAttachmentPicker = { docPickerLauncher.launch(arrayOf("*/*")) },
                 onSend = {
                     appState.sendMessage(
                         conversationId = conversation.id,
                         text = draftText,
-                        replyToMessageId = replyingToMessageId,
-                        attachment = stagedAttachment
-                    )
-                    draftText = ""
-                    replyingToMessageId = null
-                    stagedAttachment = null
-                    activeMessageActionId = null
+                        mediaPublicId = stagedMediaPublicId
+                    ) { ok ->
+                        if (ok) {
+                            draftText = ""
+                            replyingToMessageId = null
+                            stagedAttachment = null
+                            stagedMediaPublicId = null
+                            activeMessageActionId = null
+                        } else {
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    bi("Failed to send message.", "فشل إرسال الرسالة.", isArabic)
+                                )
+                            }
+                        }
+                    }
                 }
             )
         }
@@ -543,16 +644,24 @@ fun ChatRoomScreen(
                             replyingToMessageId = message.id
                             activeMessageActionId = null
                         },
-                        onReactionToggle = { emoji ->
-                            appState.toggleMessageReaction(message.id, emoji)
+                        onReactionToggle = { _ ->
                             activeMessageActionId = null
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    bi(
+                                        "Message reactions are not supported by the server.",
+                                        "التفاعلات مع الرسائل غير مدعومة من الخادم.",
+                                        isArabic
+                                    )
+                                )
+                            }
                         },
                         onAttachmentClick = { attachment ->
                             scope.launch {
                                 snackbarHostState.showSnackbar(
                                     bi(
-                                        "Opening ${attachment.fileName} (${attachment.fileSize})",
-                                        "جارٍ فتح ${attachment.fileName} (${attachment.fileSize})",
+                                        "Attachment: ${attachment.fileName} (${attachment.fileSize})",
+                                        "المرفق: ${attachment.fileName} (${attachment.fileSize})",
                                         isArabic
                                     )
                                 )
@@ -564,11 +673,7 @@ fun ChatRoomScreen(
 
             if (showLiveTyping) {
                 item(key = "typing_indicator") {
-                    val typingActor = if (conversation.isGroup) {
-                        bi("Mariam is typing...", "مريم تكتب الآن...", isArabic)
-                    } else {
-                        bi("$participantName is typing...", "$participantName يكتب الآن...", isArabic)
-                    }
+                    val typingActor = bi("$participantName is typing...", "$participantName يكتب الآن...", isArabic)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Start
@@ -578,26 +683,6 @@ fun ChatRoomScreen(
                 }
             }
         }
-    }
-
-    if (showAttachmentSheet) {
-        AttachmentPickerModalSheet(
-            isArabic = isArabic,
-            onDismiss = { showAttachmentSheet = false },
-            onSelectAttachment = { attachment ->
-                stagedAttachment = attachment
-                showAttachmentSheet = false
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        bi(
-                            "Attached ${attachment.fileName}. Add a note or tap send.",
-                            "تم إرفاق ${attachment.fileName}. أضف ملاحظة أو اضغط إرسال.",
-                            isArabic
-                        )
-                    )
-                }
-            }
-        )
     }
 
     if (showInfoSheet) {
@@ -1172,93 +1257,6 @@ private fun ChatComposerBar(
     }
 }
 
-@Composable
-private fun AttachmentPickerModalSheet(
-    isArabic: Boolean,
-    onDismiss: () -> Unit,
-    onSelectAttachment: (ChatAttachment) -> Unit
-) {
-    val glass = GlassTheme.colors
-    val options = listOf(
-        Triple(
-            ChatAttachment("att-pdf", "CS401_Week08_Lecture_Notes.pdf", "PDF", "3.1 MB", "application/pdf"),
-            bi("PDF lecture notes", "مذكرات المحاضرة PDF", isArabic),
-            bi("Share slides or reading notes · 3.1 MB", "مشاركة شرائح أو ملخصات · 3.1 MB", isArabic)
-        ),
-        Triple(
-            ChatAttachment("att-img", "Innovation_Lab2_Whiteboard.png", "Image", "1.4 MB", "image/png"),
-            bi("Campus photo", "صورة من الحرم الجامعي", isArabic),
-            bi("Lab whiteboard capture · 1.4 MB", "صورة سبورة المعمل · 1.4 MB", isArabic)
-        ),
-        Triple(
-            ChatAttachment("att-draft", "Assignment2_Architecture_Draft.pptx", "Slides", "2.8 MB", "application/vnd.ms-powerpoint"),
-            bi("Assignment draft", "مسودة واجب دراسي", isArabic),
-            bi("Presentation deck for review · 2.8 MB", "عرض تقديمي للمراجعة · 2.8 MB", isArabic)
-        )
-    )
-
-    CampusModalBottomSheet(
-        onDismissRequest = onDismiss,
-        title = bi("Attach to message", "إرفاق ملف بالرسالة")
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-            options.forEach { (attachment, title, subtitle) ->
-                Surface(
-                    onClick = { onSelectAttachment(attachment) },
-                    shape = GlassShapes.control,
-                    color = glass.fillRegular,
-                    border = BorderStroke(1.dp, glass.borderSubtle),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 60.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Surface(
-                            shape = GlassShapes.iconContainer,
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = attachmentIconForType(attachment.fileType),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = glass.textPrimary
-                            )
-                            Text(
-                                text = subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = glass.textSecondary
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(CampusSpacing.xs))
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                CampusTextButton(
-                    text = bi("Cancel", "إلغاء"),
-                    onClick = onDismiss,
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun ConversationInfoModalSheet(

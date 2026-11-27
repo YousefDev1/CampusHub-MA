@@ -346,8 +346,13 @@ fun SearchNoResultsView(
     onClearSearch: (() -> Unit)? = null
 ) {
     val isArabic = LocalIsArabic.current
+    val title = if (query.isBlank()) {
+        bi("No results found", "لم يتم العثور على نتائج", isArabic)
+    } else {
+        bi("No results for \"$query\"", "لا توجد نتائج لـ \"$query\"", isArabic)
+    }
     EmptyStateView(
-        title = bi("No results for \"$query\"", "لا توجد نتائج لـ \"$query\"", isArabic),
+        title = title,
         description = bi("Try a different keyword or clear your filters.", "جرّب كلمة بحث أخرى أو امسح عوامل التصفية.", isArabic),
         actionLabel = if (onClearSearch != null) bi("Clear search", "مسح البحث", isArabic) else null,
         onAction = onClearSearch,
@@ -417,6 +422,36 @@ fun SuccessBanner(
     }
 }
 
+@Composable
+fun ErrorBanner(
+    message: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = MaterialTheme.shapes.medium
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Warning,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = message,
+                style = MaterialTheme.typography.labelMedium
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CampusPullToRefreshBox(
@@ -431,6 +466,38 @@ fun CampusPullToRefreshBox(
         modifier = modifier
     ) {
         content()
+    }
+}
+
+@Composable
+fun CampusStateScaffold(
+    isLoading: Boolean,
+    isOffline: Boolean,
+    errorMessage: String?,
+    isEmpty: Boolean,
+    modifier: Modifier = Modifier,
+    emptyTitle: String = bi("Nothing here yet", "لا يوجد شيء هنا بعد", LocalIsArabic.current),
+    emptyDescription: String = bi("Items will appear here once synced from the server.", "ستظهر العناصر هنا بمجرد المزامنة مع الخادم.", LocalIsArabic.current),
+    onRetry: (() -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    Box(modifier = modifier) {
+        when {
+            isLoading -> Column(modifier = Modifier.fillMaxWidth()) {
+                LoadingStateView(modifier = Modifier.padding(top = 8.dp))
+                SkeletonCardList(count = 2, modifier = Modifier.padding(horizontal = 16.dp))
+            }
+            isOffline -> OfflineStateView(
+                description = errorMessage ?: bi("Check your internet connection and try again.", "تحقق من اتصالك بالإنترنت وحاول مرة أخرى.", LocalIsArabic.current),
+                onRetry = onRetry
+            )
+            !errorMessage.isNullOrBlank() -> ErrorStateView(
+                description = errorMessage,
+                onRetry = onRetry
+            )
+            isEmpty -> EmptyStateView(title = emptyTitle, description = emptyDescription, actionLabel = if (onRetry != null) bi("Refresh", "تحديث", LocalIsArabic.current) else null, onAction = onRetry)
+            else -> content()
+        }
     }
 }
 

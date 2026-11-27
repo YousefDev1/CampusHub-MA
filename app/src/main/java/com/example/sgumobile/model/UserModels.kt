@@ -62,25 +62,43 @@ data class User(
     val academicLevelEn: String? = null,
     val academicLevelAr: String? = null,
     val gpa: Double? = null,
-    val phone: String = "+20 100 555 0199",
+    val phone: String = "",
     val bioEn: String = "",
     val bioAr: String = "",
     val isActive: Boolean = true,
     val advisorNameEn: String? = null,
     val advisorNameAr: String? = null,
     val completedCredits: Int = 0,
-    val totalRequiredCredits: Int = 132,
+    val totalRequiredCredits: Int = 0,
     val officeLocationEn: String? = null,
     val officeLocationAr: String? = null,
     val officeHoursEn: String? = null,
     val officeHoursAr: String? = null,
     val twoFactorEnabled: Boolean = false,
-    val avatarRes: Int? = null
+    val avatarRes: Int? = null,
+    val avatarLocalPath: String? = null
 ) {
     fun displayName(isArabic: Boolean): String = if (isArabic) nameAr else nameEn
     fun displayFaculty(isArabic: Boolean): String = if (isArabic) facultyAr else facultyEn
     fun displayDepartment(isArabic: Boolean): String = if (isArabic) departmentAr else departmentEn
     fun displayAcademicLevel(isArabic: Boolean): String? = if (isArabic) academicLevelAr else academicLevelEn
+
+    companion object {
+        fun empty(): User = User(
+            id = "",
+            nameEn = "",
+            nameAr = "",
+            email = "",
+            role = UserRole.STUDENT,
+            universityId = "",
+            facultyEn = "",
+            facultyAr = "",
+            departmentEn = "",
+            departmentAr = "",
+            avatarInitials = "",
+            isActive = false
+        )
+    }
 }
 
 data class ActiveSession(

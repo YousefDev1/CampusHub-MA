@@ -1,5 +1,10 @@
 package com.example.sgumobile.ui.screens.auth
 
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -41,6 +46,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.Devices
@@ -71,13 +77,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.navigation.homeRouteForRole
@@ -123,8 +129,16 @@ fun ProfileScreen(
     val uiState by appState.uiState.collectAsState()
     val user = uiState.currentUser
     val glass = GlassTheme.colors
+    val context = LocalContext.current
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            saveAndUploadProfileAvatar(context, uri, user.id, appState)
+        }
+    }
     var showSignOutDialog by remember { mutableStateOf(false) }
-    var showPreviewTools by remember { mutableStateOf(false) }
 
     if (showSignOutDialog) {
         CampusConfirmationDialog(
@@ -190,16 +204,7 @@ fun ProfileScreen(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            BilingualSimulationContainer(
-                simulationMode = uiState.simulationMode,
-                emptyTitle = bi("Profile unavailable", "الملف الشخصي غير متاح"),
-                emptyDescription = bi(
-                    "Simulated empty state active. Return to normal mode to inspect your SGU profile.",
-                    "وضع المحاكاة الفارغ قيد التفعيل. عُد للوضع العادي لعرض ملفك الجامعي."
-                ),
-                onResetSimulation = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                     // Centered Frosted Identity Card with straddling top-center avatar (half above, half inside)
                     Box(modifier = Modifier.fillMaxWidth()) {
                         GlassCard(
@@ -321,7 +326,8 @@ fun ProfileScreen(
                                 initials = user.avatarInitials,
                                 size = 84.dp,
                                 isOnline = user.isActive,
-                                avatarRes = user.avatarRes
+                                avatarRes = user.avatarRes,
+                                avatarPath = user.avatarLocalPath
                             )
                         }
                     }
@@ -388,127 +394,6 @@ fun ProfileScreen(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
-                    // Expandable Prototype Role Switcher & UI State Simulation
-                    GlassCard(
-                        onClick = { showPreviewTools = !showPreviewTools },
-                        modifier = Modifier.fillMaxWidth(),
-                        intensity = GlassIntensity.UltraThin,
-                        shape = RoundedCornerShape(18.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Tune,
-                                contentDescription = null,
-                                tint = glass.textPrimary,
-                                modifier = Modifier.size(21.dp)
-                            )
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Text(
-                                text = bi("Role & UI State Preview", "معاينة الأدوار وحالات الواجهة"),
-                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                                color = glass.textPrimary,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Icon(
-                                imageVector = if (showPreviewTools) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                contentDescription = null,
-                                tint = glass.textSecondary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-
-                    AnimatedVisibility(visible = showPreviewTools) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            GlassContainer(
-                                title = bi("Role switcher", "تبديل الدور"),
-                                subtitle = bi(
-                                    "Preview SGU across all 7 university roles",
-                                    "معاينة SGU عبر جميع أدوار الجامعة السبعة"
-                                )
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    UserRole.entries.forEach { role ->
-                                        val selected = user.role == role
-                                        FilterChip(
-                                            selected = selected,
-                                            onClick = { appState.switchRole(role) },
-                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                            label = {
-                                                Text(
-                                                    text = role.displayName(uiState.isArabic),
-                                                    style = MaterialTheme.typography.labelLarge
-                                                )
-                                            },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = if (selected) Icons.Default.Check else roleIcon(role),
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-
-                            GlassContainer(
-                                title = bi("Prototype UI state simulation", "محاكاة حالات الواجهة"),
-                                subtitle = bi(
-                                    "Test loading skeletons, empty, error, and offline layouts",
-                                    "اختبار حالات التحميل والفراغ والخطأ وعدم الاتصال"
-                                )
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    UiSimulationMode.entries.forEach { mode ->
-                                        val selected = uiState.simulationMode == mode
-                                        FilterChip(
-                                            selected = selected,
-                                            onClick = { appState.setSimulationMode(mode) },
-                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                            label = {
-                                                Text(
-                                                    text = bi(mode.labelEn, mode.labelAr),
-                                                    style = MaterialTheme.typography.labelMedium
-                                                )
-                                            },
-                                            leadingIcon = if (selected) {
-                                                {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Check,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
-                                                }
-                                            } else null
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
                     CampusDestructiveButton(
                         text = bi("Sign out", "تسجيل الخروج"),
                         onClick = { showSignOutDialog = true },
@@ -528,7 +413,6 @@ fun ProfileScreen(
                             .navigationBarsPadding()
                     )
                 }
-            }
         }
     }
 }
@@ -603,22 +487,31 @@ fun EditProfileScreen(
     val uiState by appState.uiState.collectAsState()
     val user = uiState.currentUser
     val glass = GlassTheme.colors
+    val context = LocalContext.current
 
-    var nameEn by remember(user.id) { mutableStateOf(user.nameEn) }
-    var nameAr by remember(user.id) { mutableStateOf(user.nameAr) }
-    var phone by remember(user.id) { mutableStateOf(user.phone) }
-    var bioEn by remember(user.id) { mutableStateOf(user.bioEn) }
-    var bioAr by remember(user.id) { mutableStateOf(user.bioAr) }
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            saveAndUploadProfileAvatar(context, uri, user.id, appState)
+        }
+    }
+
+    var nameEn by remember(user.id, user.nameEn) { mutableStateOf(user.nameEn) }
+    var nameAr by remember(user.id, user.nameAr) { mutableStateOf(user.nameAr) }
+    var phone by remember(user.id, user.phone) { mutableStateOf(user.phone) }
+    var bioEn by remember(user.id, user.bioEn) { mutableStateOf(user.bioEn) }
+    var bioAr by remember(user.id, user.bioAr) { mutableStateOf(user.bioAr) }
     var attemptedSave by remember { mutableStateOf(false) }
     var savedBanner by remember { mutableStateOf(false) }
 
     val nameEnError = if (attemptedSave && nameEn.trim().length < 2) {
         bi("Enter your English full name.", "أدخل اسمك الكامل بالإنجليزية.")
     } else null
-    val nameArError = if (attemptedSave && nameAr.trim().length < 2) {
-        bi("Enter your Arabic full name.", "أدخل اسمك الكامل بالعربية.")
+    val nameArError = if (attemptedSave && nameAr.isNotBlank() && nameAr.trim().length < 2) {
+        bi("Enter a valid Arabic name.", "أدخل اسماً عربياً صحيحاً.")
     } else null
-    val phoneError = if (attemptedSave && phone.trim().length < 8) {
+    val phoneError = if (attemptedSave && phone.isNotBlank() && phone.trim().length < 8) {
         bi("Enter a valid phone number with at least 8 digits.", "أدخل رقم هاتف صحيحاً من ٨ أرقام على الأقل.")
     } else null
 
@@ -645,10 +538,16 @@ fun EditProfileScreen(
                     .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (savedBanner) {
+                val feedbackMsg = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
+                if (savedBanner && !uiState.isBannerError) {
                     InlineFeedbackBanner(
-                        message = bi("Profile changes saved.", "تم حفظ تعديلات الملف الشخصي."),
+                        message = bi("Profile changes saved on server.", "تم حفظ تعديلات الملف الشخصي على الخادم."),
                         isSuccess = true
+                    )
+                } else if (!feedbackMsg.isNullOrBlank() && uiState.isBannerError) {
+                    InlineFeedbackBanner(
+                        message = feedbackMsg,
+                        isError = true
                     )
                 }
 
@@ -661,7 +560,23 @@ fun EditProfileScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        CampusAvatar(initials = user.avatarInitials, size = 56.dp, isOnline = true)
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable {
+                                    photoPickerLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                }
+                        ) {
+                            CampusAvatar(
+                                initials = user.avatarInitials,
+                                size = 64.dp,
+                                isOnline = user.isActive,
+                                avatarRes = user.avatarRes,
+                                avatarPath = user.avatarLocalPath
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = user.email,
@@ -680,6 +595,15 @@ fun EditProfileScreen(
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = glass.textSecondary
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            CampusOutlinedButton(
+                                text = bi("Change photo", "تغيير الصورة"),
+                                onClick = {
+                                    photoPickerLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                }
                             )
                         }
                     }
@@ -721,7 +645,7 @@ fun EditProfileScreen(
                             savedBanner = false
                         },
                         label = bi("Mobile phone", "رقم الهاتف"),
-                        placeholder = "+20 100 555 0199",
+                        placeholder = bi("Enter mobile phone", "أدخل رقم الهاتف"),
                         errorText = phoneError,
                         leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(
@@ -773,20 +697,25 @@ fun EditProfileScreen(
                         modifier = Modifier.weight(1f)
                     )
                     GlassButton(
-                        text = bi("Save changes", "حفظ التغييرات"),
+                        text = if (uiState.isLoading) bi("Saving...", "جاري الحفظ...") else bi("Save changes", "حفظ التغييرات"),
                         onClick = {
                             attemptedSave = true
-                            if (nameEn.trim().length >= 2 && nameAr.trim().length >= 2 && phone.trim().length >= 8) {
+                            val validAr = nameAr.isBlank() || nameAr.trim().length >= 2
+                            val validPhone = phone.isBlank() || phone.trim().length >= 8
+                            if (nameEn.trim().length >= 2 && validAr && validPhone) {
+                                savedBanner = false
                                 appState.updateProfile(
                                     nameEn = nameEn.trim(),
                                     nameAr = nameAr.trim(),
                                     phone = phone.trim(),
                                     bioEn = bioEn.trim(),
                                     bioAr = bioAr.trim()
-                                )
-                                savedBanner = true
+                                ) { ok ->
+                                    savedBanner = ok
+                                }
                             }
                         },
+                        enabled = !uiState.isLoading,
                         prominent = true,
                         modifier = Modifier.weight(1.4f),
                         leadingIcon = {
@@ -927,7 +856,7 @@ fun AcademicProfileScreen(
                     ) {
                         CampusMetricCard(
                             label = bi("Cumulative GPA", "المعدل التراكمي"),
-                            value = String.format(Locale.US, "%.2f", user.gpa ?: 0.0),
+                            value = user.gpa?.let { String.format(Locale.US, "%.2f", it) } ?: "—",
                             supportingText = bi("Out of 4.00", "من ٤.٠٠"),
                             modifier = Modifier.weight(1f)
                         )
@@ -987,7 +916,7 @@ fun AcademicProfileScreen(
                 // Enrolled / Associated Courses
                 GlassContainer(
                     title = bi("Active courses (${enrolledCourses.size})", "المقررات الحالية (${enrolledCourses.size})"),
-                    subtitle = bi("Fall 2026 semester", "فصل خريف ٢٠٢٦"),
+                    subtitle = uiState.data.currentTermLabel.ifBlank { bi("Current semester", "الفصل الحالي") },
                     trailing = {
                         CampusOutlinedButton(
                             text = bi("View all", "عرض الكل"),
@@ -1097,6 +1026,34 @@ private fun AcademicMetaRow(
             ),
             color = glass.textPrimary,
             modifier = Modifier.weight(0.58f)
+        )
+    }
+}
+
+private fun saveAndUploadProfileAvatar(
+    context: Context,
+    uri: Uri,
+    userId: String,
+    appState: CampusAppState
+) {
+    runCatching {
+        val resolver = context.contentResolver
+        val mimeType = resolver.getType(uri) ?: "image/jpeg"
+        val ext = when {
+            mimeType.contains("png", ignoreCase = true) -> "png"
+            mimeType.contains("webp", ignoreCase = true) -> "webp"
+            else -> "jpg"
+        }
+        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return
+        val avatarsDir = java.io.File(context.filesDir, "avatars").apply { mkdirs() }
+        val safeId = userId.replace(Regex("[^A-Za-z0-9_-]"), "_")
+        val destFile = java.io.File(avatarsDir, "avatar_$safeId.$ext")
+        destFile.writeBytes(bytes)
+        appState.updateProfileAvatar(
+            localPath = destFile.absolutePath,
+            bytes = bytes,
+            filename = destFile.name,
+            mimeType = mimeType
         )
     }
 }

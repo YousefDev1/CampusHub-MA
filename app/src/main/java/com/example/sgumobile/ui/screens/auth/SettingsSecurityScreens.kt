@@ -70,7 +70,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.ActiveSession
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.ui.components.CampusConfirmationDialog
@@ -310,7 +309,7 @@ fun SecuritySettingsScreen(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     GlassButton(
-                        text = bi("Update password", "تحديث كلمة المرور"),
+                        text = if (uiState.isLoading) bi("Updating...", "جاري التحديث...") else bi("Update password", "تحديث كلمة المرور"),
                         onClick = {
                             attempted = true
                             if (
@@ -319,13 +318,18 @@ fun SecuritySettingsScreen(
                                 newPassword != currentPassword &&
                                 confirmPassword == newPassword
                             ) {
-                                currentPassword = ""
-                                newPassword = ""
-                                confirmPassword = ""
-                                attempted = false
-                                passwordUpdated = true
+                                appState.changePassword(currentPassword, newPassword) { ok ->
+                                    if (ok) {
+                                        currentPassword = ""
+                                        newPassword = ""
+                                        confirmPassword = ""
+                                        attempted = false
+                                        passwordUpdated = true
+                                    }
+                                }
                             }
                         },
+                        enabled = !uiState.isLoading,
                         prominent = true,
                         modifier = Modifier.fillMaxWidth(),
                         leadingIcon = {
@@ -389,7 +393,7 @@ fun AccountSettingsScreen(
             isDestructive = true,
             onConfirm = {
                 showDeactivateDialog = false
-                deactivationSubmitted = true
+                appState.requestAccountDeactivation()
             },
             onDismiss = { showDeactivateDialog = false }
         )
@@ -523,7 +527,7 @@ fun AccountSettingsScreen(
                 ) {
                     CampusOutlinedButton(
                         text = bi("Request personal data export", "طلب تصدير بياناتي"),
-                        onClick = { exportRequested = true },
+                        onClick = { appState.requestDataExport() },
                         modifier = Modifier.fillMaxWidth(),
                         leadingIcon = {
                             Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -606,6 +610,7 @@ fun LanguageAppearanceScreen(
                     }
                 }
 
+                val sampleCourse = uiState.data.courses.firstOrNull()
                 GlassContainer(
                     title = bi("Live preview", "معاينة مباشرة"),
                     intensity = GlassIntensity.Hero
@@ -617,47 +622,25 @@ fun LanguageAppearanceScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = bi("CS401 · Mobile App Development", "CS401 · تطوير تطبيقات الهواتف"),
+                                text = sampleCourse?.let { "${it.code} · ${bi(it.nameEn, it.nameAr)}" }
+                                    ?: bi("Selected language & directional layout", "اللغة واتجاه العرض المختار"),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = glass.textPrimary
                             )
                             Text(
-                                text = bi("Sun 09:00 – 10:30 · Room B-204", "الأحد ٠٩:٠٠ – ١٠:٣٠ · قاعة B-204"),
+                                text = if (uiState.isArabic) {
+                                    "العربية (من اليمين إلى اليسار RTL)"
+                                } else {
+                                    "English (Left-to-right LTR)"
+                                },
                                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                 color = glass.textSecondary
                             )
                         }
                         StatusBadge(
-                            status = CampusStatus.Published,
-                            label = bi("Published", "منشور")
+                            status = CampusStatus.Approved,
+                            label = if (uiState.isArabic) "العربية" else "EN"
                         )
-                    }
-                }
-
-                GlassContainer(
-                    title = bi("Prototype UI state simulation", "محاكاة حالات الواجهة"),
-                    subtitle = bi(
-                        "Inspect resilient loading, empty, error, and offline states.",
-                        "معاينة حالات التحميل والفراغ والخطأ وعدم الاتصال."
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        UiSimulationMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = uiState.simulationMode == mode,
-                                onClick = { appState.setSimulationMode(mode) },
-                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                label = { Text(bi(mode.labelEn, mode.labelAr)) },
-                                leadingIcon = if (uiState.simulationMode == mode) {
-                                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                } else null
-                            )
-                        }
                     }
                 }
 
@@ -791,7 +774,7 @@ fun PrivacySettingsScreen(
                     CampusSwitchRow(
                         title = bi("Display university email", "إظهار البريد الجامعي"),
                         subtitle = bi(
-                            "Show your @sgu.edu.eg address on your profile card and study groups.",
+                            "Show your university email address on your profile card and study groups.",
                             "عرض بريدك الجامعي في بطاقة ملفك الشخصي ومجموعات المذاكرة."
                         ),
                         icon = Icons.Default.Email,
@@ -940,65 +923,66 @@ fun ActiveSessionsScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
+                    .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                BilingualSimulationContainer(
-                    simulationMode = uiState.simulationMode,
-                    emptyTitle = bi("No active sessions found", "لا توجد جلسات نشطة"),
-                    emptyDescription = bi(
-                        "Simulated empty state active. Return to normal mode to review your signed-in devices.",
-                        "وضع المحاكاة الفارغ قيد التفعيل. عُد للوضع العادي لمراجعة أجهزتك."
-                    ),
-                    onResetSimulation = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        val banner = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
-                        if (!banner.isNullOrBlank()) {
-                            InlineFeedbackBanner(message = banner, isSuccess = true)
-                        }
+                val banner = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
+                if (!banner.isNullOrBlank()) {
+                    InlineFeedbackBanner(
+                        message = banner,
+                        isError = uiState.isBannerError,
+                        isSuccess = !uiState.isBannerError
+                    )
+                }
 
-                        Text(
-                            text = bi(
-                                "If you see an unfamiliar device or campus location, revoke its session immediately and update your password.",
-                                "إذا لاحظت جهازاً أو موقعاً غير مألوف، قم بإنهاء جلسته فوراً وتحديث كلمة المرور."
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = glass.textSecondary
+                if (sessions.isEmpty()) {
+                    com.example.sgumobile.ui.components.EmptyStateView(
+                        title = bi("No active sessions found", "لا توجد جلسات نشطة"),
+                        description = bi(
+                            "Registered device sessions synced from the server will appear here.",
+                            "ستظهر جلسات الأجهزة المسجلة بعد المزامنة مع الخادم."
+                        ),
+                        actionLabel = bi("Refresh", "تحديث"),
+                        onAction = { appState.refreshFromBackend() }
+                    )
+                } else {
+                    Text(
+                        text = bi(
+                            "If you see an unfamiliar device or campus location, revoke its session immediately and update your password.",
+                            "إذا لاحظت جهازاً أو موقعاً غير مألوف، قم بإنهاء جلسته فوراً وتحديث كلمة المرور."
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = glass.textSecondary
+                    )
+
+                    sessions.forEach { session ->
+                        ActiveSessionCard(
+                            session = session,
+                            onRevoke = { pendingRevokeSession = session }
                         )
+                    }
 
-                        sessions.forEach { session ->
-                            ActiveSessionCard(
-                                session = session,
-                                onRevoke = { pendingRevokeSession = session }
-                            )
-                        }
-
-                        if (otherSessionsCount > 0) {
-                            CampusDestructiveButton(
-                                text = bi(
-                                    "Revoke all other sessions ($otherSessionsCount)",
-                                    "إنهاء جميع الجلسات الأخرى ($otherSessionsCount)"
-                                ),
-                                onClick = { showRevokeAllDialog = true },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        } else {
-                            InlineFeedbackBanner(
-                                message = bi(
-                                    "Only this device is currently signed in to your SGU account.",
-                                    "هذا الجهاز فقط مسجل الدخول حالياً إلى حسابك الجامعي."
-                                ),
-                                isSuccess = true
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
+                    if (otherSessionsCount > 0) {
+                        CampusDestructiveButton(
+                            text = bi(
+                                "Revoke all other sessions ($otherSessionsCount)",
+                                "إنهاء جميع الجلسات الأخرى ($otherSessionsCount)"
+                            ),
+                            onClick = { showRevokeAllDialog = true },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        InlineFeedbackBanner(
+                            message = bi(
+                                "Only this device is currently signed in to your SGU account.",
+                                "هذا الجهاز فقط مسجل الدخول حالياً إلى حسابك الجامعي."
+                            ),
+                            isSuccess = true
+                        )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
@@ -1143,7 +1127,7 @@ fun HelpAboutScreen(
                                 color = glass.textPrimary
                             )
                             Text(
-                                text = bi("Version 2.4.0 · Fall 2026 Build", "الإصدار ٢.٤.٠ · خريف ٢٠٢٦"),
+                                text = uiState.data.currentTermLabel.ifBlank { bi("SGU Portal", "بوابة الجامعة") },
                                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                 color = MaterialTheme.colorScheme.secondary
                             )

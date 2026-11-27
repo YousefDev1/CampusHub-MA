@@ -53,7 +53,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.LibraryBook
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.ui.components.CampusCard
@@ -82,45 +81,6 @@ import com.example.sgumobile.ui.theme.NavyPrimaryLight
 import com.example.sgumobile.ui.theme.OnNavyPrimaryLight
 import com.example.sgumobile.ui.theme.RoyalSecondary
 import com.example.sgumobile.ui.theme.bi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-
-private data class PastBorrowRecord(
-    val id: String,
-    val titleEn: String,
-    val titleAr: String,
-    val authorEn: String,
-    val authorAr: String,
-    val borrowedDate: String,
-    val returnedDate: String,
-    val statusEn: String,
-    val statusAr: String
-)
-
-private val sampleBorrowHistory = listOf(
-    PastBorrowRecord(
-        id = "hist-1",
-        titleEn = "Introduction to Algorithms (4th Ed.)",
-        titleAr = "مقدمة في الخوارزميات (الطبعة الرابعة)",
-        authorEn = "Thomas H. Cormen et al.",
-        authorAr = "توماس كورمن وآخرون",
-        borrowedDate = "Oct 04, 2026",
-        returnedDate = "Oct 17, 2026",
-        statusEn = "Returned on time",
-        statusAr = "أُعيد في الموعد"
-    ),
-    PastBorrowRecord(
-        id = "hist-2",
-        titleEn = "Operating Systems: Three Easy Pieces",
-        titleAr = "نظم التشغيل: ثلاثة أجزاء ميسرة",
-        authorEn = "Remzi & Andrea Arpaci-Dusseau",
-        authorAr = "رمزي وأندريا أرباسي",
-        borrowedDate = "Sep 15, 2026",
-        returnedDate = "Sep 28, 2026",
-        statusEn = "Returned on time",
-        statusAr = "أُعيد في الموعد"
-    )
-)
 
 @Composable
 fun LibraryCatalogScreen(
@@ -137,9 +97,7 @@ fun LibraryCatalogScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf("ALL") }
     var availabilityFilter by rememberSaveable { mutableIntStateOf(0) } // 0 = All, 1 = Available now, 2 = Reserved
-    var isRefreshing by remember { mutableStateOf(false) }
     var pendingReturnBook by remember { mutableStateOf<LibraryBook?>(null) }
-    val coroutineScope = rememberCoroutineScope()
 
     val categories = remember(books) {
         listOf("ALL" to "الكل") + books.map { it.categoryEn to it.categoryAr }.distinctBy { it.first }
@@ -206,6 +164,7 @@ fun LibraryCatalogScreen(
                     message = bannerText,
                     dismissDescription = bi("Dismiss message", "إغلاق الرسالة"),
                     onDismiss = { appState.clearBannerMessage() },
+                    isError = uiState.isBannerError,
                     modifier = Modifier.padding(
                         horizontal = CampusSpacing.screenHorizontal,
                         vertical = CampusSpacing.sm
@@ -213,34 +172,17 @@ fun LibraryCatalogScreen(
                 )
             }
 
-            when (uiState.simulationMode) {
-                UiSimulationMode.LOADING -> SkeletonCardList(
+            val libError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            when {
+                uiState.isLoading && books.isEmpty() -> SkeletonCardList(
                     count = 4,
                     modifier = Modifier.padding(CampusSpacing.screenHorizontal)
                 )
-                UiSimulationMode.EMPTY -> EmptyStateView(
-                    icon = Icons.Filled.LocalLibrary,
-                    title = bi("Library catalog empty", "فهرس المكتبة فارغ"),
-                    description = bi(
-                        "Books and digital references will appear here once indexed.",
-                        "ستظهر الكتب والمراجع الرقمية هنا فور فهرستها."
-                    ),
-                    actionLabel = bi("Reload catalog", "تحديث الفهرس"),
-                    onAction = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                    modifier = Modifier.fillMaxSize()
-                )
-                UiSimulationMode.ERROR -> ErrorStateView(
-                    title = bi("Unable to reach library catalog", "تعذر الاتصال بفهرس المكتبة"),
-                    description = bi("Check your connection and try again.", "تحقق من اتصالك وأعد المحاولة."),
-                    retryLabel = bi("Try again", "إعادة المحاولة"),
-                    onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                    modifier = Modifier.fillMaxSize()
-                )
-                UiSimulationMode.OFFLINE -> Column(modifier = Modifier.fillMaxSize()) {
+                uiState.isOffline && books.isEmpty() -> Column(modifier = Modifier.fillMaxSize()) {
                     OfflineBanner(
                         message = bi(
-                            "You are offline. Borrow and reserve actions require a connection.",
-                            "أنت غير متصل. تتطلب الاستعارة والحجز اتصالاً بالشبكة."
+                            "You are offline. Reconnect to browse library availability.",
+                            "أنت غير متصل. أعد الاتصال لعرض الكتب المتاحة."
                         ),
                         modifier = Modifier.padding(
                             horizontal = CampusSpacing.screenHorizontal,
@@ -251,20 +193,32 @@ fun LibraryCatalogScreen(
                         title = bi("Library catalog offline", "فهرس المكتبة غير متصل"),
                         description = bi("Reconnect to check live shelf availability.", "أعد الاتصال للتحقق من توافر النسخ."),
                         retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                        onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
+                        onRetry = { appState.refreshFromBackend() },
                         modifier = Modifier.weight(1f)
                     )
                 }
-                UiSimulationMode.NORMAL -> {
+                !libError.isNullOrBlank() && books.isEmpty() -> ErrorStateView(
+                    title = bi("Unable to reach library catalog", "تعذر الاتصال بفهرس المكتبة"),
+                    description = libError,
+                    retryLabel = bi("Try again", "إعادة المحاولة"),
+                    onRetry = { appState.refreshFromBackend() },
+                    modifier = Modifier.fillMaxSize()
+                )
+                books.isEmpty() -> EmptyStateView(
+                    icon = Icons.Filled.LocalLibrary,
+                    title = bi("Library catalog empty", "فهرس المكتبة فارغ"),
+                    description = bi(
+                        "Books and digital references will appear here once indexed.",
+                        "ستظهر الكتب والمراجع الرقمية هنا فور فهرستها."
+                    ),
+                    actionLabel = bi("Reload catalog", "تحديث الفهرس"),
+                    onAction = { appState.refreshFromBackend() },
+                    modifier = Modifier.fillMaxSize()
+                )
+                else -> {
                     CampusPullToRefreshBox(
-                        isRefreshing = isRefreshing,
-                        onRefresh = {
-                            coroutineScope.launch {
-                                isRefreshing = true
-                                delay(450)
-                                isRefreshing = false
-                            }
-                        },
+                        isRefreshing = uiState.isSyncing,
+                        onRefresh = { appState.refreshFromBackend() },
                         modifier = Modifier.fillMaxSize()
                     ) {
                         when (selectedTab) {
@@ -419,68 +373,30 @@ fun LibraryCatalogScreen(
                                         )
                                     }
 
-                                    items(sampleBorrowHistory, key = { it.id }) { rec ->
+                                    item(key = "past_returns_unavailable") {
                                         CampusCard(
                                             modifier = Modifier.fillMaxWidth(),
                                             variant = CampusCardVariant.Outlined
                                         ) {
                                             Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Filled.History,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.secondary,
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
-                                                    Text(
-                                                        text = "${rec.borrowedDate} – ${rec.returnedDate}",
-                                                        style = MaterialTheme.typography.labelSmall.copy(
-                                                            fontFeatureSettings = "tnum"
-                                                        ),
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                                Surface(
-                                                    shape = MaterialTheme.shapes.extraLarge,
-                                                    color = CampusTheme.extendedColors.successContainer,
-                                                    contentColor = CampusTheme.extendedColors.onSuccessContainer
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = Icons.Filled.CheckCircle,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(12.dp)
-                                                        )
-                                                        Text(
-                                                            text = bi(rec.statusEn, rec.statusAr),
-                                                            style = MaterialTheme.typography.labelSmall
-                                                        )
-                                                    }
-                                                }
+                                                Icon(
+                                                    imageVector = Icons.Filled.History,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.secondary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Text(
+                                                    text = bi(
+                                                        "Historical returned loan logs are not yet provided by the library API. Active borrowed and reserved items above reflect live catalog status.",
+                                                        "سجل الاستعارات المرتجعة غير متوفر بعد من خادم المكتبة. الكتب المستعارة والمحجوزة أعلاه تعكس البيانات الفعلية الحالية."
+                                                    ),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
                                             }
-                                            Spacer(modifier = Modifier.height(8.dp))
-                                            Text(
-                                                text = bi(rec.titleEn, rec.titleAr),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(
-                                                text = bi(rec.authorEn, rec.authorAr),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
                                         }
                                     }
                                 }
@@ -917,14 +833,15 @@ internal fun LibraryInlineBanner(
     message: String,
     dismissDescription: String,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isError: Boolean = false
 ) {
     val extended = CampusTheme.extendedColors
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = extended.successContainer,
-        contentColor = extended.onSuccessContainer
+        color = if (isError) MaterialTheme.colorScheme.errorContainer else extended.successContainer,
+        contentColor = if (isError) MaterialTheme.colorScheme.onErrorContainer else extended.onSuccessContainer
     ) {
         Row(
             modifier = Modifier

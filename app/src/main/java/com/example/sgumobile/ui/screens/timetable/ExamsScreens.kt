@@ -45,7 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.ExamItem
 import com.example.sgumobile.model.ExamNotification
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.state.CampusUiState
@@ -103,7 +102,9 @@ fun ExamsScheduleScreen(
         topBar = {
             CampusTopBar(
                 title = bi("Exams schedule", "جدول الامتحانات"),
-                subtitle = bi("Fall 2026 final examinations", "الامتحانات النهائية لخريف ٢٠٢٦"),
+                subtitle = uiState.data.currentTermLabel.takeIf { it.isNotBlank() }?.let {
+                    bi("$it final examinations", "الامتحانات النهائية · $it")
+                } ?: bi("Final examinations", "جدول الامتحانات"),
                 onBack = { appState.navigateBack() },
                 backContentDescription = bi("Back", "رجوع"),
                 actions = {
@@ -118,13 +119,18 @@ fun ExamsScheduleScreen(
         }
     ) { innerPadding ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && uiState.data.exams.isEmpty(),
+            isOffline = uiState.isOffline && uiState.data.exams.isEmpty(),
+            errorMessage = if (uiState.data.exams.isEmpty()) {
+                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            } else null,
+            isEmpty = uiState.data.exams.isEmpty(),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             emptyTitle = bi("No exams scheduled", "لا توجد امتحانات مجدولة"),
             emptyDescription = bi("Exam dates and seat assignments will appear here once finalized.", "ستظهر مواعيد الامتحانات وأرقام المقاعد هنا بعد اعتمادها."),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -247,8 +253,7 @@ fun ExamsScheduleScreen(
                         ExamScheduleRowCard(
                             exam = exam,
                             isArabic = isArabic,
-                            onClick = { appState.navigateTo(CampusRoute.ExamDetail(exam.id)) },
-                            onToggleReminder = { appState.toggleExamReminder(exam.id) }
+                            onClick = { appState.navigateTo(CampusRoute.ExamDetail(exam.id)) }
                         )
                     }
                 }
@@ -261,8 +266,7 @@ fun ExamsScheduleScreen(
 private fun ExamScheduleRowCard(
     exam: ExamItem,
     isArabic: Boolean,
-    onClick: () -> Unit,
-    onToggleReminder: () -> Unit
+    onClick: () -> Unit
 ) {
     CampusCard(
         modifier = Modifier.fillMaxWidth(),
@@ -285,18 +289,11 @@ private fun ExamScheduleRowCard(
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(
-                onClick = onToggleReminder,
-                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            ) {
+            if (exam.reminderEnabled) {
                 Icon(
-                    imageVector = if (exam.reminderEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsOff,
-                    contentDescription = if (exam.reminderEnabled) {
-                        bi("Turn off exam reminder", "إيقاف تذكير الامتحان")
-                    } else {
-                        bi("Turn on exam reminder", "تفعيل تذكير الامتحان")
-                    },
-                    tint = if (exam.reminderEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    imageVector = Icons.Default.NotificationsActive,
+                    contentDescription = bi("Reminder active", "التذكير مفعل"),
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -350,7 +347,7 @@ fun ExamDetailScreen(
     val isArabic = uiState.isArabic
     val glass = GlassTheme.colors
     val exam = remember(uiState.data.exams, examId) {
-        uiState.data.exams.firstOrNull { it.id == examId } ?: uiState.data.exams.firstOrNull()
+        uiState.data.exams.firstOrNull { it.id == examId }
     }
 
     Scaffold(
@@ -366,13 +363,18 @@ fun ExamDetailScreen(
         }
     ) { innerPadding ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && exam == null,
+            isOffline = uiState.isOffline && exam == null,
+            errorMessage = if (exam == null) {
+                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            } else null,
+            isEmpty = false,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             emptyTitle = bi("Exam unavailable", "تفاصيل الامتحان غير متاحة"),
             emptyDescription = bi("Return to your exams list to inspect scheduled assessments.", "عد إلى جدول الامتحانات لعرض المواعيد."),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             if (exam == null) {
                 EmptyStateView(
@@ -588,8 +590,8 @@ fun ExamDetailScreen(
                                     )
                                     Text(
                                         text = bi(
-                                            "Receive alerts 24 hours and 1 hour before start time.",
-                                            "تلقي إشعار قبل الموعد بـ ٢٤ ساعة وساعة واحدة."
+                                            "Exam notifications are managed via your Notification Preferences.",
+                                            "تُدار تنبيهات الامتحانات عبر تفضيلات الإشعارات."
                                         ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = glass.textSecondary
@@ -597,7 +599,8 @@ fun ExamDetailScreen(
                                 }
                                 Switch(
                                     checked = exam.reminderEnabled,
-                                    onCheckedChange = { appState.toggleExamReminder(exam.id) }
+                                    enabled = false,
+                                    onCheckedChange = null
                                 )
                             }
                         }
@@ -673,13 +676,18 @@ fun ExamNotificationsScreen(
         }
     ) { innerPadding ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && uiState.data.examNotifications.isEmpty(),
+            isOffline = uiState.isOffline && uiState.data.examNotifications.isEmpty(),
+            errorMessage = if (uiState.data.examNotifications.isEmpty()) {
+                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            } else null,
+            isEmpty = uiState.data.examNotifications.isEmpty(),
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             emptyTitle = bi("No exam alerts", "لا توجد تنبيهات امتحانات"),
             emptyDescription = bi("Seating notices and schedule updates will appear here.", "ستظهر إشعارات المقاعد وتعديلات الجداول هنا."),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             if (uiState.data.examNotifications.isEmpty()) {
                 EmptyStateView(
@@ -702,7 +710,7 @@ fun ExamNotificationsScreen(
                             notification = alert,
                             isArabic = isArabic,
                             onClick = {
-                                appState.markExamNotificationRead(alert.id)
+                                appState.markNotificationRead(alert.id)
                                 appState.navigateTo(CampusRoute.ExamDetail(alert.examId))
                             }
                         )

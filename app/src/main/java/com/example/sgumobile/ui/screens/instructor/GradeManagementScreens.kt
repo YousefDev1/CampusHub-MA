@@ -41,7 +41,6 @@ import com.example.sgumobile.data.CampusRepository
 import com.example.sgumobile.model.Course
 import com.example.sgumobile.model.GradeStatus
 import com.example.sgumobile.model.StudentGradeRow
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
@@ -88,7 +87,6 @@ fun GradeManagementScreen(
     val isAllowed = role.canManageGrades
     var searchQuery by remember { mutableStateOf("") }
     var statusFilterIndex by remember { mutableIntStateOf(0) }
-    var batchSubmitCourse by remember { mutableStateOf<Course?>(null) }
 
     val allRows = uiState.data.studentGradeRows
     val draftCount = allRows.count { it.status == GradeStatus.DRAFT }
@@ -125,7 +123,7 @@ fun GradeManagementScreen(
     InstructorRoleGuard(
         isAllowed = isAllowed,
         title = bi("Grade management", "إدارة الدرجات"),
-        subtitle = bi("Fall 2026 grading & publication workflow", "رصد واعتماد ونشر درجات خريف ٢٠٢٦"),
+        subtitle = bi("Grading & publication workflow", "رصد واعتماد ونشر الدرجات"),
         appState = appState,
         uiState = uiState,
         showBack = uiState.backStack.size > 1,
@@ -155,14 +153,17 @@ fun GradeManagementScreen(
         }
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && uiState.data.courses.isEmpty(),
+            isOffline = uiState.isOffline && uiState.data.courses.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = uiState.data.courses.isEmpty(),
             modifier = contentModifier.then(modifier),
             emptyTitle = bi("No gradebooks assigned", "لا توجد سجلات درجات مسندة"),
             emptyDescription = bi(
                 "Courses assigned for grading will appear here.",
                 "ستظهر المقررات المسندة لرصد الدرجات هنا."
             ),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -296,8 +297,8 @@ fun GradeManagementScreen(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = bi(
-                                    "Instructor: ${course.instructorEn} · TA: ${course.taNameEn}",
-                                    "المحاضر: ${course.instructorAr} · المعيد: ${course.taNameAr}"
+                                    "Instructor: ${course.instructorEn}",
+                                    "المحاضر: ${course.instructorAr}"
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -338,13 +339,6 @@ fun GradeManagementScreen(
                                     onClick = { appState.navigateTo(CampusRoute.GradeEntry(course.id)) },
                                     modifier = Modifier.weight(1f)
                                 )
-                                if (courseDrafts > 0) {
-                                    CampusOutlinedButton(
-                                        text = bi("Submit ($courseDrafts)", "إرسال ($courseDrafts)"),
-                                        onClick = { batchSubmitCourse = course },
-                                        modifier = Modifier.weight(0.85f)
-                                    )
-                                }
                             }
                         }
                     }
@@ -353,24 +347,6 @@ fun GradeManagementScreen(
                 item { Spacer(modifier = Modifier.height(16.dp)) }
             }
         }
-    }
-
-    batchSubmitCourse?.let { course ->
-        val count = allRows.count { it.courseId == course.id && it.status == GradeStatus.DRAFT }
-        CampusConfirmationDialog(
-            title = bi("Submit draft grades for approval?", "إرسال مسودات الدرجات للاعتماد؟"),
-            message = bi(
-                "Submit $count draft grade record(s) for ${course.code} to the Department Head. You will not be able to edit submitted rows unless returned to Draft.",
-                "سيتم إرسال $count سجل درجات كمسودة لمقرر ${course.code} إلى رئيس القسم للاعتماد."
-            ),
-            confirmLabel = bi("Submit grades", "إرسال الدرجات"),
-            dismissLabel = bi("Cancel", "إلغاء"),
-            onConfirm = {
-                appState.submitCourseGradesBatch(course.id)
-                batchSubmitCourse = null
-            },
-            onDismiss = { batchSubmitCourse = null }
-        )
     }
 }
 
@@ -390,7 +366,7 @@ fun GradeEntryScreen(
     val role = uiState.currentUser.role
     val isAllowed = role.canManageGrades
     val course = remember(courseId, uiState.data.courses) {
-        uiState.data.courses.firstOrNull { it.id == courseId } ?: uiState.data.courses.firstOrNull()
+        uiState.data.courses.firstOrNull { it.id == courseId }
     }
     val effectiveCourseId = course?.id ?: courseId
 
@@ -398,7 +374,6 @@ fun GradeEntryScreen(
     var statusFilter by remember { mutableIntStateOf(0) }
     var editingRow by remember { mutableStateOf<StudentGradeRow?>(null) }
     var submitSingleRow by remember { mutableStateOf<StudentGradeRow?>(null) }
-    var showBatchSubmitDialog by remember { mutableStateOf(false) }
 
     val courseRows = remember(uiState.data.studentGradeRows, effectiveCourseId) {
         uiState.data.studentGradeRows.filter { it.courseId == effectiveCourseId }
@@ -442,14 +417,17 @@ fun GradeEntryScreen(
         uiState = uiState
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && courseRows.isEmpty(),
+            isOffline = uiState.isOffline && courseRows.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = courseRows.isEmpty(),
             modifier = contentModifier.then(modifier),
             emptyTitle = bi("No student grade records", "لا توجد سجلات درجات لهذا المقرر"),
             emptyDescription = bi(
                 "Grade rows for enrolled students will appear here.",
                 "ستظهر صفوف درجات الطلاب المسجلين هنا."
             ),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -475,45 +453,6 @@ fun GradeEntryScreen(
                         approvedCount = approvedCount,
                         publishedCount = publishedCount
                     )
-                }
-
-                if (draftCount > 0) {
-                    item {
-                        GlassSurface(
-                            intensity = GlassIntensity.Thick,
-                            shape = GlassShapes.card,
-                            elevation = GlassElevation.card,
-                            accentGlow = MaterialTheme.colorScheme.primary
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = bi(
-                                        "$draftCount draft grade(s) ready for Department Head review",
-                                        "$draftCount درجة مسودة جاهزة للإرسال إلى رئيس القسم"
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = GlassTheme.colors.textSecondary
-                                )
-                                CampusPrimaryButton(
-                                    text = bi("Submit all drafts for approval ($draftCount)", "إرسال جميع المسودات للاعتماد ($draftCount)"),
-                                    onClick = { showBatchSubmitDialog = true },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.ScheduleSend,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                        }
-                    }
                 }
 
                 item {
@@ -568,15 +507,22 @@ fun GradeEntryScreen(
         }
     }
 
-    // Enter / Edit Grades Modal Sheet
+    // Enter / Create Grade Modal Sheet via POST /grades
     editingRow?.let { target ->
         EditStudentGradeModalSheet(
             row = target,
             isArabic = uiState.isArabic,
             onDismiss = { editingRow = null },
             onSave = { midterm, coursework, finalScore ->
-                appState.updateStudentGrade(target.id, midterm, coursework, finalScore)
-                editingRow = null
+                appState.createGrade(
+                    courseId = effectiveCourseId,
+                    studentId = target.studentId,
+                    numericScore = midterm + coursework + finalScore
+                ) { ok ->
+                    if (ok) {
+                        editingRow = null
+                    }
+                }
             }
         )
     }
@@ -596,24 +542,6 @@ fun GradeEntryScreen(
                 submitSingleRow = null
             },
             onDismiss = { submitSingleRow = null }
-        )
-    }
-
-    // Batch Grade Submission Confirmation Dialog
-    if (showBatchSubmitDialog) {
-        CampusConfirmationDialog(
-            title = bi("Submit $draftCount draft grades?", "إرسال $draftCount مسودات درجات؟"),
-            message = bi(
-                "All $draftCount Draft grades for ${course?.code ?: effectiveCourseId} will move to Submitted status for Department Head review.",
-                "ستنتقل جميع المسودات ($draftCount) لمقرر ${course?.code ?: effectiveCourseId} إلى حالة مُرسل لمراجعة رئيس القسم."
-            ),
-            confirmLabel = bi("Submit all drafts", "إرسال جميع المسودات"),
-            dismissLabel = bi("Cancel", "إلغاء"),
-            onConfirm = {
-                appState.submitCourseGradesBatch(effectiveCourseId)
-                showBatchSubmitDialog = false
-            },
-            onDismiss = { showBatchSubmitDialog = false }
         )
     }
 }

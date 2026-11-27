@@ -35,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.User
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRoute
@@ -143,14 +142,17 @@ fun UserManagementScreen(
         }
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && users.isEmpty(),
+            isOffline = uiState.isOffline && users.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = users.isEmpty(),
             modifier = contentModifier.then(modifier),
             emptyTitle = bi("No users found", "لا يوجد مستخدمون"),
             emptyDescription = bi(
                 "Create a new institutional account to grant access.",
                 "أنشئ حساباً جامعياً جديداً لمنح صلاحية الدخول."
             ),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -248,19 +250,17 @@ fun UserManagementScreen(
         CreateUserModalSheet(
             uiState = uiState,
             onDismiss = { showCreateUserSheet = false },
-            onCreate = { nameEn, nameAr, email, role, uniId, facEn, facAr, depEn, depAr ->
+            onCreate = { name, email, password, role ->
                 appState.adminCreateUser(
-                    nameEn = nameEn,
-                    nameAr = nameAr,
+                    name = name,
                     email = email,
-                    role = role,
-                    universityId = uniId,
-                    facultyEn = facEn,
-                    facultyAr = facAr,
-                    departmentEn = depEn,
-                    departmentAr = depAr
-                )
-                showCreateUserSheet = false
+                    password = password,
+                    role = role
+                ) { created ->
+                    if (created != null) {
+                        showCreateUserSheet = false
+                    }
+                }
             }
         )
     }
@@ -425,9 +425,12 @@ fun UserDetailAdminScreen(
         uiState = uiState
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && user == null,
+            isOffline = uiState.isOffline && user == null,
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = false,
             modifier = contentModifier.then(modifier),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             if (user == null) {
                 EmptyStateView(
@@ -740,24 +743,16 @@ private fun CreateUserModalSheet(
     uiState: CampusUiState,
     onDismiss: () -> Unit,
     onCreate: (
-        nameEn: String,
-        nameAr: String,
+        name: String,
         email: String,
-        role: UserRole,
-        universityId: String,
-        facultyEn: String,
-        facultyAr: String,
-        departmentEn: String,
-        departmentAr: String
+        password: String,
+        role: UserRole
     ) -> Unit
 ) {
-    var nameEn by remember { mutableStateOf("") }
-    var nameAr by remember { mutableStateOf("") }
+    var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
-    var universityId by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     var selectedRole by remember { mutableStateOf(UserRole.STUDENT) }
-    var selectedFaculty by remember { mutableStateOf(uiState.data.faculties.firstOrNull()) }
-    var selectedDepartment by remember { mutableStateOf(uiState.data.departments.firstOrNull()) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
     CampusModalBottomSheet(
@@ -765,20 +760,13 @@ private fun CreateUserModalSheet(
         title = bi("Create institutional account", "إنشاء حساب جامعي جديد")
     ) {
         CampusTextField(
-            value = nameEn,
+            value = fullName,
             onValueChange = {
-                nameEn = it
+                fullName = it
                 errorText = null
             },
-            label = bi("Full name (English)", "الاسم الكامل (بالإنجليزية)"),
-            placeholder = bi("e.g., Layla Mostafa", "مثال: Layla Mostafa")
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        CampusTextField(
-            value = nameAr,
-            onValueChange = { nameAr = it },
-            label = bi("Full name (Arabic)", "الاسم الكامل (بالعربية)"),
-            placeholder = bi("e.g., ليلى مصطفى", "مثال: ليلى مصطفى")
+            label = bi("Full name", "الاسم الكامل"),
+            placeholder = bi("Enter user's full name", "أدخل الاسم الكامل")
         )
         Spacer(modifier = Modifier.height(8.dp))
         CampusTextField(
@@ -787,15 +775,18 @@ private fun CreateUserModalSheet(
                 email = it
                 errorText = null
             },
-            label = bi("University email", "البريد الجامعي"),
-            placeholder = "name@sgu.edu.eg"
+            label = bi("Email address", "البريد الإلكتروني"),
+            placeholder = "user@university.edu"
         )
         Spacer(modifier = Modifier.height(8.dp))
         CampusTextField(
-            value = universityId,
-            onValueChange = { universityId = it },
-            label = bi("University ID (optional)", "الرقم الجامعي (اختياري)"),
-            placeholder = "20260910"
+            value = password,
+            onValueChange = {
+                password = it
+                errorText = null
+            },
+            label = bi("Initial password", "كلمة المرور المبدئية"),
+            placeholder = bi("At least 6 characters", "6 أحرف على الأقل")
         )
         Spacer(modifier = Modifier.height(8.dp))
         CampusDropdownField(
@@ -804,26 +795,6 @@ private fun CreateUserModalSheet(
             selectedOption = selectedRole,
             onOptionSelected = { selectedRole = it },
             optionLabel = { it.displayName(uiState.isArabic) }
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        CampusDropdownField(
-            label = bi("Faculty", "الكلية"),
-            options = uiState.data.faculties,
-            selectedOption = selectedFaculty,
-            onOptionSelected = { fac ->
-                selectedFaculty = fac
-                selectedDepartment = uiState.data.departments.firstOrNull { it.facultyId == fac.id }
-                    ?: selectedDepartment
-            },
-            optionLabel = { bi(it.nameEn, it.nameAr, uiState.isArabic) }
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        CampusDropdownField(
-            label = bi("Department", "القسم"),
-            options = uiState.data.departments,
-            selectedOption = selectedDepartment,
-            onOptionSelected = { selectedDepartment = it },
-            optionLabel = { bi(it.nameEn, it.nameAr, uiState.isArabic) }
         )
         if (errorText != null) {
             Spacer(modifier = Modifier.height(6.dp))
@@ -847,26 +818,26 @@ private fun CreateUserModalSheet(
                 text = bi("Create user", "إنشاء الحساب"),
                 onClick = {
                     when {
-                        nameEn.trim().length < 2 -> errorText = bi(
+                        fullName.trim().length < 2 -> errorText = bi(
                             "Enter the user's full name.",
                             "يرجى إدخال الاسم الكامل للمستخدم.",
                             uiState.isArabic
                         )
                         !email.contains("@") -> errorText = bi(
-                            "Enter a valid SGU email address.",
-                            "يرجى إدخال بريد إلكتروني جامعي صحيح.",
+                            "Enter a valid email address.",
+                            "يرجى إدخال بريد إلكتروني صحيح.",
+                            uiState.isArabic
+                        )
+                        password.length < 6 -> errorText = bi(
+                            "Password must be at least 6 characters.",
+                            "يجب أن تكون كلمة المرور 6 أحرف على الأقل.",
                             uiState.isArabic
                         )
                         else -> onCreate(
-                            nameEn.trim(),
-                            nameAr.trim().ifBlank { nameEn.trim() },
+                            fullName.trim(),
                             email.trim(),
-                            selectedRole,
-                            universityId.trim(),
-                            selectedFaculty?.nameEn ?: "Faculty of Computer Science & AI",
-                            selectedFaculty?.nameAr ?: "كلية علوم الحاسب والذكاء الاصطناعي",
-                            selectedDepartment?.nameEn ?: "Computer Science & AI",
-                            selectedDepartment?.nameAr ?: "علوم الحاسب والذكاء الاصطناعي"
+                            password,
+                            selectedRole
                         )
                     }
                 },

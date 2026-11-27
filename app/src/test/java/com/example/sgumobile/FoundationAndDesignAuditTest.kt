@@ -3,16 +3,31 @@ package com.example.sgumobile
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.sgumobile.data.CampusDataSnapshot
 import com.example.sgumobile.data.CampusRepository
-import com.example.sgumobile.data.SampleData
+import com.example.sgumobile.data.RemoteCampusSyncService
 import com.example.sgumobile.model.*
 import com.example.sgumobile.navigation.CampusRbac
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.navigation.bottomNavTabsForRole
 import com.example.sgumobile.navigation.homeRouteForRole
+import com.example.sgumobile.network.CampusApiClient
+import com.example.sgumobile.network.InMemoryTokenStorage
 import com.example.sgumobile.state.CampusAppState
+import com.example.sgumobile.state.CampusUiState
 import com.example.sgumobile.ui.theme.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.After
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Test
 import kotlin.math.pow
 
@@ -22,10 +37,10 @@ import kotlin.math.pow
  * Verifies:
  * 1. Exact WCAG 2.1 contrast ratios for EVERY Light & Dark color pair in ui/theme/Color.kt & Theme.kt.
  * 2. Typography scale floors (>= 11sp minimum, >= 14sp body, no Thin/Light weights, tabular numerals) & 48dp touch targets.
- * 3. Strict RBAC isolation across all 7 UserRoles (routes, bottom nav tabs, and guarded mutations).
+ * 3. Strict RBAC isolation across all 7 UserRoles (routes, bottom nav tabs, and fail-closed unauthenticated guards).
  * 4. Complete Grade Governance lifecycle (Draft -> Submitted -> Approved -> Published) & student visibility isolation.
- * 5. Bilingual EN/AR completeness & zero Lorem Ipsum across SampleData and bi() helpers.
- * 6. Interactive CampusAppState & CampusRepository CRUD mutations across all campus modules.
+ * 5. Bilingual EN/AR completeness & zero Lorem Ipsum across domain enums and bi() helpers.
+ * 6. Fail-closed CampusAppState & live RemoteCampusSyncService HTTP integration.
  */
 class FoundationAndDesignAuditTest {
 
@@ -547,88 +562,79 @@ class FoundationAndDesignAuditTest {
     }
 
     @Test
-    fun appState_navigateToUnauthorizedRoute_blocksAndSetsPermissionDenied() {
+    fun appState_startsUnauthenticated_blocksProtectedNavigationAndMutations() {
         val state = CampusAppState()
-        state.loginAsRole(UserRole.STUDENT)
+        val initial = state.uiState.value
+
+        assertFalse(initial.isAuthenticated)
+        assertTrue(initial.currentUser.id.isBlank())
+        assertTrue(initial.data.courses.isEmpty())
+        assertTrue(initial.data.grades.isEmpty())
+        assertTrue(initial.data.adminRequests.isEmpty())
+        assertTrue(initial.data.users.isEmpty())
 
         val allowed = state.navigateTo(CampusRoute.AdminDashboard)
-        assertFalse("Student navigation to AdminDashboard must be denied", allowed)
-        assertEquals(CampusRoute.AdminDashboard, state.uiState.value.permissionDeniedRoute)
-        assertEquals(CampusRoute.StudentHome, state.uiState.value.currentRoute)
+        assertFalse("Unauthenticated navigation to AdminDashboard must be denied", allowed)
+        assertEquals(CampusRoute.Welcome, state.uiState.value.currentRoute)
+        assertTrue(state.uiState.value.isBannerError)
 
-        state.clearPermissionDenied()
-        assertNull(state.uiState.value.permissionDeniedRoute)
+        var createdUser: User? = User.empty()
+        state.adminCreateUser("Test", "test@sgu.edu.eg", "Pass123!", UserRole.STUDENT) { created ->
+            createdUser = created
+        }
+        assertNull(createdUser)
+
+        var assignmentOk: Boolean? = null
+        state.submitAssignment("a-1", "Homework note") { ok -> assignmentOk = ok }
+        assertEquals(false, assignmentOk)
     }
 
     // ========================================================================
-    // 4. Grade Governance Workflow (Draft -> Submitted -> Approved -> Published)
+    // 4. Grade Governance Visibility Isolation (Student vs Faculty/Admin)
     // ========================================================================
 
     @Test
-    fun gradeWorkflow_draftSubmittedApprovedPublished_andStudentVisibilityIsolation() {
-        val state = CampusAppState()
-
-        // Step 0: Student only sees PUBLISHED grades (never DRAFT, SUBMITTED, or APPROVED)
-        state.loginAsRole(UserRole.STUDENT)
-        val initialVisible = state.uiState.value.visibleGradesForCurrentUser
-        assertTrue("Student should see initial published grades", initialVisible.isNotEmpty())
-        assertTrue(
-            "Student must ONLY see PUBLISHED grades",
-            initialVisible.all { it.status == GradeStatus.PUBLISHED }
+    fun gradeVisibility_studentRoleOnlySeesPublishedGrades() {
+        fun sampleGrade(id: String, score: Double, letter: String, status: GradeStatus) = GradeItem(
+            id = id,
+            courseId = "c-1",
+            courseCode = "CS401",
+            courseNameEn = "Distributed Systems",
+            courseNameAr = "الأنظمة الموزعة",
+            assessmentNameEn = "Final Exam",
+            assessmentNameAr = "الامتحان النهائي",
+            score = score,
+            maxScore = 100.0,
+            weightPercentage = 50,
+            letterGrade = letter,
+            status = status,
+            semesterEn = "Spring 2027",
+            semesterAr = "ربيع 2027",
+            updatedAt = "2027-01-10T10:00:00Z",
+            studentId = "stu-1",
+            studentNameEn = "Yousef Mansour",
+            studentNameAr = "يوسف منصور"
         )
-        assertTrue(
-            "Repository should include non-published grades hidden from students",
-            state.uiState.value.data.grades.any { it.status != GradeStatus.PUBLISHED }
+
+        val allGrades = listOf(
+            sampleGrade("gr-draft", 65.0, "D+", GradeStatus.DRAFT),
+            sampleGrade("gr-sub", 78.0, "C+", GradeStatus.SUBMITTED),
+            sampleGrade("gr-app", 86.0, "B+", GradeStatus.APPROVED),
+            sampleGrade("gr-pub", 95.0, "A+", GradeStatus.PUBLISHED)
         )
-        // Student cannot mutate or submit grades
-        assertFalse(state.updateStudentGrade("gr-6", 28.0, 28.0, 38.0))
-        assertFalse(state.submitGradeForApproval("gr-6"))
+        val snapshot = CampusDataSnapshot(grades = allGrades)
+        val studentUser = User.empty().copy(id = "stu-1", role = UserRole.STUDENT)
+        val taUser = User.empty().copy(id = "ta-1", role = UserRole.TEACHING_ASSISTANT)
+        val deptHeadUser = User.empty().copy(id = "dh-1", role = UserRole.STAFF_DEPT_HEAD)
 
-        // Step 1: Teaching Assistant edits DRAFT row gr-6 and submits -> SUBMITTED
-        state.loginAsRole(UserRole.TEACHING_ASSISTANT)
-        assertTrue(state.updateStudentGrade("gr-6", 28.0, 28.0, 38.0))
-        val edited = state.uiState.value.data.studentGradeRows.first { it.id == "gr-6" }
-        assertEquals(94.0, edited.totalScore, 0.01)
-        assertEquals("A", edited.letterGrade)
-        assertEquals(GradeStatus.DRAFT, edited.status)
+        val studentState = CampusUiState(isAuthenticated = true, currentUser = studentUser, data = snapshot)
+        assertEquals(listOf("gr-pub"), studentState.visibleGradesForCurrentUser.map { it.id })
 
-        assertTrue(state.submitGradeForApproval("gr-6"))
-        assertEquals(GradeStatus.SUBMITTED, state.uiState.value.data.studentGradeRows.first { it.id == "gr-6" }.status)
-        // TA cannot approve or publish
-        assertFalse(state.approveGrade("gr-6"))
-        assertFalse(state.publishGrade("gr-6"))
+        val taState = CampusUiState(isAuthenticated = true, currentUser = taUser, data = snapshot)
+        assertEquals(4, taState.visibleGradesForCurrentUser.size)
 
-        // Step 2: Department Head rejects back to DRAFT, TA re-submits, Dept Head approves -> APPROVED
-        state.loginAsRole(UserRole.STAFF_DEPT_HEAD)
-        assertTrue(state.rejectGradeToDraft("gr-6", "Verify rubric curve", "مراجعة توزيع الدرجات"))
-        assertEquals(GradeStatus.DRAFT, state.uiState.value.data.studentGradeRows.first { it.id == "gr-6" }.status)
-
-        state.loginAsRole(UserRole.TEACHING_ASSISTANT)
-        assertTrue(state.submitGradeForApproval("gr-6"))
-        assertEquals(GradeStatus.SUBMITTED, state.uiState.value.data.studentGradeRows.first { it.id == "gr-6" }.status)
-
-        state.loginAsRole(UserRole.STAFF_DEPT_HEAD)
-        assertTrue(state.approveGrade("gr-6"))
-        assertEquals(GradeStatus.APPROVED, state.uiState.value.data.studentGradeRows.first { it.id == "gr-6" }.status)
-        // Dept Head cannot publish directly
-        assertFalse(state.publishGrade("gr-6"))
-
-        // Step 3: Academic Affairs publishes -> PUBLISHED + student notification + audit log
-        val beforeGradeCount = state.uiState.value.data.grades.size
-        val beforeNotifCount = state.uiState.value.data.notifications.size
-        val beforeAuditCount = state.uiState.value.data.auditLogs.size
-
-        state.loginAsRole(UserRole.STAFF_ACADEMIC_AFFAIRS)
-        assertTrue(state.publishGrade("gr-6"))
-        assertEquals(GradeStatus.PUBLISHED, state.uiState.value.data.studentGradeRows.first { it.id == "gr-6" }.status)
-        assertEquals(beforeGradeCount + 1, state.uiState.value.data.grades.size)
-        assertEquals(beforeNotifCount + 1, state.uiState.value.data.notifications.size)
-        assertEquals(beforeAuditCount + 1, state.uiState.value.data.auditLogs.size)
-
-        // Step 4: Student now sees the newly published grade
-        state.loginAsRole(UserRole.STUDENT)
-        assertEquals(initialVisible.size + 1, state.uiState.value.visibleGradesForCurrentUser.size)
-        assertTrue(state.uiState.value.visibleGradesForCurrentUser.all { it.status == GradeStatus.PUBLISHED })
+        val deptHeadState = CampusUiState(isAuthenticated = true, currentUser = deptHeadUser, data = snapshot)
+        assertEquals(4, deptHeadState.visibleGradesForCurrentUser.size)
     }
 
     // ========================================================================
@@ -636,15 +642,9 @@ class FoundationAndDesignAuditTest {
     // ========================================================================
 
     @Test
-    fun sampleData_bilingualCompleteness_allRolesPresent_andNoLoremIpsum() {
+    fun enumLabelsAndBilingualHelper_allPresentAndNoLoremIpsum() {
         assertEquals("Hello", bi("Hello", "مرحباً", isArabic = false))
         assertEquals("مرحباً", bi("Hello", "مرحباً", isArabic = true))
-
-        // All 7 roles have a demo user
-        UserRole.entries.forEach { role ->
-            val user = SampleData.userForRole(role)
-            assertEquals("Demo user missing for role $role", role, user.role)
-        }
 
         val arabicRegex = Regex("[\\u0600-\\u06FF]")
         fun checkBi(label: String, en: String, ar: String) {
@@ -655,76 +655,18 @@ class FoundationAndDesignAuditTest {
             assertFalse("Lorem ipsum found in AR ($label)", ar.contains("lorem ipsum", ignoreCase = true))
         }
 
-        SampleData.users.forEach { u ->
-            checkBi("User ${u.id} name", u.nameEn, u.nameAr)
-            checkBi("User ${u.id} faculty", u.facultyEn, u.facultyAr)
-            checkBi("User ${u.id} dept", u.departmentEn, u.departmentAr)
-        }
-        SampleData.courses.forEach { c ->
-            checkBi("Course ${c.code} name", c.nameEn, c.nameAr)
-            checkBi("Course ${c.code} instructor", c.instructorEn, c.instructorAr)
-        }
-        SampleData.assignments.forEach { a ->
-            checkBi("Assignment ${a.id}", a.titleEn, a.titleAr)
-            checkBi("Assignment desc ${a.id}", a.descriptionEn, a.descriptionAr)
-        }
-        SampleData.grades.forEach { g ->
-            checkBi("Grade ${g.id}", g.assessmentNameEn, g.assessmentNameAr)
-        }
-        SampleData.announcements.forEach { a ->
-            checkBi("Announcement ${a.id}", a.titleEn, a.titleAr)
-            checkBi("Announcement body ${a.id}", a.bodyEn, a.bodyAr)
-        }
-        SampleData.campusEvents.forEach { e ->
-            checkBi("Event ${e.id}", e.titleEn, e.titleAr)
-            checkBi("Event location ${e.id}", e.locationEn, e.locationAr)
-        }
-        SampleData.libraryBooks.forEach { b ->
-            checkBi("Book ${b.id}", b.titleEn, b.titleAr)
-            checkBi("Book author ${b.id}", b.authorEn, b.authorAr)
-        }
-        SampleData.universityServices.forEach { s ->
-            checkBi("Service ${s.id}", s.nameEn, s.nameAr)
-        }
-        SampleData.adminRequests.forEach { r ->
-            checkBi("Request ${r.id}", r.titleEn, r.titleAr)
-            r.timeline.forEach { step ->
-                checkBi("Request ${r.id} timeline ${step.id}", step.titleEn, step.titleAr)
-            }
-        }
-        SampleData.supportTickets.forEach { t ->
-            checkBi("Ticket ${t.id}", t.subjectEn, t.subjectAr)
-        }
-        SampleData.faqs.forEach { f ->
-            checkBi("FAQ ${f.id}", f.questionEn, f.questionAr)
-            checkBi("FAQ ans ${f.id}", f.answerEn, f.answerAr)
-        }
-        SampleData.socialPosts.forEach { p ->
-            checkBi("Post ${p.id}", p.contentEn, p.contentAr)
-        }
-        SampleData.studentGroups.forEach { g ->
-            checkBi("Group ${g.id}", g.nameEn, g.nameAr)
-        }
-        SampleData.universityClubs.forEach { c ->
-            checkBi("Club ${c.id}", c.nameEn, c.nameAr)
-        }
-        SampleData.notifications.forEach { n ->
-            checkBi("Notification ${n.id}", n.titleEn, n.titleAr)
-            checkBi("Notification body ${n.id}", n.bodyEn, n.bodyAr)
-        }
-        SampleData.faculties.forEach { f ->
-            checkBi("Faculty ${f.id}", f.nameEn, f.nameAr)
-        }
-        SampleData.departments.forEach { d ->
-            checkBi("Department ${d.id}", d.nameEn, d.nameAr)
-        }
-        SampleData.auditLogs.forEach { l ->
-            checkBi("AuditLog ${l.id}", l.actionEn, l.actionAr)
-        }
+        UserRole.entries.forEach { checkBi("UserRole.$it", it.displayNameEn, it.displayNameAr) }
+        GradeStatus.entries.forEach { checkBi("GradeStatus.$it", it.labelEn, it.labelAr) }
+        AssignmentStatus.entries.forEach { checkBi("AssignmentStatus.$it", it.labelEn, it.labelAr) }
+        AttendanceStatus.entries.forEach { checkBi("AttendanceStatus.$it", it.labelEn, it.labelAr) }
+        RequestStatus.entries.forEach { checkBi("RequestStatus.$it", it.labelEn, it.labelAr) }
+        TicketPriority.entries.forEach { checkBi("TicketPriority.$it", it.labelEn, it.labelAr) }
+        TicketStatus.entries.forEach { checkBi("TicketStatus.$it", it.labelEn, it.labelAr) }
+        AnnouncementScope.entries.forEach { checkBi("AnnouncementScope.$it", it.labelEn, it.labelAr) }
     }
 
     // ========================================================================
-    // 6. Repository Helpers & CampusAppState CRUD Mutations
+    // 6. Repository Helpers & Live Backend Grade / Auth Integration
     // ========================================================================
 
     @Test
@@ -743,166 +685,145 @@ class FoundationAndDesignAuditTest {
         assertEquals(0.0, CampusRepository.calculateGpa(emptyList()), 0.001)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun appState_authProfileCoursesChatRequestsSupportSocialLibraryAndAdminCrud() {
-        val state = CampusAppState()
+    fun appState_repositoryAndSyncService_endToEndFailClosedAndLiveAuth() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        val server = MockWebServer()
+        try {
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val path = request.requestUrl?.encodedPath.orEmpty()
+                    return when {
+                        path.endsWith("/auth/login") && request.method == "POST" -> MockResponse()
+                            .setResponseCode(200)
+                            .setBody(
+                                """
+                                {
+                                  "data": {
+                                    "user": {
+                                      "id": "adm-1",
+                                      "public_id": "01JADMIN1",
+                                      "name": "System Admin",
+                                      "email": "admin@sgu.edu.eg"
+                                    },
+                                    "access_token": "acc-adm",
+                                    "refresh_token": "ref-adm"
+                                  }
+                                }
+                                """.trimIndent()
+                            )
+                        path.endsWith("/auth/me") && request.method == "GET" -> MockResponse()
+                            .setResponseCode(200)
+                            .setBody(
+                                """
+                                {
+                                  "data": {
+                                    "id": "adm-1",
+                                    "public_id": "01JADMIN1",
+                                    "name": "System Admin",
+                                    "email": "admin@sgu.edu.eg",
+                                    "roles": [{"id": "1", "slug": "admin", "name": "System Admin"}]
+                                  }
+                                }
+                                """.trimIndent()
+                            )
+                        path.endsWith("/auth/logout") && request.method == "POST" -> MockResponse()
+                            .setResponseCode(200)
+                            .setBody("{}")
+                        path.endsWith("/sync/delta") -> MockResponse()
+                            .setResponseCode(200)
+                            .setBody("""{"data":{"server_time":"2026-11-27T18:00:00Z","entities":{}}}""")
+                        path.endsWith("/grades") && request.method == "POST" -> MockResponse()
+                            .setResponseCode(201)
+                            .setBody(
+                                """
+                                {
+                                  "data": {
+                                    "id": "gr-99",
+                                    "public_id": "gr-99",
+                                    "enrollment_id": "enr-1",
+                                    "course_offering_id": "off-1",
+                                    "student_id": "stu-1",
+                                    "numeric_score": 94.0,
+                                    "letter_grade": "A",
+                                    "status": "draft"
+                                  }
+                                }
+                                """.trimIndent()
+                            )
+                        path.endsWith("/grades/gr-99/submit") ||
+                            path.endsWith("/grades/gr-99/approve") ||
+                            path.endsWith("/grades/gr-99/reject") ||
+                            path.endsWith("/grades/gr-99/publish") -> MockResponse()
+                            .setResponseCode(200)
+                            .setBody("{}")
+                        else -> MockResponse().setResponseCode(200).setBody("""{"data":[]}""")
+                    }
+                }
+            }
+            server.start()
 
-        // Auth & Password Recovery
-        state.completeOnboarding()
-        assertEquals(CampusRoute.Welcome, state.uiState.value.currentRoute)
-        assertFalse(state.requestPasswordReset("invalid-email"))
-        assertTrue(state.requestPasswordReset("yousef.mansour@sgu.edu.eg"))
-        assertEquals(CampusRoute.OtpVerification, state.uiState.value.currentRoute)
-        assertFalse(state.verifyOtp("12"))
-        assertTrue(state.verifyOtp("482910"))
-        assertEquals(CampusRoute.ResetPassword, state.uiState.value.currentRoute)
-        assertFalse(state.resetPassword("123"))
-        assertTrue(state.resetPassword("SguPortal2026!"))
-        assertTrue(state.loginWithCredentials("20230418", "password123"))
-        assertTrue(state.uiState.value.isAuthenticated)
-        assertEquals(UserRole.STUDENT, state.uiState.value.currentUser.role)
-        assertTrue(state.loginWithCredentials("admin", "password123"))
-        assertEquals(UserRole.ADMIN, state.uiState.value.currentUser.role)
-        assertTrue(state.loginWithCredentials("ta", "password123"))
-        assertEquals(UserRole.TEACHING_ASSISTANT, state.uiState.value.currentUser.role)
-        assertFalse(state.loginWithCredentials("unknown_non_student", "password123"))
-        assertTrue(state.loginWithCredentials("20230418", "password123"))
+            fun awaitUntil(condition: () -> Boolean) {
+                val deadline = System.currentTimeMillis() + 5_000
+                while (System.currentTimeMillis() < deadline) {
+                    if (condition()) return
+                    Thread.sleep(15)
+                }
+                assertTrue("Timed out waiting for state update", condition())
+            }
 
-        // Theme (Light-only enforced), Locale & Simulation Mode
-        state.toggleDarkTheme()
-        assertFalse(state.uiState.value.isDarkTheme)
-        state.toggleLanguage()
-        assertTrue(state.uiState.value.isArabic)
-        state.setSimulationMode(UiSimulationMode.LOADING)
-        assertEquals(UiSimulationMode.LOADING, state.uiState.value.simulationMode)
-        state.setSimulationMode(UiSimulationMode.NORMAL)
+            val tokens = InMemoryTokenStorage()
+            val apiClient = CampusApiClient(
+                tokenStorage = tokens,
+                baseUrl = server.url("/api/api/v1").toString()
+            )
+            val state = CampusAppState(
+                repository = CampusRepository(),
+                syncService = RemoteCampusSyncService(apiClient, tokens)
+            )
 
-        // Profile & Active Sessions
-        state.updateProfile("Yousef A. Mansour", "يوسف أ. منصور", "+20 100 999 0000", "Updated bio", "نبذة محدثة")
-        assertEquals("Yousef A. Mansour", state.uiState.value.currentUser.nameEn)
-        state.revokeAllOtherSessions()
-        assertEquals(1, state.uiState.value.data.activeSessions.size)
-        assertTrue(state.uiState.value.data.activeSessions.first().isCurrent)
+            assertTrue(state.loginWithCredentials("admin@sgu.edu.eg", "AdminPass123!"))
+            awaitUntil { state.uiState.value.isAuthenticated }
+            assertEquals(UserRole.ADMIN, state.uiState.value.currentUser.role)
+            assertEquals(CampusRoute.AdminDashboard, state.uiState.value.currentRoute)
 
-        // Courses & Assignments
-        state.enrollInCourse("c-cs418")
-        assertTrue(state.uiState.value.data.courses.first { it.id == "c-cs418" }.isEnrolled)
-        state.dropCourse("c-cs418")
-        assertFalse(state.uiState.value.data.courses.first { it.id == "c-cs418" }.isEnrolled)
-        state.submitAssignment("a-1", "Attached full Compose project", "campus_hub.zip")
-        assertEquals(AssignmentStatus.SUBMITTED, state.uiState.value.data.assignments.first { it.id == "a-1" }.status)
+            // Theme & locale toggles flip cleanly.
+            state.toggleDarkTheme()
+            assertTrue(state.uiState.value.isDarkTheme)
+            state.toggleLanguage()
+            assertTrue(state.uiState.value.isArabic)
 
-        // Announcements RBAC: blocked for student, allowed for staff/admin
-        assertFalse(state.createAnnouncement("Student Test", "اختبار", "Body", "نص", AnnouncementScope.UNIVERSITY))
+            // Grade lifecycle (Draft -> Submitted -> Rejected -> Draft -> Submitted -> Approved -> Published)
+            var createdOk = false
+            state.createGrade(courseId = "off-1", studentId = "stu-1", numericScore = 94.0) { ok ->
+                createdOk = ok
+            }
+            awaitUntil { createdOk && state.uiState.value.data.grades.any { it.id == "gr-99" } }
+            assertEquals(GradeStatus.DRAFT, state.uiState.value.data.grades.first { it.id == "gr-99" }.status)
 
-        // Events RSVP & Feedback
-        val firstEvent = state.uiState.value.data.campusEvents.first()
-        val wasRegistered = firstEvent.isRegistered
-        state.toggleEventRsvp(firstEvent.id)
-        assertEquals(!wasRegistered, state.uiState.value.data.campusEvents.first { it.id == firstEvent.id }.isRegistered)
-        state.submitEventFeedback(firstEvent.id, 5, "Great campus summit!", "قمة رائعة!")
-        assertTrue(state.uiState.value.data.eventFeedbacks.any { it.commentEn == "Great campus summit!" })
+            state.submitGradeForApproval("gr-99")
+            awaitUntil { state.uiState.value.data.grades.first { it.id == "gr-99" }.status == GradeStatus.SUBMITTED }
 
-        // Chat Messaging, Reactions & Shared Media
-        val convId = state.uiState.value.data.conversations.first().id
-        val msgCountBefore = state.uiState.value.data.chatMessages.size
-        val mediaCountBefore = state.uiState.value.data.sharedMediaItems.size
-        state.sendMessage(
-            conversationId = convId,
-            text = "Here is the updated lab report.",
-            attachment = ChatAttachment("att-new", "lab_report.pdf", "PDF", "1.2 MB")
-        )
-        assertEquals(msgCountBefore + 1, state.uiState.value.data.chatMessages.size)
-        assertEquals(mediaCountBefore + 1, state.uiState.value.data.sharedMediaItems.size)
-        val sentId = state.uiState.value.data.chatMessages.last().id
-        state.toggleMessageReaction(sentId, "👍")
-        assertTrue("👍" in state.uiState.value.data.chatMessages.last().reactions)
+            state.rejectGradeToDraft("gr-99", "Verify rubric curve")
+            awaitUntil { state.uiState.value.data.grades.first { it.id == "gr-99" }.status == GradeStatus.DRAFT }
 
-        // Service Request & Staff Review
-        val req = state.submitServiceRequest(
-            serviceId = null,
-            titleEn = "Official Enrollment Letter",
-            titleAr = "خطاب قيد رسمي",
-            typeEn = "Certificates",
-            typeAr = "الشهادات",
-            descriptionEn = "Needed for embassy visa application.",
-            descriptionAr = "مطلوب لتقديم طلب التأشيرة."
-        )
-        assertEquals(RequestStatus.PENDING, req.status)
-        // Student cannot approve own request
-        assertFalse(state.updateRequestStatus(req.id, RequestStatus.APPROVED, "Self approve", "موافقة ذاتية"))
-        state.loginAsRole(UserRole.STAFF_STUDENT_AFFAIRS)
-        assertTrue(state.updateRequestStatus(req.id, RequestStatus.APPROVED, "Verified and stamped", "تم التحقق والختم"))
-        val updatedReq = state.uiState.value.data.adminRequests.first { it.id == req.id }
-        assertEquals(RequestStatus.APPROVED, updatedReq.status)
-        assertEquals(2, updatedReq.timeline.size)
+            state.submitGradeForApproval("gr-99")
+            awaitUntil { state.uiState.value.data.grades.first { it.id == "gr-99" }.status == GradeStatus.SUBMITTED }
 
-        // Support Ticket & Social & Library
-        state.loginAsRole(UserRole.STUDENT)
-        val ticket = state.createSupportTicket("Wi-Fi drop", "انقطاع الشبكة", "Network", "الشبكات", "Lab 3 drops Wi-Fi", "انقطاع بالمعمل", TicketPriority.HIGH)
-        state.replyToSupportTicket(ticket.id, "Still occurring on 5GHz band.")
-        assertEquals(2, state.uiState.value.data.supportTickets.first { it.id == ticket.id }.messages.size)
-        state.rateSupportTicket(ticket.id, 5, "Fast resolution", "حل سريع")
-        assertEquals(5, state.uiState.value.data.supportTickets.first { it.id == ticket.id }.rating)
+            state.approveGrade("gr-99")
+            awaitUntil { state.uiState.value.data.grades.first { it.id == "gr-99" }.status == GradeStatus.APPROVED }
 
-        val postsBefore = state.uiState.value.data.socialPosts.size
-        state.createSocialPost("Study group forming for CS405 Raft lab!", "مجموعة مذاكرة لمعمل CS405!")
-        assertEquals(postsBefore + 1, state.uiState.value.data.socialPosts.size)
-        val newPostId = state.uiState.value.data.socialPosts.first().id
-        state.togglePostLike(newPostId)
-        state.addPostComment(newPostId, "Count me in!", "أنا معكم!")
-        assertEquals(1, state.uiState.value.data.socialPosts.first { it.id == newPostId }.likesCount)
-        assertEquals(1, state.uiState.value.data.socialPosts.first { it.id == newPostId }.commentsCount)
+            state.publishGrade("gr-99")
+            awaitUntil { state.uiState.value.data.grades.first { it.id == "gr-99" }.status == GradeStatus.PUBLISHED }
 
-        val availBook = state.uiState.value.data.libraryBooks.first { it.isAvailable && !it.borrowedByMe }
-        assertTrue(state.borrowBook(availBook.id))
-        assertTrue(state.uiState.value.data.libraryBooks.first { it.id == availBook.id }.borrowedByMe)
-        assertTrue(state.returnBook(availBook.id))
-        assertFalse(state.uiState.value.data.libraryBooks.first { it.id == availBook.id }.borrowedByMe)
-
-        // Notifications
-        state.markAllNotificationsRead()
-        assertEquals(0, state.uiState.value.unreadNotificationsCount)
-
-        // Admin CRUD RBAC: blocked for Student, succeeds for Admin
-        assertNull(state.adminCreateUser("Unauthorized", "غير مصرح", "x@sgu.edu.eg", UserRole.STUDENT, "999", "CS", "حاسبات", "CS", "حاسبات"))
-        state.loginAsRole(UserRole.ADMIN)
-        val createdUser = state.adminCreateUser(
-            "Lina Hassan", "لينا حسن", "lina.hassan@sgu.edu.eg", UserRole.STUDENT,
-            "20260999", "Faculty of CS & AI", "كلية علوم الحاسب", "CS & AI", "علوم الحاسب"
-        )
-        assertNotNull(createdUser)
-        assertTrue(state.adminUpdateUserRole(createdUser!!.id, UserRole.TEACHING_ASSISTANT))
-        assertEquals(UserRole.TEACHING_ASSISTANT, state.uiState.value.data.users.first { it.id == createdUser.id }.role)
-        assertTrue(state.adminToggleUserActive(createdUser.id))
-        assertFalse(state.uiState.value.data.users.first { it.id == createdUser.id }.isActive)
-        // Admin cannot delete themselves
-        assertFalse(state.adminDeleteUser(state.uiState.value.currentUser.id))
-        assertTrue(state.adminDeleteUser(createdUser.id))
-        assertFalse(state.uiState.value.data.users.any { it.id == createdUser.id })
-
-        val fac = state.adminCreateFaculty("MED", "Faculty of Medicine", "كلية الطب", "Dr. Nadia Kamel", "د. نادية كامل")
-        assertNotNull(fac)
-        val dep = state.adminCreateDepartment(fac!!.id, "BIO", "Biomedical Informatics", "المعلوماتية الحيوية", "Dr. Adel", "د. عادل")
-        assertNotNull(dep)
-        assertTrue(state.adminDeleteDepartment(dep!!.id))
-        assertTrue(state.adminDeleteFaculty(fac.id))
-
-        val course = state.adminCreateCourse("CS499", "Senior Capstone", "مشروع التخرج", 4, "Dr. Khaled", "د. خالد", "CS & AI", "علوم الحاسب", 40)
-        assertNotNull(course)
-        val enr = state.adminCreateEnrollment(course!!.id, "20230418")
-        assertNotNull(enr)
-        assertTrue(state.adminRemoveEnrollment(enr!!.id))
-        assertTrue(state.adminDeleteCourse(course.id))
-
-        val firstPerm = state.uiState.value.data.rolePermissions.first()
-        val beforeApprove = firstPerm.canApprove
-        assertTrue(state.adminToggleRolePermission(firstPerm.id, "approve"))
-        assertEquals(!beforeApprove, state.uiState.value.data.rolePermissions.first { it.id == firstPerm.id }.canApprove)
-
-        // Logout returns cleanly to Welcome
-        state.logout()
-        assertFalse(state.uiState.value.isAuthenticated)
-        assertEquals(CampusRoute.Welcome, state.uiState.value.currentRoute)
+            state.logout()
+            assertFalse(state.uiState.value.isAuthenticated)
+            assertEquals(CampusRoute.Welcome, state.uiState.value.currentRoute)
+            assertTrue(state.uiState.value.data.grades.isEmpty())
+        } finally {
+            server.shutdown()
+            Dispatchers.resetMain()
+        }
     }
 }

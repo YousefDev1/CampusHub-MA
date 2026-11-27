@@ -50,7 +50,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,7 +62,6 @@ import androidx.compose.ui.unit.dp
 import com.example.sgumobile.model.SupportTicket
 import com.example.sgumobile.model.TicketPriority
 import com.example.sgumobile.model.TicketStatus
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
@@ -93,8 +91,6 @@ import com.example.sgumobile.ui.theme.GlassShapes
 import com.example.sgumobile.ui.theme.GlassTheme
 import com.example.sgumobile.ui.theme.LocalBottomBarHeight
 import com.example.sgumobile.ui.theme.bi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @Composable
 fun SupportTicketsScreen(
@@ -108,8 +104,6 @@ fun SupportTicketsScreen(
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedStatusIdx by rememberSaveable { mutableIntStateOf(0) }
-    var isRefreshing by remember { mutableStateOf(false) }
-    val coroutineScope = rememberCoroutineScope()
 
     val statusFilters: List<TicketStatus?> = listOf(
         null,
@@ -191,9 +185,35 @@ fun SupportTicketsScreen(
                 )
             }
 
-            when (uiState.simulationMode) {
-                UiSimulationMode.LOADING -> SkeletonCardList(modifier = Modifier.padding(CampusSpacing.screenHorizontal))
-                UiSimulationMode.EMPTY -> EmptyStateView(
+            val ticketError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            when {
+                uiState.isLoading && tickets.isEmpty() -> {
+                    SkeletonCardList(modifier = Modifier.padding(CampusSpacing.screenHorizontal))
+                }
+                uiState.isOffline && tickets.isEmpty() -> Column(modifier = Modifier.fillMaxSize()) {
+                    OfflineBanner(
+                        message = bi("You are offline. Reconnect to sync tickets.", "أنت غير متصل بالإنترنت."),
+                        modifier = Modifier.padding(
+                            horizontal = CampusSpacing.screenHorizontal,
+                            vertical = CampusSpacing.sm
+                        )
+                    )
+                    OfflineStateView(
+                        title = bi("Tickets offline", "التذاكر غير متاحة دون اتصال"),
+                        description = bi("Reconnect to message IT support.", "أعد الاتصال لمراسلة الدعم الفني."),
+                        retryLabel = bi("Reconnect", "إعادة الاتصال"),
+                        onRetry = { appState.refreshFromBackend() },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                !ticketError.isNullOrBlank() && tickets.isEmpty() -> ErrorStateView(
+                    title = bi("Unable to load tickets", "تعذر تحميل التذاكر"),
+                    description = ticketError,
+                    retryLabel = bi("Try again", "إعادة المحاولة"),
+                    onRetry = { appState.refreshFromBackend() },
+                    modifier = Modifier.fillMaxSize()
+                )
+                tickets.isEmpty() -> EmptyStateView(
                     icon = Icons.Filled.ConfirmationNumber,
                     title = bi("No support tickets yet", "لا توجد تذاكر دعم حالياً"),
                     description = bi(
@@ -204,39 +224,10 @@ fun SupportTicketsScreen(
                     onAction = { appState.navigateTo(CampusRoute.CreateTicket) },
                     modifier = Modifier.fillMaxSize()
                 )
-                UiSimulationMode.ERROR -> ErrorStateView(
-                    title = bi("Unable to load tickets", "تعذر تحميل التذاكر"),
-                    description = bi("Check your connection and retry.", "تحقق من اتصالك وأعد المحاولة."),
-                    retryLabel = bi("Try again", "إعادة المحاولة"),
-                    onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                    modifier = Modifier.fillMaxSize()
-                )
-                UiSimulationMode.OFFLINE -> Column(modifier = Modifier.fillMaxSize()) {
-                    OfflineBanner(
-                        message = bi("You are offline. Replies will sync when connected.", "أنت غير متصل بالإنترنت."),
-                        modifier = Modifier.padding(
-                            horizontal = CampusSpacing.screenHorizontal,
-                            vertical = CampusSpacing.sm
-                        )
-                    )
-                    OfflineStateView(
-                        title = bi("Tickets offline", "التذاكر غير متاحة دون اتصال"),
-                        description = bi("Reconnect to message IT support.", "أعد الاتصال لمراسلة الدعم الفني."),
-                        retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                        onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                UiSimulationMode.NORMAL -> {
+                else -> {
                     CampusPullToRefreshBox(
-                        isRefreshing = isRefreshing,
-                        onRefresh = {
-                            coroutineScope.launch {
-                                isRefreshing = true
-                                delay(450)
-                                isRefreshing = false
-                            }
-                        },
+                        isRefreshing = uiState.isSyncing,
+                        onRefresh = { appState.refreshFromBackend() },
                         modifier = Modifier.fillMaxSize()
                     ) {
                         LazyColumn(
@@ -702,8 +693,7 @@ fun TicketDetailScreen(
                                             appState.rateSupportTicket(
                                                 ticketId = ticket.id,
                                                 rating = ratingValue,
-                                                feedbackEn = ratingNote.trim(),
-                                                feedbackAr = ratingNote.trim()
+                                                feedback = ratingNote.trim()
                                             )
                                             editingRating = false
                                         },
@@ -929,20 +919,21 @@ fun CreateTicketScreen(
                         if (subject.trim().length >= 5 && description.trim().length >= 15) {
                             val (catEn, catAr) = categories[selectedCategoryIdx]
                             val descText = if (includeDiagnostics) {
-                                "${description.trim()}\n[Diagnostics attached: Android 16 · Campus Wi-Fi]"
+                                val deviceInfo = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} (Android ${android.os.Build.VERSION.RELEASE})"
+                                "${description.trim()}\n[Diagnostics: $deviceInfo]"
                             } else {
                                 description.trim()
                             }
-                            val created = appState.createSupportTicket(
-                                subjectEn = subject.trim(),
-                                subjectAr = subject.trim(),
-                                categoryEn = catEn,
-                                categoryAr = catAr,
-                                descriptionEn = descText,
-                                descriptionAr = descText,
+                            appState.createSupportTicket(
+                                subject = subject.trim(),
+                                category = catEn,
+                                description = descText,
                                 priority = selectedPriority
-                            )
-                            appState.navigateTo(CampusRoute.TicketDetail(created.id))
+                            ) { created ->
+                                if (created != null) {
+                                    appState.navigateTo(CampusRoute.TicketDetail(created.id))
+                                }
+                            }
                         }
                     },
                     leadingIcon = {

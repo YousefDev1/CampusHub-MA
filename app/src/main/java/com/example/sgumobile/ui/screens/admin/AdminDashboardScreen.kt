@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.sgumobile.model.GradeStatus
 import com.example.sgumobile.model.RequestStatus
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UserRole
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
@@ -124,9 +123,12 @@ fun AdminDashboardScreen(
         AdminModuleTile("System settings", "إعدادات النظام", "Term & banners", "الفصل والصيانة", Icons.Filled.Settings, CampusRoute.SystemSettings)
     )
 
+    val termLabel = data.currentTermLabel.ifBlank {
+        bi("Live directory", "الدليل المباشر")
+    }
     AdminRoleGuard(
         title = bi("Admin governance", "إدارة وحوكمة النظام"),
-        subtitle = bi("El Saleheya El Gadida University · Fall 2026", "جامعة الصالحية الجديدة · خريف ٢٠٢٦"),
+        subtitle = bi("El Saleheya El Gadida University", "جامعة الصالحية الجديدة"),
         appState = appState,
         uiState = uiState,
         showBack = false,
@@ -152,14 +154,17 @@ fun AdminDashboardScreen(
         }
     ) { contentModifier ->
         CampusStateScaffold(
-            simulationMode = uiState.simulationMode,
+            isLoading = uiState.isLoading && data.users.isEmpty() && data.courses.isEmpty(),
+            isOffline = uiState.isOffline && data.users.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = data.users.isEmpty() && data.courses.isEmpty() && data.faculties.isEmpty(),
             modifier = contentModifier.then(modifier),
             emptyTitle = bi("No system telemetry available", "لا تتوفر بيانات للنظام حالياً"),
             emptyDescription = bi(
                 "Institutional metrics and audit logs will populate automatically.",
                 "ستظهر مؤشرات الأداء وسجلات التدقيق تلقائياً."
             ),
-            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+            onRetry = { appState.refreshFromBackend() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -181,13 +186,13 @@ fun AdminDashboardScreen(
                 // Signature Executive Institutional Pulse
                 item {
                     AdminHeroPulseCard(
-                        badgeText = bi("System health · Operational", "حالة النظام · يعمل بكفاءة"),
+                        badgeText = bi("System directory synced", "تمت مزامنة دليل النظام"),
                         title = bi("SGU Governance", "مركز حوكمة جامعة SGU"),
                         subtitle = bi(
-                            "${uiState.currentUser.nameEn} · 99.98% uptime · 0 critical security alerts",
-                            "${uiState.currentUser.nameAr} · نسبة التشغيل 99.98% · لا توجد تنبيهات أمنية حرجة"
+                            "${uiState.currentUser.nameEn} · ${data.users.size} account(s) · ${data.auditLogs.size} audit event(s)",
+                            "${uiState.currentUser.nameAr} · ${data.users.size} حساب · ${data.auditLogs.size} سجل تدقيق"
                         ),
-                        timeWindow = bi("Fall 2026", "خريف ٢٠٢٦"),
+                        timeWindow = termLabel,
                         actionLabel = bi("Open analytics", "عرض التحليلات"),
                         onAction = { appState.navigateTo(CampusRoute.SystemAnalytics) }
                     )
@@ -295,7 +300,7 @@ fun AdminDashboardScreen(
                             AdminKpiTile(
                                 label = bi("Open requests", "الطلبات المفتوحة"),
                                 value = openRequests.toString(),
-                                supporting = bi("Avg SLA 1.8 days", "متوسط الإنجاز ١.٨ يوم"),
+                                supporting = bi("Awaiting review", "بانتظار المراجعة"),
                                 icon = Icons.AutoMirrored.Filled.Assignment,
                                 accentColor = extended.warning,
                                 onClick = { appState.navigateTo(CampusRoute.MyRequests) },
@@ -303,11 +308,11 @@ fun AdminDashboardScreen(
                             )
                         }
                         AdminKpiTile(
-                            label = bi("System health & compliance", "صحة النظام والامتثال"),
-                            value = "99.98%",
+                            label = bi("Audit & compliance", "التدقيق والامتثال"),
+                            value = data.auditLogs.size.toString(),
                             supporting = bi(
-                                "All services online · ${data.auditLogs.size} audited governance events",
-                                "جميع الخدمات متصلة · ${data.auditLogs.size} حدث تدقيق مسجل"
+                                "${data.auditLogs.size} synced governance events",
+                                "${data.auditLogs.size} سجل تدقيق مزامن"
                             ),
                             icon = Icons.Filled.HealthAndSafety,
                             accentColor = extended.success,

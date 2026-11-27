@@ -64,10 +64,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.sgumobile.model.TimetableEntry
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.navigation.CampusRoute
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.state.CampusUiState
+import com.example.sgumobile.ui.components.GlassAccentLabel
+import com.example.sgumobile.ui.components.SectionAccentBar
 import com.example.sgumobile.ui.components.CampusAvatar
 import com.example.sgumobile.ui.components.CampusCard
 import com.example.sgumobile.ui.components.CampusCardVariant
@@ -113,18 +114,7 @@ fun StudentDashboardScreen(
 ) {
     val isArabic = uiState.isArabic
     val user = uiState.currentUser
-    var isRefreshing by remember { mutableStateOf(false) }
     var selectedLecture by remember { mutableStateOf<TimetableEntry?>(null) }
-
-    LaunchedEffect(isRefreshing) {
-        if (isRefreshing) {
-            delay(650)
-            if (uiState.simulationMode != UiSimulationMode.NORMAL) {
-                appState.setSimulationMode(UiSimulationMode.NORMAL)
-            }
-            isRefreshing = false
-        }
-    }
 
     val todaySchedule = remember(uiState.data.timetable) {
         val sunday = uiState.data.timetable.filter { it.dayIndex == 0 }
@@ -132,57 +122,35 @@ fun StudentDashboardScreen(
     }
 
     CampusPullToRefreshBox(
-        isRefreshing = isRefreshing,
-        onRefresh = { isRefreshing = true },
+        isRefreshing = uiState.isSyncing,
+        onRefresh = { appState.refreshFromBackend() },
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
     ) {
-        when (uiState.simulationMode) {
-            UiSimulationMode.LOADING -> {
+        when {
+            uiState.isLoading -> {
                 DashboardLoadingSkeleton()
             }
-            UiSimulationMode.EMPTY -> {
+            uiState.isOffline && uiState.data.courses.isEmpty() && uiState.data.timetable.isEmpty() -> {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(CampusSpacing.screenHorizontal),
                     contentAlignment = Alignment.Center
                 ) {
-                    EmptyStateView(
-                        title = bi("No dashboard activity yet", "لا يوجد نشاط دراسي حالياً"),
-                        description = bi(
-                            "Your schedule, grades, and campus updates will appear here once enrollment syncs.",
-                            "سيظهر جدولك الدراسي ودرجاتك وتحديثات الجامعة هنا بمجرد مزامنة التسجيل."
-                        ),
-                        icon = Icons.Default.School,
-                        actionLabel = bi("Explore services", "استكشاف الخدمات"),
-                        onAction = {
-                            appState.setSimulationMode(UiSimulationMode.NORMAL)
-                            appState.navigateTo(CampusRoute.ServicesHub)
-                        }
-                    )
-                }
-            }
-            UiSimulationMode.ERROR -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(CampusSpacing.screenHorizontal),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ErrorStateView(
-                        title = bi("Unable to load dashboard", "تعذر تحميل الصفحة الرئيسية"),
-                        description = bi(
+                    com.example.sgumobile.ui.components.OfflineStateView(
+                        title = bi("Unable to sync dashboard", "تعذر مزامنة الصفحة الرئيسية"),
+                        description = uiState.screenErrorEn ?: bi(
                             "A connection interruption prevented SGU from syncing your academic summary.",
                             "حال انقطاع الاتصال دون مزامنة ملخصك الأكاديمي. حاول مرة أخرى."
                         ),
                         retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+                        onRetry = { appState.refreshFromBackend() }
                     )
                 }
             }
-            UiSimulationMode.NORMAL, UiSimulationMode.OFFLINE -> {
+            else -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
@@ -193,18 +161,18 @@ fun StudentDashboardScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(CampusSpacing.xl)
                 ) {
-                    if (uiState.simulationMode == UiSimulationMode.OFFLINE) {
+                    if (uiState.isOffline) {
                         item(key = "offline_banner") {
                             Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
                                 OfflineBanner(
                                     message = bi(
-                                        "Offline mode · Viewing cached Fall 2026 schedule and grades.",
-                                        "وضع عدم الاتصال · يتم عرض الجدول والدرجات المحفوظة لخريف 2026."
+                                        "Offline mode · Unable to reach server.",
+                                        "وضع عدم الاتصال · تعذر الوصول إلى الخادم."
                                     )
                                 )
                                 CampusOutlinedButton(
                                     text = bi("Reconnect now", "إعادة الاتصال"),
-                                    onClick = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
+                                    onClick = { appState.refreshFromBackend() },
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -217,8 +185,9 @@ fun StudentDashboardScreen(
                             userName = user.displayName(isArabic),
                             avatarInitials = user.avatarInitials,
                             avatarRes = user.avatarRes,
+                            avatarPath = user.avatarLocalPath,
                             universityId = user.universityId,
-                            semesterLabel = bi("Fall 2026", "خريف 2026"),
+                            semesterLabel = uiState.data.currentTermLabel.ifBlank { bi("Current Term", "الفصل الحالي") },
                             onProfileClick = { appState.navigateTo(CampusRoute.Profile) },
                             onSearchClick = { appState.navigateTo(CampusRoute.GlobalSearch) },
                             onServicesHubClick = { appState.navigateTo(CampusRoute.ServicesHub) }
@@ -228,9 +197,10 @@ fun StudentDashboardScreen(
                     // 2. Signature Hero Card — GPA & Credit Hours Progress
                     item(key = "gpa_credits_hero") {
                         AcademicOverviewHeroCard(
-                            gpa = user.gpa ?: 3.78,
+                            gpa = user.gpa,
                             completedCredits = user.completedCredits,
                             totalRequiredCredits = user.totalRequiredCredits,
+                            semesterLabel = uiState.data.currentTermLabel,
                             onGradesClick = { appState.navigateTo(CampusRoute.GradesOverview) },
                             onTranscriptClick = { appState.navigateTo(CampusRoute.TranscriptView) }
                         )
@@ -355,6 +325,7 @@ private fun StudentIdentityHeader(
     userName: String,
     avatarInitials: String,
     avatarRes: Int?,
+    avatarPath: String? = null,
     universityId: String,
     semesterLabel: String,
     onProfileClick: () -> Unit,
@@ -379,7 +350,8 @@ private fun StudentIdentityHeader(
                 initials = avatarInitials,
                 size = 46.dp,
                 isOnline = true,
-                avatarRes = avatarRes
+                avatarRes = avatarRes,
+                avatarPath = avatarPath
             )
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -428,22 +400,26 @@ private fun StudentIdentityHeader(
  */
 @Composable
 private fun AcademicOverviewHeroCard(
-    gpa: Double,
+    gpa: Double?,
     completedCredits: Int,
     totalRequiredCredits: Int,
+    semesterLabel: String,
     onGradesClick: () -> Unit,
     onTranscriptClick: () -> Unit
 ) {
     val safeTotal = totalRequiredCredits.coerceAtLeast(1)
     val safeCompleted = completedCredits.coerceIn(0, safeTotal)
     val remainingCredits = (totalRequiredCredits - safeCompleted).coerceAtLeast(0)
-    val rawProgress = (safeCompleted.toFloat() / safeTotal.toFloat()).coerceIn(0f, 1f)
+    val rawProgress = if (totalRequiredCredits > 0) {
+        (safeCompleted.toFloat() / totalRequiredCredits.toFloat()).coerceIn(0f, 1f)
+    } else 0f
     val animatedProgress by animateFloatAsState(
         targetValue = rawProgress,
         animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing),
         label = "degreeProgressArc"
     )
-    val isHonorStanding = gpa >= 3.50
+    val isHonorStanding = (gpa ?: 0.0) >= 3.50
+    val termSuffix = semesterLabel.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
 
     GlassHeroBackdropCard(
         onClick = onGradesClick,
@@ -459,11 +435,9 @@ private fun AcademicOverviewHeroCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Surface(
-                shape = GlassShapes.pill,
-                color = Color.White.copy(alpha = 0.14f),
-                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.28f)),
-                shadowElevation = 0.dp
+            GlassAccentLabel(
+                accentColor = if (isHonorStanding) Color(0xFFFBBF24) else Color(0xFF7DD3FC),
+                containerColor = Color.White.copy(alpha = 0.14f)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -477,10 +451,10 @@ private fun AcademicOverviewHeroCard(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = if (isHonorStanding) {
-                            bi("Honor List · Fall 2026", "مرتبة الشرف · خريف 2026")
-                        } else {
-                            bi("Good Standing · Fall 2026", "منتظم · خريف 2026")
+                        text = when {
+                            gpa == null -> bi("Academic Record$termSuffix", "السجل الأكاديمي$termSuffix")
+                            isHonorStanding -> bi("Honor List$termSuffix", "مرتبة الشرف$termSuffix")
+                            else -> bi("Good Standing$termSuffix", "منتظم$termSuffix")
                         },
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = Color.White,
@@ -490,15 +464,13 @@ private fun AcademicOverviewHeroCard(
                 }
             }
 
-            Surface(
+            GlassAccentLabel(
                 onClick = onTranscriptClick,
-                shape = GlassShapes.pill,
-                color = Color.White.copy(alpha = 0.16f),
-                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.30f)),
-                shadowElevation = 0.dp
+                accentColor = Color.White.copy(alpha = 0.85f),
+                containerColor = Color.White.copy(alpha = 0.16f)
             ) {
                 Row(
-                    modifier = Modifier.padding(start = 11.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
+                    modifier = Modifier.padding(start = 10.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
@@ -537,7 +509,7 @@ private fun AcademicOverviewHeroCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = String.format(Locale.US, "%.2f", gpa),
+                        text = gpa?.let { String.format(Locale.US, "%.2f", it) } ?: "—",
                         style = MaterialTheme.typography.displayMedium.copy(
                             fontSize = 42.sp,
                             lineHeight = 46.sp,
@@ -603,51 +575,123 @@ private fun AcademicOverviewHeroCard(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // Translucent 3-Column Credit Hours Breakdown Bar
-        Surface(
-            onClick = onTranscriptClick,
-            shape = RoundedCornerShape(18.dp),
-            color = Color.White.copy(alpha = 0.11f),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
-            shadowElevation = 0.dp
+        // Seamless Credit Hours Progress Section
+        val creditProgress = (safeCompleted.toFloat() / totalRequiredCredits.coerceAtLeast(1)).coerceIn(0f, 1f)
+        val creditPercent = (creditProgress * 100).toInt()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onTranscriptClick)
+                .padding(vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // 1. Top row: Label & Ratio
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
-                    .padding(vertical = 12.dp, horizontal = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                HeroCreditStatCell(
-                    label = bi("Total hrs", "المعتمدة"),
-                    value = "$totalRequiredCredits",
-                    valueColor = Color.White,
-                    modifier = Modifier.weight(1f)
+                Text(
+                    text = bi("Credit Hours", "الساعات المعتمدة"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.75f)
                 )
+                Text(
+                    text = bi(
+                        "$safeCompleted / $totalRequiredCredits hrs",
+                        "$safeCompleted / $totalRequiredCredits ساعة"
+                    ),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = Color.White
+                )
+            }
+
+            // 2. Middle row: Mint-green gradient progress bar + percentage
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Box(
                     modifier = Modifier
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(Color.White.copy(alpha = 0.18f))
+                        .weight(1f)
+                        .height(8.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.15f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(creditProgress)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(
+                                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color(0xFF34D399),
+                                        Color(0xFF10B981)
+                                    )
+                                )
+                            )
+                    )
+                }
+                Text(
+                    text = "$creditPercent%",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = Color.White
                 )
-                HeroCreditStatCell(
-                    label = bi("Completed", "المُنجز"),
-                    value = "$safeCompleted",
-                    valueColor = Color(0xFF7DD3FC),
-                    modifier = Modifier.weight(1f)
-                )
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(Color.White.copy(alpha = 0.18f))
-                )
-                HeroCreditStatCell(
-                    label = bi("Remaining", "المتبقي"),
-                    value = "$remainingCredits",
-                    valueColor = Color(0xFFFDE68A),
-                    modifier = Modifier.weight(1f)
-                )
+            }
+
+            // 3. Bottom row: Completed & Remaining breakdown
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF34D399))
+                    )
+                    Text(
+                        text = bi("$safeCompleted Completed", "$safeCompleted مُنجز"),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = Color.White.copy(alpha = 0.90f)
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFFBBF24))
+                    )
+                    Text(
+                        text = bi("$remainingCredits Remaining", "$remainingCredits متبقي"),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = Color(0xFFFCD34D)
+                    )
+                }
             }
         }
     }
@@ -862,11 +906,17 @@ private fun DashboardSectionHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = GlassTheme.colors.textPrimary
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SectionAccentBar(color = MaterialTheme.colorScheme.primary)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = GlassTheme.colors.textPrimary
+            )
+        }
         TextButton(
             onClick = onAction,
             modifier = Modifier.defaultMinSize(minHeight = 48.dp)

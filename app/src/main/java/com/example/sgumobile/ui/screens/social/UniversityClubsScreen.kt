@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.example.sgumobile.model.UiSimulationMode
 import com.example.sgumobile.model.UniversityClub
 import com.example.sgumobile.state.CampusAppState
 import com.example.sgumobile.ui.components.CampusConfirmationDialog
@@ -113,44 +112,17 @@ fun UniversityClubsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            when (uiState.simulationMode) {
-                UiSimulationMode.LOADING -> {
+            val clubsError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            val clubsList = uiState.data.universityClubs
+            when {
+                uiState.isLoading && clubsList.isEmpty() -> {
                     SkeletonCardList(
                         count = 4,
                         modifier = Modifier.padding(CampusSpacing.screenHorizontal)
                     )
                 }
 
-                UiSimulationMode.EMPTY -> {
-                    EmptyStateView(
-                        title = bi("No student clubs listed", "لا توجد أندية طلابية حالياً"),
-                        description = bi(
-                            "Campus clubs open registration at the start of each semester.",
-                            "تفتح الأندية الطلابية التسجيل في بداية كل فصل دراسي."
-                        ),
-                        icon = Icons.Default.School,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(CampusSpacing.screenHorizontal)
-                    )
-                }
-
-                UiSimulationMode.ERROR -> {
-                    ErrorStateView(
-                        title = bi("Unable to load clubs", "تعذر تحميل الأندية الطلابية"),
-                        description = bi(
-                            "Check your connection and try again.",
-                            "تحقق من الاتصال ثم حاول مرة أخرى."
-                        ),
-                        retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(CampusSpacing.screenHorizontal)
-                    )
-                }
-
-                UiSimulationMode.OFFLINE -> {
+                uiState.isOffline && clubsList.isEmpty() -> {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -171,12 +143,40 @@ fun UniversityClubsScreen(
                                 "أعد الاتصال لاستعراض الأندية ومواعيد اجتماعاتها."
                             ),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.setSimulationMode(UiSimulationMode.NORMAL) }
+                            onRetry = { appState.refreshFromBackend() }
                         )
                     }
                 }
 
-                UiSimulationMode.NORMAL -> {
+                !clubsError.isNullOrBlank() && clubsList.isEmpty() -> {
+                    ErrorStateView(
+                        title = bi("Unable to load clubs", "تعذر تحميل الأندية الطلابية"),
+                        description = clubsError,
+                        retryLabel = bi("Try again", "إعادة المحاولة"),
+                        onRetry = { appState.refreshFromBackend() },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(CampusSpacing.screenHorizontal)
+                    )
+                }
+
+                clubsList.isEmpty() -> {
+                    EmptyStateView(
+                        title = bi("No student clubs listed", "لا توجد أندية طلابية حالياً"),
+                        description = bi(
+                            "Campus clubs will appear here once synced from the server.",
+                            "ستظهر الأندية الطلابية هنا بعد مزامنتها مع الخادم."
+                        ),
+                        icon = Icons.Default.School,
+                        actionLabel = bi("Refresh", "تحديث"),
+                        onAction = { appState.refreshFromBackend() },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(CampusSpacing.screenHorizontal)
+                    )
+                }
+
+                else -> {
                     GlassSurface(
                         modifier = Modifier
                             .fillMaxWidth()

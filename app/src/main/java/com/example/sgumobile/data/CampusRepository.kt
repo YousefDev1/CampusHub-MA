@@ -1,54 +1,64 @@
 package com.example.sgumobile.data
 
 import com.example.sgumobile.model.*
+import com.example.sgumobile.network.FinanceAssessmentDto
+import com.example.sgumobile.network.ProgramDto
+import com.example.sgumobile.network.TermDto
 import kotlin.math.roundToInt
 
 /**
  * Immutable data snapshot backing [CampusRepository] and [com.example.sgumobile.state.CampusAppState].
+ * Defaults strictly to empty collections so zero static/fake data ever appears in production.
  */
 data class CampusDataSnapshot(
-    val users: List<User> = SampleData.users,
-    val activeSessions: List<ActiveSession> = SampleData.activeSessions,
-    val courses: List<Course> = SampleData.courses,
-    val courseMaterials: List<CourseMaterial> = SampleData.courseMaterials,
-    val courseStudents: List<CourseStudent> = SampleData.courseStudents,
-    val enrollmentRecords: List<EnrollmentRecord> = SampleData.enrollmentRecords,
-    val assignments: List<Assignment> = SampleData.assignments,
-    val grades: List<GradeItem> = SampleData.grades,
-    val transcriptEntries: List<TranscriptEntry> = SampleData.transcriptEntries,
-    val instructorFeedbacks: List<InstructorFeedback> = SampleData.instructorFeedbacks,
-    val studentGradeRows: List<StudentGradeRow> = SampleData.studentGradeRows,
-    val timetable: List<TimetableEntry> = SampleData.timetable,
-    val roomsAndBuildings: List<RoomBuildingInfo> = SampleData.roomsAndBuildings,
-    val exams: List<ExamItem> = SampleData.exams,
-    val examNotifications: List<ExamNotification> = SampleData.examNotifications,
-    val attendanceRecords: List<AttendanceRecord> = SampleData.attendanceRecords,
-    val announcements: List<Announcement> = SampleData.announcements,
-    val campusEvents: List<CampusEvent> = SampleData.campusEvents,
-    val eventFeedbacks: List<EventFeedback> = SampleData.eventFeedbacks,
-    val libraryBooks: List<LibraryBook> = SampleData.libraryBooks,
-    val departmentContacts: List<DepartmentContact> = SampleData.departmentContacts,
-    val universityServices: List<UniversityService> = SampleData.universityServices,
-    val conversations: List<ChatConversation> = SampleData.conversations,
-    val chatMessages: List<ChatMessage> = SampleData.chatMessages,
-    val sharedMediaItems: List<SharedMediaItem> = SampleData.sharedMediaItems,
-    val notifications: List<NotificationItem> = SampleData.notifications,
-    val adminRequests: List<AdminRequest> = SampleData.adminRequests,
-    val supportTickets: List<SupportTicket> = SampleData.supportTickets,
-    val complaints: List<ComplaintItem> = SampleData.complaints,
-    val faqs: List<FaqItem> = SampleData.faqs,
-    val socialPosts: List<SocialPost> = SampleData.socialPosts,
-    val studentGroups: List<StudentGroup> = SampleData.studentGroups,
-    val universityClubs: List<UniversityClub> = SampleData.universityClubs,
-    val faculties: List<FacultyItem> = SampleData.faculties,
-    val departments: List<DepartmentItem> = SampleData.departments,
-    val rolePermissions: List<RolePermissionItem> = SampleData.rolePermissions,
-    val systemActivities: List<SystemActivityItem> = SampleData.systemActivities,
-    val auditLogs: List<AuditLogEntry> = SampleData.auditLogs
+    val users: List<User> = emptyList(),
+    val activeSessions: List<ActiveSession> = emptyList(),
+    val courses: List<Course> = emptyList(),
+    val courseMaterials: List<CourseMaterial> = emptyList(),
+    val courseStudents: List<CourseStudent> = emptyList(),
+    val enrollmentRecords: List<EnrollmentRecord> = emptyList(),
+    val assignments: List<Assignment> = emptyList(),
+    val grades: List<GradeItem> = emptyList(),
+    val transcriptEntries: List<TranscriptEntry> = emptyList(),
+    val instructorFeedbacks: List<InstructorFeedback> = emptyList(),
+    val studentGradeRows: List<StudentGradeRow> = emptyList(),
+    val timetable: List<TimetableEntry> = emptyList(),
+    val roomsAndBuildings: List<RoomBuildingInfo> = emptyList(),
+    val exams: List<ExamItem> = emptyList(),
+    val examNotifications: List<ExamNotification> = emptyList(),
+    val attendanceRecords: List<AttendanceRecord> = emptyList(),
+    val announcements: List<Announcement> = emptyList(),
+    val campusEvents: List<CampusEvent> = emptyList(),
+    val eventFeedbacks: List<EventFeedback> = emptyList(),
+    val libraryBooks: List<LibraryBook> = emptyList(),
+    val departmentContacts: List<DepartmentContact> = emptyList(),
+    val universityServices: List<UniversityService> = emptyList(),
+    val conversations: List<ChatConversation> = emptyList(),
+    val chatMessages: List<ChatMessage> = emptyList(),
+    val sharedMediaItems: List<SharedMediaItem> = emptyList(),
+    val notifications: List<NotificationItem> = emptyList(),
+    val adminRequests: List<AdminRequest> = emptyList(),
+    val supportTickets: List<SupportTicket> = emptyList(),
+    val complaints: List<ComplaintItem> = emptyList(),
+    val faqs: List<FaqItem> = emptyList(),
+    val socialPosts: List<SocialPost> = emptyList(),
+    val studentGroups: List<StudentGroup> = emptyList(),
+    val universityClubs: List<UniversityClub> = emptyList(),
+    val faculties: List<FacultyItem> = emptyList(),
+    val departments: List<DepartmentItem> = emptyList(),
+    val rolePermissions: List<RolePermissionItem> = emptyList(),
+    val systemActivities: List<SystemActivityItem> = emptyList(),
+    val auditLogs: List<AuditLogEntry> = emptyList(),
+    val financeAssessments: List<FinanceAssessmentDto> = emptyList(),
+    val programs: List<ProgramDto> = emptyList(),
+    val terms: List<TermDto> = emptyList(),
+    val currentTermLabel: String = "",
+    val institutionId: String = "",
+    val institutionName: String = "",
 )
 
 /**
- * In-memory repository & academic domain helpers for SGU.
+ * In-memory snapshot holder & academic domain helpers for SGU.
  */
 class CampusRepository(
     initialData: CampusDataSnapshot = CampusDataSnapshot()
@@ -62,43 +72,8 @@ class CampusRepository(
         return snapshot
     }
 
-    fun demoUserForRole(role: UserRole): User =
-        snapshot.users.firstOrNull { it.role == role } ?: SampleData.userForRole(role)
-
-    fun authenticate(identifier: String, password: String): User? {
-        val clean = identifier.trim().lowercase()
-        if (clean.length < 2 || password.length < 4) return null
-
-        // Direct match on university/staff ID, username prefix (before @), or full display name
-        val directMatch = snapshot.users.firstOrNull { user ->
-            val username = user.email.substringBefore("@").lowercase()
-            user.universityId.lowercase() == clean ||
-                username == clean ||
-                user.email.lowercase() == clean ||
-                user.nameEn.lowercase() == clean
-        }
-        if (directMatch != null) return directMatch
-
-        // Non-student staff/admin username aliases
-        val roleAlias = when (clean) {
-            "admin", "adm", "administrator" -> UserRole.ADMIN
-            "ta", "instructor", "salma", "lecturer" -> UserRole.TEACHING_ASSISTANT
-            "student_affairs", "affairs", "sa", "nourhan" -> UserRole.STAFF_STUDENT_AFFAIRS
-            "academic", "academic_affairs", "registrar", "aa", "tarek" -> UserRole.STAFF_ACADEMIC_AFFAIRS
-            "dept_head", "head", "dh", "hisham" -> UserRole.STAFF_DEPT_HEAD
-            "support", "helpdesk", "it", "sup", "omar" -> UserRole.STAFF_SUPPORT
-            "student", "yousef" -> UserRole.STUDENT
-            else -> null
-        }
-        if (roleAlias != null) {
-            return snapshot.users.firstOrNull { it.role == roleAlias }
-        }
-
-        // Allow any numeric 6+ digit student ID in demo mode
-        if (clean.length >= 6 && clean.all { it.isDigit() }) {
-            return snapshot.users.firstOrNull { it.role == UserRole.STUDENT }
-        }
-        return null
+    fun clear() {
+        snapshot = CampusDataSnapshot()
     }
 
     companion object {
