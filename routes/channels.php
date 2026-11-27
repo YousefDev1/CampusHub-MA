@@ -16,3 +16,4 @@ Broadcast::channel('conversation.{conversationPublicId}', function (User $user, 
         ->whereNull('left_at')
         ->exists();
 });
+

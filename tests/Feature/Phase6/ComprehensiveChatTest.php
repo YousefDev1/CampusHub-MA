@@ -558,4 +558,37 @@ class ComprehensiveChatTest extends TestCase
         ConversationMember::where('conversation_id', $conv->id)->where('user_id', $this->userA->id)->update(['left_at' => now()]);
         $this->assertFalse($channelCallback($this->userA, $conv->public_id));
     }
+
+    public function test_broadcasting_auth_endpoint_with_jwt(): void
+    {
+        config([
+            'broadcasting.default' => 'pusher',
+            'broadcasting.connections.pusher.key' => '88321de31184cf847d98',
+            'broadcasting.connections.pusher.secret' => 'd6979cdb776ad17e0600',
+            'broadcasting.connections.pusher.app_id' => '2216035',
+            'broadcasting.connections.pusher.options.cluster' => 'eu',
+        ]);
+        require base_path('routes/channels.php');
+
+        $conv = Conversation::create(['institution_id' => $this->inst1->id, 'type' => 'direct']);
+        ConversationMember::create(['conversation_id' => $conv->id, 'user_id' => $this->userA->id, 'role' => 'member', 'joined_at' => now()]);
+
+        // Alice (active member) -> 200 with Pusher HMAC auth signature
+        $resp = $this->withHeader('Authorization', "Bearer {$this->tokenA}")
+            ->post('/api/v1/broadcasting/auth', [
+                'channel_name' => 'private-conversation.' . $conv->public_id,
+                'socket_id' => '1234.5678',
+            ]);
+
+        $resp->assertStatus(200);
+        $this->assertArrayHasKey('auth', $resp->json());
+
+        // Bob (non-member) -> 403 Forbidden
+        $this->withHeader('Authorization', "Bearer {$this->tokenB}")
+            ->post('/api/v1/broadcasting/auth', [
+                'channel_name' => 'private-conversation.' . $conv->public_id,
+                'socket_id' => '1234.5678',
+            ])
+            ->assertStatus(403);
+    }
 }

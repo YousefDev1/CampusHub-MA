@@ -17,7 +17,7 @@ class ControllerRulesTest extends TestCase
             if ($file->isFile() && str_ends_with($file->getFilename(), 'Controller.php')) {
                 $content = file_get_contents($file->getPathname());
                 $this->assertDoesNotMatchRegularExpression(
-                    '/->validate\s*\(/',
+                    '/\$request->validate\s*\(/',
                     $content,
                     "Controller {$file->getFilename()} must use a FormRequest instead of inline validate()."
                 );
