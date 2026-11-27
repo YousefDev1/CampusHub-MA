@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Academic\Http\Controllers;
+
+use App\Modules\Academic\Application\Services\EnrollmentService;
+use App\Modules\Academic\Domain\Models\Enrollment;
+use App\Modules\Academic\Http\Requests\EnrollStudentRequest;
+use App\Modules\Academic\Http\Resources\EnrollmentResource;
+use App\Shared\Http\Controllers\BaseApiController;
+use Illuminate\Http\JsonResponse;
+
+final class EnrollmentController extends BaseApiController
+{
+    public function __construct(
+        private readonly EnrollmentService $enrollmentService,
+    ) {
+    }
+
+    public function index(): JsonResponse
+    {
+        $enrollments = Enrollment::query()->paginate();
+
+        return $this->paginated($enrollments, EnrollmentResource::class);
+    }
+
+    public function store(EnrollStudentRequest $request): JsonResponse
+    {
+        $data = $request->validated();
+
+        $enrollment = $this->enrollmentService->enroll(
+            institutionId: (int) $data['institution_id'],
+            studentId: (int) $data['student_id'],
+            offeringId: (int) $data['course_offering_id'],
+            sectionId: isset($data['course_section_id']) ? (int) $data['course_section_id'] : null,
+            actorId: $request->user()?->id,
+        );
+
+        return $this->created(EnrollmentResource::make($enrollment));
+    }
+}

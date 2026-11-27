@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Identity\Http\Requests;
+
+use App\Shared\Http\Requests\BaseFormRequest;
+
+final class StoreUserRequest extends BaseFormRequest
+{
+    /**
+     * @return array<string, array<int, string>>
+     */
+    public function rules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8'],
+            'phone' => ['nullable', 'string', 'max:32'],
+            'institution_id' => ['nullable', 'integer', 'exists:institutions,id'],
+            'status' => ['nullable', 'string', 'in:active,inactive,suspended'],
+        ];
+    }
+}

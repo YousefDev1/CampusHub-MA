@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Platform\Http\Controllers;
+
+use App\Modules\Platform\Domain\Models\SecurityIncident;
+use App\Shared\Http\Controllers\BaseApiController;
+use App\Shared\Infrastructure\Models\AuditLog;
+use App\Shared\Infrastructure\Models\OutboxEvent;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Platform observability, metrics, audit logs, outbox replay, and security incidents.
+ */
+class ObservabilityController extends BaseApiController
+{
+    public function metrics(Request $request): Response
+    {
+        $usersTotal = $this->safeCount('users');
+        $outboxPending = $this->safeCount('outbox_events', ['status' => 'pending']);
+        $outboxFailed = $this->safeCount('outbox_events', ['status' => 'failed']);
+        $incidentsTotal = $this->safeCount('security_incidents');
+
+        $lines = [
+            '# HELP campus_hub_users_total Total registered users',
+            '# TYPE campus_hub_users_total gauge',
+            "campus_hub_users_total {$usersTotal}",
+            '# HELP campus_hub_outbox_pending_total Pending outbox events',
+            '# TYPE campus_hub_outbox_pending_total gauge',
+            "campus_hub_outbox_pending_total {$outboxPending}",
+            '# HELP campus_hub_outbox_failed_total Failed dead-letter outbox events',
+            '# TYPE campus_hub_outbox_failed_total gauge',
+            "campus_hub_outbox_failed_total {$outboxFailed}",
+            '# HELP campus_hub_security_incidents_total Total recorded security incidents',
+            '# TYPE campus_hub_security_incidents_total counter',
+            "campus_hub_security_incidents_total {$incidentsTotal}",
+        ];
+
+        return response(implode("\n", $lines)."\n", 200, [
+            'Content-Type' => 'text/plain; version=0.0.4; charset=utf-8',
+        ]);
+    }
+
+    public function auditLogs(Request $request): JsonResponse
+    {
+        $perPage = min((int) $request->query('per_page', 25), 100);
+        $paginator = AuditLog::query()->latest('id')->paginate($perPage);
+
+        return $this->paginated($paginator, JsonResource::class);
+    }
+
+    public function deadLetterOutbox(Request $request): JsonResponse
+    {
+        $perPage = min((int) $request->query('per_page', 25), 100);
+        $paginator = OutboxEvent::query()
+            ->where('status', 'failed')
+            ->latest('id')
+            ->paginate($perPage);
+
+        return $this->paginated($paginator, JsonResource::class);
+    }
+
+    public function replayOutbox(Request $request, string $id): JsonResponse
+    {
+        $event = OutboxEvent::query()->findOrFail($id);
+        $event->update([
+            'status' => 'pending',
+            'attempts' => 0,
+            'last_error' => null,
+        ]);
+
+        return $this->success($event->fresh());
+    }
+
+    public function securityIncidents(Request $request): JsonResponse
+    {
+        $perPage = min((int) $request->query('per_page', 25), 100);
+        $paginator = SecurityIncident::query()->latest('id')->paginate($perPage);
+
+        return $this->paginated($paginator, JsonResource::class);
+    }
+
+    /**
+     * @param  array<string, mixed>  $where
+     */
+    private function safeCount(string $table, array $where = []): int
+    {
+        try {
+            $query = DB::table($table);
+            foreach ($where as $column => $value) {
+                $query->where($column, $value);
+            }
+
+            return (int) $query->count();
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+}

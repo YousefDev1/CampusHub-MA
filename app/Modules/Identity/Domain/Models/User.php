@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Identity\Domain\Models;
+
+use App\Shared\Domain\Traits\HasActiveScope;
+use App\Shared\Domain\Traits\HasPublicId;
+use App\Shared\Domain\Traits\HasRoleScope;
+use App\Shared\Domain\Traits\ScopedToInstitution;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+
+class User extends Authenticatable
+{
+    use HasActiveScope;
+    use HasFactory;
+    use HasPublicId;
+    use HasRoleScope;
+    use Notifiable;
+    use ScopedToInstitution;
+
+    protected $fillable = [
+        'public_id',
+        'institution_id',
+        'name',
+        'email',
+        'phone',
+        'password',
+        'status',
+        'tokens_invalid_before',
+        'last_login_at',
+    ];
+
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+            'tokens_invalid_before' => 'datetime',
+            'last_login_at' => 'datetime',
+        ];
+    }
+
+    public function institution(): BelongsTo
+    {
+        return $this->belongsTo(Institution::class);
+    }
+
+    public function profile(): HasOne
+    {
+        return $this->hasOne(Profile::class);
+    }
+
+    public function student(): HasOne
+    {
+        return $this->hasOne(Student::class);
+    }
+
+    public function employee(): HasOne
+    {
+        return $this->hasOne(Employee::class);
+    }
+
+    public function roleAssignments(): HasMany
+    {
+        return $this->hasMany(UserRoleAssignment::class);
+    }
+
+    public function roles(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Role::class, 'user_role_assignments')
+            ->withPivot(['institution_id', 'scope_type', 'scope_id', 'is_active'])
+            ->withTimestamps();
+    }
+
+    public function refreshTokens(): HasMany
+    {
+        return $this->hasMany(RefreshToken::class);
+    }
+
+    public function devices(): HasMany
+    {
+        return $this->hasMany(UserDevice::class);
+    }
+}

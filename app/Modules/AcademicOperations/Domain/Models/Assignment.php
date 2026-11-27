@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\AcademicOperations\Domain\Models;
+
+use App\Modules\Academic\Domain\Models\CourseOffering;
+use App\Modules\Identity\Domain\Models\Institution;
+use App\Shared\Domain\Traits\HasPublicId;
+use App\Shared\Domain\Traits\ScopedToInstitution;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Assignment extends Model
+{
+    use HasPublicId;
+    use ScopedToInstitution;
+
+    protected $fillable = [
+        'public_id',
+        'institution_id',
+        'course_offering_id',
+        'title',
+        'max_score',
+        'due_at',
+    ];
+
+    protected $casts = [
+        'max_score' => 'decimal:2',
+        'due_at' => 'datetime',
+    ];
+
+    public function institution(): BelongsTo
+    {
+        return $this->belongsTo(Institution::class);
+    }
+
+    public function courseOffering(): BelongsTo
+    {
+        return $this->belongsTo(CourseOffering::class);
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(AssignmentAttachment::class);
+    }
+
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(Submission::class);
+    }
+}

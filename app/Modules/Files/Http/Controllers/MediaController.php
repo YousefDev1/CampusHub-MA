@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Files\Http\Controllers;
+
+use App\Modules\Files\Http\Requests\ConfirmMediaUploadRequest;
+use App\Modules\Files\Http\Requests\InitMediaUploadRequest;
+use App\Modules\Files\Http\Resources\MediaFileResource;
+use App\Shared\Http\Controllers\BaseApiController;
+use App\Shared\Infrastructure\Models\MediaFile;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+class MediaController extends BaseApiController
+{
+    public function initUpload(InitMediaUploadRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $disk = config('filesystems.default', 'local');
+        $extension = pathinfo($validated['filename'], PATHINFO_EXTENSION);
+        $objectKey = 'media/'.date('Y/m/d').'/'.Str::ulid().($extension ? '.'.$extension : '');
+
+        $media = MediaFile::create([
+            'uploaded_by' => $request->user()?->id,
+            'disk' => $disk,
+            'object_key' => $objectKey,
+            'original_name' => $validated['filename'],
+            'mime_type' => $validated['mime_type'],
+            'size_bytes' => $validated['size_bytes'],
+            'scan_status' => 'pending',
+        ]);
+
+        return $this->created(new MediaFileResource($media));
+    }
+
+    public function confirm(ConfirmMediaUploadRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $media = MediaFile::where('public_id', $validated['media_id'])->first();
+
+        if (! $media) {
+            return $this->error('Media file not found.', 404, 'MEDIA_NOT_FOUND');
+        }
+
+        $media->forceFill(['scan_status' => 'clean'])->save();
+
+        return $this->success(new MediaFileResource($media->fresh()));
+    }
+
+    public function download(string $mediaId): JsonResponse
+    {
+        $media = MediaFile::where('public_id', $mediaId)->first();
+
+        if (! $media) {
+            return $this->error('Media file not found.', 404, 'MEDIA_NOT_FOUND');
+        }
+
+        if ($media->scan_status !== 'clean') {
+            return $this->error('Media file is not cleared for download.', 409, 'MEDIA_SCAN_PENDING');
+        }
+
+        $url = Storage::disk($media->disk)->url($media->object_key);
+
+        return $this->success([
+            'download_url' => $url,
+            'expires_at' => now()->addSeconds(120)->toIso8601ZuluString(),
+        ]);
+    }
+
+    public function destroy(string $mediaId): JsonResponse|Response
+    {
+        $media = MediaFile::where('public_id', $mediaId)->first();
+
+        if (! $media) {
+            return $this->error('Media file not found.', 404, 'MEDIA_NOT_FOUND');
+        }
+
+        Storage::disk($media->disk)->delete($media->object_key);
+        $media->delete();
+
+        return $this->noContent();
+    }
+}
