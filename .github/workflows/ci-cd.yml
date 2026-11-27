@@ -51,9 +51,9 @@ jobs:
             set -e
             cd ${{ secrets.DEPLOY_PATH }}
             git pull origin ${{ github.ref_name }}
-            composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
-            php artisan migrate --force
-            php artisan config:cache
-            php artisan route:cache
-            php artisan view:cache
-            php artisan queue:restart
+            /opt/alt/php84/usr/bin/php /usr/local/bin/composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --ignore-platform-req=ext-sodium
+            /opt/alt/php84/usr/bin/php artisan migrate --force
+            /opt/alt/php84/usr/bin/php artisan config:cache
+            /opt/alt/php84/usr/bin/php artisan route:cache
+            /opt/alt/php84/usr/bin/php artisan view:cache
+            /opt/alt/php84/usr/bin/php artisan queue:restart
