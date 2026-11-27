@@ -83,7 +83,7 @@ class ConversationService
                 ['left_at' => null, 'role' => 'member', 'joined_at' => now()]
             );
 
-            return $conversation->load(['members.user', 'lastMessage.sender']);
+            return $conversation->load(['members.user', 'lastMessage.sender', 'lastMessage.replyTo.sender']);
         });
     }
 
@@ -146,6 +146,7 @@ class ConversationService
             })
             ->with([
                 'lastMessage.sender',
+                'lastMessage.replyTo.sender',
                 'members' => function ($q): void {
                     $q->whereNull('left_at')->with('user');
                 },

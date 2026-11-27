@@ -74,6 +74,7 @@ class ConversationController extends BaseApiController
 
         $conv->load([
             'lastMessage.sender',
+            'lastMessage.replyTo.sender',
             'members' => function ($q): void {
                 $q->whereNull('left_at')->with('user');
             },

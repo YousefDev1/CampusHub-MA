@@ -30,22 +30,25 @@ class MessageResource extends BaseResource
         }
 
         $replyToData = null;
-        if ($this->replyTo) {
+        if ($this->relationLoaded('replyTo') && $this->replyTo) {
+            $replySender = $this->replyTo->relationLoaded('sender') ? $this->replyTo->sender : null;
             $replyToData = [
                 'id' => $this->replyTo->public_id,
-                'sender_name' => $this->replyTo->sender?->name,
+                'sender_name' => $replySender?->name,
                 'body' => $this->replyTo->isDeleted() ? null : $this->replyTo->body,
             ];
         }
 
+        $sender = $this->relationLoaded('sender') ? $this->sender : null;
+
         return [
             'id' => $this->public_id,
             'cursor_id' => $this->id,
-            'sender_id' => $this->sender?->public_id ?? $this->sender_id,
-            'sender' => $this->sender ? [
-                'id' => $this->sender->public_id,
-                'name' => $this->sender->name,
-                'email' => $this->sender->email,
+            'sender_id' => $sender?->public_id ?? $this->sender_id,
+            'sender' => $sender ? [
+                'id' => $sender->public_id,
+                'name' => $sender->name,
+                'email' => $sender->email,
             ] : null,
             'message_type' => $this->message_type ?? 'text',
             'body' => $isDeleted ? null : $this->body,
