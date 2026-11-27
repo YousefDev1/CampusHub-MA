@@ -69,4 +69,50 @@ class GradebookController extends BaseApiController
 
         return $this->created(new GradeAmendmentResource($amendment));
     }
+
+    public function update(Request $request, string $grade): JsonResponse
+    {
+        $validated = $request->validate([
+            'total_score' => ['sometimes', 'numeric', 'min:0'],
+            'letter_grade' => ['sometimes', 'nullable', 'string', 'max:5'],
+            'status' => ['sometimes', 'string', 'in:draft,submitted,published'],
+        ]);
+
+        $model = StudentCourseGrade::query()
+            ->where('public_id', $grade)
+            ->orWhere('id', is_numeric($grade) ? (int) $grade : 0)
+            ->firstOrFail();
+
+        $model->fill($validated)->save();
+
+        return $this->success(new StudentCourseGradeResource($model->fresh()));
+    }
+
+    public function batch(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'course_offering_id' => ['sometimes', 'integer'],
+            'grade_ids' => ['sometimes', 'array'],
+            'status' => ['sometimes', 'string', 'in:submitted,published'],
+        ]);
+
+        $status = $validated['status'] ?? 'published';
+        $query = StudentCourseGrade::query();
+
+        if (! empty($validated['course_offering_id'])) {
+            $query->where('course_offering_id', $validated['course_offering_id']);
+        }
+
+        if (! empty($validated['grade_ids'])) {
+            $query->whereIn('public_id', $validated['grade_ids']);
+        }
+
+        $count = $query->update(['status' => $status]);
+
+        return $this->success([
+            'updated_count' => $count,
+            'status' => $status,
+            'message' => "Batch grades updated to {$status} successfully.",
+        ]);
+    }
 }

@@ -30,4 +30,11 @@ final class FacultyController extends BaseApiController
     {
         return $this->success(FacultyResource::make($faculty));
     }
+
+    public function destroy(Faculty $faculty): JsonResponse
+    {
+        $faculty->delete();
+
+        return response()->json(['data' => ['message' => 'Faculty deleted successfully.']]);
+    }
 }

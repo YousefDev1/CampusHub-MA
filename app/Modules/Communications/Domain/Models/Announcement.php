@@ -25,11 +25,13 @@ class Announcement extends Model
         'body',
         'priority',
         'status',
+        'is_pinned',
         'published_at',
     ];
 
     protected $casts = [
         'published_at' => 'datetime',
+        'is_pinned' => 'boolean',
     ];
 
     public function institution(): BelongsTo

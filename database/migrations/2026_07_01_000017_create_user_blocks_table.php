@@ -13,11 +13,12 @@ return new class extends Migration
         Schema::create('user_blocks', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('institution_id')->constrained('institutions')->restrictOnDelete();
-            $table->unsignedBigInteger('blocker_user_id');
-            $table->unsignedBigInteger('blocked_user_id');
+            $table->foreignId('blocker_user_id')->constrained('users')->cascadeOnDelete();
+            $table->foreignId('blocked_user_id')->constrained('users')->cascadeOnDelete();
             $table->timestamp('created_at');
 
             $table->unique(['blocker_user_id', 'blocked_user_id']);
+            $table->index(['blocked_user_id', 'blocker_user_id']);
         });
     }
 

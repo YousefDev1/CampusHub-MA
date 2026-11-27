@@ -20,6 +20,7 @@ class AnnouncementResource extends BaseResource
             'body' => $this->body,
             'priority' => $this->priority,
             'status' => $this->status,
+            'is_pinned' => (bool) ($this->is_pinned ?? false),
             'published_at' => $this->formatTimestamp($this->published_at),
             'created_at' => $this->formatTimestamp($this->created_at),
         ];

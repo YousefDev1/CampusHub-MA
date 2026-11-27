@@ -10,6 +10,7 @@ use App\Modules\Academic\Http\Requests\EnrollStudentRequest;
 use App\Modules\Academic\Http\Resources\EnrollmentResource;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 final class EnrollmentController extends BaseApiController
 {
@@ -38,5 +39,17 @@ final class EnrollmentController extends BaseApiController
         );
 
         return $this->created(EnrollmentResource::make($enrollment));
+    }
+
+    public function destroy(Request $request, string $id): JsonResponse
+    {
+        $enrollment = Enrollment::query()
+            ->where('public_id', $id)
+            ->orWhere('id', is_numeric($id) ? (int) $id : 0)
+            ->firstOrFail();
+
+        $this->enrollmentService->drop($enrollment, $request->user()?->id);
+
+        return $this->success(['message' => 'Enrollment dropped successfully.']);
     }
 }

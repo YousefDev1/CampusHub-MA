@@ -60,4 +60,74 @@ class AnnouncementController extends Controller
 
         return new AnnouncementResource($published);
     }
+
+    public function update(Request $request, string $announcement): JsonResponse
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'title' => ['sometimes', 'string', 'max:255'],
+            'body' => ['sometimes', 'string'],
+            'priority' => ['sometimes', 'string', 'in:low,normal,high,urgent'],
+            'is_pinned' => ['sometimes', 'boolean'],
+        ]);
+
+        $model = Announcement::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('public_id', $announcement)
+            ->firstOrFail();
+
+        $model->fill($validated)->save();
+
+        return response()->json(['data' => new AnnouncementResource($model->fresh())]);
+    }
+
+    public function destroy(Request $request, string $announcement): JsonResponse
+    {
+        $user = $request->user();
+        $model = Announcement::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('public_id', $announcement)
+            ->firstOrFail();
+
+        $model->delete();
+
+        return response()->json(['data' => ['message' => 'Announcement deleted successfully.']]);
+    }
+
+    public function markRead(Request $request, string $announcement): JsonResponse
+    {
+        $user = $request->user();
+        $model = Announcement::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('public_id', $announcement)
+            ->firstOrFail();
+
+        \Illuminate\Support\Facades\DB::table('announcement_reads')->updateOrInsert(
+            [
+                'announcement_id' => $model->id,
+                'user_id' => $user->id,
+            ],
+            [
+                'read_at' => now(),
+            ]
+        );
+
+        return response()->json(['data' => ['message' => 'Announcement marked as read.']]);
+    }
+
+    public function togglePin(Request $request, string $announcement): JsonResponse
+    {
+        $user = $request->user();
+        $model = Announcement::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('public_id', $announcement)
+            ->firstOrFail();
+
+        $model->forceFill(['is_pinned' => ! $model->is_pinned])->save();
+
+        return response()->json(['data' => [
+            'is_pinned' => $model->is_pinned,
+            'message' => $model->is_pinned ? 'Announcement pinned.' : 'Announcement unpinned.',
+        ]]);
+    }
 }

@@ -73,4 +73,38 @@ final class EnrollmentService
             return $enrollment;
         });
     }
+
+    public function drop(Enrollment $enrollment, ?int $actorId = null): void
+    {
+        DB::transaction(function () use ($enrollment, $actorId): void {
+            if ($enrollment->status === 'enrolled') {
+                $offering = CourseOffering::whereKey($enrollment->course_offering_id)->lockForUpdate()->first();
+                if ($offering && $offering->enrolled_count > 0) {
+                    $offering->decrement('enrolled_count');
+                }
+            }
+
+            $fromStatus = $enrollment->status;
+            $enrollment->forceFill(['status' => 'dropped'])->save();
+
+            EnrollmentStatusHistory::query()->create([
+                'enrollment_id' => $enrollment->id,
+                'from_status' => $fromStatus,
+                'to_status' => 'dropped',
+                'changed_by' => $actorId,
+                'reason' => 'Student dropped course enrollment',
+            ]);
+
+            $this->outboxPublisher->record(
+                aggregateType: 'enrollment',
+                aggregateId: (string) $enrollment->public_id,
+                eventType: 'enrollment.dropped',
+                payload: [
+                    'enrollment_id' => $enrollment->id,
+                    'public_id' => $enrollment->public_id,
+                    'institution_id' => $enrollment->institution_id,
+                ],
+            );
+        });
+    }
 }

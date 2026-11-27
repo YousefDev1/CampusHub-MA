@@ -11,6 +11,7 @@
         "laravel/tinker": "^3.0",
         "lcobucci/jwt": "^5.7",
         "league/flysystem-aws-s3-v3": "^3.35",
+        "pusher/pusher-php-server": "^7.3",
         "vladimir-yuldashev/laravel-queue-rabbitmq": "^15.0"
     },
     "require-dev": {

@@ -13,8 +13,9 @@ return new class extends Migration
         Schema::create('message_receipts', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('message_id')->constrained('messages')->cascadeOnDelete();
-            $table->unsignedBigInteger('user_id');
-            $table->timestamp('read_at');
+            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
+            $table->timestamp('delivered_at')->nullable();
+            $table->timestamp('read_at')->nullable();
 
             $table->unique(['message_id', 'user_id']);
         });

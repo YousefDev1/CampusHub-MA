@@ -57,4 +57,27 @@ class AssignmentController extends BaseApiController
 
         return $this->created(new SubmissionResource($submission));
     }
+
+    public function gradeSubmission(Request $request, string $assignment, string $submission): JsonResponse
+    {
+        $validated = $request->validate([
+            'score' => ['required', 'numeric', 'min:0'],
+            'feedback' => ['sometimes', 'nullable', 'string', 'max:1000'],
+        ]);
+
+        $submissionModel = Submission::query()
+            ->where('public_id', $submission)
+            ->orWhere('id', is_numeric($submission) ? (int) $submission : 0)
+            ->firstOrFail();
+
+        $submissionModel->forceFill([
+            'score' => $validated['score'],
+            'status' => 'graded',
+            'feedback' => $validated['feedback'] ?? null,
+            'graded_by' => $request->user()?->id,
+            'graded_at' => now(),
+        ])->save();
+
+        return $this->success(new SubmissionResource($submissionModel->fresh()));
+    }
 }

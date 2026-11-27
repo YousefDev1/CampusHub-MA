@@ -13,12 +13,19 @@ return new class extends Migration
         Schema::create('messages', function (Blueprint $table): void {
             $table->id();
             $table->char('public_id', 26)->unique();
+            $table->foreignId('institution_id')->nullable()->constrained('institutions')->restrictOnDelete();
             $table->foreignId('conversation_id')->constrained('conversations')->cascadeOnDelete();
-            $table->unsignedBigInteger('sender_id');
-            $table->text('body');
+            $table->foreignId('sender_id')->constrained('users')->restrictOnDelete();
+            $table->string('client_message_id', 128)->nullable();
+            $table->string('message_type', 24)->default('text');
+            $table->text('body')->nullable();
+            $table->unsignedBigInteger('reply_to_message_id')->nullable();
+            $table->timestamp('edited_at')->nullable();
+            $table->timestamp('deleted_at')->nullable();
             $table->timestamp('created_at');
 
             $table->index(['conversation_id', 'id']);
+            $table->index(['conversation_id', 'sender_id', 'client_message_id']);
         });
     }
 

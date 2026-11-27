@@ -23,7 +23,18 @@ class ContentReport extends Model
         'target_type',
         'target_id',
         'reason',
+        'details',
+        'target_snapshot_json',
         'status',
+        'moderation_action',
+        'reviewed_by',
+        'reviewed_at',
+        'review_note',
+    ];
+
+    protected $casts = [
+        'target_snapshot_json' => 'array',
+        'reviewed_at' => 'datetime',
     ];
 
     public function institution(): BelongsTo
@@ -34,5 +45,10 @@ class ContentReport extends Model
     public function reporter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reporter_user_id');
+    }
+
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
     }
 }

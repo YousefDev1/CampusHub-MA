@@ -59,4 +59,22 @@ class NotificationController extends Controller
 
         return response()->json(['data' => $preferences]);
     }
+
+    public function markAllRead(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $updated = Notification::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('user_id', $user->id)
+            ->whereNull('read_at')
+            ->update(['read_at' => now()]);
+
+        return response()->json([
+            'data' => [
+                'updated_count' => $updated,
+                'message' => 'All notifications marked as read.',
+            ],
+        ]);
+    }
 }

@@ -85,6 +85,55 @@ class ObservabilityController extends BaseApiController
         return $this->paginated($paginator, JsonResource::class);
     }
 
+    public function storeAuditLog(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'action' => ['required', 'string', 'max:128'],
+            'subject_type' => ['nullable', 'string', 'max:128'],
+            'subject_id' => ['nullable', 'string', 'max:64'],
+            'metadata' => ['nullable', 'array'],
+        ]);
+
+        $log = AuditLog::query()->create([
+            'public_id' => (string) \Illuminate\Support\Str::ulid(),
+            'institution_id' => $user?->institution_id ?? 1,
+            'actor_id' => $user?->id,
+            'action' => $validated['action'],
+            'subject_type' => $validated['subject_type'] ?? null,
+            'subject_id' => $validated['subject_id'] ?? null,
+            'metadata_json' => $validated['metadata'] ?? [],
+            'ip_address' => $request->ip(),
+            'created_at' => now(),
+        ]);
+
+        return $this->created([
+            'id' => $log->public_id,
+            'action' => $log->action,
+            'created_at' => $log->created_at?->toIso8601String(),
+        ]);
+    }
+
+    public function analytics(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $institutionId = $user?->institution_id ?? 1;
+
+        $stats = [
+            'total_users' => $this->safeCount('users', ['institution_id' => $institutionId]),
+            'total_courses' => $this->safeCount('courses', ['institution_id' => $institutionId]),
+            'total_enrollments' => $this->safeCount('enrollments', ['institution_id' => $institutionId]),
+            'announcements_published' => $this->safeCount('announcements', ['institution_id' => $institutionId, 'status' => 'published']),
+            'open_support_tickets' => $this->safeCount('support_tickets', ['institution_id' => $institutionId, 'status' => 'open']),
+            'events_total' => $this->safeCount('events', ['institution_id' => $institutionId]),
+            'system_timestamp' => now()->toIso8601String(),
+        ];
+
+        return response()->json([
+            'data' => $stats,
+        ]);
+    }
+
     /**
      * @param  array<string, mixed>  $where
      */

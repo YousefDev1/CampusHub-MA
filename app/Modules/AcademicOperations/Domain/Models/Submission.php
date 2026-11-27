@@ -22,13 +22,18 @@ class Submission extends Model
         'institution_id',
         'assignment_id',
         'student_id',
+        'status',
         'score',
+        'feedback',
+        'graded_by',
+        'graded_at',
         'submitted_at',
     ];
 
     protected $casts = [
         'score' => 'decimal:2',
         'submitted_at' => 'datetime',
+        'graded_at' => 'datetime',
     ];
 
     public function institution(): BelongsTo

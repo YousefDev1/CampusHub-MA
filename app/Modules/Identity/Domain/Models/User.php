@@ -28,10 +28,14 @@ class User extends Authenticatable
         'public_id',
         'institution_id',
         'name',
+        'name_ar',
         'email',
         'phone',
+        'avatar_media_id',
         'password',
         'status',
+        'two_factor_enabled',
+        'two_factor_secret',
         'tokens_invalid_before',
         'last_login_at',
     ];
@@ -39,6 +43,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
     ];
 
     protected function casts(): array
@@ -46,6 +51,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'two_factor_enabled' => 'boolean',
             'tokens_invalid_before' => 'datetime',
             'last_login_at' => 'datetime',
         ];

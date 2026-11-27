@@ -30,4 +30,11 @@ final class DepartmentController extends BaseApiController
     {
         return $this->success(DepartmentResource::make($department));
     }
+
+    public function destroy(Department $department): JsonResponse
+    {
+        $department->delete();
+
+        return response()->json(['data' => ['message' => 'Department deleted successfully.']]);
+    }
 }

@@ -14,12 +14,23 @@ class ConversationResource extends BaseResource
      */
     public function toArray(Request $request): array
     {
+        $title = $this->title;
+        if (! $title && $this->type === 'direct' && $this->relationLoaded('members')) {
+            $otherMember = $this->members->firstWhere('user_id', '!=', $request->user()?->id);
+            $title = $otherMember?->user?->name;
+        }
+
         return [
             'id' => $this->public_id,
-            'subject' => $this->subject,
             'type' => $this->type,
+            'title' => $title,
+            'subject' => $title,
+            'unread_count' => (int) ($this->unread_count ?? 0),
+            'last_message' => $this->lastMessage ? new MessageResource($this->lastMessage) : null,
+            'members' => ConversationMemberResource::collection($this->whenLoaded('members')),
             'last_message_at' => $this->formatTimestamp($this->last_message_at),
             'created_at' => $this->formatTimestamp($this->created_at),
+            'updated_at' => $this->formatTimestamp($this->updated_at),
         ];
     }
 }

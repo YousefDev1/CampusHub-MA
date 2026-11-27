@@ -18,14 +18,22 @@ class Message extends Model
 
     protected $fillable = [
         'public_id',
+        'institution_id',
         'conversation_id',
         'sender_id',
+        'client_message_id',
+        'message_type',
         'body',
+        'reply_to_message_id',
+        'edited_at',
+        'deleted_at',
         'created_at',
     ];
 
     protected $casts = [
         'created_at' => 'datetime',
+        'edited_at' => 'datetime',
+        'deleted_at' => 'datetime',
     ];
 
     public function conversation(): BelongsTo
@@ -38,9 +46,14 @@ class Message extends Model
         return $this->belongsTo(User::class, 'sender_id');
     }
 
+    public function replyTo(): BelongsTo
+    {
+        return $this->belongsTo(Message::class, 'reply_to_message_id');
+    }
+
     public function attachments(): HasMany
     {
-        return $this->hasMany(MessageAttachment::class);
+        return $this->hasMany(MessageAttachment::class)->orderBy('sort_order');
     }
 
     public function receipts(): HasMany
@@ -51,5 +64,10 @@ class Message extends Model
     public function reactions(): HasMany
     {
         return $this->hasMany(MessageReaction::class);
+    }
+
+    public function isDeleted(): bool
+    {
+        return $this->deleted_at !== null;
     }
 }

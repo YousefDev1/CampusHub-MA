@@ -13,8 +13,11 @@ return new class extends Migration
         Schema::create('message_attachments', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('message_id')->constrained('messages')->cascadeOnDelete();
-            $table->unsignedBigInteger('media_file_id');
+            $table->foreignId('media_file_id')->constrained('media_files')->restrictOnDelete();
+            $table->integer('sort_order')->default(0);
             $table->timestamps();
+
+            $table->unique(['message_id', 'media_file_id']);
         });
     }
 

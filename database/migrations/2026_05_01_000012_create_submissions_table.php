@@ -17,6 +17,10 @@ return new class extends Migration
             $table->foreignId('assignment_id')->constrained('assignments')->restrictOnDelete();
             $table->foreignId('student_id')->constrained('students')->restrictOnDelete();
             $table->decimal('score', 6, 2)->nullable();
+            $table->string('status', 24)->default('submitted');
+            $table->text('feedback')->nullable();
+            $table->foreignId('graded_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('graded_at')->nullable();
             $table->timestamp('submitted_at');
             $table->timestamps();
 
