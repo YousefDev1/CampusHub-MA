@@ -2,9 +2,9 @@ name: Campus Hub CI/CD
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, backend ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, master, backend ]
 
 jobs:
   ci:
@@ -36,7 +36,7 @@ jobs:
   deploy:
     name: Deploy to Production
     needs: ci
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/backend')
     runs-on: ubuntu-latest
 
     steps:
@@ -46,7 +46,7 @@ jobs:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
-          port: ${{ secrets.SSH_PORT || 22 }}
+          port: ${{ secrets.SSH_PORT || 65002 }}
           script: |
             set -e
             cd ${{ secrets.DEPLOY_PATH }}
