@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Modules\AcademicOperations\Http\Controllers;
 
 use App\Modules\AcademicOperations\Application\Services\GradebookService;
+use App\Modules\AcademicOperations\Domain\Models\StudentCourseGrade;
+use App\Modules\AcademicOperations\Http\Requests\BatchGradesRequest;
 use App\Modules\AcademicOperations\Http\Requests\RecordGradeRequest;
 use App\Modules\AcademicOperations\Http\Requests\StoreGradeAmendmentRequest;
+use App\Modules\AcademicOperations\Http\Requests\UpdateGradeRequest;
 use App\Modules\AcademicOperations\Http\Resources\GradeAmendmentResource;
 use App\Modules\AcademicOperations\Http\Resources\StudentCourseGradeResource;
-use App\Modules\AcademicOperations\Domain\Models\StudentCourseGrade;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,8 +25,29 @@ class GradebookController extends BaseApiController
     public function index(Request $request): JsonResponse
     {
         $query = StudentCourseGrade::query()
-            ->when($request->filled('course_offering_id'), fn ($q) => $q->where('course_offering_id', $request->integer('course_offering_id')))
-            ->when($request->filled('student_id'), fn ($q) => $q->where('student_id', $request->integer('student_id')))
+            ->with('enrollment')
+            ->when($request->filled('course_offering_id'), function ($q) use ($request): void {
+                $val = (string) $request->query('course_offering_id');
+                $q->whereHas('enrollment', function ($eq) use ($val): void {
+                    $eq->where(function ($sub) use ($val): void {
+                        if (is_numeric($val)) {
+                            $sub->where('course_offering_id', (int) $val);
+                        } else {
+                            $sub->whereHas('courseOffering', fn ($oq) => $oq->where('public_id', $val));
+                        }
+                    });
+                });
+            })
+            ->when($request->filled('student_id'), function ($q) use ($request): void {
+                $val = (string) $request->query('student_id');
+                $q->whereHas('enrollment', function ($eq) use ($val): void {
+                    if (is_numeric($val)) {
+                        $eq->where('student_id', (int) $val);
+                    } else {
+                        $eq->whereHas('student', fn ($sq) => $sq->where('public_id', $val));
+                    }
+                });
+            })
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
             ->latest('id');
 
@@ -41,24 +64,24 @@ class GradebookController extends BaseApiController
             $request->user()?->id,
         );
 
-        return $this->created(new StudentCourseGradeResource($grade));
+        return $this->created(new StudentCourseGradeResource($grade->loadMissing('enrollment')));
     }
 
     public function publish(Request $request, string $grade): JsonResponse
     {
         $model = StudentCourseGrade::query()
-            ->where('public_id', $grade)
+            ->where(fn ($q) => $q->where('public_id', $grade)->orWhere('id', is_numeric($grade) ? (int) $grade : 0))
             ->firstOrFail();
 
         $published = $this->gradebookService->publishGrade($model, $request->user()?->id);
 
-        return $this->success(new StudentCourseGradeResource($published));
+        return $this->success(new StudentCourseGradeResource($published->loadMissing('enrollment')));
     }
 
     public function requestAmendment(StoreGradeAmendmentRequest $request, string $grade): JsonResponse
     {
         $model = StudentCourseGrade::query()
-            ->where('public_id', $grade)
+            ->where(fn ($q) => $q->where('public_id', $grade)->orWhere('id', is_numeric($grade) ? (int) $grade : 0))
             ->firstOrFail();
 
         $amendment = $this->gradebookService->requestAmendment(
@@ -70,44 +93,63 @@ class GradebookController extends BaseApiController
         return $this->created(new GradeAmendmentResource($amendment));
     }
 
-    public function update(Request $request, string $grade): JsonResponse
+    public function update(UpdateGradeRequest $request, string $grade): JsonResponse
     {
-        $validated = $request->validate([
-            'total_score' => ['sometimes', 'numeric', 'min:0'],
-            'letter_grade' => ['sometimes', 'nullable', 'string', 'max:5'],
-            'status' => ['sometimes', 'string', 'in:draft,submitted,published'],
-        ]);
-
+        $validated = $request->validated();
         $model = StudentCourseGrade::query()
-            ->where('public_id', $grade)
-            ->orWhere('id', is_numeric($grade) ? (int) $grade : 0)
+            ->where(fn ($q) => $q->where('public_id', $grade)->orWhere('id', is_numeric($grade) ? (int) $grade : 0))
             ->firstOrFail();
 
-        $model->fill($validated)->save();
+        $payload = [];
+        if (array_key_exists('total_score', $validated) || array_key_exists('numeric_score', $validated)) {
+            $payload['total_score'] = $validated['total_score'] ?? $validated['numeric_score'];
+        }
+        if (array_key_exists('letter_grade', $validated)) {
+            $payload['letter_grade'] = $validated['letter_grade'];
+        }
+        if (array_key_exists('grade_points', $validated)) {
+            $payload['grade_points'] = $validated['grade_points'];
+        }
+        if (array_key_exists('status', $validated)) {
+            $payload['status'] = $validated['status'];
+            if ($validated['status'] === 'published') {
+                $payload['published_at'] = now();
+            }
+        }
 
-        return $this->success(new StudentCourseGradeResource($model->fresh()));
+        $model->fill($payload)->save();
+
+        return $this->success(new StudentCourseGradeResource($model->fresh(['enrollment'])));
     }
 
-    public function batch(Request $request): JsonResponse
+    public function batch(BatchGradesRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'course_offering_id' => ['sometimes', 'integer'],
-            'grade_ids' => ['sometimes', 'array'],
-            'status' => ['sometimes', 'string', 'in:submitted,published'],
-        ]);
-
+        $validated = $request->validated();
         $status = $validated['status'] ?? 'published';
         $query = StudentCourseGrade::query();
 
         if (! empty($validated['course_offering_id'])) {
-            $query->where('course_offering_id', $validated['course_offering_id']);
+            $offeringVal = $validated['course_offering_id'];
+            $query->whereHas('enrollment', function ($eq) use ($offeringVal): void {
+                if (is_numeric($offeringVal)) {
+                    $eq->where('course_offering_id', (int) $offeringVal);
+                } else {
+                    $eq->whereHas('courseOffering', fn ($oq) => $oq->where('public_id', (string) $offeringVal));
+                }
+            });
         }
 
         if (! empty($validated['grade_ids'])) {
-            $query->whereIn('public_id', $validated['grade_ids']);
+            $ids = $validated['grade_ids'];
+            $query->where(fn ($q) => $q->whereIn('public_id', $ids)->orWhereIn('id', array_filter($ids, 'is_numeric')));
         }
 
-        $count = $query->update(['status' => $status]);
+        $updatePayload = ['status' => $status];
+        if ($status === 'published') {
+            $updatePayload['published_at'] = now();
+        }
+
+        $count = $query->update($updatePayload);
 
         return $this->success([
             'updated_count' => $count,

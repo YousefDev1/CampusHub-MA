@@ -14,10 +14,11 @@ class CreatePaymentIntentRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'assessment_id' => ['required', 'integer'],
-            'amount_cents' => ['required', 'integer', 'min:1'],
+            'assessment_id' => ['required'],
+            'amount_cents' => ['sometimes', 'integer', 'min:1'],
+            'amount' => ['sometimes', 'numeric', 'min:0.01'],
             'currency' => ['sometimes', 'string', 'size:3'],
-            'provider' => ['required', 'string', 'max:50'],
+            'provider' => ['sometimes', 'string', 'max:50'],
         ];
     }
 }

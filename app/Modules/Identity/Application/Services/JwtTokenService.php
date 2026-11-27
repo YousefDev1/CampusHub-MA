@@ -46,14 +46,25 @@ final class JwtTokenService
 
         $accessToken = $this->signAccessToken($user, $accessJti, $familyId, $kid, $accessTtl);
 
+        $numericDeviceId = null;
+        if ($deviceId !== null && $deviceId !== '') {
+            if (ctype_digit($deviceId)) {
+                $numericDeviceId = (int) $deviceId;
+            } else {
+                $numericDeviceId = \App\Modules\Identity\Domain\Models\UserDevice::query()
+                    ->where('user_id', $user->id)
+                    ->where('device_uuid', $deviceId)
+                    ->value('id');
+            }
+        }
+
         RefreshToken::query()->create([
             'jti' => $refreshJti,
             'family_id' => $familyId,
             'user_id' => $user->id,
             'token_hash' => hash('sha256', $secret),
-            'device_id' => $deviceId,
+            'device_id' => $numericDeviceId,
             'ip_address' => $ip,
-            'user_agent' => $userAgent,
             'expires_at' => now()->addDays($refreshTtlDays),
         ]);
 
@@ -114,10 +125,28 @@ final class JwtTokenService
                 throw new \Illuminate\Auth\AuthenticationException('AUTH_TOKEN_EXPIRED');
             }
 
-            $token->forceFill(['last_used_at' => now()])->save();
-
             /** @var User $user */
             $user = $token->user()->firstOrFail();
+
+            if ($user->status !== 'active') {
+                $token->forceFill([
+                    'revoked_at' => now(),
+                    'revoked_reason' => 'user_inactive',
+                ])->save();
+
+                throw new \Illuminate\Auth\AuthenticationException('USER_INACTIVE');
+            }
+
+            if ($user->tokens_invalid_before !== null && $token->created_at <= $user->tokens_invalid_before) {
+                $token->forceFill([
+                    'revoked_at' => now(),
+                    'revoked_reason' => 'watermark_invalidated',
+                ])->save();
+
+                throw new \Illuminate\Auth\AuthenticationException('AUTH_TOKEN_REVOKED');
+            }
+
+            $token->forceFill(['last_used_at' => now()])->save();
 
             return $this->issueTokenPair(
                 user: $user,

@@ -4,26 +4,74 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Application\Services;
 
+use App\Modules\Identity\Domain\Models\Profile;
 use App\Modules\Identity\Domain\Models\Role;
 use App\Modules\Identity\Domain\Models\User;
 use App\Modules\Identity\Domain\Models\UserRoleAssignment;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 final class UserService
 {
+    public function listUsers(?int $institutionId = null, int $perPage = 15): LengthAwarePaginator
+    {
+        $query = User::query()
+            ->with(['institution', 'roles', 'profile'])
+            ->latest('id');
+
+        if ($institutionId !== null) {
+            $query->where('institution_id', $institutionId);
+        }
+
+        return $query->paginate($perPage);
+    }
+
     public function paginate(int $perPage = 15): LengthAwarePaginator
     {
-        return User::query()->with('roles')->latest('id')->paginate($perPage);
+        return $this->listUsers(null, $perPage);
+    }
+
+    public function createUser(array $data, ?int $institutionId = null): User
+    {
+        return DB::transaction(function () use ($data, $institutionId): User {
+            $user = User::create([
+                'institution_id' => $institutionId ?? $data['institution_id'] ?? null,
+                'name' => $data['name'],
+                'name_ar' => $data['name_ar'] ?? null,
+                'email' => strtolower(trim($data['email'])),
+                'phone' => $data['phone'] ?? null,
+                'password' => Hash::make($data['password']),
+                'status' => $data['status'] ?? 'active',
+            ]);
+
+            Profile::create([
+                'user_id' => $user->id,
+                'preferred_locale' => $data['preferred_locale'] ?? 'ar',
+                'timezone' => $data['timezone'] ?? 'Africa/Cairo',
+            ]);
+
+            if (! empty($data['role_slug'])) {
+                $role = Role::where('slug', $data['role_slug'])->first();
+                if ($role) {
+                    UserRoleAssignment::create([
+                        'user_id' => $user->id,
+                        'role_id' => $role->id,
+                        'institution_id' => $user->institution_id,
+                        'scope_type' => 'institution',
+                        'scope_id' => $user->institution_id,
+                        'is_active' => true,
+                    ]);
+                }
+            }
+
+            return $user->load(['institution', 'roles', 'profile']);
+        });
     }
 
     public function create(array $data): User
     {
-        if (isset($data['password'])) {
-            $data['password'] = Hash::make($data['password']);
-        }
-
-        return User::create($data);
+        return $this->createUser($data, $data['institution_id'] ?? null);
     }
 
     public function assignRole(User $user, array $data): User
@@ -41,6 +89,7 @@ final class UserService
             ['is_active' => true]
         );
 
-        return $user->fresh(['institution', 'roles']);
+        return $user->fresh(['institution', 'roles', 'profile']);
     }
 }
+

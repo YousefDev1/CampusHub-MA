@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Application\Services;
 
 use App\Modules\Identity\Domain\Models\LoginAudit;
+use App\Modules\Identity\Domain\Models\RefreshToken;
 use App\Modules\Identity\Domain\Models\User;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\Hash;
@@ -20,15 +21,16 @@ final class AuthService
 
     public function login(array $credentials): array
     {
+        $normalizedEmail = strtolower(trim($credentials['email']));
         $user = User::withoutGlobalScopes()
-            ->where('email', $credentials['email'])
+            ->where('email', $normalizedEmail)
             ->first();
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             LoginAudit::create([
                 'institution_id' => $user?->institution_id,
                 'user_id' => $user?->id,
-                'email' => $credentials['email'],
+                'email' => $normalizedEmail,
                 'event_type' => 'login_failed',
                 'ip_address' => request()->ip(),
                 'user_agent' => request()->userAgent(),
@@ -36,6 +38,20 @@ final class AuthService
             ]);
 
             throw new AuthenticationException('Invalid credentials.');
+        }
+
+        if ($user->status !== 'active') {
+            LoginAudit::create([
+                'institution_id' => $user->institution_id,
+                'user_id' => $user->id,
+                'email' => $normalizedEmail,
+                'event_type' => 'login_blocked_inactive',
+                'ip_address' => request()->ip(),
+                'user_agent' => request()->userAgent(),
+                'occurred_at' => now(),
+            ]);
+
+            throw new AuthenticationException('Account is not active.');
         }
 
         $tokens = $this->jwtTokenService->issueTokenPair(
@@ -46,6 +62,7 @@ final class AuthService
         );
 
         $user->forceFill(['last_login_at' => now()])->save();
+        $user->loadMissing(['institution', 'roles', 'profile']);
 
         LoginAudit::create([
             'institution_id' => $user->institution_id,
@@ -78,11 +95,22 @@ final class AuthService
         try {
             $token = (new Parser(new JoseEncoder()))->parse($bearerToken);
             $jti = (string) $token->claims()->get('jti', '');
+            $fam = (string) $token->claims()->get('fam', '');
             $exp = $token->claims()->get('exp');
             $ttl = $exp ? max(1, $exp->getTimestamp() - time()) : 900;
 
             if ($jti !== '') {
                 $this->jwtTokenService->revokeAccessToken($jti, $ttl);
+            }
+
+            if ($fam !== '') {
+                RefreshToken::query()
+                    ->where('family_id', $fam)
+                    ->whereNull('revoked_at')
+                    ->update([
+                        'revoked_at' => now(),
+                        'revoked_reason' => 'logout',
+                    ]);
             }
         } catch (Throwable) {
             // Ignore malformed token on logout

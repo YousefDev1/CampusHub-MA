@@ -61,6 +61,6 @@ class DatabaseTokenBlacklist
             return false;
         }
 
-        return $issuedAtTimestamp < (int) $watermark;
+        return $issuedAtTimestamp <= (int) $watermark;
     }
 }

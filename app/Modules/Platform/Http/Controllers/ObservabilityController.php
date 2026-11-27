@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Platform\Http\Controllers;
 
 use App\Modules\Platform\Domain\Models\SecurityIncident;
+use App\Modules\Platform\Http\Requests\StoreAuditLogRequest;
 use App\Shared\Http\Controllers\BaseApiController;
 use App\Shared\Infrastructure\Models\AuditLog;
 use App\Shared\Infrastructure\Models\OutboxEvent;
@@ -13,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Platform observability, metrics, audit logs, outbox replay, and security incidents.
@@ -22,8 +24,8 @@ class ObservabilityController extends BaseApiController
     public function metrics(Request $request): Response
     {
         $usersTotal = $this->safeCount('users');
-        $outboxPending = $this->safeCount('outbox_events', ['status' => 'pending']);
-        $outboxFailed = $this->safeCount('outbox_events', ['status' => 'failed']);
+        $outboxPending = $this->safeOutboxCount(pending: true);
+        $outboxFailed = $this->safeOutboxCount(pending: false);
         $incidentsTotal = $this->safeCount('security_incidents');
 
         $lines = [
@@ -48,8 +50,12 @@ class ObservabilityController extends BaseApiController
 
     public function auditLogs(Request $request): JsonResponse
     {
+        $user = $request->user();
         $perPage = min((int) $request->query('per_page', 25), 100);
-        $paginator = AuditLog::query()->latest('id')->paginate($perPage);
+        $paginator = AuditLog::query()
+            ->when($user?->institution_id, fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->latest('id')
+            ->paginate($perPage);
 
         return $this->paginated($paginator, JsonResource::class);
     }
@@ -58,18 +64,22 @@ class ObservabilityController extends BaseApiController
     {
         $perPage = min((int) $request->query('per_page', 25), 100);
         $paginator = OutboxEvent::query()
-            ->where('status', 'failed')
+            ->whereNotNull('failed_at')
             ->latest('id')
             ->paginate($perPage);
 
         return $this->paginated($paginator, JsonResource::class);
     }
 
-    public function replayOutbox(Request $request, string $id): JsonResponse
+    public function replayOutbox(Request $request, string $eventId): JsonResponse
     {
-        $event = OutboxEvent::query()->findOrFail($id);
+        $event = OutboxEvent::query()
+            ->where(fn ($q) => $q->where('event_id', $eventId)->orWhere('id', is_numeric($eventId) ? (int) $eventId : 0))
+            ->firstOrFail();
+
         $event->update([
-            'status' => 'pending',
+            'failed_at' => null,
+            'published_at' => null,
             'attempts' => 0,
             'last_error' => null,
         ]);
@@ -79,29 +89,28 @@ class ObservabilityController extends BaseApiController
 
     public function securityIncidents(Request $request): JsonResponse
     {
+        $user = $request->user();
         $perPage = min((int) $request->query('per_page', 25), 100);
-        $paginator = SecurityIncident::query()->latest('id')->paginate($perPage);
+        $paginator = SecurityIncident::query()
+            ->when($user?->institution_id, fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->latest('id')
+            ->paginate($perPage);
 
         return $this->paginated($paginator, JsonResource::class);
     }
 
-    public function storeAuditLog(Request $request): JsonResponse
+    public function storeAuditLog(StoreAuditLogRequest $request): JsonResponse
     {
         $user = $request->user();
-        $validated = $request->validate([
-            'action' => ['required', 'string', 'max:128'],
-            'subject_type' => ['nullable', 'string', 'max:128'],
-            'subject_id' => ['nullable', 'string', 'max:64'],
-            'metadata' => ['nullable', 'array'],
-        ]);
+        $validated = $request->validated();
 
         $log = AuditLog::query()->create([
-            'public_id' => (string) \Illuminate\Support\Str::ulid(),
+            'public_id' => (string) Str::ulid(),
             'institution_id' => $user?->institution_id ?? 1,
             'actor_id' => $user?->id,
             'action' => $validated['action'],
-            'subject_type' => $validated['subject_type'] ?? null,
-            'subject_id' => $validated['subject_id'] ?? null,
+            'subject_type' => $validated['subject_type'] ?? 'client_event',
+            'subject_id' => $validated['subject_id'] ?? ($user?->public_id ?? 'system'),
             'metadata_json' => $validated['metadata'] ?? [],
             'ip_address' => $request->ip(),
             'created_at' => now(),
@@ -129,9 +138,7 @@ class ObservabilityController extends BaseApiController
             'system_timestamp' => now()->toIso8601String(),
         ];
 
-        return response()->json([
-            'data' => $stats,
-        ]);
+        return $this->success($stats);
     }
 
     /**
@@ -146,6 +153,22 @@ class ObservabilityController extends BaseApiController
             }
 
             return (int) $query->count();
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    private function safeOutboxCount(bool $pending): int
+    {
+        try {
+            $q = DB::table('outbox_events');
+            if ($pending) {
+                $q->whereNull('published_at')->whereNull('failed_at');
+            } else {
+                $q->whereNotNull('failed_at');
+            }
+
+            return (int) $q->count();
         } catch (\Throwable) {
             return 0;
         }

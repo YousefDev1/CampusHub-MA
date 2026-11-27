@@ -9,9 +9,12 @@ use App\Modules\ServicesSupport\Domain\Models\ServiceCatalogue;
 use App\Modules\ServicesSupport\Domain\Models\ServiceRequest;
 use App\Modules\ServicesSupport\Domain\Models\ServiceRequestDocument;
 use App\Modules\ServicesSupport\Http\Requests\StoreServiceRequestRequest;
+use App\Modules\ServicesSupport\Http\Requests\UpdateServiceRequestRequest;
+use App\Modules\ServicesSupport\Http\Requests\UploadServiceDocumentRequest;
 use App\Modules\ServicesSupport\Http\Resources\ServiceCatalogueResource;
 use App\Modules\ServicesSupport\Http\Resources\ServiceRequestResource;
 use App\Shared\Http\Controllers\BaseApiController;
+use App\Shared\Infrastructure\Models\MediaFile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -35,6 +38,22 @@ class ServiceRequestController extends BaseApiController
         return $this->paginated($paginator, ServiceRequestResource::class);
     }
 
+    public function show(Request $request, string $serviceRequest): JsonResponse
+    {
+        $user = $request->user();
+        $model = ServiceRequest::query()
+            ->with(['serviceCatalogue', 'documents'])
+            ->where('institution_id', $user->institution_id)
+            ->where('public_id', $serviceRequest)
+            ->firstOrFail();
+
+        if ((int) $model->requester_user_id !== (int) $user->id && ! $user->hasRole('super_admin', 'university_admin', 'student_affairs')) {
+            return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
+        }
+
+        return $this->success(new ServiceRequestResource($model));
+    }
+
     public function store(StoreServiceRequestRequest $request): JsonResponse
     {
         $user = $request->user();
@@ -48,6 +67,28 @@ class ServiceRequestController extends BaseApiController
         return $this->created(new ServiceRequestResource($serviceRequest));
     }
 
+    public function update(UpdateServiceRequestRequest $request, string $serviceRequest): JsonResponse
+    {
+        $user = $request->user();
+        $model = ServiceRequest::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('public_id', $serviceRequest)
+            ->firstOrFail();
+
+        if ((int) $model->requester_user_id !== (int) $user->id) {
+            return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
+        }
+
+        $validated = $request->validated();
+        $incomingPayload = $validated['payload_json'] ?? $validated['payload'] ?? null;
+        if (is_array($incomingPayload)) {
+            $merged = array_merge($model->payload_json ?? [], $incomingPayload);
+            $model->forceFill(['payload_json' => $merged])->save();
+        }
+
+        return $this->success(new ServiceRequestResource($model->fresh(['serviceCatalogue'])));
+    }
+
     public function catalogue(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -59,12 +100,10 @@ class ServiceRequestController extends BaseApiController
 
         $items = $query->where('is_active', true)->get();
 
-        return response()->json([
-            'data' => ServiceCatalogueResource::collection($items),
-        ]);
+        return $this->success(ServiceCatalogueResource::collection($items));
     }
 
-    public function uploadDocument(Request $request, string $serviceRequest): JsonResponse
+    public function uploadDocument(UploadServiceDocumentRequest $request, string $serviceRequest): JsonResponse
     {
         $user = $request->user();
         $model = ServiceRequest::query()
@@ -72,13 +111,23 @@ class ServiceRequestController extends BaseApiController
             ->where('public_id', $serviceRequest)
             ->firstOrFail();
 
-        $validated = $request->validate([
-            'media_file_id' => ['required', 'integer'],
-        ]);
+        if ((int) $model->requester_user_id !== (int) $user->id && ! $user->hasRole('super_admin', 'university_admin', 'student_affairs')) {
+            return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
+        }
+
+        $validated = $request->validated();
+        $rawMedia = $validated['media_file_id'];
+        $mediaId = is_numeric($rawMedia)
+            ? (int) $rawMedia
+            : MediaFile::withoutGlobalScope('institution')->where('public_id', (string) $rawMedia)->value('id');
+
+        if (! $mediaId) {
+            return $this->error('Media file not found.', 404, 'MEDIA_NOT_FOUND');
+        }
 
         $doc = ServiceRequestDocument::query()->create([
             'service_request_id' => $model->id,
-            'media_file_id' => $validated['media_file_id'],
+            'media_file_id' => $mediaId,
         ]);
 
         return $this->created([

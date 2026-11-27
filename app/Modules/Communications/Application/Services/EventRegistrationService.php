@@ -33,7 +33,7 @@ class EventRegistrationService
                 return $existing;
             }
 
-            if ($event->capacity !== null && $event->registered_count >= $event->capacity) {
+            if ($event->capacity !== null && $event->capacity > 0 && $event->registered_count >= $event->capacity) {
                 $nextPosition = ((int) EventWaitlist::query()->where('event_id', $event->id)->max('position')) + 1;
 
                 return EventWaitlist::query()->firstOrCreate(
@@ -55,7 +55,6 @@ class EventRegistrationService
                 'event_id' => $event->id,
                 'user_id' => $userId,
                 'status' => 'confirmed',
-                'registered_at' => now(),
             ]);
         });
     }

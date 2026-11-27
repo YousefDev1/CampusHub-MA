@@ -33,7 +33,7 @@ class ComplaintController extends BaseApiController
 
         $complaint = Complaint::query()->create([
             'institution_id' => $user->institution_id,
-            'reporter_id' => $user->id,
+            'user_id' => $user->id,
             'category' => $data['category'],
             'subject' => $data['subject'],
             'description' => $data['description'],

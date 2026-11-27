@@ -29,13 +29,17 @@ final class EnrollmentController extends BaseApiController
     public function store(EnrollStudentRequest $request): JsonResponse
     {
         $data = $request->validated();
+        $user = $request->user();
+        if ($user && $user->institution_id && (int) $data['institution_id'] !== (int) $user->institution_id) {
+            abort(403, 'Cross-institution enrollment denied.');
+        }
 
         $enrollment = $this->enrollmentService->enroll(
             institutionId: (int) $data['institution_id'],
             studentId: (int) $data['student_id'],
             offeringId: (int) $data['course_offering_id'],
             sectionId: isset($data['course_section_id']) ? (int) $data['course_section_id'] : null,
-            actorId: $request->user()?->id,
+            actorId: $user?->id,
         );
 
         return $this->created(EnrollmentResource::make($enrollment));
@@ -44,8 +48,7 @@ final class EnrollmentController extends BaseApiController
     public function destroy(Request $request, string $id): JsonResponse
     {
         $enrollment = Enrollment::query()
-            ->where('public_id', $id)
-            ->orWhere('id', is_numeric($id) ? (int) $id : 0)
+            ->where(fn ($q) => $q->where('public_id', $id)->orWhere('id', is_numeric($id) ? (int) $id : 0))
             ->firstOrFail();
 
         $this->enrollmentService->drop($enrollment, $request->user()?->id);

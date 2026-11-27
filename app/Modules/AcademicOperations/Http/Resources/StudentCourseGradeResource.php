@@ -14,15 +14,18 @@ class StudentCourseGradeResource extends BaseResource
      */
     public function toArray(Request $request): array
     {
+        $enrollment = $this->resource->relationLoaded('enrollment') ? $this->enrollment : null;
+
         return [
             'id' => $this->public_id,
             'enrollment_id' => $this->enrollment_id,
-            'course_offering_id' => $this->course_offering_id,
-            'student_id' => $this->student_id,
+            'course_offering_id' => $enrollment?->course_offering_id,
+            'student_id' => $enrollment?->student_id,
             'grading_scheme_id' => $this->grading_scheme_id,
-            'numeric_score' => $this->numeric_score,
+            'total_score' => $this->total_score !== null ? (float) $this->total_score : null,
+            'numeric_score' => $this->total_score !== null ? (float) $this->total_score : null,
             'letter_grade' => $this->letter_grade,
-            'grade_points' => $this->grade_points,
+            'grade_points' => $this->grade_points !== null ? (float) $this->grade_points : null,
             'status' => $this->status,
             'published_at' => $this->formatTimestamp($this->published_at),
             'created_at' => $this->formatTimestamp($this->created_at),

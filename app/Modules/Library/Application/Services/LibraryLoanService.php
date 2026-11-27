@@ -35,7 +35,6 @@ class LibraryLoanService
             return BookLoan::query()->create([
                 'institution_id' => $institutionId,
                 'book_copy_id' => $copy->id,
-                'book_id' => $copy->book_id,
                 'user_id' => $userId,
                 'borrowed_at' => now(),
                 'due_at' => now()->addDays(14),

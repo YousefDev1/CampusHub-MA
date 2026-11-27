@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Http\Controllers;
 
+use App\Modules\Identity\Domain\Models\Permission;
 use App\Modules\Identity\Domain\Models\Role;
 use App\Modules\Identity\Http\Resources\RoleResource;
 use App\Shared\Http\Controllers\BaseApiController;
@@ -16,9 +17,7 @@ final class RoleController extends BaseApiController
     {
         $roles = Role::query()->orderBy('id')->get();
 
-        return response()->json([
-            'data' => RoleResource::collection($roles),
-        ]);
+        return $this->success(RoleResource::collection($roles));
     }
 
     public function matrix(Request $request): JsonResponse
@@ -39,8 +38,18 @@ final class RoleController extends BaseApiController
             ]),
         ]);
 
-        return response()->json([
-            'data' => $matrix,
-        ]);
+        return $this->success($matrix);
+    }
+
+    public function permissions(Request $request): JsonResponse
+    {
+        $permissions = Permission::query()->orderBy('module')->orderBy('id')->get();
+
+        return $this->success($permissions->map(fn (Permission $p) => [
+            'id' => $p->id,
+            'slug' => $p->slug,
+            'name' => $p->name,
+            'module' => $p->module,
+        ]));
     }
 }

@@ -8,10 +8,12 @@ use App\Http\Controllers\Controller;
 use App\Modules\Communications\Application\Services\AnnouncementService;
 use App\Modules\Communications\Domain\Models\Announcement;
 use App\Modules\Communications\Http\Requests\StoreAnnouncementRequest;
+use App\Modules\Communications\Http\Requests\UpdateAnnouncementRequest;
 use App\Modules\Communications\Http\Resources\AnnouncementResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 class AnnouncementController extends Controller
@@ -26,10 +28,24 @@ class AnnouncementController extends Controller
 
         $announcements = Announcement::query()
             ->where('institution_id', $user->institution_id)
+            ->when($request->filled('priority'), fn ($q) => $q->where('priority', $request->string('priority')->toString()))
+            ->orderByDesc('is_pinned')
             ->latest('id')
             ->paginate(20);
 
         return AnnouncementResource::collection($announcements);
+    }
+
+    public function show(Request $request, string $announcement): AnnouncementResource
+    {
+        $user = $request->user();
+
+        $model = Announcement::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('public_id', $announcement)
+            ->firstOrFail();
+
+        return new AnnouncementResource($model);
     }
 
     public function store(StoreAnnouncementRequest $request): JsonResponse
@@ -61,15 +77,10 @@ class AnnouncementController extends Controller
         return new AnnouncementResource($published);
     }
 
-    public function update(Request $request, string $announcement): JsonResponse
+    public function update(UpdateAnnouncementRequest $request, string $announcement): JsonResponse
     {
         $user = $request->user();
-        $validated = $request->validate([
-            'title' => ['sometimes', 'string', 'max:255'],
-            'body' => ['sometimes', 'string'],
-            'priority' => ['sometimes', 'string', 'in:low,normal,high,urgent'],
-            'is_pinned' => ['sometimes', 'boolean'],
-        ]);
+        $validated = $request->validated();
 
         $model = Announcement::query()
             ->where('institution_id', $user->institution_id)
@@ -102,7 +113,7 @@ class AnnouncementController extends Controller
             ->where('public_id', $announcement)
             ->firstOrFail();
 
-        \Illuminate\Support\Facades\DB::table('announcement_reads')->updateOrInsert(
+        DB::table('announcement_reads')->updateOrInsert(
             [
                 'announcement_id' => $model->id,
                 'user_id' => $user->id,

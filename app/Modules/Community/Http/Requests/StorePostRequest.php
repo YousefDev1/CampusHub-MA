@@ -14,7 +14,7 @@ class StorePostRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'group_id' => ['sometimes', 'nullable', 'integer'],
+            'group_id' => ['sometimes', 'nullable'],
             'content' => ['required', 'string', 'max:5000'],
             'visibility' => ['sometimes', 'string', 'in:public,group,followers'],
         ];

@@ -28,6 +28,23 @@ class NotificationController extends Controller
         return NotificationResource::collection($notifications);
     }
 
+    public function unreadCount(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $count = Notification::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('user_id', $user->id)
+            ->whereNull('read_at')
+            ->count();
+
+        return response()->json([
+            'data' => [
+                'unread_count' => $count,
+            ],
+        ]);
+    }
+
     public function markRead(Request $request, string $notification): NotificationResource
     {
         $user = $request->user();
@@ -45,16 +62,36 @@ class NotificationController extends Controller
         return new NotificationResource($model);
     }
 
+    public function preferences(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $prefs = NotificationPreference::query()
+            ->where('user_id', $user->id)
+            ->get();
+
+        return response()->json(['data' => $prefs]);
+    }
+
     public function updatePreferences(UpdateNotificationPreferencesRequest $request): JsonResponse
     {
         $user = $request->user();
+        $data = $request->validated();
+
+        $channel = $data['channel'] ?? 'push';
+        $category = $data['category'] ?? 'general';
+        $isEnabled = $data['is_enabled'] ?? $data['push_enabled'] ?? true;
 
         $preferences = NotificationPreference::query()->updateOrCreate(
             [
-                'institution_id' => $user->institution_id,
                 'user_id' => $user->id,
+                'channel' => $channel,
+                'category' => $category,
             ],
-            $request->validated(),
+            [
+                'is_enabled' => (bool) $isEnabled,
+                'quiet_hours_start' => $data['quiet_hours_start'] ?? null,
+                'quiet_hours_end' => $data['quiet_hours_end'] ?? null,
+            ],
         );
 
         return response()->json(['data' => $preferences]);

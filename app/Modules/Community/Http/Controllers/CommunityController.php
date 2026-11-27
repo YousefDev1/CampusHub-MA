@@ -6,8 +6,11 @@ namespace App\Modules\Community\Http\Controllers;
 
 use App\Modules\Community\Domain\Models\SocialComment;
 use App\Modules\Community\Domain\Models\SocialGroup;
+use App\Modules\Community\Domain\Models\SocialGroupMember;
 use App\Modules\Community\Domain\Models\SocialPost;
 use App\Modules\Community\Http\Requests\StorePostRequest;
+use App\Modules\Community\Http\Requests\StoreSocialCommentRequest;
+use App\Modules\Community\Http\Requests\StoreSocialGroupRequest;
 use App\Modules\Community\Http\Resources\SocialCommentResource;
 use App\Modules\Community\Http\Resources\SocialGroupResource;
 use App\Modules\Community\Http\Resources\SocialPostResource;
@@ -23,12 +26,36 @@ class CommunityController extends BaseApiController
     {
         $user = $request->user();
 
-        $paginator = SocialPost::query()
-            ->where('institution_id', $user->institution_id)
-            ->latest('id')
-            ->paginate(20);
+        $query = SocialPost::query()
+            ->with('group')
+            ->withCount(['reactions', 'comments'])
+            ->where('institution_id', $user->institution_id);
+
+        if ($request->filled('group_id')) {
+            $gid = (string) $request->query('group_id');
+            $group = SocialGroup::query()
+                ->where('institution_id', $user->institution_id)
+                ->where(fn ($q) => $q->where('public_id', $gid)->orWhere('id', is_numeric($gid) ? (int) $gid : 0))
+                ->first();
+            $query->where('social_group_id', $group?->id ?? 0);
+        }
+
+        $paginator = $query->latest('id')->paginate(20);
 
         return $this->paginated($paginator, SocialPostResource::class);
+    }
+
+    public function show(Request $request, string $post): JsonResponse
+    {
+        $user = $request->user();
+        $model = SocialPost::query()
+            ->with('group')
+            ->withCount(['reactions', 'comments'])
+            ->where('institution_id', $user->institution_id)
+            ->where('public_id', $post)
+            ->firstOrFail();
+
+        return $this->success(new SocialPostResource($model));
     }
 
     public function store(StorePostRequest $request): JsonResponse
@@ -38,12 +65,10 @@ class CommunityController extends BaseApiController
 
         $groupId = null;
         if (! empty($data['group_id'])) {
+            $gid = $data['group_id'];
             $group = SocialGroup::query()
                 ->where('institution_id', $user->institution_id)
-                ->where(function ($q) use ($data) {
-                    $q->where('public_id', $data['group_id'])
-                        ->orWhere('id', $data['group_id']);
-                })
+                ->where(fn ($q) => $q->where('public_id', (string) $gid)->orWhere('id', is_numeric($gid) ? (int) $gid : 0))
                 ->first();
             $groupId = $group?->id;
         }
@@ -56,7 +81,24 @@ class CommunityController extends BaseApiController
             'status' => 'published',
         ]);
 
-        return $this->created(new SocialPostResource($post));
+        return $this->created(new SocialPostResource($post->load('group')->loadCount(['reactions', 'comments'])));
+    }
+
+    public function destroy(Request $request, string $post): JsonResponse
+    {
+        $user = $request->user();
+        $model = SocialPost::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('public_id', $post)
+            ->firstOrFail();
+
+        if ((int) $model->author_id !== (int) $user->id && ! $user->hasRole('super_admin', 'university_admin')) {
+            return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
+        }
+
+        $model->delete();
+
+        return $this->success(['message' => 'Post deleted successfully.']);
     }
 
     public function groups(Request $request): JsonResponse
@@ -71,13 +113,10 @@ class CommunityController extends BaseApiController
         return $this->paginated($groups, SocialGroupResource::class);
     }
 
-    public function storeGroup(Request $request): JsonResponse
+    public function storeGroup(StoreSocialGroupRequest $request): JsonResponse
     {
         $user = $request->user();
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'is_private' => ['nullable', 'boolean'],
-        ]);
+        $validated = $request->validated();
 
         $slug = Str::slug($validated['name']) . '-' . Str::lower(Str::random(6));
 
@@ -88,7 +127,71 @@ class CommunityController extends BaseApiController
             'is_private' => $validated['is_private'] ?? false,
         ]);
 
+        SocialGroupMember::query()->firstOrCreate(
+            ['social_group_id' => $group->id, 'user_id' => $user->id],
+            ['role' => 'admin', 'joined_at' => now()]
+        );
+
         return $this->created(new SocialGroupResource($group));
+    }
+
+    public function joinGroup(Request $request, string $group): JsonResponse
+    {
+        $user = $request->user();
+        $model = SocialGroup::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('public_id', $group)
+            ->firstOrFail();
+
+        SocialGroupMember::query()->firstOrCreate(
+            ['social_group_id' => $model->id, 'user_id' => $user->id],
+            ['role' => 'member', 'joined_at' => now()]
+        );
+
+        return $this->success([
+            'group_id' => $model->public_id,
+            'joined' => true,
+            'message' => 'Joined group successfully.',
+        ]);
+    }
+
+    public function leaveGroup(Request $request, string $group): JsonResponse
+    {
+        $user = $request->user();
+        $model = SocialGroup::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('public_id', $group)
+            ->firstOrFail();
+
+        SocialGroupMember::query()
+            ->where('social_group_id', $model->id)
+            ->where('user_id', $user->id)
+            ->delete();
+
+        return $this->success([
+            'group_id' => $model->public_id,
+            'joined' => false,
+            'message' => 'Left group successfully.',
+        ]);
+    }
+
+    public function groupPosts(Request $request, string $group): JsonResponse
+    {
+        $user = $request->user();
+        $model = SocialGroup::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('public_id', $group)
+            ->firstOrFail();
+
+        $posts = SocialPost::query()
+            ->with('group')
+            ->withCount(['reactions', 'comments'])
+            ->where('institution_id', $user->institution_id)
+            ->where('social_group_id', $model->id)
+            ->latest('id')
+            ->paginate(20);
+
+        return $this->paginated($posts, SocialPostResource::class);
     }
 
     public function clubs(Request $request): JsonResponse
@@ -136,12 +239,63 @@ class CommunityController extends BaseApiController
             ->where('social_post_id', $model->id)
             ->count();
 
-        return response()->json([
-            'data' => [
-                'liked' => $liked,
-                'likes_count' => $likesCount,
-            ],
+        return $this->success([
+            'liked' => $liked,
+            'likes_count' => $likesCount,
         ]);
+    }
+
+    public function toggleSave(Request $request, string $post): JsonResponse
+    {
+        $user = $request->user();
+        $model = SocialPost::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('public_id', $post)
+            ->firstOrFail();
+
+        $existing = DB::table('social_post_saves')
+            ->where('social_post_id', $model->id)
+            ->where('user_id', $user->id)
+            ->first();
+
+        if ($existing) {
+            DB::table('social_post_saves')
+                ->where('social_post_id', $model->id)
+                ->where('user_id', $user->id)
+                ->delete();
+            $saved = false;
+        } else {
+            DB::table('social_post_saves')->insert([
+                'social_post_id' => $model->id,
+                'user_id' => $user->id,
+                'created_at' => now(),
+            ]);
+            $saved = true;
+        }
+
+        return $this->success([
+            'saved' => $saved,
+            'message' => $saved ? 'Post saved.' : 'Post removed from saved items.',
+        ]);
+    }
+
+    public function savedPosts(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $postIds = DB::table('social_post_saves')
+            ->where('user_id', $user->id)
+            ->pluck('social_post_id')
+            ->all();
+
+        $paginator = SocialPost::query()
+            ->with('group')
+            ->withCount(['reactions', 'comments'])
+            ->where('institution_id', $user->institution_id)
+            ->whereIn('id', $postIds)
+            ->latest('id')
+            ->paginate(20);
+
+        return $this->paginated($paginator, SocialPostResource::class);
     }
 
     public function comments(Request $request, string $post): JsonResponse
@@ -160,7 +314,7 @@ class CommunityController extends BaseApiController
         return $this->paginated($comments, SocialCommentResource::class);
     }
 
-    public function storeComment(Request $request, string $post): JsonResponse
+    public function storeComment(StoreSocialCommentRequest $request, string $post): JsonResponse
     {
         $user = $request->user();
         $model = SocialPost::query()
@@ -168,9 +322,7 @@ class CommunityController extends BaseApiController
             ->where('public_id', $post)
             ->firstOrFail();
 
-        $validated = $request->validate([
-            'body' => ['required', 'string', 'max:2000'],
-        ]);
+        $validated = $request->validated();
 
         $comment = SocialComment::query()->create([
             'social_post_id' => $model->id,

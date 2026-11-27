@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Identity\Http\Controllers;
 
 use App\Modules\Identity\Application\Services\AuthService;
+use App\Modules\Identity\Application\Services\JwtTokenService;
 use App\Modules\Identity\Domain\Models\Profile;
+use App\Modules\Identity\Domain\Models\RefreshToken;
 use App\Modules\Identity\Domain\Models\Role;
 use App\Modules\Identity\Domain\Models\User;
 use App\Modules\Identity\Domain\Models\UserRoleAssignment;
@@ -35,6 +37,7 @@ final class AuthController extends BaseApiController
 {
     public function __construct(
         private readonly AuthService $authService,
+        private readonly JwtTokenService $jwtTokenService,
     ) {}
 
     public function login(LoginRequest $request): JsonResponse
@@ -64,7 +67,7 @@ final class AuthController extends BaseApiController
             'institution_id' => $institutionId,
             'name' => $validated['name'],
             'name_ar' => $validated['name_ar'] ?? null,
-            'email' => $validated['email'],
+            'email' => strtolower(trim($validated['email'])),
             'phone' => $validated['phone'] ?? null,
             'password' => Hash::make($validated['password']),
             'status' => 'active',
@@ -76,12 +79,18 @@ final class AuthController extends BaseApiController
             'timezone' => 'Africa/Cairo',
         ]);
 
-        $studentRole = Role::where('name', 'student')->first();
-        if ($studentRole) {
+        $studentRole = Role::query()
+            ->where('slug', 'student')
+            ->orWhere('name', 'Student')
+            ->first();
+
+        if ($studentRole && $institutionId) {
             UserRoleAssignment::create([
                 'institution_id' => $institutionId,
                 'user_id' => $user->id,
                 'role_id' => $studentRole->id,
+                'scope_type' => 'institution',
+                'scope_id' => $institutionId,
                 'is_active' => true,
             ]);
         }
@@ -208,6 +217,7 @@ final class AuthController extends BaseApiController
             'tokens_invalid_before' => now(),
         ])->save();
 
+        $this->jwtTokenService->revokeAllUserTokens($user, 'password_reset');
         Cache::forget('pwd_reset_token_'.$validated['reset_token']);
 
         return $this->success([
@@ -231,26 +241,61 @@ final class AuthController extends BaseApiController
             'tokens_invalid_before' => now(),
         ])->save();
 
+        $this->jwtTokenService->revokeAllUserTokens($user, 'password_change');
+
         return $this->success([
             'message' => 'Password updated successfully.',
+        ]);
+    }
+
+    public function status2fa(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        return $this->success([
+            'two_factor_enabled' => (bool) $user->two_factor_enabled,
+            'has_secret' => ! empty($user->two_factor_secret),
         ]);
     }
 
     public function setup2fa(Request $request): JsonResponse
     {
         $user = $request->user();
-        $secret = strtoupper(Str::random(16));
+        $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+        $secret = '';
+        for ($i = 0; $i < 16; $i++) {
+            $secret .= $alphabet[random_int(0, 31)];
+        }
+
         $user->forceFill(['two_factor_secret' => $secret])->save();
+
+        $issuer = rawurlencode((string) config('app.name', 'CampusHub'));
+        $label = rawurlencode((string) $user->email);
 
         return $this->success([
             'secret' => $secret,
+            'otpauth_uri' => "otpauth://totp/{$issuer}:{$label}?secret={$secret}&issuer={$issuer}",
             'status' => 'pending_verification',
         ]);
     }
 
     public function verify2fa(Verify2FaRequest $request): JsonResponse
     {
+        $validated = $request->validated();
         $user = $request->user();
+
+        if (empty($user->two_factor_secret)) {
+            throw ValidationException::withMessages([
+                'code' => ['Two-factor authentication has not been initialized.'],
+            ]);
+        }
+
+        if (! $this->verifyTotpCode((string) $user->two_factor_secret, (string) $validated['code'])) {
+            throw ValidationException::withMessages([
+                'code' => ['The provided two-factor authentication code is invalid.'],
+            ]);
+        }
+
         $user->forceFill([
             'two_factor_enabled' => true,
         ])->save();
@@ -335,8 +380,102 @@ final class AuthController extends BaseApiController
             'tokens_invalid_before' => now(),
         ])->save();
 
+        $this->jwtTokenService->revokeAllUserTokens($user, 'account_deactivated');
+
         return $this->success([
             'message' => 'Account deactivated successfully.',
         ]);
+    }
+
+    public function sessions(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $sessions = RefreshToken::query()
+            ->where('user_id', $user->id)
+            ->whereNull('revoked_at')
+            ->where('expires_at', '>', now())
+            ->orderByDesc('id')
+            ->get()
+            ->unique('family_id')
+            ->values()
+            ->map(fn ($token) => [
+                'session_id' => $token->family_id,
+                'device_id' => $token->device_id,
+                'ip_address' => $token->ip_address,
+                'last_active_at' => ($token->last_used_at ?? $token->created_at)?->toIso8601ZuluString(),
+                'expires_at' => $token->expires_at?->toIso8601ZuluString(),
+            ]);
+
+        return $this->success($sessions);
+    }
+
+    public function revokeSession(Request $request, string $sessionId): Response
+    {
+        $user = $request->user();
+
+        RefreshToken::query()
+            ->where('user_id', $user->id)
+            ->where('family_id', $sessionId)
+            ->whereNull('revoked_at')
+            ->update([
+                'revoked_at' => now(),
+                'revoked_reason' => 'session_revoked',
+            ]);
+
+        return $this->noContent();
+    }
+
+    private function verifyTotpCode(string $base32Secret, string $code): bool
+    {
+        $code = preg_replace('/\s+/', '', $code) ?? '';
+        if (! preg_match('/^\d{6}$/', $code)) {
+            return false;
+        }
+
+        $binaryKey = $this->base32Decode($base32Secret);
+        if ($binaryKey === '') {
+            return false;
+        }
+
+        $currentStep = (int) floor(time() / 30);
+        for ($offset = -1; $offset <= 1; $offset++) {
+            $counter = pack('N*', 0) . pack('N*', $currentStep + $offset);
+            $hash = hash_hmac('sha1', $counter, $binaryKey, true);
+            $offsetByte = ord($hash[19]) & 0x0F;
+            $truncated = (
+                ((ord($hash[$offsetByte]) & 0x7F) << 24) |
+                ((ord($hash[$offsetByte + 1]) & 0xFF) << 16) |
+                ((ord($hash[$offsetByte + 2]) & 0xFF) << 8) |
+                (ord($hash[$offsetByte + 3]) & 0xFF)
+            ) % 1000000;
+
+            if (hash_equals(str_pad((string) $truncated, 6, '0', STR_PAD_LEFT), $code)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function base32Decode(string $secret): string
+    {
+        $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+        $secret = strtoupper(rtrim($secret, '='));
+        $bits = '';
+        $output = '';
+
+        for ($i = 0, $len = strlen($secret); $i < $len; $i++) {
+            $pos = strpos($alphabet, $secret[$i]);
+            if ($pos === false) {
+                return '';
+            }
+            $bits .= str_pad(decbin($pos), 5, '0', STR_PAD_LEFT);
+            while (strlen($bits) >= 8) {
+                $output .= chr((int) bindec(substr($bits, 0, 8)));
+                $bits = substr($bits, 8);
+            }
+        }
+
+        return $output;
     }
 }

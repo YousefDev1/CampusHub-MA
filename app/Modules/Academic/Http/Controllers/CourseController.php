@@ -5,10 +5,17 @@ declare(strict_types=1);
 namespace App\Modules\Academic\Http\Controllers;
 
 use App\Modules\Academic\Domain\Models\Course;
+use App\Modules\Academic\Domain\Models\CourseOffering;
+use App\Modules\Academic\Http\Requests\StoreCourseMaterialRequest;
 use App\Modules\Academic\Http\Requests\StoreCourseRequest;
 use App\Modules\Academic\Http\Resources\CourseResource;
 use App\Shared\Http\Controllers\BaseApiController;
+use App\Shared\Infrastructure\Models\MediaFile;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 final class CourseController extends BaseApiController
 {
@@ -21,7 +28,13 @@ final class CourseController extends BaseApiController
 
     public function store(StoreCourseRequest $request): JsonResponse
     {
-        $course = Course::query()->create($request->validated());
+        $data = $request->validated();
+        $user = $request->user();
+        if ($user && $user->institution_id && isset($data['institution_id']) && (int) $data['institution_id'] !== (int) $user->institution_id) {
+            abort(403, 'Cross-institution access denied.');
+        }
+
+        $course = Course::query()->create($data);
 
         return $this->created(CourseResource::make($course));
     }
@@ -38,57 +51,173 @@ final class CourseController extends BaseApiController
         return $this->success(['message' => 'Course deleted successfully.']);
     }
 
-    public function materials(Request $request, string $courseId): JsonResponse
+    public function materials(Request $request, string $course): JsonResponse
     {
-        $course = Course::query()
-            ->where('public_id', $courseId)
-            ->orWhere('id', is_numeric($courseId) ? (int) $courseId : 0)
-            ->firstOrFail();
+        $user = $request->user();
+        $offeringIds = $this->resolveOfferingIds($course);
 
-        $materials = \Illuminate\Support\Facades\DB::table('course_materials')
-            ->where('course_offering_id', $course->id)
+        $materials = DB::table('course_materials')
+            ->where('institution_id', $user->institution_id)
+            ->whereIn('course_offering_id', $offeringIds)
             ->latest('id')
-            ->get();
+            ->get()
+            ->map(function (object $m) use ($course): array {
+                return [
+                    'id' => $m->public_id,
+                    'course_offering_id' => $m->course_offering_id,
+                    'media_file_id' => $m->media_file_id,
+                    'title' => $m->title,
+                    'is_published' => (bool) $m->is_published,
+                    'download_url' => url("/api/v1/courses/{$course}/materials/{$m->public_id}/download"),
+                    'created_at' => $m->created_at,
+                ];
+            });
 
         return $this->success($materials);
     }
 
-    public function storeMaterial(Request $request, string $courseId): JsonResponse
+    public function storeMaterial(StoreCourseMaterialRequest $request, string $course): JsonResponse
     {
-        $course = Course::query()
-            ->where('public_id', $courseId)
-            ->orWhere('id', is_numeric($courseId) ? (int) $courseId : 0)
-            ->firstOrFail();
+        $user = $request->user();
+        $validated = $request->validated();
 
-        $validated = $request->validate([
-            'title' => ['required', 'string', 'max:255'],
-            'media_file_id' => ['sometimes', 'nullable'],
-            'is_published' => ['sometimes', 'boolean'],
-        ]);
+        $offering = null;
+        if (! empty($validated['course_offering_id'])) {
+            $oid = $validated['course_offering_id'];
+            $offering = CourseOffering::query()
+                ->where(fn ($q) => $q->where('public_id', (string) $oid)->orWhere('id', is_numeric($oid) ? (int) $oid : 0))
+                ->first();
+        }
 
-        $id = \Illuminate\Support\Facades\DB::table('course_materials')->insertGetId([
-            'public_id' => (string) \Illuminate\Support\Str::ulid(),
-            'institution_id' => $course->institution_id ?? 1,
-            'course_offering_id' => $course->id,
-            'media_file_id' => $validated['media_file_id'] ?? null,
+        if (! $offering) {
+            $offering = $this->resolveSingleOffering($course);
+        }
+
+        if (! $offering) {
+            return $this->error('No course offering found for this course.', 422, 'OFFERING_NOT_FOUND');
+        }
+
+        $mediaFileId = null;
+        if (! empty($validated['media_file_id'])) {
+            $rawMedia = $validated['media_file_id'];
+            if (is_numeric($rawMedia)) {
+                $mediaFileId = (int) $rawMedia;
+            } else {
+                $mediaFileId = MediaFile::withoutGlobalScope('institution')
+                    ->where('public_id', (string) $rawMedia)
+                    ->value('id');
+            }
+        }
+
+        $id = DB::table('course_materials')->insertGetId([
+            'public_id' => (string) Str::ulid(),
+            'institution_id' => $user->institution_id,
+            'course_offering_id' => $offering->id,
+            'media_file_id' => $mediaFileId,
             'title' => $validated['title'],
             'is_published' => $validated['is_published'] ?? true,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        $material = \Illuminate\Support\Facades\DB::table('course_materials')->where('id', $id)->first();
+        $material = DB::table('course_materials')->where('id', $id)->first();
 
-        return $this->created($material);
+        return $this->created([
+            'id' => $material->public_id,
+            'course_offering_id' => $material->course_offering_id,
+            'media_file_id' => $material->media_file_id,
+            'title' => $material->title,
+            'is_published' => (bool) $material->is_published,
+            'download_url' => url("/api/v1/courses/{$course}/materials/{$material->public_id}/download"),
+            'created_at' => $material->created_at,
+        ]);
     }
 
-    public function destroyMaterial(Request $request, string $courseId, string $materialId): JsonResponse
+    public function downloadMaterial(Request $request, string $course, string $material): JsonResponse
     {
-        \Illuminate\Support\Facades\DB::table('course_materials')
-            ->where('public_id', $materialId)
-            ->orWhere('id', is_numeric($materialId) ? (int) $materialId : 0)
+        $user = $request->user();
+        $row = DB::table('course_materials')
+            ->where('institution_id', $user->institution_id)
+            ->where(fn ($q) => $q->where('public_id', $material)->orWhere('id', is_numeric($material) ? (int) $material : 0))
+            ->first();
+
+        if (! $row) {
+            return $this->error('Material not found.', 404, 'MATERIAL_NOT_FOUND');
+        }
+
+        $downloadUrl = null;
+        if ($row->media_file_id) {
+            $media = MediaFile::withoutGlobalScope('institution')->find($row->media_file_id);
+            if ($media) {
+                $storage = Storage::disk($media->disk);
+                $downloadUrl = in_array($media->disk, ['s3', 'r2'], true) && method_exists($storage, 'temporaryUrl')
+                    ? $storage->temporaryUrl($media->object_key, now()->addMinutes(5))
+                    : $storage->url($media->object_key);
+            }
+        }
+
+        return $this->success([
+            'id' => $row->public_id,
+            'title' => $row->title,
+            'download_url' => $downloadUrl,
+        ]);
+    }
+
+    public function destroyMaterial(Request $request, string $course, string $material): JsonResponse
+    {
+        $user = $request->user();
+        DB::table('course_materials')
+            ->where('institution_id', $user->institution_id)
+            ->where(fn ($q) => $q->where('public_id', $material)->orWhere('id', is_numeric($material) ? (int) $material : 0))
             ->delete();
 
         return $this->success(['message' => 'Material deleted successfully.']);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function resolveOfferingIds(string $identifier): array
+    {
+        $offering = CourseOffering::query()
+            ->where(fn ($q) => $q->where('public_id', $identifier)->orWhere('id', is_numeric($identifier) ? (int) $identifier : 0))
+            ->first();
+
+        if ($offering) {
+            return [$offering->id];
+        }
+
+        $course = Course::query()
+            ->where(fn ($q) => $q->where('public_id', $identifier)->orWhere('id', is_numeric($identifier) ? (int) $identifier : 0))
+            ->firstOrFail();
+
+        return CourseOffering::query()
+            ->where('course_id', $course->id)
+            ->pluck('id')
+            ->all();
+    }
+
+    private function resolveSingleOffering(string $identifier): ?CourseOffering
+    {
+        $offering = CourseOffering::query()
+            ->where(fn ($q) => $q->where('public_id', $identifier)->orWhere('id', is_numeric($identifier) ? (int) $identifier : 0))
+            ->first();
+
+        if ($offering) {
+            return $offering;
+        }
+
+        $course = Course::query()
+            ->where(fn ($q) => $q->where('public_id', $identifier)->orWhere('id', is_numeric($identifier) ? (int) $identifier : 0))
+            ->first();
+
+        if (! $course) {
+            return null;
+        }
+
+        return CourseOffering::query()
+            ->where('course_id', $course->id)
+            ->latest('id')
+            ->first();
     }
 }

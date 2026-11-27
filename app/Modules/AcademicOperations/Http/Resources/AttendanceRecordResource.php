@@ -19,8 +19,6 @@ class AttendanceRecordResource extends BaseResource
             'class_session_id' => $this->class_session_id,
             'student_id' => $this->student_id,
             'status' => $this->status,
-            'remarks' => $this->remarks,
-            'recorded_by' => $this->recorded_by,
             'recorded_at' => $this->formatTimestamp($this->recorded_at),
             'created_at' => $this->formatTimestamp($this->created_at),
             'updated_at' => $this->formatTimestamp($this->updated_at),

@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 namespace App\Modules\Library\Http\Controllers;
 
+use App\Modules\Library\Application\Services\LibraryLoanService;
 use App\Modules\Library\Domain\Models\Book;
+use App\Modules\Library\Domain\Models\BookCopy;
 use App\Modules\Library\Domain\Models\BookLoan;
+use App\Modules\Library\Domain\Models\BookReservation;
 use App\Modules\Library\Http\Requests\BorrowBookRequest;
+use App\Modules\Library\Http\Requests\ReserveBookRequest;
+use App\Modules\Library\Http\Requests\ReturnBookRequest;
 use App\Modules\Library\Http\Resources\BookLoanResource;
 use App\Modules\Library\Http\Resources\BookResource;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class LibraryController extends BaseApiController
 {
@@ -19,12 +25,30 @@ class LibraryController extends BaseApiController
     {
         $user = $request->user();
 
-        $paginator = Book::query()
-            ->where('institution_id', $user->institution_id)
-            ->latest('id')
-            ->paginate(20);
+        $query = Book::query()
+            ->with('authors')
+            ->where('institution_id', $user->institution_id);
+
+        if ($request->filled('search')) {
+            $term = '%' . str_replace(['%', '_'], ['\\%', '\\_'], (string) $request->query('search')) . '%';
+            $query->where(fn ($q) => $q->where('title', 'like', $term)->orWhere('isbn', 'like', $term));
+        }
+
+        $paginator = $query->latest('id')->paginate(20);
 
         return $this->paginated($paginator, BookResource::class);
+    }
+
+    public function showBook(Request $request, string $book): JsonResponse
+    {
+        $user = $request->user();
+        $model = Book::query()
+            ->with('authors')
+            ->where('institution_id', $user->institution_id)
+            ->where('public_id', $book)
+            ->firstOrFail();
+
+        return $this->success(new BookResource($model));
     }
 
     public function borrow(BorrowBookRequest $request): JsonResponse
@@ -37,42 +61,63 @@ class LibraryController extends BaseApiController
             ->where('public_id', $data['book_id'])
             ->firstOrFail();
 
-        $copy = \App\Modules\Library\Domain\Models\BookCopy::withoutGlobalScopes()
+        $copy = BookCopy::withoutGlobalScopes()
             ->where('book_id', $book->id)
             ->where('status', 'available')
             ->firstOrFail();
 
-        $loan = app(\App\Modules\Library\Application\Services\LibraryLoanService::class)->borrowCopy(
+        $loan = app(LibraryLoanService::class)->borrowCopy(
             institutionId: (int) $user->institution_id,
             bookCopyId: (int) $copy->id,
             userId: (int) $user->id,
         );
 
-        return $this->created(new BookLoanResource($loan));
+        return $this->created(new BookLoanResource($loan->load('bookCopy.book')));
     }
 
-    public function returnBook(Request $request, string $loanId): JsonResponse
+    public function returnBook(ReturnBookRequest $request, ?string $id = null): JsonResponse
     {
         $user = $request->user();
+        $validated = $request->validated();
+        $loanIdentifier = $id ?? ($validated['loan_id'] ?? $validated['id'] ?? null);
 
-        $loan = BookLoan::query()
-            ->where('institution_id', $user->institution_id)
-            ->where(function ($q) use ($loanId) {
-                $q->where('public_id', $loanId)
-                  ->orWhere('id', is_numeric($loanId) ? (int) $loanId : 0);
-            })
-            ->firstOrFail();
-
-        $loan->forceFill([
-            'returned_at' => now(),
-            'status' => 'returned',
-        ])->save();
-
-        if ($loan->book_copy_id) {
-            \App\Modules\Library\Domain\Models\BookCopy::withoutGlobalScopes()
-                ->where('id', $loan->book_copy_id)
-                ->update(['status' => 'available']);
+        if (! $loanIdentifier) {
+            return $this->error('Loan identifier is required.', 422, 'VALIDATION_ERROR', ['loan_id' => ['The loan_id field is required.']]);
         }
+
+        $loan = DB::transaction(function () use ($user, $loanIdentifier): BookLoan {
+            $loan = BookLoan::query()
+                ->where('institution_id', $user->institution_id)
+                ->where(fn ($q) => $q->where('public_id', (string) $loanIdentifier)->orWhere('id', is_numeric($loanIdentifier) ? (int) $loanIdentifier : 0))
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ((int) $loan->user_id !== (int) $user->id && ! $user->hasRole('super_admin', 'university_admin', 'librarian')) {
+                abort(403, 'You do not have permission to return this loan.');
+            }
+
+            if ($loan->status === 'returned') {
+                return $loan->load('bookCopy.book');
+            }
+
+            $loan->forceFill([
+                'returned_at' => now(),
+                'status' => 'returned',
+            ])->save();
+
+            if ($loan->book_copy_id) {
+                $copy = BookCopy::withoutGlobalScopes()->whereKey($loan->book_copy_id)->lockForUpdate()->first();
+                if ($copy) {
+                    $copy->update(['status' => 'available']);
+                    Book::query()
+                        ->where('institution_id', $loan->institution_id)
+                        ->whereKey($copy->book_id)
+                        ->increment('available_copies');
+                }
+            }
+
+            return $loan->fresh(['bookCopy.book']);
+        });
 
         return $this->success([
             'message' => 'Book returned successfully.',
@@ -80,26 +125,69 @@ class LibraryController extends BaseApiController
         ]);
     }
 
-    public function reserve(Request $request): JsonResponse
+    public function reservations(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'book_id' => ['required', 'string'],
-        ]);
-
         $user = $request->user();
+
+        $reservations = BookReservation::query()
+            ->with('book')
+            ->where('institution_id', $user->institution_id)
+            ->where('user_id', $user->id)
+            ->latest('id')
+            ->paginate(20);
+
+        return $this->success($reservations->through(fn (BookReservation $r) => [
+            'id' => $r->public_id,
+            'book_id' => $r->book?->public_id,
+            'book_title' => $r->book?->title,
+            'status' => $r->status,
+            'expires_at' => $r->expires_at?->toIso8601ZuluString(),
+            'created_at' => $r->created_at?->toIso8601ZuluString(),
+        ]));
+    }
+
+    public function reserve(ReserveBookRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $user = $request->user();
+
         $book = Book::query()
             ->where('institution_id', $user->institution_id)
             ->where('public_id', $validated['book_id'])
             ->firstOrFail();
 
+        $reservation = BookReservation::query()->create([
+            'institution_id' => $user->institution_id,
+            'book_id' => $book->id,
+            'user_id' => $user->id,
+            'status' => 'reserved',
+            'expires_at' => now()->addDays(3),
+        ]);
+
         return $this->created([
-            'reservation_id' => (string) \Illuminate\Support\Str::ulid(),
+            'reservation_id' => $reservation->public_id,
+            'id' => $reservation->public_id,
             'book_id' => $book->public_id,
             'book_title' => $book->title,
-            'status' => 'reserved',
-            'expires_at' => now()->addDays(3)->toIso8601ZuluString(),
+            'status' => $reservation->status,
+            'expires_at' => $reservation->expires_at->toIso8601ZuluString(),
             'message' => 'Book reserved successfully.',
         ]);
+    }
+
+    public function cancelReservation(Request $request, string $reservation): JsonResponse
+    {
+        $user = $request->user();
+
+        $model = BookReservation::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('user_id', $user->id)
+            ->where('public_id', $reservation)
+            ->firstOrFail();
+
+        $model->forceFill(['status' => 'cancelled'])->save();
+
+        return $this->success(['message' => 'Reservation cancelled successfully.']);
     }
 
     public function history(Request $request): JsonResponse
@@ -107,6 +195,7 @@ class LibraryController extends BaseApiController
         $user = $request->user();
 
         $loans = BookLoan::query()
+            ->with('bookCopy.book')
             ->where('institution_id', $user->institution_id)
             ->where('user_id', $user->id)
             ->latest('id')

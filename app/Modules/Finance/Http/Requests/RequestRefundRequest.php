@@ -14,7 +14,9 @@ class RequestRefundRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'payment_intent_id' => ['required', 'integer'],
+            'payment_intent_id' => ['required_without:payment_transaction_id'],
+            'payment_transaction_id' => ['required_without:payment_intent_id'],
+            'amount' => ['sometimes', 'numeric', 'min:0.01'],
             'amount_cents' => ['sometimes', 'integer', 'min:1'],
             'reason' => ['required', 'string', 'max:1000'],
         ];

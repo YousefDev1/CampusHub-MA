@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Shared\Infrastructure\Models;
 
 use App\Shared\Domain\Traits\HasPublicId;
+use App\Shared\Domain\Traits\ScopedToInstitution;
 use Illuminate\Database\Eloquent\Model;
 
 class MediaFile extends Model
 {
     use HasPublicId;
+    use ScopedToInstitution;
 
     protected $table = 'media_files';
 

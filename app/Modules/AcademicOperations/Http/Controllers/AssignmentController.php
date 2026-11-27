@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace App\Modules\AcademicOperations\Http\Controllers;
 
+use App\Modules\AcademicOperations\Domain\Models\Assignment;
+use App\Modules\AcademicOperations\Domain\Models\Submission;
+use App\Modules\AcademicOperations\Domain\Models\SubmissionAttachment;
+use App\Modules\AcademicOperations\Http\Requests\GradeSubmissionRequest;
 use App\Modules\AcademicOperations\Http\Requests\StoreAssignmentRequest;
 use App\Modules\AcademicOperations\Http\Requests\SubmitAssignmentRequest;
 use App\Modules\AcademicOperations\Http\Resources\AssignmentResource;
 use App\Modules\AcademicOperations\Http\Resources\SubmissionResource;
-use App\Modules\AcademicOperations\Domain\Models\Assignment;
-use App\Modules\AcademicOperations\Domain\Models\Submission;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
 class AssignmentController extends BaseApiController
@@ -29,45 +32,82 @@ class AssignmentController extends BaseApiController
         );
     }
 
+    public function show(Request $request, string $assignment): JsonResponse
+    {
+        $model = Assignment::query()
+            ->where(fn ($q) => $q->where('public_id', $assignment)->orWhere('id', is_numeric($assignment) ? (int) $assignment : 0))
+            ->firstOrFail();
+
+        return $this->success(new AssignmentResource($model));
+    }
+
     public function store(StoreAssignmentRequest $request): JsonResponse
     {
-        $assignment = Assignment::query()->create(array_merge(
-            $request->validated(),
-            ['public_id' => (string) Str::ulid()],
-        ));
+        $validated = $request->validated();
+        $data = Arr::only($validated, ['course_offering_id', 'title', 'max_score', 'due_at']);
+        $data['institution_id'] = $request->user()?->institution_id ?? 1;
+        $data['public_id'] = (string) Str::ulid();
+
+        $assignment = Assignment::query()->create($data);
 
         return $this->created(new AssignmentResource($assignment));
+    }
+
+    public function submissions(Request $request, string $assignment): JsonResponse
+    {
+        $assignmentModel = Assignment::query()
+            ->where(fn ($q) => $q->where('public_id', $assignment)->orWhere('id', is_numeric($assignment) ? (int) $assignment : 0))
+            ->firstOrFail();
+
+        $paginator = Submission::query()
+            ->with('assignment')
+            ->where('assignment_id', $assignmentModel->id)
+            ->latest('id')
+            ->paginate($request->integer('per_page', 20));
+
+        return $this->paginated($paginator, SubmissionResource::class);
     }
 
     public function submit(SubmitAssignmentRequest $request, string $assignment): JsonResponse
     {
         $assignmentModel = Assignment::query()
-            ->where('public_id', $assignment)
+            ->where(fn ($q) => $q->where('public_id', $assignment)->orWhere('id', is_numeric($assignment) ? (int) $assignment : 0))
             ->firstOrFail();
 
-        $submission = Submission::query()->create(array_merge(
-            $request->validated(),
+        $validated = $request->validated();
+
+        $submission = Submission::query()->updateOrCreate(
             [
-                'public_id' => (string) Str::ulid(),
                 'assignment_id' => $assignmentModel->id,
+                'student_id' => $validated['student_id'],
+            ],
+            [
+                'institution_id' => $assignmentModel->institution_id,
                 'status' => 'submitted',
                 'submitted_at' => now(),
             ],
-        ));
+        );
 
-        return $this->created(new SubmissionResource($submission));
+        if (! empty($validated['attachment_media_id'])) {
+            SubmissionAttachment::query()->firstOrCreate([
+                'submission_id' => $submission->id,
+                'media_file_id' => (int) $validated['attachment_media_id'],
+            ]);
+        }
+
+        return $this->created(new SubmissionResource($submission->fresh(['assignment'])));
     }
 
-    public function gradeSubmission(Request $request, string $assignment, string $submission): JsonResponse
+    public function gradeSubmission(GradeSubmissionRequest $request, string $assignment, string $submission): JsonResponse
     {
-        $validated = $request->validate([
-            'score' => ['required', 'numeric', 'min:0'],
-            'feedback' => ['sometimes', 'nullable', 'string', 'max:1000'],
-        ]);
+        $validated = $request->validated();
+        $assignmentModel = Assignment::query()
+            ->where(fn ($q) => $q->where('public_id', $assignment)->orWhere('id', is_numeric($assignment) ? (int) $assignment : 0))
+            ->firstOrFail();
 
         $submissionModel = Submission::query()
-            ->where('public_id', $submission)
-            ->orWhere('id', is_numeric($submission) ? (int) $submission : 0)
+            ->where('assignment_id', $assignmentModel->id)
+            ->where(fn ($q) => $q->where('public_id', $submission)->orWhere('id', is_numeric($submission) ? (int) $submission : 0))
             ->firstOrFail();
 
         $submissionModel->forceFill([
@@ -78,6 +118,6 @@ class AssignmentController extends BaseApiController
             'graded_at' => now(),
         ])->save();
 
-        return $this->success(new SubmissionResource($submissionModel->fresh()));
+        return $this->success(new SubmissionResource($submissionModel->fresh(['assignment'])));
     }
 }

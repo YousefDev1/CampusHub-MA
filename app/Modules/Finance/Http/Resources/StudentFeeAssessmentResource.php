@@ -14,15 +14,21 @@ class StudentFeeAssessmentResource extends BaseResource
      */
     public function toArray(Request $request): array
     {
+        $total = (float) ($this->total_amount ?? 0);
+        $paid = (float) ($this->paid_amount ?? 0);
+
         return [
             'id' => $this->public_id,
             'student_id' => $this->student_id,
-            'term_id' => $this->term_id,
-            'total_amount_cents' => (int) ($this->total_amount_cents ?? 0),
-            'paid_amount_cents' => (int) ($this->paid_amount_cents ?? 0),
-            'currency' => $this->currency ?? 'USD',
+            'fee_type_id' => $this->fee_type_id,
+            'total_amount' => $total,
+            'paid_amount' => $paid,
+            'total_amount_cents' => (int) round($total * 100),
+            'paid_amount_cents' => (int) round($paid * 100),
+            'currency' => $this->currency ?? 'EGP',
             'status' => $this->status,
-            'due_at' => $this->formatTimestamp($this->due_at),
+            'due_date' => $this->due_date?->format('Y-m-d'),
+            'due_at' => $this->formatTimestamp($this->due_date),
             'created_at' => $this->formatTimestamp($this->created_at),
         ];
     }

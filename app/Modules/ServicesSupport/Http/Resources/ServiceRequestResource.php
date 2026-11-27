@@ -14,13 +14,14 @@ class ServiceRequestResource extends BaseResource
      */
     public function toArray(Request $request): array
     {
+        $catalogue = $this->resource->relationLoaded('serviceCatalogue') ? $this->serviceCatalogue : null;
+
         return [
             'id' => $this->public_id,
-            'service_catalogue_id' => $this->catalogue?->public_id,
+            'service_catalogue_id' => $catalogue?->public_id,
             'status' => $this->status,
-            'payload' => $this->payload,
-            'notes' => $this->notes,
-            'submitted_at' => $this->formatTimestamp($this->submitted_at),
+            'payload' => $this->payload_json ?? [],
+            'submitted_at' => $this->formatTimestamp($this->created_at),
             'created_at' => $this->formatTimestamp($this->created_at),
         ];
     }

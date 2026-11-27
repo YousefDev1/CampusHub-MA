@@ -14,13 +14,14 @@ class SubmissionResource extends BaseResource
      */
     public function toArray(Request $request): array
     {
+        $assignment = $this->resource->relationLoaded('assignment') ? $this->assignment : null;
+
         return [
             'id' => $this->public_id,
-            'assignment_id' => $this->assignment_id,
+            'assignment_id' => $assignment?->public_id ?? $this->assignment_id,
             'student_id' => $this->student_id,
-            'content' => $this->content,
-            'attachment_media_id' => $this->attachment_media_id,
             'score' => $this->score !== null ? (float) $this->score : null,
+            'feedback' => $this->feedback,
             'status' => $this->status ?? ($this->score !== null ? 'graded' : 'submitted'),
             'submitted_at' => $this->formatTimestamp($this->submitted_at),
             'graded_at' => $this->formatTimestamp($this->graded_at),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Platform\Http\Controllers;
 
+use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ class SyncController extends BaseApiController
         $user = $request->user();
         $institutionId = (int) ($user?->institution_id ?? 0);
         $userId = (int) ($user?->id ?? 0);
+        $studentId = Student::query()->where('user_id', $userId)->value('id') ?? 0;
 
         $sinceParam = $request->query('since');
         $since = $sinceParam ? Carbon::parse((string) $sinceParam) : now()->subDay();
@@ -29,11 +31,11 @@ class SyncController extends BaseApiController
             'since' => $since->toIso8601String(),
             'server_time' => now()->toIso8601String(),
             'entities' => [
-                'enrollments' => $this->fetchUpdated('enrollments', $since, ['user_id' => $userId]),
-                'timetable_events' => $this->fetchUpdated('timetable_events', $since, ['institution_id' => $institutionId]),
+                'enrollments' => $studentId ? $this->fetchUpdated('enrollments', $since, ['student_id' => $studentId]) : [],
+                'timetable_events' => $this->fetchUpdated('class_sessions', $since, ['institution_id' => $institutionId]),
                 'assignments' => $this->fetchUpdated('assignments', $since, ['institution_id' => $institutionId]),
                 'announcements' => $this->fetchUpdated('announcements', $since, ['institution_id' => $institutionId]),
-                'notifications' => $this->fetchUpdated('notifications', $since, ['user_id' => $userId]),
+                'notifications' => $this->fetchUpdated('notifications', $since, ['user_id' => $userId], 'created_at'),
             ],
         ];
 
@@ -51,10 +53,10 @@ class SyncController extends BaseApiController
      * @param  array<string, mixed>  $filters
      * @return list<array<string, mixed>>
      */
-    private function fetchUpdated(string $table, Carbon $since, array $filters = []): array
+    private function fetchUpdated(string $table, Carbon $since, array $filters = [], string $timestampCol = 'updated_at'): array
     {
         try {
-            $query = DB::table($table)->where('updated_at', '>=', $since);
+            $query = DB::table($table)->where($timestampCol, '>=', $since);
             foreach ($filters as $column => $value) {
                 $query->where($column, $value);
             }

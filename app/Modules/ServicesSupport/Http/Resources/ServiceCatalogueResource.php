@@ -18,10 +18,8 @@ class ServiceCatalogueResource extends BaseResource
             'id' => $this->public_id,
             'code' => $this->code,
             'name' => $this->name,
-            'description' => $this->description,
-            'category' => $this->category,
+            'fee_amount' => (float) ($this->fee_amount ?? 0),
             'is_active' => (bool) $this->is_active,
-            'sla_hours' => $this->sla_hours,
             'created_at' => $this->formatTimestamp($this->created_at),
         ];
     }

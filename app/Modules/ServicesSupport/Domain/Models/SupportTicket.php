@@ -21,7 +21,9 @@ class SupportTicket extends Model
         'public_id',
         'institution_id',
         'user_id',
+        'category',
         'subject',
+        'description',
         'priority',
         'status',
     ];

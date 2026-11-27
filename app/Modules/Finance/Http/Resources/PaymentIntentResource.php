@@ -14,14 +14,20 @@ class PaymentIntentResource extends BaseResource
      */
     public function toArray(Request $request): array
     {
+        $amount = (float) ($this->amount ?? 0);
+
         return [
             'id' => $this->public_id,
             'assessment_id' => $this->assessment_id,
-            'student_id' => $this->student_id,
+            'student_id' => $this->user_id,
+            'user_id' => $this->user_id,
             'provider' => $this->provider,
-            'provider_reference' => $this->provider_reference,
-            'amount_cents' => (int) ($this->amount_cents ?? 0),
-            'currency' => $this->currency ?? 'USD',
+            'provider_intent_id' => $this->provider_intent_id,
+            'provider_reference' => $this->provider_intent_id,
+            'client_secret' => $this->client_secret,
+            'amount' => $amount,
+            'amount_cents' => (int) round($amount * 100),
+            'currency' => $this->currency ?? 'EGP',
             'status' => $this->status,
             'created_at' => $this->formatTimestamp($this->created_at),
         ];

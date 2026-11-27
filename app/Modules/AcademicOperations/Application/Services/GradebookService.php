@@ -69,15 +69,21 @@ class GradebookService
             }
 
             if ($grade === null) {
-                $enrollment = \App\Modules\Academic\Domain\Models\Enrollment::withoutGlobalScopes()
+                $enrollment = \App\Modules\Academic\Domain\Models\Enrollment::query()
                     ->findOrFail($data['enrollment_id']);
+
+                $schemeId = $data['grading_scheme_id']
+                    ?? \App\Modules\AcademicOperations\Domain\Models\GradingScheme::query()
+                        ->where('institution_id', $enrollment->institution_id)
+                        ->orderByDesc('is_default')
+                        ->value('id');
 
                 $grade = StudentCourseGrade::query()->create([
                     'public_id' => (string) Str::ulid(),
                     'institution_id' => $enrollment->institution_id,
                     'enrollment_id' => $data['enrollment_id'],
-                    'grading_scheme_id' => $data['grading_scheme_id'] ?? null,
-                    'total_score' => $data['numeric_score'],
+                    'grading_scheme_id' => $schemeId,
+                    'total_score' => $data['numeric_score'] ?? $data['total_score'],
                     'letter_grade' => $data['letter_grade'] ?? null,
                     'grade_points' => $data['grade_points'] ?? null,
                     'status' => $data['status'] ?? 'draft',
@@ -99,11 +105,10 @@ class GradebookService
 
             $grade->update([
                 'grading_scheme_id' => $data['grading_scheme_id'] ?? $grade->grading_scheme_id,
-                'numeric_score' => $data['numeric_score'],
+                'total_score' => $data['numeric_score'] ?? $data['total_score'] ?? $grade->total_score,
                 'letter_grade' => $data['letter_grade'] ?? $grade->letter_grade,
                 'grade_points' => $data['grade_points'] ?? $grade->grade_points,
                 'status' => $toStatus,
-                'recorded_by' => $actorId ?? $grade->recorded_by,
             ]);
 
             if ($fromStatus !== $toStatus) {
@@ -129,7 +134,7 @@ class GradebookService
             throw new RuntimeException('Grade is already published and cannot be modified.');
         }
 
-        if (! in_array($grade->status, ['draft', 'approved'], true)) {
+        if (! in_array($grade->status, ['draft', 'submitted', 'approved'], true)) {
             throw new RuntimeException("Cannot publish grade from status '{$grade->status}'.");
         }
 
@@ -150,6 +155,8 @@ class GradebookService
                 'reason' => 'Grade published',
             ]);
 
+            $enrollment = $grade->enrollment()->withoutGlobalScopes()->first();
+
             $this->outboxPublisher->record(
                 aggregateType: 'student_course_grade',
                 aggregateId: (string) $grade->public_id,
@@ -157,9 +164,9 @@ class GradebookService
                 payload: [
                     'grade_id' => $grade->public_id,
                     'enrollment_id' => $grade->enrollment_id,
-                    'course_offering_id' => $grade->course_offering_id,
-                    'student_id' => $grade->student_id,
-                    'numeric_score' => $grade->numeric_score,
+                    'course_offering_id' => $enrollment?->course_offering_id,
+                    'student_id' => $enrollment?->student_id,
+                    'numeric_score' => $grade->total_score,
                     'letter_grade' => $grade->letter_grade,
                     'published_at' => $publishedAt->toIso8601ZuluString(),
                     'published_by' => $actorId,

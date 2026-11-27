@@ -89,6 +89,11 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+    public function hasRole(string ...$roleSlugs): bool
+    {
+        return $this->roles->contains(fn ($role) => in_array($role->slug, $roleSlugs, true));
+    }
+
     public function refreshTokens(): HasMany
     {
         return $this->hasMany(RefreshToken::class);

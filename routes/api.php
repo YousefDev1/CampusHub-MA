@@ -48,16 +48,16 @@ use Illuminate\Support\Facades\Route;
 Route::get('/health', [HealthController::class, 'liveness']);
 Route::get('/health/ready', [HealthController::class, 'readiness']);
 
-// Platform settings
+// Public settings (is_public = true only when unauthenticated)
 Route::get('/platform/settings', [PlatformSettingController::class, 'index']);
-Route::put('/platform/settings/{key}', [PlatformSettingController::class, 'update']);
 
-// Media endpoints
+// Media endpoints (presigned upload / direct fallback / download)
 Route::post('/media/upload-init', [MediaController::class, 'initUpload']);
 Route::put('/media/{mediaId}/upload', [MediaController::class, 'uploadContent']);
 Route::post('/media/confirm', [MediaController::class, 'confirm']);
+Route::get('/media/{mediaId}', [MediaController::class, 'show']);
 Route::get('/media/{mediaId}/download', [MediaController::class, 'download']);
-Route::delete('/media/{mediaId}', [MediaController::class, 'destroy']);
+Route::post('/media/{mediaId}/download-url', [MediaController::class, 'download']);
 
 // Global search
 Route::get('/search', [SearchController::class, 'index']);
@@ -73,13 +73,21 @@ Route::post('/auth/reset-password', [AuthController::class, 'resetPassword']);
 // Phase 8: Public HMAC-signed payment webhooks
 Route::post('/webhooks/payments/{provider}', [PaymentWebhookController::class, 'handle']);
 
-// Phase 1: Identity & Auth (protected)
+// Protected Routes (RS256 JWT Required)
 Route::middleware(['jwt.auth'])->group(function (): void {
+    // Protected media deletion
+    Route::delete('/media/{mediaId}', [MediaController::class, 'destroy']);
+
+    // Phase 1: Identity & Auth (protected)
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::post('/auth/logout-all', [AuthController::class, 'logoutAll']);
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::patch('/auth/me', [AuthController::class, 'updateProfile']);
     Route::post('/auth/change-password', [AuthController::class, 'changePassword']);
+    Route::get('/auth/sessions', [AuthController::class, 'sessions']);
+    Route::delete('/auth/sessions/{sessionId}', [AuthController::class, 'revokeSession']);
+    Route::get('/auth/2fa', [AuthController::class, 'status2fa']);
+    Route::post('/auth/2fa', [AuthController::class, 'setup2fa']);
     Route::post('/auth/2fa/setup', [AuthController::class, 'setup2fa']);
     Route::post('/auth/2fa/verify', [AuthController::class, 'verify2fa']);
     Route::post('/auth/2fa/disable', [AuthController::class, 'disable2fa']);
@@ -92,7 +100,7 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/users/{user}/roles', [UserController::class, 'assignRole']);
     Route::get('/roles', [RoleController::class, 'index']);
     Route::get('/roles/matrix', [RoleController::class, 'matrix']);
-    Route::get('/permissions', [RoleController::class, 'matrix']);
+    Route::get('/permissions', [RoleController::class, 'permissions']);
     Route::apiResource('devices', DeviceController::class)->only(['index', 'store', 'destroy']);
 
     // Phase 2: Organization
@@ -107,8 +115,13 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::apiResource('courses', CourseController::class)->only(['index', 'store', 'show', 'destroy']);
     Route::get('/courses/{course}/materials', [CourseController::class, 'materials']);
     Route::post('/courses/{course}/materials', [CourseController::class, 'storeMaterial']);
+    Route::get('/courses/{course}/materials/{material}/download', [CourseController::class, 'downloadMaterial']);
     Route::delete('/courses/{course}/materials/{material}', [CourseController::class, 'destroyMaterial']);
+
     Route::apiResource('offerings', OfferingController::class)->only(['index', 'store', 'show']);
+    Route::get('/offerings/{course}/materials', [CourseController::class, 'materials']);
+    Route::post('/offerings/{course}/materials', [CourseController::class, 'storeMaterial']);
+
     Route::get('/enrollments', [EnrollmentController::class, 'index']);
     Route::post('/enrollments', [EnrollmentController::class, 'store'])->middleware('idempotency');
     Route::delete('/enrollments/{id}', [EnrollmentController::class, 'destroy']);
@@ -120,24 +133,30 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     // Phase 4: Academic Operations
     Route::get('/grades', [GradebookController::class, 'index']);
     Route::post('/grades', [GradebookController::class, 'recordGrade']);
-    Route::put('/grades/{grade}', [GradebookController::class, 'update']);
     Route::post('/grades/batch', [GradebookController::class, 'batch']);
+    Route::put('/grades/{grade}', [GradebookController::class, 'update']);
     Route::post('/grades/{grade}/publish', [GradebookController::class, 'publish']);
     Route::post('/grades/{grade}/amendments', [GradebookController::class, 'requestAmendment']);
 
     Route::get('/assignments', [AssignmentController::class, 'index']);
     Route::post('/assignments', [AssignmentController::class, 'store']);
+    Route::get('/assignments/{assignment}', [AssignmentController::class, 'show']);
+    Route::get('/assignments/{assignment}/submissions', [AssignmentController::class, 'submissions']);
     Route::post('/assignments/{assignment}/submit', [AssignmentController::class, 'submit']);
     Route::post('/assignments/{assignment}/submissions/{submission}/grade', [AssignmentController::class, 'gradeSubmission']);
 
     Route::get('/attendance', [AttendanceController::class, 'index']);
     Route::post('/attendance', [AttendanceController::class, 'record']);
     Route::post('/attendance/sessions', [AttendanceController::class, 'saveSession']);
+    Route::get('/attendance/excuses', [AttendanceController::class, 'excuses']);
     Route::post('/attendance/excuses', [AttendanceController::class, 'submitExcuse']);
+    Route::post('/attendance/excuses/{excuse}/approve', [AttendanceController::class, 'approveExcuse']);
+    Route::post('/attendance/excuses/{excuse}/reject', [AttendanceController::class, 'rejectExcuse']);
 
     // Phase 5: Communications
     Route::get('/announcements', [AnnouncementController::class, 'index']);
     Route::post('/announcements', [AnnouncementController::class, 'store']);
+    Route::get('/announcements/{announcement}', [AnnouncementController::class, 'show']);
     Route::put('/announcements/{announcement}', [AnnouncementController::class, 'update']);
     Route::delete('/announcements/{announcement}', [AnnouncementController::class, 'destroy']);
     Route::post('/announcements/{announcement}/publish', [AnnouncementController::class, 'publish']);
@@ -145,33 +164,46 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/announcements/{announcement}/pin', [AnnouncementController::class, 'togglePin']);
 
     Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead']);
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead']);
+    Route::get('/notifications/preferences', [NotificationController::class, 'preferences']);
     Route::put('/notifications/preferences', [NotificationController::class, 'updatePreferences']);
 
     Route::get('/events', [EventController::class, 'index']);
     Route::post('/events', [EventController::class, 'store']);
+    Route::get('/events/{event}', [EventController::class, 'show']);
     Route::post('/events/{event}/register', [EventController::class, 'register']);
+    Route::delete('/events/{event}/register', [EventController::class, 'cancelRegistration']);
     Route::post('/events/{event}/check-in', [EventController::class, 'checkIn']);
     Route::post('/events/{event}/feedback', [EventController::class, 'feedback']);
     Route::get('/events/{event}/attendees', [EventController::class, 'attendees']);
 
     // Phase 6: Services & Support
     Route::get('/service-catalogue', [ServiceRequestController::class, 'catalogue']);
-    Route::get('/services/catalogue', [ServiceRequestController::class, 'catalogue']);
     Route::get('/service-requests', [ServiceRequestController::class, 'index']);
     Route::post('/service-requests', [ServiceRequestController::class, 'store']);
+    Route::get('/service-requests/{serviceRequest}', [ServiceRequestController::class, 'show']);
+    Route::match(['put', 'patch'], '/service-requests/{serviceRequest}', [ServiceRequestController::class, 'update']);
     Route::post('/service-requests/{serviceRequest}/documents', [ServiceRequestController::class, 'uploadDocument']);
+
+    // Prompt 10 mobile compatibility paths for service requests
+    Route::get('/requests', [ServiceRequestController::class, 'index']);
+    Route::post('/requests', [ServiceRequestController::class, 'store']);
+    Route::get('/requests/{serviceRequest}', [ServiceRequestController::class, 'show']);
+    Route::match(['put', 'patch'], '/requests/{serviceRequest}', [ServiceRequestController::class, 'update']);
+    Route::post('/requests/{serviceRequest}/documents', [ServiceRequestController::class, 'uploadDocument']);
 
     Route::get('/complaints', [ComplaintController::class, 'index']);
     Route::post('/complaints', [ComplaintController::class, 'store']);
 
     Route::get('/support-tickets', [SupportTicketController::class, 'index']);
     Route::post('/support-tickets', [SupportTicketController::class, 'store']);
+    Route::get('/support-tickets/{ticket}', [SupportTicketController::class, 'show']);
     Route::post('/support-tickets/{ticket}/reply', [SupportTicketController::class, 'reply']);
     Route::get('/faqs', [FaqController::class, 'index']);
 
-    // Phase 6 & Master Spec 11.15: Chat & Conversations
+    // Phase 6 & Master Spec 11.15: Chat & Conversations (DO NOT ALTER)
     Broadcast::routes(['middleware' => ['jwt.auth']]);
     Route::get('/conversations', [ConversationController::class, 'index']);
     Route::post('/conversations', [ConversationController::class, 'store']);
@@ -187,11 +219,10 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/messages/{message}/reactions', [MessagingController::class, 'react']);
     Route::delete('/messages/{message}/reactions/{reactionCode}', [MessagingController::class, 'removeReaction']);
 
-    // User Blocking
+    // User Blocking & Moderation
     Route::get('/me/blocks', [UserBlockController::class, 'index']);
     Route::post('/users/{user}/block', [UserBlockController::class, 'store']);
     Route::delete('/users/{user}/block', [UserBlockController::class, 'destroy']);
-
     Route::post('/content-reports', [ModerationController::class, 'store']);
 
     // Phase 7: Hardening, Observability, Sync & Dashboards
@@ -205,6 +236,7 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::get('/analytics', [ObservabilityController::class, 'analytics']);
     Route::get('/system-settings', [PlatformSettingController::class, 'index']);
     Route::put('/system-settings/{key}', [PlatformSettingController::class, 'update']);
+    Route::put('/platform/settings/{key}', [PlatformSettingController::class, 'update']);
     Route::get('/metrics', [ObservabilityController::class, 'metrics']);
     Route::get('/audit-logs', [ObservabilityController::class, 'auditLogs']);
     Route::post('/audit-logs', [ObservabilityController::class, 'storeAuditLog']);
@@ -215,22 +247,32 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     // Phase 8: Community, Library & Finance
     Route::get('/community/posts', [CommunityController::class, 'index']);
     Route::post('/community/posts', [CommunityController::class, 'store']);
+    Route::get('/community/posts/{post}', [CommunityController::class, 'show']);
+    Route::delete('/community/posts/{post}', [CommunityController::class, 'destroy']);
     Route::post('/community/posts/{post}/like', [CommunityController::class, 'toggleLike']);
+    Route::post('/community/posts/{post}/save', [CommunityController::class, 'toggleSave']);
+    Route::get('/community/saved', [CommunityController::class, 'savedPosts']);
     Route::get('/community/posts/{post}/comments', [CommunityController::class, 'comments']);
     Route::post('/community/posts/{post}/comments', [CommunityController::class, 'storeComment']);
     Route::get('/community/groups', [CommunityController::class, 'groups']);
     Route::post('/community/groups', [CommunityController::class, 'storeGroup']);
+    Route::post('/community/groups/{group}/join', [CommunityController::class, 'joinGroup']);
+    Route::post('/community/groups/{group}/leave', [CommunityController::class, 'leaveGroup']);
+    Route::get('/community/groups/{group}/posts', [CommunityController::class, 'groupPosts']);
     Route::get('/community/clubs', [CommunityController::class, 'clubs']);
 
     Route::get('/library/books', [LibraryController::class, 'books']);
+    Route::get('/library/books/{book}', [LibraryController::class, 'showBook']);
     Route::post('/library/loans', [LibraryController::class, 'borrow']);
-    Route::post('/library/borrow', [LibraryController::class, 'borrow']);
     Route::post('/library/loans/{id}/return', [LibraryController::class, 'returnBook']);
     Route::post('/library/returns', [LibraryController::class, 'returnBook']);
+    Route::get('/library/reservations', [LibraryController::class, 'reservations']);
     Route::post('/library/reservations', [LibraryController::class, 'reserve']);
+    Route::delete('/library/reservations/{reservation}', [LibraryController::class, 'cancelReservation']);
     Route::get('/library/history', [LibraryController::class, 'history']);
 
     Route::get('/finance/assessments', [FinanceController::class, 'assessments']);
+    Route::get('/finance/transactions', [FinanceController::class, 'transactions']);
     Route::post('/finance/payment-intents', [FinanceController::class, 'createIntent'])->middleware('idempotency');
     Route::post('/finance/refunds', [FinanceController::class, 'requestRefund']);
 });

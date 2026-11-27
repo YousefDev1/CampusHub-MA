@@ -124,13 +124,12 @@ class PaymentService
             $transaction = PaymentTransaction::query()->create([
                 'institution_id' => $intent->institution_id,
                 'payment_intent_id' => $intent->id,
-                'user_id' => $intent->user_id,
-                'provider' => $provider,
                 'provider_transaction_id' => $providerTransactionId,
                 'amount' => $amount,
                 'currency' => $intent->currency,
+                'type' => 'charge',
                 'status' => 'succeeded',
-                'payload' => $payload,
+                'created_at' => now(),
             ]);
 
             $intent->update(['status' => 'succeeded']);
@@ -183,6 +182,7 @@ class PaymentService
     ): Refund {
         return DB::transaction(function () use ($institutionId, $userId, $transactionId, $amount, $reason): Refund {
             $transaction = PaymentTransaction::query()
+                ->with('paymentIntent')
                 ->where('institution_id', $institutionId)
                 ->lockForUpdate()
                 ->findOrFail($transactionId);
@@ -191,18 +191,17 @@ class PaymentService
                 throw new InvalidArgumentException('Refund amount must be greater than zero and not exceed the transaction amount.');
             }
 
-            $gateway = $this->gatewayFactory->resolve((string) $transaction->provider);
+            $provider = (string) ($transaction->paymentIntent?->provider ?? 'stripe');
+            $gateway = $this->gatewayFactory->resolve($provider);
             $gatewayResponse = $gateway->refund((string) $transaction->provider_transaction_id, $amount, $reason);
 
             $refund = Refund::query()->create([
                 'institution_id' => $institutionId,
                 'payment_transaction_id' => $transaction->id,
-                'user_id' => $userId,
-                'provider' => $transaction->provider,
-                'provider_refund_id' => $gatewayResponse['provider_refund_id'],
                 'amount' => $amount,
                 'reason' => $reason,
-                'status' => $gatewayResponse['status'] ?? 'succeeded',
+                'status' => $gatewayResponse['status'] ?? 'pending',
+                'requested_by' => $userId,
             ]);
 
             $this->outboxPublisher->record(

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Platform\Http\Controllers;
 
+use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  */
 class DashboardController extends BaseApiController
 {
-    private const CACHE_VERSION = 'v1';
+    private const CACHE_VERSION = 'v2';
 
     private const CACHE_TTL_SECONDS = 60;
 
@@ -25,15 +26,16 @@ class DashboardController extends BaseApiController
         $user = $request->user();
         $institutionId = (int) ($user?->institution_id ?? 0);
         $userId = (int) ($user?->id ?? 0);
+        $studentId = Student::query()->where('user_id', $userId)->value('id') ?? 0;
 
         $cacheKey = sprintf('dashboard:%s:me:%d:%d', self::CACHE_VERSION, $institutionId, $userId);
 
-        $payload = Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($institutionId, $userId): array {
+        $payload = Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($institutionId, $userId, $studentId): array {
             return [
                 'role' => 'student',
                 'user_id' => $userId,
                 'institution_id' => $institutionId,
-                'enrollments_count' => $this->safeCount('enrollments', ['user_id' => $userId]),
+                'enrollments_count' => $studentId ? $this->safeCount('enrollments', ['student_id' => $studentId, 'status' => 'enrolled']) : 0,
                 'pending_assignments' => $this->safeCount('assignments', ['institution_id' => $institutionId]),
                 'unread_notifications' => $this->safeCount('notifications', ['user_id' => $userId, 'read_at' => null]),
                 'generated_at' => now()->toIso8601String(),
@@ -57,7 +59,7 @@ class DashboardController extends BaseApiController
                 'user_id' => $userId,
                 'institution_id' => $institutionId,
                 'active_courses' => $this->safeCount('course_sections', ['institution_id' => $institutionId]),
-                'pending_submissions' => $this->safeCount('assignment_submissions', ['institution_id' => $institutionId]),
+                'pending_submissions' => $this->safeCount('submissions', ['institution_id' => $institutionId, 'status' => 'submitted']),
                 'generated_at' => now()->toIso8601String(),
             ];
         });
@@ -78,8 +80,8 @@ class DashboardController extends BaseApiController
                 'role' => 'staff',
                 'user_id' => $userId,
                 'institution_id' => $institutionId,
-                'open_tickets' => $this->safeCount('support_tickets', ['institution_id' => $institutionId]),
-                'pending_approvals' => $this->safeCount('service_requests', ['institution_id' => $institutionId]),
+                'open_tickets' => $this->safeCount('support_tickets', ['institution_id' => $institutionId, 'status' => 'open']),
+                'pending_approvals' => $this->safeCount('service_requests', ['institution_id' => $institutionId, 'status' => 'submitted']),
                 'generated_at' => now()->toIso8601String(),
             ];
         });
@@ -95,12 +97,19 @@ class DashboardController extends BaseApiController
         $cacheKey = sprintf('dashboard:%s:admin:%d', self::CACHE_VERSION, $institutionId);
 
         $payload = Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($institutionId): array {
+            $deadLetter = 0;
+            try {
+                $deadLetter = (int) DB::table('outbox_events')->whereNotNull('failed_at')->count();
+            } catch (\Throwable) {
+                $deadLetter = 0;
+            }
+
             return [
                 'role' => 'admin',
                 'institution_id' => $institutionId,
                 'users_count' => $this->safeCount('users', ['institution_id' => $institutionId]),
                 'security_incidents_24h' => $this->safeCount('security_incidents', ['institution_id' => $institutionId]),
-                'dead_letter_outbox' => $this->safeCount('outbox_events', ['status' => 'failed']),
+                'dead_letter_outbox' => $deadLetter,
                 'generated_at' => now()->toIso8601String(),
             ];
         });
