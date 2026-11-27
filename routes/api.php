@@ -41,6 +41,7 @@ use App\Modules\ServicesSupport\Http\Controllers\ModerationController;
 use App\Modules\ServicesSupport\Http\Controllers\ServiceRequestController;
 use App\Modules\ServicesSupport\Http\Controllers\SupportTicketController;
 use App\Modules\ServicesSupport\Http\Controllers\UserBlockController;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
 
 // Health endpoints
@@ -53,6 +54,7 @@ Route::put('/platform/settings/{key}', [PlatformSettingController::class, 'updat
 
 // Media endpoints
 Route::post('/media/upload-init', [MediaController::class, 'initUpload']);
+Route::put('/media/{mediaId}/upload', [MediaController::class, 'uploadContent']);
 Route::post('/media/confirm', [MediaController::class, 'confirm']);
 Route::get('/media/{mediaId}/download', [MediaController::class, 'download']);
 Route::delete('/media/{mediaId}', [MediaController::class, 'destroy']);
@@ -170,6 +172,7 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::get('/faqs', [FaqController::class, 'index']);
 
     // Phase 6 & Master Spec 11.15: Chat & Conversations
+    Broadcast::routes(['middleware' => ['jwt.auth']]);
     Route::get('/conversations', [ConversationController::class, 'index']);
     Route::post('/conversations', [ConversationController::class, 'store']);
     Route::get('/conversations/{conversation}', [ConversationController::class, 'show']);

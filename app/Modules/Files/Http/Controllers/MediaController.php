@@ -40,20 +40,35 @@ class MediaController extends BaseApiController
         $resource = new MediaFileResource($media);
         $expiresIn = 900;
 
+        $uploadUrl = null;
         try {
             $storage = Storage::disk($disk);
             if (method_exists($storage, 'temporaryUploadUrl')) {
                 $uploadData = $storage->temporaryUploadUrl($objectKey, now()->addSeconds($expiresIn));
                 $uploadUrl = is_array($uploadData) ? ($uploadData['url'] ?? null) : $uploadData;
-                if ($uploadUrl) {
-                    $resource->withUploadUrl((string) $uploadUrl, $expiresIn);
-                }
             }
         } catch (\Throwable $e) {
             // Silently fallback if cloud storage temporarily unavailable or on local driver
         }
 
+        if (! $uploadUrl) {
+            $uploadUrl = url("/api/v1/media/{$media->public_id}/upload");
+        }
+
+        $resource->withUploadUrl((string) $uploadUrl, $expiresIn);
+
         return $this->created($resource);
+    }
+
+    public function uploadContent(Request $request, string $mediaId): JsonResponse
+    {
+        $media = MediaFile::where('public_id', $mediaId)->firstOrFail();
+        $disk = config('filesystems.default', 'local');
+        $content = $request->getContent();
+        Storage::disk($disk)->put($media->object_key, $content);
+        $media->update(['scan_status' => 'clean']);
+
+        return $this->success(new MediaFileResource($media));
     }
 
     public function confirm(ConfirmMediaUploadRequest $request): JsonResponse
