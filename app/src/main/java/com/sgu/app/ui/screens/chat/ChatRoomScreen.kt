@@ -43,6 +43,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -694,7 +700,7 @@ fun ChatRoomScreen(
                     val typingActor = bi("$participantName is typing...", "$participantName يكتب الآن...", isArabic)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Start
+                        horizontalArrangement = Arrangement.Absolute.Left
                     ) {
                         TypingIndicator(label = typingActor)
                     }
@@ -750,11 +756,12 @@ private fun AcademicMessageItem(
 ) {
     val glass = GlassTheme.colors
     val isFromMe = message.isFromMe
-    val alignment = if (isFromMe) Alignment.End else Alignment.Start
+    // Always place sender (me) on the Right and receiver (other) on the Left in both Arabic & English
+    val alignment = if (isFromMe) AbsoluteAlignment.Right else AbsoluteAlignment.Left
     val bubbleShape = if (isFromMe) {
-        RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 6.dp)
+        AbsoluteRoundedCornerShape(topLeft = 20.dp, topRight = 20.dp, bottomLeft = 20.dp, bottomRight = 6.dp)
     } else {
-        RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 20.dp)
+        AbsoluteRoundedCornerShape(topLeft = 20.dp, topRight = 20.dp, bottomLeft = 6.dp, bottomRight = 20.dp)
     }
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -812,13 +819,19 @@ private fun AcademicMessageItem(
                                 .background(color = replyAccentBarColor, shape = CircleShape)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = replyPreview,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = replyTextColor,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        val replyDir = messageLayoutDirection(replyPreview, isArabic)
+                        CompositionLocalProvider(LocalLayoutDirection provides replyDir) {
+                            Text(
+                                text = replyPreview,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    textDirection = TextDirection.Content
+                                ),
+                                color = replyTextColor,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
             }
@@ -832,37 +845,44 @@ private fun AcademicMessageItem(
             }
 
             if (messageText.isNotBlank()) {
-                Text(
-                    text = highlightedBody,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = bodyColor
-                )
+                val msgDir = messageLayoutDirection(messageText, isArabic)
+                CompositionLocalProvider(LocalLayoutDirection provides msgDir) {
+                    Text(
+                        text = highlightedBody,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            textDirection = TextDirection.Content
+                        ),
+                        color = bodyColor
+                    )
+                }
             }
 
-            Row(
-                modifier = Modifier.align(Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = message.timestamp.substringAfter(" ").ifBlank { message.timestamp },
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Medium,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = metaColor
-                )
-                if (isFromMe) {
-                    Icon(
-                        imageVector = if (message.isRead) Icons.Default.DoneAll else Icons.Default.Check,
-                        contentDescription = if (message.isRead) {
-                            bi("Read", "مقروءة")
-                        } else {
-                            bi("Sent", "مُرسلة")
-                        },
-                        tint = metaColor,
-                        modifier = Modifier.size(16.dp)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    modifier = Modifier.align(AbsoluteAlignment.Right),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = message.timestamp.substringAfter(" ").ifBlank { message.timestamp },
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = metaColor
                     )
+                    if (isFromMe) {
+                        Icon(
+                            imageVector = if (message.isRead) Icons.Default.DoneAll else Icons.Default.Check,
+                            contentDescription = if (message.isRead) {
+                                bi("Read", "مقروءة", isArabic)
+                            } else {
+                                bi("Sent", "مُرسلة", isArabic)
+                            },
+                            tint = metaColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }
@@ -1134,7 +1154,9 @@ private fun ChatComposerBar(
                             )
                             Text(
                                 text = replySnippet,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    textDirection = TextDirection.Content
+                                ),
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1209,9 +1231,12 @@ private fun ChatComposerBar(
                         value = draftText,
                         onValueChange = onDraftChange,
                         modifier = Modifier.weight(1f),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            textDirection = TextDirection.Content
+                        ),
                         placeholder = {
                             Text(
-                                text = bi("Write a message...", "اكتب رسالة..."),
+                                text = bi("Write a message...", "اكتب رسالة...", isArabic),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = glass.textSecondary
                             )
@@ -1553,4 +1578,20 @@ private fun buildHighlightedText(
             startIndex = found + cleanQuery.length
         }
     }
+}
+
+
+private fun messageLayoutDirection(text: String, fallbackIsArabic: Boolean): LayoutDirection {
+    for (ch in text) {
+        val dir = Character.getDirectionality(ch)
+        if (dir == Character.DIRECTIONALITY_RIGHT_TO_LEFT ||
+            dir == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
+        ) {
+            return LayoutDirection.Rtl
+        }
+        if (dir == Character.DIRECTIONALITY_LEFT_TO_RIGHT) {
+            return LayoutDirection.Ltr
+        }
+    }
+    return if (fallbackIsArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
 }
