@@ -382,7 +382,14 @@ fun SguApp(
                                         .fillMaxSize()
                                         .statusBarsPadding()
                                 )
-                            } else if (isPostLoginRoute && uiState.isLoading) {
+                            } else if (
+                                isPostLoginRoute &&
+                                uiState.isLoading &&
+                                uiState.data.courses.isEmpty() &&
+                                uiState.data.announcements.isEmpty() &&
+                                uiState.data.conversations.isEmpty() &&
+                                uiState.data.users.isEmpty()
+                            ) {
                                 LoadingStateView(
                                     message = bi("Loading your SGU workspace...", "جارٍ تحميل بيانات حسابك..."),
                                     modifier = Modifier

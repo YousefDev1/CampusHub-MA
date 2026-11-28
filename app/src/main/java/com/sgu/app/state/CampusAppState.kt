@@ -1125,10 +1125,8 @@ class CampusAppState(
             onResult(ApiResult.NetworkError(IllegalStateException("Backend connection is not configured.")))
             return
         }
-        _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
             val result = service.uploadMediaToR2(filename, mimeType, bytes, category)
-            _uiState.update { it.copy(isLoading = false) }
             if (result !is ApiResult.Success) {
                 handleBackendFailure(result)
             }

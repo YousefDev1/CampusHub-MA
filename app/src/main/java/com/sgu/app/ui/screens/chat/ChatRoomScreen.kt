@@ -138,6 +138,9 @@ import com.sgu.app.ui.theme.GlassShapes
 import com.sgu.app.ui.theme.GlassTheme
 import com.sgu.app.ui.theme.bi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.material3.CircularProgressIndicator
 import kotlinx.coroutines.launch
 
 private val QuickReactions = listOf("👍", "❤️", "🎯", "👏", "🎉")
@@ -171,54 +174,67 @@ fun ChatRoomScreen(
     var replyingToMessageId by rememberSaveable { mutableStateOf<String?>(null) }
     var stagedAttachment by remember { mutableStateOf<ChatAttachment?>(null) }
     var stagedMediaPublicId by remember { mutableStateOf<String?>(null) }
+    var isUploadingAttachment by remember { mutableStateOf(false) }
     var activeMessageActionId by remember { mutableStateOf<String?>(null) }
 
     val docPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val resolver = context.contentResolver
-        val fileName = resolver.query(
-            uri,
-            arrayOf(OpenableColumns.DISPLAY_NAME),
-            null,
-            null,
-            null
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (idx >= 0) cursor.getString(idx) else null
-            } else null
-        } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "attachment"
-        val mimeType = resolver.getType(uri) ?: "application/octet-stream"
-        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
-        if (bytes == null || bytes.isEmpty()) {
-            scope.launch {
+        isUploadingAttachment = true
+        scope.launch {
+            val prepared = withContext(Dispatchers.IO) {
+                val resolver = context.contentResolver
+                val fileName = resolver.query(
+                    uri,
+                    arrayOf(OpenableColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (idx >= 0) cursor.getString(idx) else null
+                    } else null
+                } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "attachment"
+                val mimeType = resolver.getType(uri) ?: "application/octet-stream"
+                val rawBytes = runCatching { resolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+                if (rawBytes == null || rawBytes.isEmpty()) {
+                    null
+                } else {
+                    val (preparedBytes, preparedName, preparedMime) = prepareMediaBytesForUpload(rawBytes, fileName, mimeType)
+                    Triple(preparedBytes, preparedName, preparedMime) to Pair(fileName, mimeType)
+                }
+            }
+            if (prepared == null) {
+                isUploadingAttachment = false
                 snackbarHostState.showSnackbar(
                     bi("Unable to read selected file.", "تعذر قراءة الملف المختار.", isArabic)
                 )
+                return@launch
             }
-            return@rememberLauncherForActivityResult
-        }
-        val sizeLabel = if (bytes.size >= 1024 * 1024) {
-            "${(bytes.size / (1024 * 1024.0)).let { kotlin.math.round(it * 10) / 10 }} MB"
-        } else {
-            "${(bytes.size / 1024).coerceAtLeast(1)} KB"
-        }
-        val fileType = when {
-            mimeType.contains("image", ignoreCase = true) -> "Image"
-            mimeType.contains("pdf", ignoreCase = true) -> "PDF"
-            mimeType.contains("presentation", ignoreCase = true) || mimeType.contains("powerpoint", ignoreCase = true) -> "Slides"
-            else -> "File"
-        }
-        val (preparedBytes, preparedName, preparedMime) = prepareMediaBytesForUpload(bytes, fileName, mimeType)
-        appState.uploadMedia(
-            bytes = preparedBytes,
-            filename = preparedName,
-            mimeType = preparedMime,
-            category = "general"
-        ) { result ->
-            when (result) {
+            val (uploadTriple, origMeta) = prepared
+            val (preparedBytes, preparedName, preparedMime) = uploadTriple
+            val (fileName, mimeType) = origMeta
+            val sizeLabel = if (preparedBytes.size >= 1024 * 1024) {
+                "${(preparedBytes.size / (1024 * 1024.0)).let { kotlin.math.round(it * 10) / 10 }} MB"
+            } else {
+                "${(preparedBytes.size / 1024).coerceAtLeast(1)} KB"
+            }
+            val fileType = when {
+                preparedMime.contains("image", ignoreCase = true) -> "Image"
+                preparedMime.contains("pdf", ignoreCase = true) -> "PDF"
+                preparedMime.contains("presentation", ignoreCase = true) || preparedMime.contains("powerpoint", ignoreCase = true) -> "Slides"
+                else -> "File"
+            }
+            appState.uploadMedia(
+                bytes = preparedBytes,
+                filename = preparedName,
+                mimeType = preparedMime,
+                category = "general"
+            ) { result ->
+                isUploadingAttachment = false
+                when (result) {
                 is ApiResult.Success -> {
                     val mediaId = result.data.effectiveMediaId.ifBlank { null }
                     stagedMediaPublicId = mediaId
@@ -253,6 +269,7 @@ fun ChatRoomScreen(
                         )
                     }
                 }
+            }
             }
         }
     }
@@ -570,18 +587,24 @@ fun ChatRoomScreen(
                 onDraftChange = { draftText = it },
                 replyingTo = replyingToMessage,
                 stagedAttachment = stagedAttachment,
+                isUploadingAttachment = isUploadingAttachment,
                 isArabic = isArabic,
                 onCancelReply = { replyingToMessageId = null },
                 onRemoveAttachment = {
                     stagedAttachment = null
                     stagedMediaPublicId = null
                 },
-                onOpenAttachmentPicker = { docPickerLauncher.launch(arrayOf("image/*", "application/pdf", "*/*")) },
+                onOpenAttachmentPicker = {
+                    if (!isUploadingAttachment) {
+                        docPickerLauncher.launch(arrayOf("image/*", "application/pdf", "*/*"))
+                    }
+                },
                 onSend = {
                     appState.sendMessage(
                         conversationId = conversation.id,
                         text = draftText,
-                        mediaPublicId = stagedMediaPublicId
+                        mediaPublicId = stagedMediaPublicId,
+                        replyToMessageId = replyingToMessageId
                     ) { ok ->
                         if (ok) {
                             draftText = ""
@@ -1104,6 +1127,7 @@ private fun ChatComposerBar(
     onDraftChange: (String) -> Unit,
     replyingTo: ChatMessage?,
     stagedAttachment: ChatAttachment?,
+    isUploadingAttachment: Boolean,
     isArabic: Boolean,
     onCancelReply: () -> Unit,
     onRemoveAttachment: () -> Unit,
@@ -1172,6 +1196,29 @@ private fun ChatComposerBar(
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
+                    }
+                    HorizontalDivider(color = glass.borderSubtle)
+                }
+
+                if (isUploadingAttachment) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = bi("Uploading attachment...", "جارٍ رفع المرفق...", isArabic),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
                     }
                     HorizontalDivider(color = glass.borderSubtle)
                 }
