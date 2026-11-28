@@ -1105,6 +1105,15 @@ class CampusAppState(
     // Media Upload Helper (Cloudflare R2 Presigned URL & Local Storage Fallback)
     // ========================================================================
 
+    fun resolveMediaUrl(mediaId: String, onResult: (String?) -> Unit) {
+        val service = syncService ?: run { onResult(null); return }
+        if (mediaId.isBlank()) { onResult(null); return }
+        viewModelScope.launch {
+            val url = (service.getMediaDownloadUrl(mediaId) as? ApiResult.Success)?.data
+            onResult(url?.takeIf { it.isNotBlank() })
+        }
+    }
+
     fun uploadMedia(
         bytes: ByteArray,
         filename: String,

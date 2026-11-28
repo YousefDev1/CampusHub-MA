@@ -749,9 +749,12 @@ class RemoteCampusSyncService(
         usersById: Map<String, User> = emptyMap(),
     ): ApiResult<List<ChatMessage>> {
         return apiClient.getConversationMessages(conversationId).map { page ->
-            page.data.map { dto ->
-                BackendMapper.mapChatMessage(dto, conversationId, currentUser, usersById)
-            }
+            page.data
+                .asReversed()
+                .map { dto ->
+                    BackendMapper.mapChatMessage(dto, conversationId, currentUser, usersById)
+                }
+                .sortedWith(compareBy<ChatMessage>({ it.timestamp }, { it.id }))
         }
     }
 

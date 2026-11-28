@@ -27,3 +27,8 @@
 
 # Keep AndroidX Security Crypto / Tink
 -dontwarn com.google.crypto.tink.**
+
+# Keep domain models & Firebase Messaging service
+-keep class com.sgu.app.model.** { *; }
+-keep class com.sgu.app.network.** { *; }
+-keep class com.sgu.app.notifications.SguFirebaseMessagingService { *; }

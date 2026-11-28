@@ -9,7 +9,14 @@ import com.sgu.app.ui.components.media.prepareMediaBytesForUpload
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
+import android.graphics.Bitmap
+import com.sgu.app.ui.components.media.RemoteImageLoader
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -148,7 +155,7 @@ fun ChatRoomScreen(
 
     val conversation = uiState.data.conversations.firstOrNull { it.id == conversationId }
     val messages = remember(uiState.data.chatMessages, conversationId) {
-        uiState.data.chatMessages.filter { it.conversationId == conversationId }
+        uiState.data.chatMessages.filter { it.conversationId == conversationId }.sortedWith(compareBy<ChatMessage>({ it.timestamp }, { it.id }))
     }
     val sharedMediaCount = remember(uiState.data.sharedMediaItems, conversationId) {
         uiState.data.sharedMediaItems.count { it.conversationId == conversationId }
@@ -649,6 +656,7 @@ fun ChatRoomScreen(
                     val isFocusedMatch = matchingMessageIndices.getOrNull(currentMatchCursor) == index
                     AcademicMessageItem(
                         message = message,
+                        appState = appState,
                         isGroupChat = conversation.isGroup,
                         isArabic = isArabic,
                         searchQuery = if (isSearchOpen) searchQuery else "",
@@ -728,6 +736,7 @@ fun ChatRoomScreen(
 @Composable
 private fun AcademicMessageItem(
     message: ChatMessage,
+    appState: CampusAppState,
     isGroupChat: Boolean,
     isArabic: Boolean,
     searchQuery: String,
@@ -748,24 +757,21 @@ private fun AcademicMessageItem(
         RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 20.dp)
     }
 
-    // High-contrast full-opacity tokens (>= 9:1 in both Light and Dark themes)
-    val bodyColor = if (isFromMe) MaterialTheme.colorScheme.onPrimary else glass.textPrimary
-    val metaColor = if (isFromMe) MaterialTheme.colorScheme.onPrimary else glass.textSecondary
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val outgoingBg = if (isDark) Color(0xFF2563EB) else Color(0xFF1D4ED8)
+    val incomingBg = if (isDark) Color(0xFF1A2438) else Color(0xFFFFFFFF)
+    val incomingBorder = if (isDark) BorderStroke(0.5.dp, Color(0xFF28354D)) else BorderStroke(0.8.dp, Color(0xFFE2E8F0))
+    val bodyColor = if (isFromMe) Color.White else if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+    val metaColor = if (isFromMe) Color.White.copy(alpha = 0.78f) else glass.textSecondary
     val replyBoxColor = if (isFromMe) {
-        MaterialTheme.colorScheme.secondaryContainer
+        Color.White.copy(alpha = 0.14f)
+    } else if (isDark) {
+        Color(0xFF111827)
     } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
+        Color(0xFFF1F5F9)
     }
-    val replyTextColor = if (isFromMe) {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        glass.textPrimary
-    }
-    val replyAccentBarColor = if (isFromMe) {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.primary
-    }
+    val replyTextColor = if (isFromMe) Color.White.copy(alpha = 0.92f) else glass.textPrimary
+    val replyAccentBarColor = if (isFromMe) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.primary
 
     val matchBorder = when {
         isFocusedMatch -> BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary)
@@ -820,15 +826,18 @@ private fun AcademicMessageItem(
             if (message.attachment != null) {
                 AttachmentPreviewCard(
                     attachment = message.attachment,
+                    appState = appState,
                     onClick = { onAttachmentClick(message.attachment) }
                 )
             }
 
-            Text(
-                text = highlightedBody,
-                style = MaterialTheme.typography.bodyMedium,
-                color = bodyColor
-            )
+            if (messageText.isNotBlank()) {
+                Text(
+                    text = highlightedBody,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = bodyColor
+                )
+            }
 
             Row(
                 modifier = Modifier.align(Alignment.End),
@@ -836,7 +845,7 @@ private fun AcademicMessageItem(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = message.timestamp,
+                    text = message.timestamp.substringAfter(" ").ifBlank { message.timestamp },
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.Medium,
                         fontFeatureSettings = "tnum"
@@ -872,77 +881,20 @@ private fun AcademicMessageItem(
             )
         }
 
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        Surface(
+            modifier = Modifier
+                .widthIn(min = 84.dp, max = 300.dp)
+                .clip(bubbleShape)
+                .combinedClickable(
+                    onClick = onToggleActionBar,
+                    onLongClick = onToggleActionBar
+                ),
+            shape = bubbleShape,
+            color = if (isFromMe) outgoingBg else incomingBg,
+            contentColor = bodyColor,
+            border = matchBorder ?: if (!isFromMe) incomingBorder else null
         ) {
-            if (isFromMe) {
-                IconButton(
-                    onClick = onReplyClick,
-                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Reply,
-                        contentDescription = bi("Reply to message", "الرد على الرسالة"),
-                        tint = glass.textSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            if (isFromMe) {
-                Surface(
-                    modifier = Modifier
-                        .widthIn(min = 96.dp, max = 286.dp)
-                        .clip(bubbleShape)
-                        .combinedClickable(
-                            onClick = onToggleActionBar,
-                            onLongClick = onToggleActionBar
-                        ),
-                    shape = bubbleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    border = matchBorder
-                ) {
-                    bubbleContent()
-                }
-            } else {
-                GlassSurface(
-                    modifier = Modifier
-                        .widthIn(min = 96.dp, max = 286.dp)
-                        .then(
-                            if (matchBorder != null) {
-                                Modifier.border(matchBorder, bubbleShape)
-                            } else {
-                                Modifier
-                            }
-                        )
-                        .clip(bubbleShape)
-                        .combinedClickable(
-                            onClick = onToggleActionBar,
-                            onLongClick = onToggleActionBar
-                        ),
-                    intensity = GlassIntensity.Thick,
-                    shape = bubbleShape,
-                    elevation = GlassElevation.subtle
-                ) {
-                    bubbleContent()
-                }
-            }
-
-            if (!isFromMe) {
-                IconButton(
-                    onClick = onReplyClick,
-                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Reply,
-                        contentDescription = bi("Reply to message", "الرد على الرسالة"),
-                        tint = glass.textSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
+            bubbleContent()
         }
 
         AnimatedVisibility(visible = isActionBarExpanded) {
@@ -1033,9 +985,52 @@ private fun AcademicMessageItem(
 @Composable
 private fun AttachmentPreviewCard(
     attachment: ChatAttachment,
+    appState: CampusAppState,
     onClick: () -> Unit
 ) {
     val glass = GlassTheme.colors
+    val isImage = attachment.mimeType.startsWith("image/", ignoreCase = true) ||
+        attachment.fileType.uppercase() in setOf("JPEG", "JPG", "PNG", "WEBP", "GIF", "IMAGE")
+    val context = LocalContext.current
+    var imageUrl by remember(attachment.id) { mutableStateOf<String?>(null) }
+    var bitmap by remember(attachment.id) {
+        mutableStateOf<Bitmap?>(
+            if (attachment.id.isNotBlank()) RemoteImageLoader.getCached("chat_media_${attachment.id}") else null
+        )
+    }
+    if (isImage && attachment.id.isNotBlank()) {
+        LaunchedEffect(attachment.id) {
+            if (bitmap == null) {
+                appState.resolveMediaUrl(attachment.id) { resolved ->
+                    imageUrl = resolved
+                }
+            }
+        }
+        LaunchedEffect(imageUrl) {
+            val url = imageUrl
+            if (bitmap == null && !url.isNullOrBlank()) {
+                bitmap = RemoteImageLoader.loadBitmap(
+                    context = context,
+                    url = url,
+                    cacheKey = "chat_media_${attachment.id}"
+                )
+            }
+        }
+        val loadedBitmap = bitmap
+        if (loadedBitmap != null) {
+            Image(
+                bitmap = loadedBitmap.asImageBitmap(),
+                contentDescription = attachment.fileName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 130.dp, max = 220.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onClick)
+            )
+            return
+        }
+    }
     val icon = attachmentIconForType(attachment.fileType)
     Surface(
         onClick = onClick,
