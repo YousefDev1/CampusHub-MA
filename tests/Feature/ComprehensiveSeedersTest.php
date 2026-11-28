@@ -96,7 +96,7 @@ class ComprehensiveSeedersTest extends TestCase
 
         $this->seed(DatabaseSeeder::class);
         $this->assertSame(0, User::query()->whereNull('user_code')->count());
-        $this->assertSame('260001', User::query()->where('email', 'student@cu.edu.eg')->value('user_code'));
+        $this->assertSame('260001', User::query()->where('email', 'youesfabuaysa.dev@gmail.com')->value('user_code'));
         $this->assertSame('269002', User::query()->where('email', 'admin@cu.edu.eg')->value('user_code'));
         $this->assertSame('269008', User::query()->where('email', 'instructor@cu.edu.eg')->value('user_code'));
         $this->assertSame($firstCounts, $this->snapshotKeyCounts());

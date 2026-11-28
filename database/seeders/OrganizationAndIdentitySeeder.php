@@ -352,7 +352,7 @@ class OrganizationAndIdentitySeeder extends Seeder
 
         // 10. 30 Diverse Students in CU (mix of locales, statuses, 2FA, bios)
         $studentProfiles = [
-            ['email' => 'student@cu.edu.eg', 'name' => 'Omar Ahmed', 'name_ar' => 'عمر أحمد', 'num' => '20260001', 'status' => 'active', 'locale' => 'ar', 'bio' => 'CS senior building Campus Hub mobile client.'],
+            ['email' => 'youesfabuaysa.dev@gmail.com', 'name' => 'Omar Ahmed', 'name_ar' => 'عمر أحمد', 'num' => '20260001', 'status' => 'active', 'locale' => 'ar', 'bio' => 'CS senior building Campus Hub mobile client.'],
             ['email' => 'student01@cu.edu.eg', 'name' => 'Mariam Tarek', 'name_ar' => 'مريم طارق', 'num' => '20260002', 'status' => 'active', 'locale' => 'en', 'bio' => 'AI enthusiast & robotics team lead.'],
             ['email' => 'student02@cu.edu.eg', 'name' => 'Youssef Khaled', 'name_ar' => 'يوسف خالد', 'num' => '20260003', 'status' => 'active', 'locale' => 'ar', 'bio' => 'Competitive programmer & ICPC finalist.'],
             ['email' => 'student03@cu.edu.eg', 'name' => 'Salma Mohamed', 'name_ar' => 'سلمى محمد', 'num' => '20260004', 'status' => 'active', 'locale' => 'ar', 'bio' => 'Software engineering junior.'],
@@ -503,9 +503,9 @@ class OrganizationAndIdentitySeeder extends Seeder
 
         // Seed a failed login audit sample
         DB::table('login_audits')->updateOrInsert(
-            ['institution_id' => $cu->id, 'email' => 'student@cu.edu.eg', 'event_type' => 'login_failed'],
+            ['institution_id' => $cu->id, 'email' => 'youesfabuaysa.dev@gmail.com', 'event_type' => 'login_failed'],
             [
-                'user_id' => User::query()->where('email', 'student@cu.edu.eg')->value('id'),
+                'user_id' => User::query()->where('email', 'youesfabuaysa.dev@gmail.com')->value('id'),
                 'ip_address' => '41.33.100.55',
                 'user_agent' => 'PostmanRuntime/7.40.0',
                 'occurred_at' => now()->subDays(1),

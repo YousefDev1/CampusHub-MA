@@ -50,10 +50,11 @@ class CampusEcosystemSeeder extends Seeder
         $admin = $users->get('admin@cu.edu.eg');
         $financeOfficer = $users->get('finance@cu.edu.eg') ?? $admin;
         $instructor = $users->get('instructor@cu.edu.eg') ?? $admin;
-        $primaryUser = $users->get('student@cu.edu.eg');
+        $primaryUser = $users->get('youesfabuaysa.dev@gmail.com') ?? $users->firstWhere('user_code', '260001') ?? $users->get('student@cu.edu.eg');
 
         $studentsUsers = $users->filter(
-            static fn (User $u): bool => $u->email === 'student@cu.edu.eg'
+            static fn (User $u): bool => $u->email === 'youesfabuaysa.dev@gmail.com'
+                || $u->user_code === '260001'
                 || Str::startsWith($u->email, 'student')
         )->values();
 

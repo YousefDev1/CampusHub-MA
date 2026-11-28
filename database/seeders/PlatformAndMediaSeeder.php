@@ -19,7 +19,10 @@ class PlatformAndMediaSeeder extends Seeder
         $anu = Institution::query()->where('code', 'ANU')->first();
         $admin = User::query()->where('email', 'admin@cu.edu.eg')->firstOrFail();
         $instructor = User::query()->where('email', 'instructor@cu.edu.eg')->firstOrFail();
-        $student = User::query()->where('email', 'student@cu.edu.eg')->firstOrFail();
+        $student = User::query()
+            ->where('email', 'youesfabuaysa.dev@gmail.com')
+            ->orWhere('user_code', '260001')
+            ->firstOrFail();
 
         // 1. Platform Settings (Global + CU Institution-Scoped)
         $settings = [

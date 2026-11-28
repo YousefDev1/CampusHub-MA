@@ -51,10 +51,11 @@ class CommunicationsSeeder extends Seeder
         $instructor = $users->get('instructor@cu.edu.eg') ?? $admin;
         $advisor = $users->get('advisor.hany@cu.edu.eg') ?? $admin;
         $affairs = $users->get('affairs@cu.edu.eg') ?? $admin;
-        $primaryStudent = $users->get('student@cu.edu.eg');
+        $primaryStudent = $users->get('youesfabuaysa.dev@gmail.com') ?? $users->firstWhere('user_code', '260001') ?? $users->get('student@cu.edu.eg');
 
         $students = $users->filter(
-            static fn (User $u): bool => $u->email === 'student@cu.edu.eg'
+            static fn (User $u): bool => $u->email === 'youesfabuaysa.dev@gmail.com'
+                || $u->user_code === '260001'
                 || Str::startsWith($u->email, 'student')
         )->values();
 
