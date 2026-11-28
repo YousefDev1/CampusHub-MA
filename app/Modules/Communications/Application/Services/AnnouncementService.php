@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Communications\Application\Services;
 
+use App\Modules\Communications\Application\Jobs\FanOutNotificationBatchJob;
 use App\Modules\Communications\Domain\Models\Announcement;
 use App\Shared\Outbox\OutboxPublisher;
 use Illuminate\Support\Facades\DB;
@@ -54,7 +55,22 @@ class AnnouncementService
                 ],
             );
 
-            return $announcement->fresh();
+            $published = $announcement->fresh();
+
+            DB::afterCommit(function () use ($published): void {
+                FanOutNotificationBatchJob::dispatch(
+                    institutionId: (int) $published->institution_id,
+                    type: 'announcement',
+                    title: $published->title,
+                    body: mb_strimwidth((string) $published->body, 0, 240, '...'),
+                    data: [
+                        'announcement_id' => $published->public_id,
+                        'priority' => $published->priority,
+                    ],
+                );
+            });
+
+            return $published;
         });
     }
 }

@@ -54,12 +54,24 @@ class FanOutNotificationBatchJob implements ShouldQueue
                 if ($rows !== []) {
                     Notification::query()->insert($rows);
                     foreach ($users as $user) {
-                        $fcmPushService->sendToUserDevices(
-                            userId: (int) $user->id,
-                            title: $this->title,
-                            body: $this->body,
-                            data: $this->data,
-                        );
+                        if ($fcmPushService->isChannelEnabled((int) $user->id, 'push', $this->type)) {
+                            $fcmPushService->sendToUserDevices(
+                                userId: (int) $user->id,
+                                title: $this->title,
+                                body: $this->body,
+                                data: $this->data,
+                            );
+                        }
+
+                        if ($fcmPushService->isChannelEnabled((int) $user->id, 'email', $this->type)) {
+                            $fcmPushService->sendEmailToUser(
+                                userId: (int) $user->id,
+                                type: $this->type,
+                                title: $this->title,
+                                body: $this->body,
+                                data: $this->data,
+                            );
+                        }
                     }
                 }
             });

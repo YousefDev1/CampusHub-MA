@@ -4,24 +4,30 @@ declare(strict_types=1);
 
 namespace App\Modules\Communications\Application\Services;
 
+use App\Mail\UserNotificationMail;
 use App\Modules\Communications\Domain\Models\Notification;
 use App\Modules\Communications\Domain\Models\NotificationDelivery;
+use App\Modules\Communications\Domain\Models\NotificationPreference;
+use App\Modules\Identity\Domain\Models\User;
 use App\Modules\Identity\Domain\Models\UserDevice;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
- * Dispatches Firebase Cloud Messaging (FCM HTTP v1) push notifications
- * to active registered devices and logs delivery outcomes.
+ * Dispatches multi-channel user notifications:
+ * 1. Persists in-app notification row
+ * 2. Sends Firebase Cloud Messaging (FCM HTTP v1) push notification
+ * 3. Sends Email notification via configured SMTP mailer (respecting preferences)
  */
 final class FcmPushService
 {
     private const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 
     /**
-     * Create an in-app notification (if requested) and push via FCM to all active devices of the user.
+     * Create an in-app notification and dispatch push + email notifications.
      *
      * @param  array<string, mixed>  $data
      */
@@ -48,9 +54,89 @@ final class FcmPushService
             ]);
         }
 
-        $this->sendToUserDevices($userId, $title, $body, $data, $notification);
+        if ($this->isChannelEnabled($userId, 'push', $type)) {
+            $this->sendToUserDevices($userId, $title, $body, $data, $notification);
+        } elseif ($notification !== null) {
+            NotificationDelivery::query()->create([
+                'notification_id' => $notification->id,
+                'channel' => 'push',
+                'status' => 'skipped',
+                'error_message' => 'Disabled by user push preference.',
+            ]);
+        }
+
+        if ($this->isChannelEnabled($userId, 'email', $type)) {
+            $this->sendEmailToUser($userId, $type, $title, $body, $data, $notification);
+        } elseif ($notification !== null) {
+            NotificationDelivery::query()->create([
+                'notification_id' => $notification->id,
+                'channel' => 'email',
+                'status' => 'skipped',
+                'error_message' => 'Disabled by user email preference.',
+            ]);
+        }
 
         return $notification;
+    }
+
+    /**
+     * Send an email notification to a user and log delivery status.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function sendEmailToUser(
+        int $userId,
+        string $type,
+        string $title,
+        string $body,
+        array $data = [],
+        ?Notification $notification = null,
+    ): bool {
+        $user = User::withoutGlobalScopes()->with('institution')->find($userId);
+        if (! $user || empty($user->email)) {
+            return false;
+        }
+
+        try {
+            $institutionName = $user->institution?->name ?? (string) config('app.name', 'Campus Hub');
+
+            Mail::to($user->email)->send(new UserNotificationMail(
+                recipientName: $user->name ?: $user->email,
+                notificationTitle: $title,
+                notificationBody: $body,
+                notificationType: $type,
+                data: $data,
+                institutionName: $institutionName,
+            ));
+
+            if ($notification !== null) {
+                NotificationDelivery::query()->create([
+                    'notification_id' => $notification->id,
+                    'channel' => 'email',
+                    'status' => 'sent',
+                    'sent_at' => now(),
+                ]);
+            }
+
+            return true;
+        } catch (Throwable $e) {
+            Log::warning('Notification email failed', [
+                'user_id' => $userId,
+                'email' => $user->email,
+                'error' => $e->getMessage(),
+            ]);
+
+            if ($notification !== null) {
+                NotificationDelivery::query()->create([
+                    'notification_id' => $notification->id,
+                    'channel' => 'email',
+                    'status' => 'failed',
+                    'error_message' => $e->getMessage(),
+                ]);
+            }
+
+            return false;
+        }
     }
 
     /**
@@ -143,7 +229,6 @@ final class FcmPushService
                     $sentCount++;
                 } else {
                     $lastError = $response->body();
-                    // Deactivate invalid/unregistered tokens automatically
                     if ($response->status() === 404 || str_contains($lastError, 'UNREGISTERED')) {
                         UserDevice::query()
                             ->where('user_id', $userId)
@@ -168,6 +253,31 @@ final class FcmPushService
         }
 
         return $sentCount;
+    }
+
+    public function isChannelEnabled(int $userId, string $channel, string $category): bool
+    {
+        $specific = NotificationPreference::query()
+            ->where('user_id', $userId)
+            ->where('channel', $channel)
+            ->where('category', $category)
+            ->first();
+
+        if ($specific !== null) {
+            return (bool) $specific->is_enabled;
+        }
+
+        $general = NotificationPreference::query()
+            ->where('user_id', $userId)
+            ->where('channel', $channel)
+            ->where('category', 'general')
+            ->first();
+
+        if ($general !== null) {
+            return (bool) $general->is_enabled;
+        }
+
+        return true;
     }
 
     /**

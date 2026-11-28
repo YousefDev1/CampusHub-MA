@@ -55,6 +55,12 @@ class ComprehensiveSeedersTest extends TestCase
         $this->assertGreaterThanOrEqual(30, $firstCounts['permissions']);
         $this->assertSame(2, $firstCounts['institutions']);
         $this->assertGreaterThanOrEqual(50, $firstCounts['users']);
+        $this->assertSame(0, User::query()->whereNull('user_code')->count(), 'Every seeded user must have a non-null user_code.');
+        $this->assertSame(
+            $firstCounts['users'],
+            User::query()->whereNotNull('user_code')->distinct('user_code')->count('user_code'),
+            'Every seeded user must have a unique user_code.'
+        );
         $this->assertGreaterThanOrEqual(30, $firstCounts['students']);
         $this->assertGreaterThanOrEqual(20, $firstCounts['courses']);
         $this->assertGreaterThanOrEqual(20, $firstCounts['course_offerings']);
@@ -82,6 +88,17 @@ class ComprehensiveSeedersTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         $this->seed(DemoDatabaseSeeder::class);
 
+        $this->assertSame($firstCounts, $this->snapshotKeyCounts());
+
+        // Simulate existing production rows having NULL user_code after migration, then re-seed to verify backfill.
+        User::query()->update(['user_code' => null]);
+        $this->assertSame($firstCounts['users'], User::query()->whereNull('user_code')->count());
+
+        $this->seed(DatabaseSeeder::class);
+        $this->assertSame(0, User::query()->whereNull('user_code')->count());
+        $this->assertSame('260001', User::query()->where('email', 'student@cu.edu.eg')->value('user_code'));
+        $this->assertSame('269002', User::query()->where('email', 'admin@cu.edu.eg')->value('user_code'));
+        $this->assertSame('269008', User::query()->where('email', 'instructor@cu.edu.eg')->value('user_code'));
         $this->assertSame($firstCounts, $this->snapshotKeyCounts());
     }
 

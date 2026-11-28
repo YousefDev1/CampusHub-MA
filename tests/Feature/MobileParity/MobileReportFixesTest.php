@@ -581,6 +581,60 @@ final class MobileReportFixesTest extends TestCase
             ->assertJsonStructure(['data' => ['access_token', 'refresh_token', 'user']]);
     }
 
+    public function test_email_notifications_are_sent_and_respect_user_preferences(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+
+        $cat = ServiceCatalogue::create([
+            'institution_id' => $this->inst->id,
+            'name' => 'Transcript',
+            'code' => 'TR_EMAIL',
+            'fee_amount' => 10,
+            'is_active' => true,
+        ]);
+
+        $req = $this->withHeader('Authorization', "Bearer {$this->studentToken}")
+            ->postJson('/api/v1/service-requests', [
+                'service_catalogue_id' => $cat->public_id,
+            ])->assertStatus(201);
+
+        $this->withHeader('Authorization', "Bearer {$this->staffToken}")
+            ->patchJson('/api/v1/service-requests/'.$req->json('data.id').'/status', [
+                'status' => 'approved',
+            ])->assertStatus(200);
+
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\UserNotificationMail::class, function ($mail): bool {
+            return $mail->hasTo('student@cu.edu.eg')
+                && $mail->notificationType === 'service_request_status';
+        });
+
+        $this->assertDatabaseHas('notification_deliveries', [
+            'channel' => 'email',
+            'status' => 'sent',
+        ]);
+
+        // Disable email preference for service_request_status
+        $this->withHeader('Authorization', "Bearer {$this->studentToken}")
+            ->putJson('/api/v1/notifications/preferences', [
+                'channel' => 'email',
+                'category' => 'service_request_status',
+                'is_enabled' => false,
+            ])->assertStatus(200);
+
+        \Illuminate\Support\Facades\Mail::fake();
+
+        $this->withHeader('Authorization', "Bearer {$this->staffToken}")
+            ->patchJson('/api/v1/service-requests/'.$req->json('data.id').'/status', [
+                'status' => 'completed',
+            ])->assertStatus(200);
+
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+        $this->assertDatabaseHas('notification_deliveries', [
+            'channel' => 'email',
+            'status' => 'skipped',
+        ]);
+    }
+
     private function computeTotp(string $base32Secret): string
     {
         $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
