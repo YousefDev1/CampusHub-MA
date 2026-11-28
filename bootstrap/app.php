@@ -42,13 +42,15 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => RequirePermission::class,
         ]);
     })
-    ->withExceptions(function (Exceptions $exceptions): void {
+    ->withExceptions(function (Exceptions $exceptions) use ($apiPrefix): void {
+        $apiPattern = trim($apiPrefix, '/').'/*';
+
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+            fn (Request $request) => $request->is($apiPattern) || $request->is('api/*') || $request->expectsJson(),
         );
 
-        $exceptions->render(function (Throwable $e, Request $request) {
-            if ($request->is('api/*')) {
+        $exceptions->render(function (Throwable $e, Request $request) use ($apiPattern) {
+            if ($request->is($apiPattern) || $request->is('api/*') || $request->expectsJson()) {
                 return ApiExceptionHandler::render($e, $request);
             }
 

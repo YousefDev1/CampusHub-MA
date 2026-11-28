@@ -20,7 +20,11 @@ final class ApiExceptionHandler
 {
     public static function render(Throwable $e, Request $request): ?JsonResponse
     {
-        if (! $request->expectsJson() && ! $request->is('api/*')) {
+        $isApiRoute = $request->is('api/*')
+            || $request->is('v1/*')
+            || in_array('api', $request->route()?->gatherMiddleware() ?? [], true);
+
+        if (! $request->expectsJson() && ! $isApiRoute) {
             return null;
         }
 
