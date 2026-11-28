@@ -352,7 +352,7 @@ fun WelcomeLoginScreen(
                                 .statusBarsPadding(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            // Floating Top Utility Bar (Support | Theme + Language)
+                            // Minimal Native Top Utility Bar (Clean, borderless, zero glass-pill clutter)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -360,17 +360,28 @@ fun WelcomeLoginScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                HeaderGlassPill(
+                                TopBarTextAction(
                                     onClick = { activeSheet = LoginInfoSheet.CONTACT_US },
                                     icon = Icons.Default.SupportAgent,
                                     label = bi("Support", "الدعم")
                                 )
 
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    HeaderIconPill(
+                                    TopBarTextAction(
+                                        onClick = appState::toggleLanguage,
+                                        icon = null,
+                                        label = if (uiState.isArabic) "EN" else "العربية"
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .width(1.dp)
+                                            .height(14.dp)
+                                            .background(Color.White.copy(alpha = 0.24f))
+                                    )
+                                    TopBarIconAction(
                                         onClick = appState::toggleDarkTheme,
                                         icon = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
                                         contentDescription = if (isDark) {
@@ -378,11 +389,6 @@ fun WelcomeLoginScreen(
                                         } else {
                                             bi("Switch to dark mode", "التبديل للوضع الداكن")
                                         }
-                                    )
-                                    HeaderGlassPill(
-                                        onClick = appState::toggleLanguage,
-                                        icon = Icons.Default.Translate,
-                                        label = if (uiState.isArabic) "EN" else "العربية"
                                     )
                                 }
                             }
@@ -1025,93 +1031,86 @@ private fun OverlappingHeroLayout(
 }
 
 @Composable
-private fun HeaderGlassPill(
+private fun TopBarTextAction(
     onClick: () -> Unit,
-    icon: ImageVector,
+    icon: ImageVector?,
     label: String
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1f,
-        label = "headerPillScale"
+    val alpha by animateFloatAsState(
+        targetValue = if (isPressed) 0.52f else 1f,
+        animationSpec = tween(120),
+        label = "topBarTextAlpha"
     )
 
-    Box(
+    Row(
         modifier = Modifier
-            .defaultMinSize(minWidth = 44.dp, minHeight = 38.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.13f), CircleShape)
-            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)), CircleShape)
+            .defaultMinSize(minHeight = 36.dp)
+            .clip(RoundedCornerShape(8.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
                 onClick = onClick
             )
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center
+            .graphicsLayer { this.alpha = alpha }
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(15.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = Color.White,
-                maxLines = 1
+                tint = Color(0xFFCBD5E1),
+                modifier = Modifier.size(17.dp)
             )
         }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = if (icon == null) FontWeight.SemiBold else FontWeight.Medium,
+                fontSize = 13.5.sp
+            ),
+            color = Color(0xFFF1F5F9),
+            maxLines = 1
+        )
     }
 }
 
 @Composable
-private fun HeaderIconPill(
+private fun TopBarIconAction(
     onClick: () -> Unit,
     icon: ImageVector,
     contentDescription: String
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.93f else 1f,
-        label = "headerIconPillScale"
+    val alpha by animateFloatAsState(
+        targetValue = if (isPressed) 0.52f else 1f,
+        animationSpec = tween(120),
+        label = "topBarIconAlpha"
     )
 
     Box(
         modifier = Modifier
-            .size(38.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.13f), CircleShape)
-            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)), CircleShape)
+            .size(36.dp)
+            .clip(RoundedCornerShape(8.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
                 onClick = onClick
-            ),
+            )
+            .graphicsLayer { this.alpha = alpha },
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = Color.White,
-            modifier = Modifier.size(17.dp)
+            tint = Color(0xFFE2E8F0),
+            modifier = Modifier.size(19.dp)
         )
     }
 }
