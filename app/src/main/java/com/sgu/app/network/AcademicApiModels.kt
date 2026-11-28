@@ -48,6 +48,10 @@ data class CourseMaterialDto(
     val title: String = "",
     val is_published: Boolean = true,
     val download_url: String? = null,
+    val file_name: String? = null,
+    val mime_type: String? = null,
+    val size_bytes: Long? = null,
+    val download_endpoint: String? = null,
     val created_at: String? = null,
 )
 
@@ -103,6 +107,12 @@ data class ClassSessionDto(
     val day_of_week: Int? = null,
     val starts_at: String? = null,
     val ends_at: String? = null,
+    val course_code: String? = null,
+    val course_title: String? = null,
+    val section_code: String? = null,
+    val instructor_name: String? = null,
+    val room_code: String? = null,
+    val building: String? = null,
     val room: JsonElement? = null,
     val instructor: JsonElement? = null,
     val title: String? = null,
@@ -305,4 +315,45 @@ data class AssignmentSubmissionDto(
 data class GradeSubmissionRequest(
     val score: Double,
     val feedback: String? = null,
+)
+
+@Serializable
+data class CourseRosterAttendanceSummaryDto(
+    val total_sessions: Int = 0,
+    val present: Int = 0,
+    val absent: Int = 0,
+    val late: Int = 0,
+    val excused: Int = 0,
+    val attendance_rate: FlexibleDouble = 0.0,
+)
+
+@Serializable
+data class CourseRosterEntryDto(
+    val student_id: FlexibleId? = null,
+    val university_id: String? = null,
+    val student_number: String? = null,
+    val name: String = "",
+    val name_ar: String? = null,
+    val email: String? = null,
+    val avatar_media_id: String? = null,
+    val enrollment_id: FlexibleId? = null,
+    val section_code: String? = null,
+    val status: String? = null,
+    val attendance_summary: CourseRosterAttendanceSummaryDto? = null,
+)
+
+@Serializable
+data class CourseSectionDto(
+    val id: FlexibleId,
+    val section_code: String = "",
+    val capacity: Int = 0,
+    val enrolled_count: Int = 0,
+    val available_seats: Int = 0,
+    val course_offering_id: FlexibleId? = null,
+    val course_code: String? = null,
+    val course_title: String? = null,
+    val term_name: String? = null,
+    val instructor_name: String? = null,
+    val room: JsonElement? = null,
+    val sessions: List<ClassSessionDto> = emptyList(),
 )

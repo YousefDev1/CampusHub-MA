@@ -89,14 +89,38 @@ class NetworkAndApiClientTest {
             json,
         )
 
-        assertEquals("01JQX7A1B2C3D4E5F6G7H8J9K0", parsed.data.user.effectiveId)
-        assertEquals("Omar Ahmed", parsed.data.user.name)
-        assertEquals("student@cu.edu.eg", parsed.data.user.email)
-        assertEquals("active", parsed.data.user.status)
+        assertEquals("01JQX7A1B2C3D4E5F6G7H8J9K0", parsed.data.user?.effectiveId)
+        assertEquals("Omar Ahmed", parsed.data.user?.name)
+        assertEquals("student@cu.edu.eg", parsed.data.user?.email)
+        assertEquals("active", parsed.data.user?.status)
         assertEquals("Bearer", parsed.data.token_type)
         assertEquals(900, parsed.data.expires_in)
-        assertTrue(parsed.data.refresh_token.contains("."))
+        assertTrue(parsed.data.refresh_token?.contains(".") == true)
         assertEquals("req-login-001", parsed.meta?.request_id)
+    }
+
+    @Test
+    fun deserializeTwoFactorRequiredLoginChallenge() {
+        val json = """
+            {
+              "data": {
+                "two_factor_required": true,
+                "challenge_token": "chal-tok-xyz",
+                "temp_token": "chal-tok-xyz",
+                "user_id": "01JQX7A1B2C3D4E5F6G7H8J9K0",
+                "message": "Two-factor authentication code required."
+              }
+            }
+        """.trimIndent()
+        val parsed = campusApiJson.decodeFromString(
+            ApiResponse.serializer(LoginResponseData.serializer()),
+            json,
+        )
+        assertTrue(parsed.data.two_factor_required)
+        assertEquals("chal-tok-xyz", parsed.data.effectiveChallengeToken)
+        assertNull(parsed.data.access_token)
+        assertNull(parsed.data.refresh_token)
+        assertNull(parsed.data.user)
     }
 
     @Test

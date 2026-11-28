@@ -828,3 +828,107 @@ suspend fun CampusApiClient.getGroupPosts(
     queryParams = mapOf("page" to page.toString(), "per_page" to perPage.toString()),
     deserializer = PaginatedApiResponse.serializer(CommunityPostDto.serializer()),
 )
+
+// -----------------------------------------------------------------------
+// Newly Added Backend Workflow Endpoints (Beta 20)
+// -----------------------------------------------------------------------
+
+suspend fun CampusApiClient.deleteNotification(notificationId: String): ApiResult<DeleteNotificationResponseDto> =
+    executeJson(
+        method = "DELETE",
+        path = "/notifications/$notificationId",
+        deserializer = ApiResponse.serializer(DeleteNotificationResponseDto.serializer()),
+    ).map { it.data }
+
+suspend fun CampusApiClient.updateServiceRequestStatus(
+    requestId: String,
+    status: String,
+    staffNote: String? = null,
+): ApiResult<ServiceRequestDto> = executeJson(
+    method = "PATCH",
+    path = "/service-requests/$requestId/status",
+    jsonBody = json.encodeToString(
+        UpdateServiceRequestStatusBody.serializer(),
+        UpdateServiceRequestStatusBody(status = status, staff_note = staffNote)
+    ),
+    deserializer = ApiResponse.serializer(ServiceRequestDto.serializer()),
+).map { it.data }
+
+suspend fun CampusApiClient.updateComplaintStatus(
+    complaintId: String,
+    status: String,
+    resolutionNote: String? = null,
+): ApiResult<ComplaintDto> = executeJson(
+    method = "PATCH",
+    path = "/complaints/$complaintId/status",
+    jsonBody = json.encodeToString(
+        UpdateComplaintStatusBody.serializer(),
+        UpdateComplaintStatusBody(status = status, resolution_note = resolutionNote)
+    ),
+    deserializer = ApiResponse.serializer(ComplaintDto.serializer()),
+).map { it.data }
+
+suspend fun CampusApiClient.updateSupportTicketStatus(
+    ticketId: String,
+    status: String,
+): ApiResult<SupportTicketDto> = executeJson(
+    method = "PATCH",
+    path = "/support-tickets/$ticketId/status",
+    jsonBody = json.encodeToString(
+        UpdateTicketStatusBody.serializer(),
+        UpdateTicketStatusBody(status = status)
+    ),
+    deserializer = ApiResponse.serializer(SupportTicketDto.serializer()),
+).map { it.data }
+
+suspend fun CampusApiClient.rateSupportTicket(
+    ticketId: String,
+    rating: Int,
+    feedback: String? = null,
+): ApiResult<SupportTicketDto> = executeJson(
+    method = "POST",
+    path = "/support-tickets/$ticketId/rate",
+    jsonBody = json.encodeToString(
+        RateSupportTicketBody.serializer(),
+        RateSupportTicketBody(rating = rating, feedback = feedback)
+    ),
+    deserializer = ApiResponse.serializer(SupportTicketDto.serializer()),
+).map { it.data }
+
+suspend fun CampusApiClient.voteFaqHelpful(
+    faqId: String,
+    isHelpful: Boolean = true,
+): ApiResult<FaqHelpfulResponseDto> = executeJson(
+    method = "POST",
+    path = "/faqs/$faqId/helpful",
+    jsonBody = json.encodeToString(
+        FaqHelpfulBody.serializer(),
+        FaqHelpfulBody(is_helpful = isHelpful)
+    ),
+    deserializer = ApiResponse.serializer(FaqHelpfulResponseDto.serializer()),
+).map { it.data }
+
+suspend fun CampusApiClient.createGroupPost(
+    groupId: String,
+    content: String,
+): ApiResult<CommunityPostDto> = executeJson(
+    method = "POST",
+    path = "/community/groups/$groupId/posts",
+    jsonBody = json.encodeToString(
+        CreateCommunityPostRequest.serializer(),
+        CreateCommunityPostRequest(content = content, group_id = groupId)
+    ),
+    deserializer = ApiResponse.serializer(CommunityPostDto.serializer()),
+).map { it.data }
+
+suspend fun CampusApiClient.getMyEvents(): ApiResult<List<EventDto>> = executeJson(
+    method = "GET",
+    path = "/me/events",
+    deserializer = ApiResponse.serializer(ListSerializer(EventDto.serializer())),
+).map { it.data }
+
+suspend fun CampusApiClient.getDepartmentContacts(): ApiResult<List<DepartmentDto>> = executeJson(
+    method = "GET",
+    path = "/departments/contacts",
+    deserializer = ApiResponse.serializer(ListSerializer(DepartmentDto.serializer())),
+).map { it.data }

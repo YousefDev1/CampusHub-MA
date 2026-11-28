@@ -30,7 +30,11 @@ suspend fun CampusApiClient.login(
         deserializer = ApiResponse.serializer(LoginResponseData.serializer()),
     ).map { it.data }
 
-    if (result is ApiResult.Success) {
+    if (result is ApiResult.Success &&
+        !result.data.two_factor_required &&
+        !result.data.access_token.isNullOrBlank() &&
+        !result.data.refresh_token.isNullOrBlank()
+    ) {
         synchronized(refreshLock) {
             tokenStorage.saveTokens(result.data.access_token, result.data.refresh_token)
             sessionGeneration++
@@ -38,6 +42,39 @@ suspend fun CampusApiClient.login(
     }
     return result
 }
+
+suspend fun CampusApiClient.completeTwoFactorLogin(
+    challengeToken: String,
+    code: String,
+): ApiResult<LoginResponseData> {
+    val result = executeJson(
+        method = "POST",
+        path = "/auth/2fa/login",
+        jsonBody = json.encodeToString(
+            TwoFactorLoginRequest.serializer(),
+            TwoFactorLoginRequest(challenge_token = challengeToken, code = code.trim())
+        ),
+        requiresAuth = false,
+        deserializer = ApiResponse.serializer(LoginResponseData.serializer()),
+    ).map { it.data }
+
+    if (result is ApiResult.Success &&
+        !result.data.access_token.isNullOrBlank() &&
+        !result.data.refresh_token.isNullOrBlank()
+    ) {
+        synchronized(refreshLock) {
+            tokenStorage.saveTokens(result.data.access_token, result.data.refresh_token)
+            sessionGeneration++
+        }
+    }
+    return result
+}
+
+suspend fun CampusApiClient.getAcademicProfile(): ApiResult<AcademicProfileDto> = executeJson(
+    method = "GET",
+    path = "/me/academic-profile",
+    deserializer = ApiResponse.serializer(AcademicProfileDto.serializer()),
+).map { it.data }
 
 suspend fun CampusApiClient.refresh(): ApiResult<RefreshResponseData> = withContext(ioDispatcher) {
     synchronized(refreshLock) {
@@ -63,7 +100,10 @@ suspend fun CampusApiClient.register(request: RegisterRequest): ApiResult<LoginR
         requiresAuth = false,
         deserializer = ApiResponse.serializer(LoginResponseData.serializer()),
     ).map { it.data }
-    if (result is ApiResult.Success) {
+    if (result is ApiResult.Success &&
+        !result.data.access_token.isNullOrBlank() &&
+        !result.data.refresh_token.isNullOrBlank()
+    ) {
         synchronized(refreshLock) {
             tokenStorage.saveTokens(result.data.access_token, result.data.refresh_token)
             sessionGeneration++
@@ -275,4 +315,17 @@ suspend fun CampusApiClient.getRolesMatrix(): ApiResult<List<RoleMatrixDto>> = e
     method = "GET",
     path = "/roles/matrix",
     deserializer = ApiResponse.serializer(ListSerializer(RoleMatrixDto.serializer())),
+).map { it.data }
+
+suspend fun CampusApiClient.updateRolePermissions(
+    roleSlugOrId: String,
+    permissionIds: List<String>,
+): ApiResult<RoleMatrixDto> = executeJson(
+    method = "PUT",
+    path = "/roles/$roleSlugOrId/permissions",
+    jsonBody = json.encodeToString(
+        UpdateRolePermissionsRequest.serializer(),
+        UpdateRolePermissionsRequest(permission_ids = permissionIds)
+    ),
+    deserializer = ApiResponse.serializer(RoleMatrixDto.serializer()),
 ).map { it.data }

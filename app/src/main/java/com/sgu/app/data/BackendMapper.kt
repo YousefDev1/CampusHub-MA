@@ -79,10 +79,25 @@ object BackendMapper {
     ): User {
         val primaryRole = selectPrimaryRole(dto.roles)
         val role = mapRoleSlug(primaryRole?.slug)
+        val ap = dto.academic_profile
         val institutionName = dto.institution?.name?.takeIf { it.isNotBlank() }.orEmpty()
-        val deptName = primaryRole?.name?.takeIf { it.isNotBlank() }.orEmpty()
+        val facultyName = (dto.faculty_name ?: ap?.faculty_name)?.takeIf { it.isNotBlank() } ?: institutionName
+        val deptName = (dto.department_name ?: ap?.department_name)?.takeIf { it.isNotBlank() }
+            ?: primaryRole?.name?.takeIf { it.isNotBlank() }.orEmpty()
         val nameAr = dto.name_ar?.takeIf { it.isNotBlank() } ?: dto.name
         val bio = dto.bio.orEmpty()
+        val resolvedUniversityId = (dto.university_id ?: ap?.university_id)?.takeIf { it.isNotBlank() }
+            ?: dto.user_code?.takeIf { it.isNotBlank() }
+            ?: dto.public_id
+            ?: dto.effectiveId
+        val resolvedStudentNumId = (dto.student_id ?: ap?.student_id)?.takeIf { it.isNotBlank() }
+            ?: studentNumericId
+        val resolvedAcademicLevel = (dto.academic_level ?: ap?.academic_level)?.takeIf { it.isNotBlank() }
+        val resolvedAdvisor = (dto.advisor_name ?: ap?.advisor_name)?.takeIf { it.isNotBlank() }
+        val resolvedGpa = dto.gpa ?: ap?.gpa
+        val resolvedCompletedCredits = dto.completed_credits ?: ap?.completed_credits ?: 0
+        val resolvedRequiredCredits = (dto.total_required_credits ?: ap?.total_required_credits)
+            ?.takeIf { it > 0 } ?: totalRequiredCredits
 
         return User(
             id = dto.effectiveId,
@@ -90,23 +105,29 @@ object BackendMapper {
             nameAr = nameAr,
             email = dto.email,
             role = role,
-            universityId = dto.user_code?.takeIf { it.isNotBlank() } ?: dto.public_id ?: dto.effectiveId,
-            facultyEn = institutionName,
-            facultyAr = institutionName,
+            universityId = resolvedUniversityId,
+            facultyEn = facultyName,
+            facultyAr = facultyName,
             departmentEn = deptName.ifBlank { role.displayNameEn },
             departmentAr = deptName.ifBlank { role.displayNameAr },
             avatarInitials = initialsFromName(dto.name),
+            academicLevelEn = resolvedAcademicLevel,
+            academicLevelAr = resolvedAcademicLevel,
+            gpa = resolvedGpa,
             phone = dto.phone?.takeIf { it.isNotBlank() }.orEmpty(),
             bioEn = bio,
             bioAr = bio,
-            totalRequiredCredits = totalRequiredCredits,
+            advisorNameEn = resolvedAdvisor,
+            advisorNameAr = resolvedAdvisor,
+            completedCredits = resolvedCompletedCredits,
+            totalRequiredCredits = resolvedRequiredCredits,
             isActive = dto.status.equals("active", ignoreCase = true),
             twoFactorEnabled = dto.two_factor_enabled,
             avatarMediaId = dto.avatar_media_id?.takeIf { it.isNotBlank() },
             preferredLocale = dto.preferred_locale?.takeIf { it.isNotBlank() } ?: "en",
             timezone = dto.timezone?.takeIf { it.isNotBlank() } ?: "UTC",
             institutionNumericId = institutionNumericId,
-            studentNumericId = studentNumericId,
+            studentNumericId = resolvedStudentNumId,
         )
     }
 
@@ -564,8 +585,10 @@ object BackendMapper {
             organizerEn = "",
             organizerAr = "",
             attendeesCount = dto.registered_count,
-            isRegistered = false,
+            isRegistered = dto.is_registered,
             capacity = dto.capacity ?: 0,
+            isCheckedIn = dto.is_checked_in,
+            ticketCode = dto.my_registration_id.orEmpty(),
         )
     }
 
@@ -639,34 +662,50 @@ object BackendMapper {
     ): SocialPost {
         val postId = dto.effectiveId
         val authorUser = dto.author_id?.let { usersById[it] }
-        val authorLabel = authorUser?.nameEn ?: dto.author_id?.let { "#$it" }.orEmpty()
+        val authorLabel = dto.author?.name?.takeIf { it.isNotBlank() }
+            ?: authorUser?.nameEn
+            ?: dto.author_id?.let { "#$it" }.orEmpty()
+        val authorLabelAr = dto.author?.name_ar?.takeIf { it.isNotBlank() }
+            ?: authorUser?.nameAr
+            ?: authorLabel
+        val authorRole = dto.author?.role?.let { mapRoleSlug(it) }
+            ?: authorUser?.role
+            ?: UserRole.STUDENT
         val text = dto.content?.takeIf { it.isNotBlank() } ?: dto.body.orEmpty()
         return SocialPost(
             id = postId,
             authorNameEn = authorLabel,
-            authorNameAr = authorUser?.nameAr ?: authorLabel,
-            authorRole = authorUser?.role ?: UserRole.STUDENT,
+            authorNameAr = authorLabelAr,
+            authorRole = authorRole,
             authorAvatarInitials = initialsFromName(authorLabel),
             contentEn = text,
             contentAr = text,
             timestamp = formatTimestamp(dto.created_at),
             likesCount = dto.likes_count,
             commentsCount = dto.comments_count,
-            isLiked = false,
-            authorId = dto.author_id.orEmpty(),
-            isSaved = postId in savedPostIds,
+            isLiked = dto.is_liked,
+            authorId = dto.author?.id ?: dto.author_id.orEmpty(),
+            isSaved = dto.is_saved || (postId in savedPostIds),
         )
     }
 
     fun mapPostComment(dto: SocialCommentDto, usersById: Map<String, User> = emptyMap()): PostComment {
         val author = dto.author_id?.let { usersById[it] }
-        val nameEn = author?.nameEn ?: dto.author_id?.let { "#$it" }.orEmpty()
+        val nameEn = dto.author?.name?.takeIf { it.isNotBlank() }
+            ?: author?.nameEn
+            ?: dto.author_id?.let { "#$it" }.orEmpty()
+        val nameAr = dto.author?.name_ar?.takeIf { it.isNotBlank() }
+            ?: author?.nameAr
+            ?: nameEn
+        val role = dto.author?.role?.let { mapRoleSlug(it) }
+            ?: author?.role
+            ?: UserRole.STUDENT
         return PostComment(
             id = dto.id,
             postId = dto.post_id.orEmpty(),
             authorNameEn = nameEn,
-            authorNameAr = author?.nameAr ?: nameEn,
-            authorRole = author?.role ?: UserRole.STUDENT,
+            authorNameAr = nameAr,
+            authorRole = role,
             authorAvatarInitials = initialsFromName(nameEn),
             textEn = dto.body,
             textAr = dto.body,
@@ -976,10 +1015,13 @@ object BackendMapper {
         val catalogue = dto.service_catalogue_id?.let { serviceCatalogueById[it] }
         val ts = formatTimestamp(dto.submitted_at ?: dto.created_at)
         val title = dto.title?.takeIf { it.isNotBlank() }
+            ?: dto.service_name?.takeIf { it.isNotBlank() }
             ?: catalogue?.name?.takeIf { it.isNotBlank() }
             ?: "Service Request"
-        val typeLabel = catalogue?.code?.takeIf { it.isNotBlank() }?.let { formatStatusLabel(it) }.orEmpty()
+        val typeLabel = dto.service_name?.takeIf { it.isNotBlank() }
+            ?: catalogue?.code?.takeIf { it.isNotBlank() }?.let { formatStatusLabel(it) }.orEmpty()
         val description = dto.notes?.takeIf { it.isNotBlank() }
+            ?: dto.staff_note?.takeIf { it.isNotBlank() }
             ?: MapperUtils.formatPayloadSummary(dto.payload)
         return AdminRequest(
             id = dto.effectiveId,
@@ -1022,8 +1064,8 @@ object BackendMapper {
             code = dto.code,
             nameEn = dto.name,
             nameAr = dto.name,
-            headNameEn = "",
-            headNameAr = "",
+            headNameEn = dto.head_name.orEmpty(),
+            headNameAr = dto.head_name.orEmpty(),
             facultyNameEn = facName,
             facultyNameAr = facName,
             studentsCount = 0,

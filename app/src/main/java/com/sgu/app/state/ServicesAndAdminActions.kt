@@ -94,11 +94,30 @@ internal fun CampusAppState.execUpdateServiceRequestInfo(requestId: String, note
 
 internal fun CampusAppState.execUpdateRequestStatus(requestId: String, newStatus: RequestStatus, note: String?) {
     if (!requirePermission(CampusPermission.MANAGE_STAFF_REQUESTS)) return
-    setBanner(
-        en = "Staff status workflow mutation for service requests is not exposed in the backend API yet.",
-        ar = "تغيير حالة طلبات الخدمات من الموظفين غير مدعوم بعد في واجهة الخادم.",
-        isError = true
-    )
+    val service = requireBackendService() ?: return
+    val statusSlug = when (newStatus) {
+        RequestStatus.PENDING -> "pending"
+        RequestStatus.IN_REVIEW -> "in_review"
+        RequestStatus.INFO_REQUESTED -> "payment_pending"
+        RequestStatus.APPROVED -> "approved"
+        RequestStatus.REJECTED -> "rejected"
+        RequestStatus.COMPLETED -> "completed"
+    }
+    viewModelScope.launch {
+        when (val res = service.updateServiceRequestStatus(requestId, statusSlug, note?.takeIf { it.isNotBlank() })) {
+            is ApiResult.Success -> {
+                repository.update { snap ->
+                    snap.copy(
+                        adminRequests = snap.adminRequests.map { req ->
+                            if (req.id == requestId) req.copy(status = newStatus) else req
+                        }
+                    )
+                }
+                setBanner(en = "Request status updated.", ar = "تم تحديث حالة الطلب.")
+            }
+            else -> handleBackendFailure(res)
+        }
+    }
 }
 
 // ========================================================================
@@ -144,11 +163,35 @@ internal fun CampusAppState.execSubmitComplaint(subject: String, category: Strin
 
 internal fun CampusAppState.execUpdateComplaintStatus(complaintId: String, status: RequestStatus, note: String?) {
     if (!requirePermission(CampusPermission.MANAGE_COMPLAINTS)) return
-    setBanner(
-        en = "Updating complaint status is not exposed in the backend API yet.",
-        ar = "تحديث حالة الشكاوى غير متاح بعد في واجهة الخادم.",
-        isError = true
-    )
+    val service = requireBackendService() ?: return
+    val statusSlug = when (status) {
+        RequestStatus.PENDING -> "open"
+        RequestStatus.IN_REVIEW -> "under_review"
+        RequestStatus.INFO_REQUESTED -> "investigating"
+        RequestStatus.APPROVED, RequestStatus.COMPLETED -> "resolved"
+        RequestStatus.REJECTED -> "dismissed"
+    }
+    viewModelScope.launch {
+        when (val res = service.updateComplaintStatus(complaintId, statusSlug, note?.takeIf { it.isNotBlank() })) {
+            is ApiResult.Success -> {
+                repository.update { snap ->
+                    snap.copy(
+                        complaints = snap.complaints.map { item ->
+                            if (item.id == complaintId) {
+                                item.copy(
+                                    status = status,
+                                    resolutionNoteEn = note?.takeIf { it.isNotBlank() } ?: item.resolutionNoteEn,
+                                    resolutionNoteAr = note?.takeIf { it.isNotBlank() } ?: item.resolutionNoteAr
+                                )
+                            } else item
+                        }
+                    )
+                }
+                setBanner(en = "Complaint status updated.", ar = "تم تحديث حالة الشكوى.")
+            }
+            else -> handleBackendFailure(res)
+        }
+    }
 }
 
 internal fun CampusAppState.execLoadSupportTicketDetail(ticketId: String) {
@@ -254,27 +297,80 @@ internal fun CampusAppState.execReplyToSupportTicket(ticketId: String, messageTe
 
 internal fun CampusAppState.execUpdateTicketStatus(ticketId: String, status: TicketStatus) {
     if (!requirePermission(CampusPermission.MANAGE_SUPPORT_TICKETS)) return
-    setBanner(
-        en = "Ticket status transition endpoint is not exposed in the backend API yet.",
-        ar = "تغيير حالة تذكرة الدعم غير متاح بعد في واجهة الخادم.",
-        isError = true
-    )
+    val service = requireBackendService() ?: return
+    val statusSlug = when (status) {
+        TicketStatus.OPEN -> "open"
+        TicketStatus.IN_PROGRESS -> "in_progress"
+        TicketStatus.RESOLVED -> "resolved"
+        TicketStatus.CLOSED -> "closed"
+    }
+    viewModelScope.launch {
+        when (val res = service.updateSupportTicketStatus(ticketId, statusSlug)) {
+            is ApiResult.Success -> {
+                repository.update { snap ->
+                    snap.copy(
+                        supportTickets = snap.supportTickets.map { t ->
+                            if (t.id == ticketId) t.copy(status = status) else t
+                        }
+                    )
+                }
+                setBanner(en = "Ticket status updated.", ar = "تم تحديث حالة التذكرة.")
+            }
+            else -> handleBackendFailure(res)
+        }
+    }
 }
 
 internal fun CampusAppState.execRateSupportTicket(ticketId: String, rating: Int, feedback: String) {
-    setBanner(
-        en = "Ticket rating endpoint is not exposed in the backend API yet.",
-        ar = "تقييم تذكرة الدعم غير متاح بعد في واجهة الخادم.",
-        isError = true
-    )
+    val service = requireBackendService() ?: return
+    val clamped = rating.coerceIn(1, 5)
+    viewModelScope.launch {
+        when (val res = service.rateSupportTicket(ticketId, clamped, feedback.trim().takeIf { it.isNotBlank() })) {
+            is ApiResult.Success -> {
+                repository.update { snap ->
+                    snap.copy(
+                        supportTickets = snap.supportTickets.map { t ->
+                            if (t.id == ticketId) {
+                                t.copy(
+                                    rating = clamped,
+                                    ratingFeedbackEn = feedback.trim().takeIf { it.isNotBlank() },
+                                    ratingFeedbackAr = feedback.trim().takeIf { it.isNotBlank() }
+                                )
+                            } else t
+                        }
+                    )
+                }
+                setBanner(en = "Thank you for rating support.", ar = "شكراً لتقييمك خدمة الدعم.")
+            }
+            else -> handleBackendFailure(res)
+        }
+    }
 }
 
 internal fun CampusAppState.execToggleFaqHelpful(faqId: String) {
-    setBanner(
-        en = "FAQ helpful vote endpoint is not exposed in the backend API yet.",
-        ar = "تقييم الأسئلة الشائعة غير متاح بعد في واجهة الخادم.",
-        isError = true
-    )
+    val service = requireBackendService() ?: return
+    val currentFaq = _uiState.value.data.faqs.firstOrNull { it.id == faqId }
+    val nextHelpful = !(currentFaq?.isMarkedHelpful ?: false)
+    viewModelScope.launch {
+        when (val res = service.voteFaqHelpful(faqId, nextHelpful)) {
+            is ApiResult.Success -> {
+                repository.update { snap ->
+                    snap.copy(
+                        faqs = snap.faqs.map { faq ->
+                            if (faq.id == faqId) {
+                                faq.copy(
+                                    isMarkedHelpful = nextHelpful,
+                                    helpfulCount = res.data.helpful_count
+                                )
+                            } else faq
+                        }
+                    )
+                }
+                setBanner(en = "Feedback recorded.", ar = "تم تسجيل تقييمك.")
+            }
+            else -> handleBackendFailure(res)
+        }
+    }
 }
 
 

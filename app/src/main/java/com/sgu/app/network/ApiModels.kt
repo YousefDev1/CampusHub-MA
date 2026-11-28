@@ -101,6 +101,9 @@ data class EventDto(
     val ends_at: String? = null,
     val capacity: Int? = null,
     val registered_count: Int = 0,
+    val is_registered: Boolean = false,
+    val my_registration_id: String? = null,
+    val is_checked_in: Boolean = false,
     val created_at: String? = null,
 ) {
     val effectiveId: String? get() = public_id ?: id
@@ -139,7 +142,13 @@ data class EventAttendeeDto(
     val event_id: FlexibleId? = null,
     val user_id: FlexibleId? = null,
     val student_id: FlexibleId? = null,
+    val name: String? = null,
+    val name_ar: String? = null,
+    val email: String? = null,
+    val user_code: String? = null,
+    val student_number: String? = null,
     val status: String? = null,
+    val is_checked_in: Boolean = false,
     val checked_in_at: String? = null,
     val created_at: String? = null,
 )
@@ -215,6 +224,15 @@ data class LibraryReservationDto(
 }
 
 @Serializable
+data class SocialAuthorDto(
+    val id: FlexibleId? = null,
+    val name: String? = null,
+    val name_ar: String? = null,
+    val avatar_media_id: String? = null,
+    val role: String? = null,
+)
+
+@Serializable
 data class CommunityPostDto(
     val id: FlexibleId,
     val public_id: String? = null,
@@ -227,6 +245,9 @@ data class CommunityPostDto(
     val visibility: String? = null,
     val likes_count: Int = 0,
     val comments_count: Int = 0,
+    val is_liked: Boolean = false,
+    val is_saved: Boolean = false,
+    val author: SocialAuthorDto? = null,
     val created_at: String? = null,
 ) {
     val effectiveId: String get() = public_id ?: id
@@ -244,6 +265,7 @@ data class SocialCommentDto(
     val id: FlexibleId,
     val post_id: FlexibleId? = null,
     val author_id: FlexibleId? = null,
+    val author: SocialAuthorDto? = null,
     val body: String = "",
     val created_at: String? = null,
 )
@@ -587,6 +609,8 @@ data class SupportTicketDto(
     val description: String? = null,
     val status: String? = null,
     val priority: String? = null,
+    val rating: Int? = null,
+    val feedback: String? = null,
     val created_at: String? = null,
     val updated_at: String? = null,
 ) {
@@ -659,9 +683,12 @@ data class ServiceRequestDto(
     val id: FlexibleId,
     val public_id: String? = null,
     val service_catalogue_id: FlexibleId? = null,
+    val service_name: String? = null,
     val title: String? = null,
     val status: String? = null,
     val notes: String? = null,
+    val staff_note: String? = null,
+    val documents: List<JsonElement> = emptyList(),
     val payload: JsonObject? = null,
     val submitted_at: String? = null,
     val created_at: String? = null,
@@ -673,8 +700,10 @@ data class ServiceRequestDto(
 @Serializable
 data class CreateServiceRequestBody(
     val service_catalogue_id: String,
+    val title: String? = null,
     val payload: JsonObject? = null,
     val notes: String? = null,
+    val media_ids: List<String>? = null,
 )
 
 @Serializable
@@ -695,6 +724,8 @@ data class FaqDto(
     val question: String = "",
     val answer: String = "",
     val order: Int = 0,
+    val helpful_count: Int = 0,
+    val not_helpful_count: Int = 0,
 )
 
 @Serializable
@@ -724,6 +755,10 @@ data class DepartmentDto(
     val name: String = "",
     val code: String = "",
     val is_active: Boolean = true,
+    val phone: String? = null,
+    val email: String? = null,
+    val office_location: String? = null,
+    val head_name: String? = null,
 )
 
 @Serializable
@@ -885,3 +920,48 @@ data class DeltaSyncResponseData(
     val effectiveSyncTimestamp: String?
         get() = server_time ?: sync_timestamp
 }
+
+@Serializable
+data class UpdateServiceRequestStatusBody(
+    val status: String,
+    val staff_note: String? = null,
+)
+
+@Serializable
+data class UpdateComplaintStatusBody(
+    val status: String,
+    val resolution_note: String? = null,
+)
+
+@Serializable
+data class UpdateTicketStatusBody(
+    val status: String,
+)
+
+@Serializable
+data class RateSupportTicketBody(
+    val rating: Int,
+    val feedback: String? = null,
+)
+
+@Serializable
+data class FaqHelpfulBody(
+    val is_helpful: Boolean = true,
+)
+
+@Serializable
+data class FaqHelpfulResponseDto(
+    val helpful_count: Int = 0,
+    val not_helpful_count: Int = 0,
+)
+
+@Serializable
+data class UpdateRolePermissionsRequest(
+    val permission_ids: List<String>,
+)
+
+@Serializable
+data class DeleteNotificationResponseDto(
+    val deleted: Boolean = true,
+    val id: String? = null,
+)

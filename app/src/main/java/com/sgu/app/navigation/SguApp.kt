@@ -252,8 +252,8 @@ fun SguApp(
             uiState.lastBannerMessageEn ?: uiState.lastBannerMessageAr
         }
 
-        LaunchedEffect(bannerMessage) {
-            if (!bannerMessage.isNullOrBlank()) {
+        LaunchedEffect(bannerMessage, activeRoute) {
+            if (!bannerMessage.isNullOrBlank() && activeRoute != CampusRoute.Welcome) {
                 snackbarHostState.showSnackbar(
                     message = bannerMessage,
                     duration = SnackbarDuration.Short

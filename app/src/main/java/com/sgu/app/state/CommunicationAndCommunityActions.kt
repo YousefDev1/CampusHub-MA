@@ -985,9 +985,16 @@ internal fun CampusAppState.execMarkAllNotificationsRead() {
 }
 
 internal fun CampusAppState.execDeleteNotification(notificationId: String) {
-    setBanner(
-        en = "Deleting notifications is not supported by the backend; mark notifications as read instead.",
-        ar = "حذف الإشعارات غير مدعوم من الخادم؛ يمكنك تعليم الإشعار كمقروء بدلاً من ذلك.",
-        isError = true
-    )
+    val service = requireBackendService() ?: return
+    viewModelScope.launch {
+        when (val res = service.deleteNotification(notificationId)) {
+            is ApiResult.Success -> {
+                repository.update { snap ->
+                    snap.copy(notifications = snap.notifications.filterNot { it.id == notificationId })
+                }
+                setBanner(en = "Notification deleted.", ar = "تم حذف الإشعار.")
+            }
+            else -> handleBackendFailure(res)
+        }
+    }
 }

@@ -357,6 +357,107 @@ class CampusAppState(
         }
     }
 
+    fun cancelTwoFactorChallenge() {
+        _uiState.update {
+            it.copy(
+                pendingTwoFactorChallengeToken = null,
+                authError = null,
+                isLoading = false
+            )
+        }
+    }
+
+    fun submitTwoFactorLoginCode(
+        code: String,
+        deviceId: String = sessionDeviceId,
+        deviceName: String = "SGU Mobile Android"
+    ) {
+        val challengeToken = _uiState.value.pendingTwoFactorChallengeToken
+        if (challengeToken.isNullOrBlank()) return
+        val cleanCode = code.trim()
+        if (cleanCode.length < 6) {
+            _uiState.update {
+                it.copy(
+                    authError = if (it.isArabic) {
+                        "أدخل رمز التحقق المكوّن من 6 أرقام."
+                    } else {
+                        "Enter the 6-digit verification code."
+                    }
+                )
+            }
+            return
+        }
+        val service = syncService ?: return
+        _uiState.update { it.copy(isLoading = true, authError = null) }
+        viewModelScope.launch {
+            when (val result = service.completeTwoFactorLogin(challengeToken, cleanCode, deviceId, deviceName)) {
+                is ApiResult.Success -> {
+                    val hydration = result.data
+                    val avatarUrl = hydration.user.avatarMediaId?.let { mediaId ->
+                        (service.getMediaDownloadUrl(mediaId) as? ApiResult.Success)?.data
+                    }
+                    val userWithAvatar = if (!avatarUrl.isNullOrBlank()) {
+                        hydration.user.copy(avatarUrl = avatarUrl)
+                    } else {
+                        hydration.user
+                    }
+                    persistCachedUser(userWithAvatar)
+                    repository.update { hydration.snapshot }
+                    val home = homeRouteForRole(userWithAvatar.role)
+                    _uiState.update {
+                        it.copy(
+                            isAuthenticated = true,
+                            isSyncing = false,
+                            hasCompletedOnboarding = true,
+                            currentUser = userWithAvatar,
+                            data = hydration.snapshot,
+                            privacySettings = hydration.privacySettings,
+                            notificationPreferences = hydration.notificationPreferences,
+                            syncWarnings = hydration.syncWarnings,
+                            currentRoute = home,
+                            backStack = listOf(home),
+                            permissionDeniedRoute = null,
+                            isLoading = false,
+                            isOffline = false,
+                            authError = null,
+                            pendingTwoFactorChallengeToken = null,
+                            lastBannerMessageEn = "Welcome back, ${userWithAvatar.nameEn}.",
+                            lastBannerMessageAr = "مرحباً بعودتك، ${userWithAvatar.nameAr}.",
+                            isBannerError = false
+                        )
+                    }
+                }
+                is ApiResult.HttpError -> {
+                    val msgEn = result.message.ifBlank { "Invalid verification code. Please try again." }
+                    val msgAr = if (result.statusCode in listOf(401, 422)) {
+                        "رمز التحقق غير صحيح أو منتهي الصلاحية. حاول مرة أخرى."
+                    } else {
+                        msgEn
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            authError = if (it.isArabic) msgAr else msgEn
+                        )
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isOffline = true,
+                            authError = if (it.isArabic) {
+                                "تعذر الاتصال بالخادم. تحقق من الإنترنت وحاول مجدداً."
+                            } else {
+                                "Unable to reach server. Check your connection and try again."
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     fun clearAuthError() {
         _uiState.update { it.copy(authError = null) }
     }
@@ -762,6 +863,19 @@ class CampusAppState(
                     }
                 }
                 is ApiResult.HttpError -> {
+                    if (result.code == "TWO_FACTOR_REQUIRED") {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                authError = null,
+                                pendingTwoFactorChallengeToken = result.message,
+                                lastBannerMessageEn = null,
+                                lastBannerMessageAr = null,
+                                isBannerError = false
+                            )
+                        }
+                        return@launch
+                    }
                     val isUserCodeRequired = result.statusCode == 422 &&
                         result.message.contains("user code", ignoreCase = true)
                     val msgEn = when {

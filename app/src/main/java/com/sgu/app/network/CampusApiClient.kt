@@ -282,7 +282,7 @@ class CampusApiClient(
             ApiResult.HttpError(
                 statusCode = statusCode,
                 code = "DESERIALIZATION_ERROR",
-                message = "Failed to parse response: ${e.message}",
+                message = "Unexpected response from server. Please try again.",
                 requestId = requestId,
             )
         }

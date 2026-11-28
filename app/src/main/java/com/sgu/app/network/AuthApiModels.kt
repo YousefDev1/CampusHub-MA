@@ -67,11 +67,24 @@ data class AuthLoginUserDto(
 
 @Serializable
 data class LoginResponseData(
-    val user: AuthLoginUserDto,
-    val access_token: String,
-    val refresh_token: String,
+    val user: AuthLoginUserDto? = null,
+    val access_token: String? = null,
+    val refresh_token: String? = null,
     val token_type: String = "Bearer",
     val expires_in: Int = 900,
+    val two_factor_required: Boolean = false,
+    val challenge_token: String? = null,
+    val temp_token: String? = null,
+    val user_id: String? = null,
+    val message: String? = null,
+) {
+    val effectiveChallengeToken: String? get() = challenge_token ?: temp_token
+}
+
+@Serializable
+data class TwoFactorLoginRequest(
+    val challenge_token: String,
+    val code: String,
 )
 
 @Serializable
@@ -105,6 +118,21 @@ data class AuthRoleDto(
 )
 
 @Serializable
+data class AcademicProfileDto(
+    val student_id: FlexibleId? = null,
+    val university_id: String? = null,
+    val academic_level: String? = null,
+    val gpa: FlexibleDouble? = null,
+    val completed_credits: FlexibleInt? = null,
+    val total_required_credits: FlexibleInt? = null,
+    val advisor_name: String? = null,
+    val faculty_name: String? = null,
+    val department_name: String? = null,
+    val program_name: String? = null,
+    val standing: String? = null,
+)
+
+@Serializable
 data class AuthMeDto(
     val id: FlexibleId,
     val public_id: String? = null,
@@ -122,6 +150,18 @@ data class AuthMeDto(
     val privacy_settings: JsonObject? = null,
     val institution: InstitutionDto? = null,
     val roles: List<AuthRoleDto> = emptyList(),
+    val student_id: FlexibleId? = null,
+    val university_id: String? = null,
+    val academic_level: String? = null,
+    val gpa: FlexibleDouble? = null,
+    val completed_credits: FlexibleInt? = null,
+    val total_required_credits: FlexibleInt? = null,
+    val advisor_name: String? = null,
+    val faculty_name: String? = null,
+    val department_name: String? = null,
+    val program_name: String? = null,
+    val standing: String? = null,
+    val academic_profile: AcademicProfileDto? = null,
     val last_login_at: String? = null,
     val created_at: String? = null,
     val updated_at: String? = null,

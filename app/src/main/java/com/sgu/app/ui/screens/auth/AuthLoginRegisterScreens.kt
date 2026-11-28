@@ -595,10 +595,14 @@ fun WelcomeLoginScreen(
                                 } else {
                                     uiState.lastBannerMessageEn
                                 }
-                                if (!bannerMessage.isNullOrBlank()) {
+                                val showTopBanner = !bannerMessage.isNullOrBlank() &&
+                                    bannerMessage != uiState.authError &&
+                                    bannerMessage != submitErrorEn &&
+                                    bannerMessage != submitErrorAr
+                                if (showTopBanner) {
                                     Spacer(modifier = Modifier.height(12.dp))
                                     InlineFeedbackBanner(
-                                        message = bannerMessage,
+                                        message = bannerMessage!!,
                                         isError = uiState.isBannerError,
                                         isSuccess = !uiState.isBannerError
                                     )
@@ -939,6 +943,64 @@ fun WelcomeLoginScreen(
                 }
 
                 null -> Unit
+            }
+
+            // Two-Factor Authentication (2FA) Login Challenge Sheet
+            if (!uiState.pendingTwoFactorChallengeToken.isNullOrBlank()) {
+                var totpCode by remember(uiState.pendingTwoFactorChallengeToken) { mutableStateOf("") }
+                CampusModalBottomSheet(
+                    onDismissRequest = { if (!uiState.isLoading) appState.cancelTwoFactorChallenge() },
+                    title = bi("Two-Factor Verification", "التحقق الثنائي (2FA)")
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = bi(
+                                "Enter the 6-digit verification code from your authenticator app to finish signing in.",
+                                "أدخل رمز التحقق المكوّن من 6 أرقام من تطبيق المصادقة لإتمام تسجيل الدخول."
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = glass.textSecondary
+                        )
+                        LoginCompactField(
+                            value = totpCode,
+                            onValueChange = { raw ->
+                                totpCode = raw.filter { it.isDigit() }.take(6)
+                                appState.clearAuthError()
+                            },
+                            placeholder = bi("6-digit code (e.g. 123456)", "رمز من 6 أرقام (مثال: 123456)"),
+                            isError = !uiState.authError.isNullOrBlank(),
+                            isDark = isDark,
+                            leadingIcon = Icons.Default.VerifiedUser,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Done
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onDone = {
+                                    if (!uiState.isLoading && totpCode.length == 6) {
+                                        appState.submitTwoFactorLoginCode(totpCode)
+                                    }
+                                }
+                            )
+                        )
+                        if (!uiState.authError.isNullOrBlank()) {
+                            InlineFeedbackBanner(
+                                message = uiState.authError!!,
+                                isError = true
+                            )
+                        }
+                        CampusPrimaryButton(
+                            text = if (uiState.isLoading) {
+                                bi("Verifying...", "جاري التحقق...")
+                            } else {
+                                bi("Verify & Sign In", "تأكيد وتسجيل الدخول")
+                            },
+                            onClick = { appState.submitTwoFactorLoginCode(totpCode) },
+                            enabled = !uiState.isLoading && totpCode.length == 6,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
             }
         }
     }

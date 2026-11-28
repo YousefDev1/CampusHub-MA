@@ -7,7 +7,7 @@ object BackendConfig {
     const val BASE_URL: String = "https://ro2ya-tech.com/api/v1"
 
     const val APP_NAME: String = "SGU"
-    const val APP_VERSION_NAME: String = "1.0.0-beta.19"
+    const val APP_VERSION_NAME: String = "1.0.0-beta.20"
     const val APP_CHANNEL: String = "beta"
     const val IS_BETA: Boolean = true
     const val ENABLE_LAUNCH_LOGO_LOADER: Boolean = true

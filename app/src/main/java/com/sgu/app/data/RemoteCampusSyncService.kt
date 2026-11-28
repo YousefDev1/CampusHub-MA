@@ -51,7 +51,40 @@ class RemoteCampusSyncService(
                 is ApiResult.Success -> error("Unreachable")
             }
         }
+        val payload = loginResult.data
+        if (payload.two_factor_required ||
+            (payload.access_token.isNullOrBlank() && !payload.effectiveChallengeToken.isNullOrBlank())
+        ) {
+            return ApiResult.HttpError(
+                statusCode = 202,
+                code = "TWO_FACTOR_REQUIRED",
+                message = payload.effectiveChallengeToken.orEmpty(),
+            )
+        }
+        return hydrateAfterLogin(deviceId = deviceId, deviceName = deviceName)
+    }
 
+    suspend fun completeTwoFactorLogin(
+        challengeToken: String,
+        code: String,
+        deviceId: String,
+        deviceName: String,
+    ): ApiResult<SyncHydrationResult> {
+        val res = apiClient.completeTwoFactorLogin(challengeToken = challengeToken, code = code)
+        if (res !is ApiResult.Success) {
+            return when (res) {
+                is ApiResult.HttpError -> res
+                is ApiResult.NetworkError -> res
+                is ApiResult.Success -> error("Unreachable")
+            }
+        }
+        return hydrateAfterLogin(deviceId = deviceId, deviceName = deviceName)
+    }
+
+    private suspend fun hydrateAfterLogin(
+        deviceId: String,
+        deviceName: String,
+    ): ApiResult<SyncHydrationResult> {
         val meResult = apiClient.me()
         val meDto = when (meResult) {
             is ApiResult.Success -> meResult.data
@@ -1511,4 +1544,65 @@ class RemoteCampusSyncService(
             timetable = if (deletedTimetable.isEmpty()) snapshot.timetable else snapshot.timetable.filterNot { it.id in deletedTimetable },
         )
     }
+
+    // -----------------------------------------------------------------------
+    // Newly Activated Backend Endpoints (Beta 20)
+    // -----------------------------------------------------------------------
+
+    suspend fun deleteNotification(notificationId: String): ApiResult<Unit> =
+        apiClient.deleteNotification(notificationId).map { Unit }
+
+    suspend fun updateServiceRequestStatus(
+        requestId: String,
+        status: String,
+        staffNote: String? = null,
+    ): ApiResult<ServiceRequestDto> =
+        apiClient.updateServiceRequestStatus(requestId, status, staffNote)
+
+    suspend fun updateComplaintStatus(
+        complaintId: String,
+        status: String,
+        resolutionNote: String? = null,
+    ): ApiResult<ComplaintDto> =
+        apiClient.updateComplaintStatus(complaintId, status, resolutionNote)
+
+    suspend fun updateSupportTicketStatus(
+        ticketId: String,
+        status: String,
+    ): ApiResult<SupportTicketDto> =
+        apiClient.updateSupportTicketStatus(ticketId, status)
+
+    suspend fun rateSupportTicket(
+        ticketId: String,
+        rating: Int,
+        feedback: String? = null,
+    ): ApiResult<SupportTicketDto> =
+        apiClient.rateSupportTicket(ticketId, rating, feedback)
+
+    suspend fun voteFaqHelpful(
+        faqId: String,
+        isHelpful: Boolean = true,
+    ): ApiResult<FaqHelpfulResponseDto> =
+        apiClient.voteFaqHelpful(faqId, isHelpful)
+
+    suspend fun createGroupPost(
+        groupId: String,
+        content: String,
+    ): ApiResult<CommunityPostDto> =
+        apiClient.createGroupPost(groupId, content)
+
+    suspend fun updateRolePermissions(
+        roleSlugOrId: String,
+        permissionIds: List<String>,
+    ): ApiResult<RoleMatrixDto> =
+        apiClient.updateRolePermissions(roleSlugOrId, permissionIds)
+
+    suspend fun getOfferingRoster(offeringId: String): ApiResult<List<CourseRosterEntryDto>> =
+        apiClient.getOfferingRoster(offeringId)
+
+    suspend fun getCourseSections(
+        courseOfferingId: String? = null,
+        courseId: String? = null,
+    ): ApiResult<List<CourseSectionDto>> =
+        apiClient.getCourseSections(courseOfferingId, courseId)
 }

@@ -300,3 +300,29 @@ suspend fun CampusApiClient.gradeAssignmentSubmission(
     jsonBody = json.encodeToString(GradeSubmissionRequest.serializer(), request),
     deserializer = ApiResponse.serializer(AssignmentSubmissionDto.serializer()),
 ).map { it.data }
+
+suspend fun CampusApiClient.getOfferingRoster(
+    offeringId: String,
+): ApiResult<List<CourseRosterEntryDto>> = executeJson(
+    method = "GET",
+    path = "/offerings/$offeringId/roster",
+    deserializer = ApiResponse.serializer(ListSerializer(CourseRosterEntryDto.serializer())),
+).map { it.data }
+
+suspend fun CampusApiClient.getCourseSections(
+    courseOfferingId: String? = null,
+    courseId: String? = null,
+    perPage: Int = 100,
+): ApiResult<List<CourseSectionDto>> {
+    val query = buildMap<String, String> {
+        put("per_page", perPage.toString())
+        if (!courseOfferingId.isNullOrBlank()) put("course_offering_id", courseOfferingId)
+        if (!courseId.isNullOrBlank()) put("course_id", courseId)
+    }
+    return executeJson(
+        method = "GET",
+        path = "/course-sections",
+        queryParams = query,
+        deserializer = ApiResponse.serializer(ListSerializer(CourseSectionDto.serializer())),
+    ).map { it.data }
+}

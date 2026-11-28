@@ -29,6 +29,7 @@ data class CampusUiState(
     val lastBannerMessageEn: String? = null,
     val lastBannerMessageAr: String? = null,
     val isBannerError: Boolean = false,
+    val pendingTwoFactorChallengeToken: String? = null,
     val isOffline: Boolean = false,
     val screenErrorEn: String? = null,
     val screenErrorAr: String? = null,
