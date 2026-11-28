@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -176,12 +177,25 @@ object SguPushTokenManager {
         val deviceUuid = getOrCreateDeviceUuid(context)
         val deviceName = deviceDisplayName()
         runCatching {
-            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
-                if (!token.isNullOrBlank()) {
-                    saveToken(context, token)
-                    onToken(token, deviceUuid, deviceName)
+            FirebaseMessaging.getInstance().token
+                .addOnSuccessListener { token ->
+                    if (!token.isNullOrBlank()) {
+                        Log.d("SGU_FCM", "Fetched real FCM token (len=${token.length}) for $deviceUuid")
+                        saveToken(context, token)
+                        onToken(token, deviceUuid, deviceName)
+                    } else {
+                        Log.w("SGU_FCM", "FirebaseMessaging returned blank token")
+                    }
                 }
-            }
+                .addOnFailureListener { err ->
+                    Log.w("SGU_FCM", "Failed to fetch FCM token: ${err.message}")
+                    val cached = getSavedToken(context)
+                    if (!cached.isNullOrBlank()) {
+                        onToken(cached, deviceUuid, deviceName)
+                    }
+                }
+        }.onFailure { err ->
+            Log.w("SGU_FCM", "FirebaseMessaging unavailable: ${err.message}")
         }
     }
 }

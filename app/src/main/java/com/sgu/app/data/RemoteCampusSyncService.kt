@@ -1227,25 +1227,9 @@ class RemoteCampusSyncService(
         val comm = commDeferred.await()
         val svc = svcDeferred.await()
 
-        val effectiveDeviceDtos = if (
-            !currentDeviceUuid.isNullOrBlank() &&
-            !currentDeviceName.isNullOrBlank() &&
-            svc.devices.none { it.device_uuid == currentDeviceUuid }
-        ) {
-            val reg = hydrationGate.withPermit {
-                apiClient.registerDevice(
-                    RegisterDeviceRequest(
-                        device_uuid = currentDeviceUuid,
-                        platform = "android",
-                        push_token = "fcm-$currentDeviceUuid",
-                        device_name = currentDeviceName,
-                    )
-                )
-            }
-            if (reg is ApiResult.Success) listOf(reg.data) + svc.devices else svc.devices
-        } else {
-            svc.devices
-        }
+        // Real FCM push token registration is performed exclusively via SguPushTokenManager
+        // using FirebaseMessaging.getInstance().token -> POST /devices/register.
+        val effectiveDeviceDtos = svc.devices
 
         val materialList = acad.courses.take(10).map { cDto ->
             async {
