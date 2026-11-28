@@ -364,7 +364,7 @@ private fun StudentIdentityHeader(
             CampusAvatar(
                 initials = avatarInitials,
                 size = 46.dp,
-                isOnline = true,
+                isOnline = false,
                 avatarRes = avatarRes,
                 avatarPath = avatarPath,
                 avatarUrl = avatarUrl

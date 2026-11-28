@@ -437,7 +437,7 @@ fun ProfileScreen(
                             CampusAvatar(
                                 initials = user.avatarInitials,
                                 size = 64.dp,
-                                isOnline = user.isActive,
+                                isOnline = false,
                                 avatarRes = user.avatarRes,
                                 avatarPath = user.avatarLocalPath,
                                 avatarUrl = user.avatarUrl
@@ -766,7 +766,7 @@ fun EditProfileScreen(
                             CampusAvatar(
                                 initials = user.avatarInitials,
                                 size = 64.dp,
-                                isOnline = user.isActive,
+                                isOnline = false,
                                 avatarRes = user.avatarRes,
                                 avatarPath = user.avatarLocalPath,
                                 avatarUrl = user.avatarUrl
