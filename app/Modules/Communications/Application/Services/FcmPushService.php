@@ -301,6 +301,10 @@ final class FcmPushService
         }
 
         $path = (string) config('services.firebase.credentials_path', '');
+        if ($path !== '' && ! str_starts_with($path, '/') && ! preg_match('/^[A-Za-z]:[\\\\\/]/', $path)) {
+            $path = base_path($path);
+        }
+
         if ($path !== '' && is_file($path)) {
             $decoded = json_decode((string) file_get_contents($path), true);
 
