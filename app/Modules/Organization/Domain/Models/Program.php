@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Organization\Domain\Models;
 
+use Illuminate\Database\Eloquent\SoftDeletes;
+
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Shared\Domain\Traits\HasActiveScope;
 use App\Shared\Domain\Traits\HasPublicId;
@@ -14,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Program extends Model
 {
+    use SoftDeletes;
     use HasActiveScope;
     use HasPublicId;
     use ScopedToInstitution;

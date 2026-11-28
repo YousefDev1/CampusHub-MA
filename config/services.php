@@ -14,6 +14,16 @@ return [
     |
     */
 
+    'stripe' => [
+        'key' => env('STRIPE_KEY'),
+        'secret' => env('STRIPE_SECRET'),
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET', ''),
+    ],
+
+    'stripe_like' => [
+        'webhook_secret' => env('STRIPE_LIKE_WEBHOOK_SECRET', env('STRIPE_WEBHOOK_SECRET', '')),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

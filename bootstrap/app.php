@@ -33,7 +33,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prependToGroup('api', RequestIdMiddleware::class);
+        $middleware->appendToGroup('api', \App\Shared\Http\Middleware\SecurityHeadersMiddleware::class);
+        $middleware->throttleApi();
         $middleware->alias([
+            'role' => \App\Shared\Http\Middleware\RequireRole::class,
             'idempotency' => IdempotencyMiddleware::class,
             'jwt.auth' => JwtAuthenticate::class,
             'permission' => RequirePermission::class,

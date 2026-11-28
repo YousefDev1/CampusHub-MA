@@ -57,11 +57,9 @@ final class AuthController extends BaseApiController
     {
         $validated = $request->validated();
 
-        $institutionId = $validated['institution_id'] ?? null;
-        if (! $institutionId) {
-            $firstInstitution = \App\Modules\Identity\Domain\Models\Institution::first();
-            $institutionId = $firstInstitution?->id;
-        }
+        // Self-registration always joins the default institution: a client-supplied
+        // institution_id is ignored to prevent joining arbitrary tenants.
+        $institutionId = \App\Modules\Identity\Domain\Models\Institution::query()->orderBy('id')->value('id');
 
         $user = User::create([
             'institution_id' => $institutionId,
@@ -95,17 +93,20 @@ final class AuthController extends BaseApiController
             ]);
         }
 
-        $result = $this->authService->login([
-            'email' => $validated['email'],
-            'password' => $validated['password'],
-        ]);
+        $tokens = $this->jwtTokenService->issueTokenPair(
+            $user,
+            null,
+            $request->ip() ?? '127.0.0.1',
+            $request->userAgent(),
+        );
+        $user->loadMissing(['institution', 'roles', 'profile']);
 
         return $this->created([
-            'user' => UserResource::make($result['user']),
-            'access_token' => $result['access_token'],
-            'refresh_token' => $result['refresh_token'],
+            'user' => UserResource::make($user),
+            'access_token' => $tokens['access_token'],
+            'refresh_token' => $tokens['refresh_token'],
             'token_type' => 'Bearer',
-            'expires_in' => $result['expires_in'],
+            'expires_in' => $tokens['expires_in'],
         ]);
     }
 
@@ -171,6 +172,16 @@ final class AuthController extends BaseApiController
         if ($user) {
             $otp = (string) random_int(100000, 999999);
             Cache::put('pwd_otp_'.$validated['email'], $otp, now()->addMinutes(10));
+            Cache::forget('pwd_otp_attempts_'.$validated['email']);
+
+            try {
+                \Illuminate\Support\Facades\Mail::raw(
+                    "Your Campus Hub verification code is {$otp}. It expires in 10 minutes. If you did not request it, ignore this message.",
+                    fn ($message) => $message->to($user->email)->subject('Campus Hub password reset code')
+                );
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         return $this->success([
@@ -183,14 +194,26 @@ final class AuthController extends BaseApiController
     {
         $validated = $request->validated();
 
+        $attemptsKey = 'pwd_otp_attempts_'.$validated['email'];
+        $attempts = (int) Cache::get($attemptsKey, 0);
+        if ($attempts >= 5) {
+            Cache::forget('pwd_otp_'.$validated['email']);
+            Cache::forget($attemptsKey);
+            throw ValidationException::withMessages([
+                'otp' => ['Too many invalid attempts. Please request a new verification code.'],
+            ]);
+        }
+
         $cachedOtp = Cache::get('pwd_otp_'.$validated['email']);
-        if (! $cachedOtp || $cachedOtp !== $validated['otp']) {
+        if (! $cachedOtp || ! hash_equals((string) $cachedOtp, (string) $validated['otp'])) {
+            Cache::put($attemptsKey, $attempts + 1, now()->addMinutes(10));
             throw ValidationException::withMessages([
                 'otp' => ['The provided verification code is invalid or has expired.'],
             ]);
         }
 
         Cache::forget('pwd_otp_'.$validated['email']);
+        Cache::forget($attemptsKey);
         $resetToken = Str::random(48);
         Cache::put('pwd_reset_token_'.$resetToken, $validated['email'], now()->addMinutes(15));
 

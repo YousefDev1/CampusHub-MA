@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Domain\Models;
 
+use Illuminate\Database\Eloquent\SoftDeletes;
+
 use App\Shared\Domain\Traits\HasActiveScope;
 use App\Shared\Domain\Traits\HasPublicId;
 use App\Shared\Domain\Traits\HasRoleScope;
@@ -17,6 +19,7 @@ use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
+    use SoftDeletes;
     use HasActiveScope;
     use HasFactory;
     use HasPublicId;
@@ -26,6 +29,7 @@ class User extends Authenticatable
 
     protected $fillable = [
         'public_id',
+        'user_code',
         'institution_id',
         'name',
         'name_ar',

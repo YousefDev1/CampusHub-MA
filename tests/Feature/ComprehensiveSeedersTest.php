@@ -91,22 +91,22 @@ class ComprehensiveSeedersTest extends TestCase
 
         $this->getJson('/api/v1/health')->assertOk();
         $this->getJson('/api/v1/platform/settings')->assertOk();
-        $this->getJson('/api/v1/search?q=Clean')->assertOk();
+        $this->getJson('/api/v1/search?q=Clean')->assertStatus(401);
 
         // Inactive and suspended seeded accounts must not obtain tokens
         $this->postJson('/api/v1/auth/login', [
-            'email' => 'student28@cu.edu.eg',
+            'user_code' => '260029',
             'password' => 'Secret123!',
         ])->assertStatus(401);
 
         $this->postJson('/api/v1/auth/login', [
-            'email' => 'student29@cu.edu.eg',
+            'user_code' => '260030',
             'password' => 'Secret123!',
         ])->assertStatus(401);
 
         // Active primary student logs in cleanly
         $loginResponse = $this->postJson('/api/v1/auth/login', [
-            'email' => 'student@cu.edu.eg',
+            'user_code' => '260001',
             'password' => 'Secret123!',
             'device_name' => 'Pixel 9 Pro E2E',
         ])->assertOk();
@@ -172,14 +172,14 @@ class ComprehensiveSeedersTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $instructorLogin = $this->postJson('/api/v1/auth/login', [
-            'email' => 'instructor@cu.edu.eg',
+            'user_code' => '269006',
             'password' => 'Secret123!',
         ])->assertOk();
         $instructorHeaders = ['Authorization' => 'Bearer '.$instructorLogin->json('data.access_token')];
         $this->getJson('/api/v1/instructor/dashboard', $instructorHeaders)->assertOk();
 
         $adminLogin = $this->postJson('/api/v1/auth/login', [
-            'email' => 'admin@cu.edu.eg',
+            'user_code' => '269002',
             'password' => 'Secret123!',
         ])->assertOk();
         $adminHeaders = ['Authorization' => 'Bearer '.$adminLogin->json('data.access_token')];
@@ -204,7 +204,7 @@ class ComprehensiveSeedersTest extends TestCase
 
         // Tenant 2 (ANU) isolation: ANU student must never see CU announcements or CU courses
         $anuLogin = $this->postJson('/api/v1/auth/login', [
-            'email' => 'student@anu.edu.eg',
+            'user_code' => '268003',
             'password' => 'Secret123!',
         ])->assertOk();
         $anuHeaders = ['Authorization' => 'Bearer '.$anuLogin->json('data.access_token')];

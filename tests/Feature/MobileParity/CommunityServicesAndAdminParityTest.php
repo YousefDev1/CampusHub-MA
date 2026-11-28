@@ -21,6 +21,7 @@ use Tests\TestCase;
 class CommunityServicesAndAdminParityTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\GrantsRoles;
 
     private User $user;
     private Institution $institution;
@@ -151,6 +152,7 @@ class CommunityServicesAndAdminParityTest extends TestCase
 
     public function test_admin_roles_analytics_and_audit_parity(): void
     {
+        $this->grantRole($this->user);
         // 1. Faculty and Department soft-delete / delete
         $faculty = Faculty::query()->create([
             'institution_id' => $this->institution->id,

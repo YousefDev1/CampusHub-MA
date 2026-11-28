@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Library\Domain\Models;
 
+use Illuminate\Database\Eloquent\SoftDeletes;
+
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Shared\Domain\Traits\HasPublicId;
 use App\Shared\Domain\Traits\ScopedToInstitution;
@@ -14,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Book extends Model
 {
+    use SoftDeletes;
     use HasPublicId;
     use ScopedToInstitution;
 

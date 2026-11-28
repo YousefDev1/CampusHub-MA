@@ -21,16 +21,16 @@ final class AuthService
 
     public function login(array $credentials): array
     {
-        $normalizedEmail = strtolower(trim($credentials['email']));
+        $userCode = trim((string) $credentials['user_code']);
         $user = User::withoutGlobalScopes()
-            ->where('email', $normalizedEmail)
+            ->where('user_code', $userCode)
             ->first();
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             LoginAudit::create([
                 'institution_id' => $user?->institution_id,
                 'user_id' => $user?->id,
-                'email' => $normalizedEmail,
+                'email' => $user?->email ?? $userCode,
                 'event_type' => 'login_failed',
                 'ip_address' => request()->ip(),
                 'user_agent' => request()->userAgent(),
@@ -44,7 +44,7 @@ final class AuthService
             LoginAudit::create([
                 'institution_id' => $user->institution_id,
                 'user_id' => $user->id,
-                'email' => $normalizedEmail,
+                'email' => $user->email ?? $userCode,
                 'event_type' => 'login_blocked_inactive',
                 'ip_address' => request()->ip(),
                 'user_agent' => request()->userAgent(),

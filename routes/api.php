@@ -51,31 +51,36 @@ Route::get('/health/ready', [HealthController::class, 'readiness']);
 // Public settings (is_public = true only when unauthenticated)
 Route::get('/platform/settings', [PlatformSettingController::class, 'index']);
 
-// Media endpoints (presigned upload / direct fallback / download)
-Route::post('/media/upload-init', [MediaController::class, 'initUpload']);
-Route::put('/media/{mediaId}/upload', [MediaController::class, 'uploadContent']);
-Route::post('/media/confirm', [MediaController::class, 'confirm']);
-Route::get('/media/{mediaId}', [MediaController::class, 'show']);
-Route::get('/media/{mediaId}/download', [MediaController::class, 'download']);
-Route::post('/media/{mediaId}/download-url', [MediaController::class, 'download']);
-
-// Global search
-Route::get('/search', [SearchController::class, 'index']);
 
 // Phase 1: Identity & Auth (public)
-Route::post('/auth/login', [AuthController::class, 'login']);
-Route::post('/auth/register', [AuthController::class, 'register']);
-Route::post('/auth/refresh', [AuthController::class, 'refresh']);
-Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
-Route::post('/auth/verify-otp', [AuthController::class, 'verifyOtp']);
-Route::post('/auth/reset-password', [AuthController::class, 'resetPassword']);
+Route::middleware('throttle:auth')->group(function (): void {
+    Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/register', [AuthController::class, 'register']);
+    Route::post('/auth/refresh', [AuthController::class, 'refresh']);
+});
+Route::middleware('throttle:otp')->group(function (): void {
+    Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
+    Route::post('/auth/verify-otp', [AuthController::class, 'verifyOtp']);
+    Route::post('/auth/reset-password', [AuthController::class, 'resetPassword']);
+});
 
 // Phase 8: Public HMAC-signed payment webhooks
 Route::post('/webhooks/payments/{provider}', [PaymentWebhookController::class, 'handle']);
 
 // Protected Routes (RS256 JWT Required)
 Route::middleware(['jwt.auth'])->group(function (): void {
-    // Protected media deletion
+    // Global search (tenant-scoped, authenticated)
+    Route::get('/search', [SearchController::class, 'index']);
+
+    // Media endpoints (authenticated only; ownership enforced in controller)
+    Route::middleware('throttle:uploads')->group(function (): void {
+        Route::post('/media/upload-init', [MediaController::class, 'initUpload']);
+        Route::put('/media/{mediaId}/upload', [MediaController::class, 'uploadContent']);
+        Route::post('/media/confirm', [MediaController::class, 'confirm']);
+    });
+    Route::get('/media/{mediaId}', [MediaController::class, 'show']);
+    Route::get('/media/{mediaId}/download', [MediaController::class, 'download']);
+    Route::post('/media/{mediaId}/download-url', [MediaController::class, 'download']);
     Route::delete('/media/{mediaId}', [MediaController::class, 'destroy']);
 
     // Phase 1: Identity & Auth (protected)
@@ -104,21 +109,37 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::apiResource('devices', DeviceController::class)->only(['index', 'store', 'destroy']);
 
     // Phase 2: Organization
-    Route::apiResource('faculties', FacultyController::class)->only(['index', 'store', 'show', 'destroy']);
-    Route::apiResource('departments', DepartmentController::class)->only(['index', 'store', 'show', 'destroy']);
-    Route::apiResource('programs', ProgramController::class)->only(['index', 'store', 'show']);
-    Route::apiResource('academic-years', AcademicYearController::class)->only(['index', 'store', 'show']);
-    Route::apiResource('terms', TermController::class)->only(['index', 'store', 'show']);
-    Route::apiResource('rooms', RoomController::class)->only(['index', 'store', 'show']);
+    Route::apiResource('faculties', FacultyController::class)->only(['index', 'show']);
+    Route::apiResource('departments', DepartmentController::class)->only(['index', 'show']);
+    Route::apiResource('programs', ProgramController::class)->only(['index', 'show']);
+    Route::apiResource('academic-years', AcademicYearController::class)->only(['index', 'show']);
+    Route::apiResource('terms', TermController::class)->only(['index', 'show']);
+    Route::apiResource('rooms', RoomController::class)->only(['index', 'show']);
+
+    // Organization structure management: administrators / registrar only
+    Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,registrar')->group(function (): void {
+        Route::apiResource('faculties', FacultyController::class)->only(['store', 'destroy']);
+        Route::apiResource('departments', DepartmentController::class)->only(['store', 'destroy']);
+        Route::apiResource('programs', ProgramController::class)->only(['store']);
+        Route::apiResource('academic-years', AcademicYearController::class)->only(['store']);
+        Route::apiResource('terms', TermController::class)->only(['store']);
+        Route::apiResource('rooms', RoomController::class)->only(['store']);
+    });
 
     // Phase 3: Academic Core
-    Route::apiResource('courses', CourseController::class)->only(['index', 'store', 'show', 'destroy']);
+    Route::apiResource('courses', CourseController::class)->only(['index', 'show']);
+    Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar')->group(function (): void {
+        Route::apiResource('courses', CourseController::class)->only(['store', 'destroy']);
+    });
     Route::get('/courses/{course}/materials', [CourseController::class, 'materials']);
     Route::post('/courses/{course}/materials', [CourseController::class, 'storeMaterial']);
     Route::get('/courses/{course}/materials/{material}/download', [CourseController::class, 'downloadMaterial']);
     Route::delete('/courses/{course}/materials/{material}', [CourseController::class, 'destroyMaterial']);
 
-    Route::apiResource('offerings', OfferingController::class)->only(['index', 'store', 'show']);
+    Route::apiResource('offerings', OfferingController::class)->only(['index', 'show']);
+    Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar')->group(function (): void {
+        Route::apiResource('offerings', OfferingController::class)->only(['store']);
+    });
     Route::get('/offerings/{course}/materials', [CourseController::class, 'materials']);
     Route::post('/offerings/{course}/materials', [CourseController::class, 'storeMaterial']);
 
@@ -126,9 +147,9 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/enrollments', [EnrollmentController::class, 'store'])->middleware('idempotency');
     Route::delete('/enrollments/{id}', [EnrollmentController::class, 'destroy']);
     Route::get('/class-sessions', [TimetableController::class, 'index']);
-    Route::post('/class-sessions', [TimetableController::class, 'store']);
+    Route::post('/class-sessions', [TimetableController::class, 'store'])->middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor');
     Route::get('/exam-sessions', [ExamSessionController::class, 'index']);
-    Route::post('/exam-sessions', [ExamSessionController::class, 'store']);
+    Route::post('/exam-sessions', [ExamSessionController::class, 'store'])->middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor');
 
     // Phase 4: Academic Operations
     Route::get('/grades', [GradebookController::class, 'index']);
@@ -233,17 +254,20 @@ Route::middleware(['jwt.auth'])->group(function (): void {
 
     Route::get('/sync/delta', [SyncController::class, 'delta']);
 
-    Route::get('/analytics', [ObservabilityController::class, 'analytics']);
     Route::get('/system-settings', [PlatformSettingController::class, 'index']);
-    Route::put('/system-settings/{key}', [PlatformSettingController::class, 'update']);
-    Route::put('/platform/settings/{key}', [PlatformSettingController::class, 'update']);
-    Route::get('/metrics', [ObservabilityController::class, 'metrics']);
-    Route::get('/audit-logs', [ObservabilityController::class, 'auditLogs']);
-    Route::post('/audit-logs', [ObservabilityController::class, 'storeAuditLog']);
-    Route::get('/outbox-events/dead-letter', [ObservabilityController::class, 'deadLetterOutbox']);
-    Route::post('/outbox-events/{eventId}/replay', [ObservabilityController::class, 'replayOutbox']);
-    Route::get('/security/incidents', [ObservabilityController::class, 'securityIncidents']);
 
+    // Platform administration & observability: administrators only
+    Route::middleware('role:super_admin,university_admin')->group(function (): void {
+        Route::get('/analytics', [ObservabilityController::class, 'analytics']);
+        Route::put('/system-settings/{key}', [PlatformSettingController::class, 'update']);
+        Route::put('/platform/settings/{key}', [PlatformSettingController::class, 'update']);
+        Route::get('/metrics', [ObservabilityController::class, 'metrics']);
+        Route::get('/audit-logs', [ObservabilityController::class, 'auditLogs']);
+        Route::get('/outbox-events/dead-letter', [ObservabilityController::class, 'deadLetterOutbox']);
+        Route::post('/outbox-events/{eventId}/replay', [ObservabilityController::class, 'replayOutbox']);
+        Route::get('/security/incidents', [ObservabilityController::class, 'securityIncidents']);
+    });
+    Route::post('/audit-logs', [ObservabilityController::class, 'storeAuditLog'])->middleware('throttle:uploads');
     // Phase 8: Community, Library & Finance
     Route::get('/community/posts', [CommunityController::class, 'index']);
     Route::post('/community/posts', [CommunityController::class, 'store']);

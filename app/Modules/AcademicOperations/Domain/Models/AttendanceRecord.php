@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\AcademicOperations\Domain\Models;
 
+use Illuminate\Database\Eloquent\SoftDeletes;
+
 use App\Modules\Academic\Domain\Models\ClassSession;
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Modules\Identity\Domain\Models\Student;
@@ -15,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AttendanceRecord extends Model
 {
+    use SoftDeletes;
     use HasPublicId;
     use ScopedToInstitution;
 

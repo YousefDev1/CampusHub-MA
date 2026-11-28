@@ -45,6 +45,7 @@ class JwtAuthAndRbacTest extends TestCase
 
         return User::create([
             'institution_id' => $institution->id,
+            'user_code' => '260001',
             'name' => 'Ahmed Ali',
             'email' => 'ahmed@cu.edu.eg',
             'password' => Hash::make('Secret123!'),
@@ -58,7 +59,7 @@ class JwtAuthAndRbacTest extends TestCase
 
         // 1. Login
         $login = $this->postJson('/api/v1/auth/login', [
-            'email' => 'ahmed@cu.edu.eg',
+            'user_code' => '260001',
             'password' => 'Secret123!',
         ]);
 
@@ -99,7 +100,7 @@ class JwtAuthAndRbacTest extends TestCase
 
         // 5. Fresh login & Logout blacklists JTI in MySQL jwt_revoked_tokens
         $login2 = $this->postJson('/api/v1/auth/login', [
-            'email' => 'ahmed@cu.edu.eg',
+            'user_code' => '260001',
             'password' => 'Secret123!',
         ]);
         $accessToken3 = $login2->json('data.access_token');

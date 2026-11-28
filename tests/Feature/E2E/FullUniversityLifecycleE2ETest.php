@@ -21,6 +21,7 @@ use Tests\TestCase;
 class FullUniversityLifecycleE2ETest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\GrantsRoles;
 
     protected function setUp(): void
     {
@@ -43,16 +44,19 @@ class FullUniversityLifecycleE2ETest extends TestCase
     {
         // 1. Institution & Users
         $inst = Institution::create(['name' => 'Cairo University', 'code' => 'CU', 'status' => 'active']);
-        User::create([
+        $adminUser = User::create([
             'institution_id' => $inst->id,
             'name' => 'Admin',
+            'user_code' => '269001',
             'email' => 'admin@cu.edu.eg',
             'password' => Hash::make('Secret123!'),
             'status' => 'active',
         ]);
+        $this->grantRole($adminUser);
         $studentUser = User::create([
             'institution_id' => $inst->id,
             'name' => 'Student',
+            'user_code' => '260001',
             'email' => 'student@cu.edu.eg',
             'password' => Hash::make('Secret123!'),
             'status' => 'active',
@@ -65,11 +69,13 @@ class FullUniversityLifecycleE2ETest extends TestCase
 
         // 2. Login via Stateless RS256 JWT
         $adminToken = $this->postJson('/api/v1/auth/login', [
+            'user_code' => '269001',
             'email' => 'admin@cu.edu.eg',
             'password' => 'Secret123!',
         ])->assertStatus(200)->json('data.access_token');
 
         $studentToken = $this->postJson('/api/v1/auth/login', [
+            'user_code' => '260001',
             'email' => 'student@cu.edu.eg',
             'password' => 'Secret123!',
         ])->assertStatus(200)->json('data.access_token');

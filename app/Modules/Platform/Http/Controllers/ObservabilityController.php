@@ -51,9 +51,13 @@ class ObservabilityController extends BaseApiController
     public function auditLogs(Request $request): JsonResponse
     {
         $user = $request->user();
+        if (! $user?->hasRole('super_admin') && $user?->institution_id === null) {
+            return $this->error('Institution context required.', 403, 'FORBIDDEN');
+        }
+
         $perPage = min((int) $request->query('per_page', 25), 100);
         $paginator = AuditLog::query()
-            ->when($user?->institution_id, fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->when($user?->institution_id !== null, fn ($q) => $q->where('institution_id', $user->institution_id))
             ->latest('id')
             ->paginate($perPage);
 
@@ -90,9 +94,13 @@ class ObservabilityController extends BaseApiController
     public function securityIncidents(Request $request): JsonResponse
     {
         $user = $request->user();
+        if (! $user?->hasRole('super_admin') && $user?->institution_id === null) {
+            return $this->error('Institution context required.', 403, 'FORBIDDEN');
+        }
+
         $perPage = min((int) $request->query('per_page', 25), 100);
         $paginator = SecurityIncident::query()
-            ->when($user?->institution_id, fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->when($user?->institution_id !== null, fn ($q) => $q->where('institution_id', $user->institution_id))
             ->latest('id')
             ->paginate($perPage);
 
@@ -106,7 +114,7 @@ class ObservabilityController extends BaseApiController
 
         $log = AuditLog::query()->create([
             'public_id' => (string) Str::ulid(),
-            'institution_id' => $user?->institution_id ?? 1,
+            'institution_id' => $user?->institution_id,
             'actor_id' => $user?->id,
             'action' => $validated['action'],
             'subject_type' => $validated['subject_type'] ?? 'client_event',
@@ -126,7 +134,10 @@ class ObservabilityController extends BaseApiController
     public function analytics(Request $request): JsonResponse
     {
         $user = $request->user();
-        $institutionId = $user?->institution_id ?? 1;
+        $institutionId = $user?->institution_id;
+        if ($institutionId === null) {
+            return $this->error('Institution context required.', 403, 'FORBIDDEN');
+        }
 
         $stats = [
             'total_users' => $this->safeCount('users', ['institution_id' => $institutionId]),

@@ -14,7 +14,7 @@ final class LoginRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'email'],
+            'user_code' => ['required', 'string', 'regex:/^\d{6}$/'],
             'password' => ['required', 'string'],
             'device_name' => ['nullable', 'string', 'max:128'],
         ];

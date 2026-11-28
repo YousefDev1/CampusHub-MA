@@ -37,6 +37,7 @@ use Tests\TestCase;
 class FullRouteAuditParityTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\GrantsRoles;
 
     private Institution $inst;
     private User $user;
@@ -84,7 +85,10 @@ class FullRouteAuditParityTest extends TestCase
         ])->assertStatus(201);
 
         $mediaId = $init->json('data.id');
-        $this->withHeaders($this->auth())->put("/api/v1/media/{$mediaId}/upload", [], [], [], [], [], 'PDF_BYTES')
+        $this->call('PUT', "/api/v1/media/{$mediaId}/upload", [], [], [], [
+            'HTTP_AUTHORIZATION' => "Bearer {$this->token}",
+            'HTTP_ACCEPT' => 'application/json',
+        ], 'PDF_BYTES')
             ->assertStatus(200);
         $this->withHeaders($this->auth())->postJson('/api/v1/media/confirm', ['media_public_id' => $mediaId])
             ->assertStatus(200);
@@ -118,6 +122,7 @@ class FullRouteAuditParityTest extends TestCase
 
     public function test_platform_settings_sync_grades_and_totp_2fa(): void
     {
+        $this->grantRole($this->user);
         // System settings write & read
         $this->withHeaders($this->auth())->putJson('/api/v1/system-settings/maintenance_mode', [
             'value' => ['enabled' => false, 'banner' => 'OK'],

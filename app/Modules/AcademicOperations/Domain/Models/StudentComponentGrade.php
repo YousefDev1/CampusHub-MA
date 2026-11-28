@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\AcademicOperations\Domain\Models;
 
+use Illuminate\Database\Eloquent\SoftDeletes;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StudentComponentGrade extends Model
 {
+    use SoftDeletes;
     protected $fillable = [
         'student_course_grade_id',
         'grading_component_id',

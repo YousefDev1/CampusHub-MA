@@ -288,6 +288,7 @@ class OrganizationAndIdentitySeeder extends Seeder
                 ['email' => $s['email']],
                 [
                     'institution_id' => $cu->id,
+                    'user_code' => sprintf('26%04d', 9001 + $idx),
                     'name' => $s['name'],
                     'name_ar' => $s['name_ar'],
                     'phone' => sprintf('+20100%07d', 1000000 + $idx),
@@ -381,6 +382,7 @@ class OrganizationAndIdentitySeeder extends Seeder
                 ['email' => $st['email']],
                 [
                     'institution_id' => $cu->id,
+                    'user_code' => sprintf('26%04d', $idx + 1),
                     'name' => $st['name'],
                     'name_ar' => $st['name_ar'],
                     'phone' => sprintf('+20111%07d', 2000000 + $idx),
@@ -487,11 +489,12 @@ class OrganizationAndIdentitySeeder extends Seeder
             ['email' => 'instructor@anu.edu.eg', 'name' => 'Dr. Heba ANU Instructor', 'role' => 'instructor', 'is_student' => false, 'num' => 'ANU-EMP-2'],
             ['email' => 'student@anu.edu.eg', 'name' => 'Hassan ANU Student', 'role' => 'student', 'is_student' => true, 'num' => 'ANU-202601'],
         ];
-        foreach ($anuUsers as $au) {
+        foreach ($anuUsers as $idx => $au) {
             $u = User::query()->updateOrCreate(
                 ['email' => $au['email']],
                 [
                     'institution_id' => $anu->id,
+                    'user_code' => sprintf('26%04d', 8001 + $idx),
                     'name' => $au['name'],
                     'password' => $passwordHash,
                     'status' => 'active',

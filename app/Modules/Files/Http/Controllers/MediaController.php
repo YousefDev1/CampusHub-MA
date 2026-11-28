@@ -15,30 +15,31 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Lcobucci\JWT\Encoding\JoseEncoder;
-use Lcobucci\JWT\Signer\Key\InMemory;
-use Lcobucci\JWT\Signer\Rsa\Sha256;
-use Lcobucci\JWT\Token\Parser;
-use Lcobucci\JWT\UnencryptedToken;
-use Lcobucci\JWT\Validation\Constraint\SignedWith;
-use Lcobucci\JWT\Validation\Validator;
 
+/**
+ * All media routes require JWT authentication. Write operations are limited
+ * to the uploader (or an administrator); reads are limited to the same institution.
+ */
 class MediaController extends BaseApiController
 {
     public function initUpload(InitMediaUploadRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $user = $this->resolveOptionalUser($request);
+        $user = $this->currentUser($request);
+        if (! $user) {
+            return $this->unauthenticated();
+        }
+
         $disk = config('filesystems.default', 'local');
-        $extension = pathinfo($validated['filename'], PATHINFO_EXTENSION);
-        $institutionId = $user?->institution_id ?? 'shared';
+        $extension = strtolower(pathinfo($validated['filename'], PATHINFO_EXTENSION));
+        $institutionId = $user->institution_id ?? 'shared';
         $category = $validated['category'] ?? 'general';
-        $ownerSegment = ! empty($validated['owner_id']) ? '/'.$validated['owner_id'] : '';
+        $ownerSegment = ! empty($validated['owner_id']) ? '/'.preg_replace('/[^A-Za-z0-9_-]/', '', (string) $validated['owner_id']) : '';
         $objectKey = "campus-hub/universities/{$institutionId}/{$category}{$ownerSegment}/".Str::ulid().($extension ? '.'.$extension : '');
 
         $media = MediaFile::create([
-            'institution_id' => $user?->institution_id,
-            'uploaded_by' => $user?->id,
+            'institution_id' => $user->institution_id,
+            'uploaded_by' => $user->id,
             'disk' => $disk,
             'object_key' => $objectKey,
             'original_name' => $validated['filename'],
@@ -57,8 +58,8 @@ class MediaController extends BaseApiController
                 $uploadData = $storage->temporaryUploadUrl($objectKey, now()->addSeconds($expiresIn));
                 $uploadUrl = is_array($uploadData) ? ($uploadData['url'] ?? null) : $uploadData;
             }
-        } catch (\Throwable) {
-            // Silently fallback if cloud storage temporarily unavailable or on local driver
+        } catch (\Throwable $e) {
+            report($e); // fall back to the authenticated direct-upload endpoint
         }
 
         if (! $uploadUrl) {
@@ -72,8 +73,7 @@ class MediaController extends BaseApiController
 
     public function show(Request $request, string $mediaId): JsonResponse
     {
-        $user = $this->resolveOptionalUser($request);
-        $media = $this->findAuthorizedMedia($mediaId, $user);
+        $media = $this->findAuthorizedMedia($mediaId, $this->currentUser($request));
 
         if (! $media) {
             return $this->error('Media file not found.', 404, 'MEDIA_NOT_FOUND');
@@ -84,15 +84,22 @@ class MediaController extends BaseApiController
 
     public function uploadContent(Request $request, string $mediaId): JsonResponse
     {
-        $user = $this->resolveOptionalUser($request);
-        $media = $this->findAuthorizedMedia($mediaId, $user);
+        $media = $this->findAuthorizedMedia($mediaId, $this->currentUser($request), ownerOnly: true);
 
         if (! $media) {
             return $this->error('Media file not found.', 404, 'MEDIA_NOT_FOUND');
         }
 
-        $disk = $media->disk ?: config('filesystems.default', 'local');
+        if ($media->scan_status !== 'pending') {
+            return $this->error('Media content was already uploaded.', 409, 'MEDIA_ALREADY_UPLOADED');
+        }
+
         $content = $request->getContent();
+        if ($content === '' || strlen($content) > (int) $media->size_bytes) {
+            return $this->error('Uploaded content is empty or exceeds the declared size.', 422, 'MEDIA_SIZE_MISMATCH');
+        }
+
+        $disk = $media->disk ?: config('filesystems.default', 'local');
         Storage::disk($disk)->put($media->object_key, $content);
         $media->forceFill(['scan_status' => 'clean'])->save();
 
@@ -103,22 +110,34 @@ class MediaController extends BaseApiController
     {
         $validated = $request->validated();
         $mediaPublicId = $validated['media_id'] ?? $validated['media_public_id'];
-        $user = $this->resolveOptionalUser($request);
-        $media = $this->findAuthorizedMedia((string) $mediaPublicId, $user);
+        $media = $this->findAuthorizedMedia((string) $mediaPublicId, $this->currentUser($request), ownerOnly: true);
 
         if (! $media) {
             return $this->error('Media file not found.', 404, 'MEDIA_NOT_FOUND');
         }
 
-        $media->forceFill(['scan_status' => 'clean'])->save();
+        if ($media->scan_status === 'pending') {
+            // Only mark as cleared once the object really exists in storage.
+            try {
+                $exists = Storage::disk($media->disk)->exists($media->object_key);
+            } catch (\Throwable $e) {
+                report($e);
+                $exists = false;
+            }
+
+            if (! $exists) {
+                return $this->error('Uploaded file was not found in storage.', 409, 'MEDIA_NOT_UPLOADED');
+            }
+
+            $media->forceFill(['scan_status' => 'clean'])->save();
+        }
 
         return $this->success(new MediaFileResource($media->fresh()));
     }
 
     public function download(Request $request, string $mediaId): JsonResponse
     {
-        $user = $this->resolveOptionalUser($request);
-        $media = $this->findAuthorizedMedia($mediaId, $user);
+        $media = $this->findAuthorizedMedia($mediaId, $this->currentUser($request));
 
         if (! $media) {
             return $this->error('Media file not found.', 404, 'MEDIA_NOT_FOUND');
@@ -141,18 +160,9 @@ class MediaController extends BaseApiController
 
     public function destroy(Request $request, string $mediaId): JsonResponse|Response
     {
-        $user = $request->user() ?? $this->resolveOptionalUser($request);
-        if (! $user) {
-            return $this->error('Authentication required.', 401, 'UNAUTHENTICATED');
-        }
-
-        $media = $this->findAuthorizedMedia($mediaId, $user);
+        $media = $this->findAuthorizedMedia($mediaId, $this->currentUser($request), ownerOnly: true);
         if (! $media) {
             return $this->error('Media file not found.', 404, 'MEDIA_NOT_FOUND');
-        }
-
-        if ($media->uploaded_by !== null && (int) $media->uploaded_by !== (int) $user->id && ! $user->hasRole('super_admin', 'university_admin')) {
-            return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
         }
 
         Storage::disk($media->disk)->delete($media->object_key);
@@ -161,8 +171,29 @@ class MediaController extends BaseApiController
         return $this->noContent();
     }
 
-    private function findAuthorizedMedia(string $mediaId, ?User $user): ?MediaFile
+    private function currentUser(Request $request): ?User
     {
+        $user = $request->user();
+
+        return $user instanceof User ? $user : null;
+    }
+
+    private function unauthenticated(): JsonResponse
+    {
+        return $this->error('Authentication required.', 401, 'UNAUTHENTICATED');
+    }
+
+    /**
+     * Resolve a media file the user may access.
+     *  - Reads: same institution (or uploader / platform admin).
+     *  - Writes ($ownerOnly): uploader or institution administrator only.
+     */
+    private function findAuthorizedMedia(string $mediaId, ?User $user, bool $ownerOnly = false): ?MediaFile
+    {
+        if ($user === null) {
+            return null;
+        }
+
         $media = MediaFile::withoutGlobalScope('institution')
             ->where('public_id', $mediaId)
             ->first();
@@ -171,45 +202,22 @@ class MediaController extends BaseApiController
             return null;
         }
 
-        if ($media->institution_id !== null && $user !== null && (int) $media->institution_id !== (int) $user->institution_id) {
+        $user->loadMissing('roles');
+        $isSuperAdmin = $user->hasRole('super_admin');
+        $isOwner = $media->uploaded_by !== null && (int) $media->uploaded_by === (int) $user->id;
+
+        if (! $isSuperAdmin && $media->institution_id !== null && (int) $media->institution_id !== (int) $user->institution_id) {
+            return null;
+        }
+
+        if (! $isSuperAdmin && $media->institution_id === null && ! $isOwner) {
+            return null;
+        }
+
+        if ($ownerOnly && ! $isOwner && ! $isSuperAdmin && ! $user->hasRole('university_admin')) {
             return null;
         }
 
         return $media;
-    }
-
-    private function resolveOptionalUser(Request $request): ?User
-    {
-        if ($request->user() instanceof User) {
-            return $request->user();
-        }
-
-        $bearer = $request->bearerToken();
-        if (! is_string($bearer) || $bearer === '') {
-            return null;
-        }
-
-        try {
-            $token = (new Parser(new JoseEncoder()))->parse($bearer);
-            if (! $token instanceof UnencryptedToken) {
-                return null;
-            }
-            $kid = $token->headers()->get('kid');
-            $publicKey = is_string($kid) ? config("jwt.keys.{$kid}.public") : null;
-            if (! is_string($publicKey) || $publicKey === '') {
-                return null;
-            }
-            if (! (new Validator())->validate($token, new SignedWith(new Sha256(), InMemory::plainText($publicKey)))) {
-                return null;
-            }
-            $sub = (string) $token->claims()->get('sub', '');
-            if ($sub === '') {
-                return null;
-            }
-
-            return User::query()->where('public_id', $sub)->first();
-        } catch (\Throwable) {
-            return null;
-        }
     }
 }

@@ -28,36 +28,22 @@ class HealthAndEnvelopeTest extends TestCase
             ->assertJsonPath('checks.cache', 'ok');
     }
 
-    public function test_search_endpoint_returns_standard_envelope(): void
+    public function test_search_endpoint_requires_authentication(): void
     {
-        $response = $this->getJson('/api/v1/search?q=CS101');
-
-        $response->assertStatus(200)
-            ->assertJsonStructure([
-                'data' => ['query', 'results'],
-                'meta' => ['request_id', 'timestamp'],
-            ])
-            ->assertJsonPath('data.query', 'CS101');
-    }
-
-    public function test_media_upload_init_validates_via_form_request_and_returns_ulid(): void
-    {
-        $invalid = $this->postJson('/api/v1/media/upload-init', []);
-        $invalid->assertStatus(422)
+        $this->getJson('/api/v1/search?q=CS101')
+            ->assertStatus(401)
             ->assertJsonStructure(['error' => ['code', 'message', 'details', 'request_id']]);
-
-        $valid = $this->postJson('/api/v1/media/upload-init', [
-            'filename' => 'syllabus.pdf',
-            'mime_type' => 'application/pdf',
-            'size_bytes' => 2048,
-        ]);
-
-        $valid->assertStatus(201)
-            ->assertJsonPath('data.scan_status', 'pending');
-
-        $this->assertSame(26, strlen((string) $valid->json('data.id')));
     }
 
+    public function test_media_endpoints_require_authentication(): void
+    {
+        $payload = ['filename' => 'syllabus.pdf', 'mime_type' => 'application/pdf', 'size_bytes' => 2048];
+
+        $this->postJson('/api/v1/media/upload-init', $payload)->assertStatus(401);
+        $this->putJson('/api/v1/media/01JEXAMPLE0000000000000000/upload')->assertStatus(401);
+        $this->postJson('/api/v1/media/confirm', ['media_public_id' => 'x'])->assertStatus(401);
+        $this->getJson('/api/v1/media/01JEXAMPLE0000000000000000')->assertStatus(401);
+    }
     public function test_database_token_blacklist_records_and_detects_revoked_jti(): void
     {
         $blacklist = app(DatabaseTokenBlacklist::class);

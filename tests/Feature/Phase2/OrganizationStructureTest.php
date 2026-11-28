@@ -13,6 +13,7 @@ use Tests\TestCase;
 class OrganizationStructureTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\GrantsRoles;
 
     private string $accessToken;
 
@@ -48,6 +49,7 @@ class OrganizationStructureTest extends TestCase
             'status' => 'active',
         ]);
 
+        $this->grantRole($user);
         $pair = app(JwtTokenService::class)->issueTokenPair($user, null, '127.0.0.1', 'PHPUnit');
         $this->accessToken = $pair['access_token'];
     }

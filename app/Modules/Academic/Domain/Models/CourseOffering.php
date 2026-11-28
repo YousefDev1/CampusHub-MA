@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Academic\Domain\Models;
 
+use Illuminate\Database\Eloquent\SoftDeletes;
+
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Modules\Organization\Domain\Models\Term;
 use App\Shared\Domain\Traits\HasPublicId;
@@ -14,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CourseOffering extends Model
 {
+    use SoftDeletes;
     use HasPublicId;
     use ScopedToInstitution;
 

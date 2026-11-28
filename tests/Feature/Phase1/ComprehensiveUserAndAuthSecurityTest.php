@@ -61,6 +61,7 @@ class ComprehensiveUserAndAuthSecurityTest extends TestCase
         $studentRole = Role::where('slug', 'student')->firstOrFail();
 
         $this->adminUser = User::create([
+            'user_code' => '265001',
             'institution_id' => $this->institution->id,
             'name' => 'Admin Khaled',
             'email' => 'admin@cu.edu.eg',
@@ -75,6 +76,7 @@ class ComprehensiveUserAndAuthSecurityTest extends TestCase
         ]);
 
         $this->studentUser = User::create([
+            'user_code' => '265002',
             'institution_id' => $this->institution->id,
             'name' => 'Student Tamer',
             'email' => 'student@cu.edu.eg',
@@ -197,8 +199,7 @@ class ComprehensiveUserAndAuthSecurityTest extends TestCase
     {
         $this->studentUser->forceFill(['status' => 'suspended'])->save();
 
-        $response = $this->postJson('/api/v1/auth/login', [
-            'email' => 'student@cu.edu.eg',
+        $response = $this->postJson('/api/v1/auth/login', ['user_code' => User::where('email', 'student@cu.edu.eg')->value('user_code'),
             'password' => 'Student1234!',
         ]);
 
@@ -208,8 +209,7 @@ class ComprehensiveUserAndAuthSecurityTest extends TestCase
     public function test_refresh_token_revoked_on_password_change(): void
     {
         // Login to get tokens
-        $loginRes = $this->postJson('/api/v1/auth/login', [
-            'email' => 'student@cu.edu.eg',
+        $loginRes = $this->postJson('/api/v1/auth/login', ['user_code' => User::where('email', 'student@cu.edu.eg')->value('user_code'),
             'password' => 'Student1234!',
         ]);
         $loginRes->assertStatus(200);
@@ -236,8 +236,7 @@ class ComprehensiveUserAndAuthSecurityTest extends TestCase
         $refreshRes->assertStatus(401);
 
         // Login with new password works
-        $newLogin = $this->postJson('/api/v1/auth/login', [
-            'email' => 'student@cu.edu.eg',
+        $newLogin = $this->postJson('/api/v1/auth/login', ['user_code' => User::where('email', 'student@cu.edu.eg')->value('user_code'),
             'password' => 'BrandNewPassword123!',
         ]);
         $newLogin->assertStatus(200);
@@ -245,8 +244,7 @@ class ComprehensiveUserAndAuthSecurityTest extends TestCase
 
     public function test_single_logout_revokes_refresh_token_family(): void
     {
-        $loginRes = $this->postJson('/api/v1/auth/login', [
-            'email' => 'student@cu.edu.eg',
+        $loginRes = $this->postJson('/api/v1/auth/login', ['user_code' => User::where('email', 'student@cu.edu.eg')->value('user_code'),
             'password' => 'Student1234!',
         ]);
         $loginRes->assertStatus(200);
@@ -268,8 +266,7 @@ class ComprehensiveUserAndAuthSecurityTest extends TestCase
     public function test_active_sessions_inspection_and_revocation(): void
     {
         // Login from Session 1
-        $s1 = $this->postJson('/api/v1/auth/login', [
-            'email' => 'student@cu.edu.eg',
+        $s1 = $this->postJson('/api/v1/auth/login', ['user_code' => User::where('email', 'student@cu.edu.eg')->value('user_code'),
             'password' => 'Student1234!',
             'device_name' => 'Pixel 8',
         ]);
@@ -277,8 +274,7 @@ class ComprehensiveUserAndAuthSecurityTest extends TestCase
         $refresh1 = $s1->json('data.refresh_token');
 
         // Login from Session 2
-        $s2 = $this->postJson('/api/v1/auth/login', [
-            'email' => 'student@cu.edu.eg',
+        $s2 = $this->postJson('/api/v1/auth/login', ['user_code' => User::where('email', 'student@cu.edu.eg')->value('user_code'),
             'password' => 'Student1234!',
             'device_name' => 'iPad Pro',
         ]);

@@ -112,10 +112,6 @@ final class JwtAuthenticate
                 return $this->unauthorized($request, 'User account is not active.');
             }
 
-            if ($user->tokens_invalid_before !== null && $iat->getTimestamp() <= $user->tokens_invalid_before->getTimestamp()) {
-                return $this->unauthorized($request, 'Token invalidated by user watermark.');
-            }
-
             $this->institutionContext->set($user->institution_id !== null ? (int) $user->institution_id : null);
 
             auth()->setUser($user);

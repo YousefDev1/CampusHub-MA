@@ -79,6 +79,7 @@ final class ProfileAndAuthParityTest extends TestCase
         $user = User::create([
             'institution_id' => $this->institution->id,
             'name' => 'Forgot Student',
+            'user_code' => '260101',
             'email' => 'forgot@example.com',
             'password' => Hash::make('oldpassword'),
             'status' => 'active',
@@ -108,7 +109,7 @@ final class ProfileAndAuthParityTest extends TestCase
         $resetRes->assertStatus(200);
 
         $loginRes = $this->postJson('/api/v1/auth/login', [
-            'email' => 'forgot@example.com',
+            'user_code' => '260101',
             'password' => 'brandnewpass123',
         ]);
         $loginRes->assertStatus(200);

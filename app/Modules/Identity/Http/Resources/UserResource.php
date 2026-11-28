@@ -18,6 +18,7 @@ final class UserResource extends BaseResource
 
         return [
             'id' => $this->public_id,
+            'user_code' => $this->user_code,
             'name' => $this->name,
             'name_ar' => $this->name_ar,
             'email' => $this->email,
