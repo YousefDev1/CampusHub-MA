@@ -387,62 +387,89 @@ fun WelcomeLoginScreen(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
 
-                            // Authoritative University Identity Lockup Pill
-                            Surface(
-                                shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.11f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f))
+                            // Prominent Executive University Crest & Title Lockup
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 22.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(start = 6.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .background(Color.White)
-                                            .padding(3.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Image(
-                                            painter = painterResource(id = R.drawable.salheya_logo),
-                                            contentDescription = bi("SGU Logo", "شعار جامعة الصالحية الجديدة"),
-                                            contentScale = ContentScale.Fit,
-                                            modifier = Modifier.fillMaxSize()
+                                val crestShape = RoundedCornerShape(16.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .outwardAmbientShadow(
+                                            shape = crestShape,
+                                            elevation = 10.dp,
+                                            color = Color(0x45040B1C)
                                         )
-                                    }
+                                        .clip(crestShape)
+                                        .background(Color.White, crestShape)
+                                        .border(
+                                            BorderStroke(1.5.dp, Color.White.copy(alpha = 0.70f)),
+                                            crestShape
+                                        )
+                                        .padding(5.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.salheya_logo),
+                                        contentDescription = bi("SGU Logo", "شعار جامعة الصالحية الجديدة"),
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.width(12.dp))
+
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    horizontalAlignment = Alignment.Start
+                                ) {
                                     Text(
                                         text = bi(
-                                            "SGU · El Saleheya University",
-                                            "SGU · جامعة الصالحية الجديدة"
+                                            "El Saleheya University",
+                                            "جامعة الصالحية الجديدة"
                                         ),
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                            letterSpacing = 0.2.sp
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 17.sp
                                         ),
                                         color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = bi(
+                                            "SGU · Smart Campus Portal",
+                                            "SGU · البوابة الجامعية الذكية"
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.Medium,
+                                            letterSpacing = 0.3.sp
+                                        ),
+                                        color = Color(0xFFBFDBFE),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
 
                             // Smartly Integrated Graduate Boy Mascot with pixel-locked eyes-covered transition
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(164.dp),
+                                    .height(150.dp),
                                 contentAlignment = Alignment.BottomCenter
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .height(162.dp)
+                                        .height(148.dp)
                                         .graphicsLayer {
                                             translationY = (floatOffset.dp + mascotNodDp).toPx()
                                             scaleX = mascotScale
@@ -458,7 +485,7 @@ fun WelcomeLoginScreen(
                                         ),
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier
-                                            .height(162.dp)
+                                            .height(148.dp)
                                             .graphicsLayer {
                                                 alpha = 1f - coverProgress
                                             }
@@ -468,7 +495,7 @@ fun WelcomeLoginScreen(
                                         contentDescription = null,
                                         contentScale = ContentScale.Fit,
                                         modifier = Modifier
-                                            .height(162.dp)
+                                            .height(148.dp)
                                             .graphicsLayer {
                                                 alpha = coverProgress
                                                 translationY = ((1f - coverProgress) * 5f).dp.toPx()
