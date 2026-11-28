@@ -118,7 +118,7 @@ fun GlassSurface(
 ) {
     val glass = GlassTheme.colors
     val isDark = MaterialTheme.colorScheme.background == DarkBackground
-    val useRealGlass = !isDark && (intensity == GlassIntensity.Hero || intensity == GlassIntensity.Thick)
+    val useRealGlass = false
 
     if (!useRealGlass) {
         val isUltraThin = intensity == GlassIntensity.UltraThin
@@ -135,9 +135,9 @@ fun GlassSurface(
         val crispBorderColor = if (isDark) {
             if (isUltraThin) Color(0xFF1E293B) else Color(0xFF24324A)
         } else {
-            if (isUltraThin) Color(0xFFD6E6F6) else Color(0xFFCDE1F5)
+            if (isUltraThin) Color(0xFFE5EAF2) else Color(0xFFE2E8F0)
         }
-        val cardElevation = if (isUltraThin) 1.dp else elevation.coerceAtMost(6.dp)
+        val cardElevation = if (isUltraThin) 0.dp else elevation.coerceAtMost(2.dp)
 
         Box(
             modifier = modifier
@@ -148,13 +148,7 @@ fun GlassSurface(
                 )
                 .clip(shape)
                 .background(solidColor, shape)
-                .then(
-                    if (accentGlow != null) {
-                        Modifier.ambientGlow(color = accentGlow, radiusFraction = 0.75f, alpha = 0.045f)
-                    } else {
-                        Modifier
-                    }
-                )
+
                 .border(BorderStroke(1.dp, crispBorderColor), shape),
             content = content
         )
@@ -272,7 +266,6 @@ fun GlassHeroBackdropCard(
     contentPadding: PaddingValues = PaddingValues(20.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val glass = GlassTheme.colors
     val isDark = MaterialTheme.colorScheme.background == DarkBackground
     val pastelMode = useLightPastel && !isDark
     val interactionSource = remember { MutableInteractionSource() }
@@ -282,12 +275,35 @@ fun GlassHeroBackdropCard(
         label = "glassHeroScale"
     )
 
-    val rimBrush = Brush.linearGradient(
-        colors = listOf(
-            Color.White.copy(alpha = if (pastelMode) 0.95f else 0.78f),
-            Color.White.copy(alpha = if (pastelMode) 0.42f else 0.22f)
+    val bgBrush = when {
+        isDark -> Brush.linearGradient(
+            colors = when (meshStyle) {
+                SguMeshStyle.RoyalBlue -> listOf(Color(0xFF132242), Color(0xFF1A2F5A))
+                SguMeshStyle.CoralGold -> listOf(Color(0xFF2B1A1F), Color(0xFF3A2322))
+                SguMeshStyle.CyanOcean -> listOf(Color(0xFF102A3D), Color(0xFF163A54))
+            }
         )
-    )
+        pastelMode -> Brush.linearGradient(
+            colors = when (meshStyle) {
+                SguMeshStyle.RoyalBlue -> listOf(Color(0xFFEEF4FF), Color(0xFFE6EEFC))
+                SguMeshStyle.CoralGold -> listOf(Color(0xFFFFF4EC), Color(0xFFFEF0E4))
+                SguMeshStyle.CyanOcean -> listOf(Color(0xFFECFAFE), Color(0xFFE2F5FC))
+            }
+        )
+        else -> Brush.linearGradient(
+            colors = when (meshStyle) {
+                SguMeshStyle.RoyalBlue -> listOf(Color(0xFF0F275E), Color(0xFF1B3F8B))
+                SguMeshStyle.CoralGold -> listOf(Color(0xFF7C2D12), Color(0xFF9A3412))
+                SguMeshStyle.CyanOcean -> listOf(Color(0xFF0C4A6E), Color(0xFF0369A1))
+            }
+        )
+    }
+
+    val borderStroke = when {
+        isDark -> BorderStroke(1.dp, Color(0xFF263859))
+        pastelMode -> BorderStroke(1.dp, Color(0xFFD6E2F5))
+        else -> null
+    }
 
     Box(
         modifier = modifier
@@ -295,273 +311,9 @@ fun GlassHeroBackdropCard(
                 scaleX = scale
                 scaleY = scale
             }
-            .then(
-                if (!isDark) {
-                    Modifier.outwardAmbientShadow(
-                        shape = shape,
-                        elevation = GlassElevation.floating,
-                        color = glass.ambientShadowColor
-                    )
-                } else {
-                    Modifier
-                }
-            )
             .clip(shape)
-            .drawBehind {
-                val w = size.width
-                val h = size.height
-                if (w <= 0f || h <= 0f) return@drawBehind
-                val generousRadius = max(w, h) * 0.85f
-
-                if (isDark) {
-                    // Seamlessly melt into the dark background with zero box edges or borders
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color(0xFF16294F).copy(alpha = 0.52f),
-                                Color(0xFF0C1528).copy(alpha = 0.20f),
-                                Color.Transparent
-                            ),
-                            center = Offset(w * 0.5f, h * 0.42f),
-                            radius = max(w, h) * 0.65f
-                        )
-                    )
-                    return@drawBehind
-                }
-                if (pastelMode) {
-                    val pastelBase = when (meshStyle) {
-                        SguMeshStyle.RoyalBlue -> Brush.linearGradient(
-                            colors = listOf(
-                                Color(0xFFEEF4FF),
-                                Color(0xFFFDF8F3),
-                                Color(0xFFFDE8D4)
-                            ),
-                            start = Offset.Zero,
-                            end = Offset(w, h)
-                        )
-                        SguMeshStyle.CoralGold -> Brush.linearGradient(
-                            colors = listOf(
-                                Color(0xFFFFF5EB),
-                                Color(0xFFFEF3C7),
-                                Color(0xFFE0F2FE)
-                            ),
-                            start = Offset.Zero,
-                            end = Offset(w, h)
-                        )
-                        SguMeshStyle.CyanOcean -> Brush.linearGradient(
-                            colors = listOf(
-                                Color(0xFFE6F4FE),
-                                Color(0xFFF8FAFF),
-                                Color(0xFFDBEAFE)
-                            ),
-                            start = Offset.Zero,
-                            end = Offset(w, h)
-                        )
-                    }
-                    drawRect(brush = pastelBase)
-
-                    when (meshStyle) {
-                        SguMeshStyle.RoyalBlue -> {
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFF7BA3F0).copy(alpha = 0.38f), Color.Transparent),
-                                    center = Offset(w * 0.14f, h * 0.18f),
-                                    radius = generousRadius
-                                )
-                            )
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFFB5D4FA).copy(alpha = 0.65f), Color.Transparent),
-                                    center = Offset(w * 0.86f, h * 0.22f),
-                                    radius = generousRadius
-                                )
-                            )
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        CoralAccent.copy(alpha = 0.20f),
-                                        GoldAccent.copy(alpha = 0.22f),
-                                        Color.Transparent
-                                    ),
-                                    center = Offset(w * 0.68f, h * 0.82f),
-                                    radius = generousRadius
-                                )
-                            )
-                        }
-                        SguMeshStyle.CoralGold -> {
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFFF43F5E).copy(alpha = 0.18f), Color.Transparent),
-                                    center = Offset(w * 0.18f, h * 0.20f),
-                                    radius = generousRadius
-                                )
-                            )
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFFFDBA74).copy(alpha = 0.42f), Color.Transparent),
-                                    center = Offset(w * 0.80f, h * 0.24f),
-                                    radius = generousRadius
-                                )
-                            )
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFFB5D4FA).copy(alpha = 0.44f), Color.Transparent),
-                                    center = Offset(w * 0.78f, h * 0.86f),
-                                    radius = generousRadius
-                                )
-                            )
-                        }
-                        SguMeshStyle.CyanOcean -> {
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFF38BDF8).copy(alpha = 0.28f), Color.Transparent),
-                                    center = Offset(w * 0.16f, h * 0.18f),
-                                    radius = generousRadius
-                                )
-                            )
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFFBAE6FD).copy(alpha = 0.62f), Color.Transparent),
-                                    center = Offset(w * 0.84f, h * 0.78f),
-                                    radius = generousRadius
-                                )
-                            )
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(GoldAccent.copy(alpha = 0.20f), Color.Transparent),
-                                    center = Offset(w * 0.82f, h * 0.16f),
-                                    radius = generousRadius
-                                )
-                            )
-                        }
-                    }
-                } else {
-                    val base = when (meshStyle) {
-                        SguMeshStyle.RoyalBlue -> Brush.linearGradient(
-                            colors = listOf(Color(0xFF0A193D), Color(0xFF142E6B), Color(0xFF1E3A8A)),
-                            start = Offset.Zero,
-                            end = Offset(w, h)
-                        )
-                        SguMeshStyle.CoralGold -> Brush.linearGradient(
-                            colors = listOf(Color(0xFF450A1F), Color(0xFF7C2D12), Color(0xFF1E293B)),
-                            start = Offset.Zero,
-                            end = Offset(w, h)
-                        )
-                        SguMeshStyle.CyanOcean -> Brush.linearGradient(
-                            colors = listOf(Color(0xFF062540), Color(0xFF0C4A6E), Color(0xFF1E3A8A)),
-                            start = Offset.Zero,
-                            end = Offset(w, h)
-                        )
-                    }
-                    drawRect(brush = base)
-
-                    when (meshStyle) {
-                        SguMeshStyle.RoyalBlue -> {
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFF2563EB).copy(alpha = 0.72f), Color.Transparent),
-                                    center = Offset(w * 0.16f, h * 0.22f),
-                                    radius = generousRadius
-                                )
-                            )
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFF0284C7).copy(alpha = 0.54f), Color.Transparent),
-                                    center = Offset(w * 0.84f, h * 0.78f),
-                                    radius = generousRadius
-                                )
-                            )
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFF38BDF8).copy(alpha = 0.36f), Color.Transparent),
-                                    center = Offset(w * 0.88f, h * 0.14f),
-                                    radius = generousRadius
-                                )
-                            )
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(GoldAccent.copy(alpha = 0.18f), Color.Transparent),
-                                    center = Offset(w * 0.08f, h * 0.90f),
-                                    radius = generousRadius * 0.65f
-                                )
-                            )
-                        }
-                        SguMeshStyle.CoralGold -> {
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFFE11D48).copy(alpha = 0.65f), Color.Transparent),
-                                    center = Offset(w * 0.16f, h * 0.20f),
-                                    radius = generousRadius
-                                )
-                            )
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFFEA580C).copy(alpha = 0.62f), Color.Transparent),
-                                    center = Offset(w * 0.78f, h * 0.78f),
-                                    radius = generousRadius
-                                )
-                            )
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFFF59E0B).copy(alpha = 0.36f), Color.Transparent),
-                                    center = Offset(w * 0.86f, h * 0.18f),
-                                    radius = generousRadius
-                                )
-                            )
-                        }
-                        SguMeshStyle.CyanOcean -> {
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFF0284C7).copy(alpha = 0.70f), Color.Transparent),
-                                    center = Offset(w * 0.18f, h * 0.24f),
-                                    radius = generousRadius
-                                )
-                            )
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFF06B6D4).copy(alpha = 0.52f), Color.Transparent),
-                                    center = Offset(w * 0.82f, h * 0.76f),
-                                    radius = generousRadius
-                                )
-                            )
-                            drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFF38BDF8).copy(alpha = 0.36f), Color.Transparent),
-                                    center = Offset(w * 0.88f, h * 0.16f),
-                                    radius = generousRadius
-                                )
-                            )
-                        }
-                    }
-                }
-
-                // Subtle translucent veil + soft diagonal sheen
-                drawRect(color = Color.White.copy(alpha = if (pastelMode) 0.14f else 0.04f))
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = if (pastelMode) 0.18f else 0.09f),
-                            Color.Transparent
-                        ),
-                        start = Offset.Zero,
-                        end = Offset(w, h)
-                    )
-                )
-            }
-            .then(
-                if (!isDark) {
-                    Modifier
-                        .innerFrostedGlow(
-                            shape = shape,
-                            glowColor = glass.innerGlowHeroColor,
-                            strokeWidth = 18.dp,
-                            blurRadius = 14.dp
-                        )
-                        .border(BorderStroke(1.dp, rimBrush), shape)
-                } else {
-                    Modifier
-                }
-            )
+            .background(bgBrush, shape)
+            .then(if (borderStroke != null) Modifier.border(borderStroke, shape) else Modifier)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(

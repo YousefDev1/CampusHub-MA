@@ -125,7 +125,7 @@ fun StatusBadge(
 
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(8.dp),
         color = visuals.containerColor
     ) {
         Row(
@@ -186,24 +186,7 @@ private fun AccentSideBar(
     color: Color,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .width(4.dp)
-            .fillMaxHeight()
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .width(4.dp)
-                .background(color.copy(alpha = 0.72f))
-        )
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .width(4.dp)
-                .background(color)
-        )
-    }
+    // Intentionally minimal: no decorative side stripe on badges or tags
 }
 
 @Composable
@@ -263,7 +246,7 @@ fun CampusTagChip(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(8.dp),
         color = containerColor
     ) {
         Row(

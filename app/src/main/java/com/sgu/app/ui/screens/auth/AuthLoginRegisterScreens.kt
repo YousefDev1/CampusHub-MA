@@ -758,7 +758,7 @@ fun WelcomeLoginScreen(
                                     ),
                                     label = "loginBtnScale"
                                 )
-                                val buttonShape = RoundedCornerShape(16.dp)
+                                val buttonShape = RoundedCornerShape(14.dp)
                                 Surface(
                                     onClick = ::attemptSignIn,
                                     enabled = !uiState.isLoading,
@@ -768,24 +768,13 @@ fun WelcomeLoginScreen(
                                         .graphicsLayer {
                                             scaleX = loginScale
                                             scaleY = loginScale
-                                        }
-                                        .outwardAmbientShadow(
-                                            shape = buttonShape,
-                                            elevation = if (isDark) 6.dp else 10.dp,
-                                            color = Color(0xFF2563EB).copy(alpha = if (isDark) 0.30f else 0.28f)
-                                        ),
+                                        },
                                     shape = buttonShape,
-                                    color = Color.Transparent,
+                                    color = if (isDark) Color(0xFF2563EB) else Color(0xFF1D4ED8),
                                     interactionSource = loginInteraction
                                 ) {
                                     Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(CampusGradients.primary, buttonShape)
-                                            .border(
-                                                BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
-                                                buttonShape
-                                            ),
+                                        modifier = Modifier.fillMaxSize(),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Row(

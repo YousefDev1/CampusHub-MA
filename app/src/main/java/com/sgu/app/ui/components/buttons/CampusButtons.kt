@@ -54,25 +54,13 @@ fun CampusPrimaryButton(
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val active = enabled && !loading
-    val shape = RoundedCornerShape(16.dp)
-    val gradient = when {
-        !active -> Brush.linearGradient(
-            listOf(
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-            )
-        )
-        isDark -> Brush.linearGradient(
-            listOf(Color(0xFF1D4ED8), Color(0xFF2563EB), Color(0xFF38BDF8))
-        )
-        else -> Brush.linearGradient(
-            listOf(Color(0xFF0B1F44), Color(0xFF1E3A8A), Color(0xFF2563EB))
-        )
+    val shape = RoundedCornerShape(14.dp)
+    val containerColor = when {
+        !active -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+        isDark -> Color(0xFF2563EB)
+        else -> Color(0xFF1D4ED8)
     }
     val contentColor = if (active) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-    val rimBorder = if (active) {
-        BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
-    } else null
 
     Surface(
         onClick = onClick,
@@ -81,15 +69,12 @@ fun CampusPrimaryButton(
             .clip(shape),
         enabled = active,
         shape = shape,
-        color = Color.Transparent,
+        color = containerColor,
         contentColor = contentColor,
-        border = rimBorder,
-        shadowElevation = if (active) 4.dp else 0.dp
+        shadowElevation = 0.dp
     ) {
         Box(
-            modifier = Modifier
-                .background(brush = gradient)
-                .padding(DefaultButtonPadding),
+            modifier = Modifier.padding(DefaultButtonPadding),
             contentAlignment = Alignment.Center
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -111,12 +96,12 @@ fun CampusSecondaryButton(
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val active = enabled && !loading
     val shape = RoundedCornerShape(16.dp)
-    val container = if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.72f) else MaterialTheme.colorScheme.primaryContainer
-    val content = if (isDark) Color(0xFFE0F2FE) else MaterialTheme.colorScheme.onPrimaryContainer
+    val container = if (isDark) Color(0xFF1E293B) else Color(0xFFF1F5F9)
+    val content = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
     val border = if (active) {
         BorderStroke(
             1.dp,
-            if (isDark) Color(0xFF38BDF8).copy(alpha = 0.35f) else Color(0xFF93C5FD).copy(alpha = 0.65f)
+            if (isDark) Color(0xFF334155) else Color(0xFFCBD5E1)
         )
     } else null
 

@@ -248,18 +248,7 @@ fun Modifier.ambientGlow(
     color: Color,
     radiusFraction: Float = 0.7f,
     alpha: Float = 0.22f
-): Modifier = this.drawBehind {
-    val radius = size.maxDimension * radiusFraction
-    if (radius > 0f) {
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(color.copy(alpha = alpha), Color.Transparent),
-                center = Offset(size.width * 0.5f, size.height * 0.35f),
-                radius = radius
-            )
-        )
-    }
-}
+): Modifier = this
 
 @Composable
 fun AmbientGlow(
@@ -279,8 +268,8 @@ fun GradientBackground(
     content: @Composable BoxScope.() -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background == DarkBackground
-    val useSolidPostLoginBg = !isDark && variant != GlassBackdropVariant.Auth
-    val baseBg = if (useSolidPostLoginBg) SkyIceBackground else MaterialTheme.colorScheme.background
+    val useSolidPostLoginBg = !isDark
+    val baseBg = if (isDark) Color(0xFF0A0F1C) else Color(0xFFF5F7FA)
     val backdropHaze = rememberHazeState()
     val chromeHaze = LocalChromeHazeState.current
     val effectiveLocalHaze = if (provideHaze) backdropHaze else LocalHazeState.current
