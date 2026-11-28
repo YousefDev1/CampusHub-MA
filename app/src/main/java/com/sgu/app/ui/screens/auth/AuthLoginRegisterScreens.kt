@@ -2,7 +2,28 @@ package com.sgu.app.ui.screens.auth
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.EaseInOutSine
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.sgu.app.network.BackendConfig
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -143,9 +164,9 @@ private enum class LoginInfoSheet {
 
 /**
  * Module A – Screen 3: SGU Welcome & Sign-In Screen.
- * Preserves the exact compact single-screen layout (fits 720x1600 without scrolling)
- * enhanced with SGU frosted glass surfaces, ambient hero glow, WCAG 2.2 AA contrast,
- * crisp field borders, and tactile press feedback.
+ * Modern executive university portal login with architectural royal-navy hero,
+ * smartly integrated SGU graduate mascot (with subtle float & password privacy tilt),
+ * crisp Light/Dark adaptive sign-in card, and quick Support / Theme / Language / Location controls.
  */
 @Composable
 fun WelcomeLoginScreen(
@@ -165,6 +186,7 @@ fun WelcomeLoginScreen(
     var identifier by remember(initialUseUniversityId) { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+    var passwordFocused by remember { mutableStateOf(false) }
     var touchedIdentifier by remember { mutableStateOf(false) }
     var touchedPassword by remember { mutableStateOf(false) }
     var submitErrorEn by remember { mutableStateOf<String?>(null) }
@@ -174,8 +196,8 @@ fun WelcomeLoginScreen(
     val identifierError = when {
         !touchedIdentifier -> null
         identifier.isBlank() -> bi(
-            "Enter your university email or ID.",
-            "أدخل البريد الجامعي أو الرقم الجامعي."
+            "Enter your university code or email.",
+            "أدخل الكود الجامعي أو البريد الجامعي."
         )
         identifier.trim().length < 2 -> bi(
             "Enter at least 2 characters.",
@@ -213,19 +235,53 @@ fun WelcomeLoginScreen(
         }
     }
 
-    val heroBrush = Brush.verticalGradient(
-        colors = listOf(
-            Color(0xFF0A1B42),
-            Color(0xFF153272)
-        )
+    // Gentle living float for the graduate mascot
+    val infiniteTransition = rememberInfiniteTransition(label = "mascotFloat")
+    val floatOffset by infiniteTransition.animateFloat(
+        initialValue = -2.5f,
+        targetValue = 2.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3000, easing = EaseInOutSine),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "mascotFloatY"
     )
-    val headerHaze = rememberHazeState()
 
-    GradientBackground(
-        modifier = modifier.fillMaxSize(),
-        variant = GlassBackdropVariant.Auth
+    // Smart privacy micro-interaction when typing a hidden password
+    val privacyTiltActive = passwordFocused && !passwordVisible
+    val mascotTilt by animateFloatAsState(
+        targetValue = if (privacyTiltActive) -4.5f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        label = "mascotTilt"
+    )
+    val mascotScale by animateFloatAsState(
+        targetValue = if (privacyTiltActive) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        label = "mascotScale"
+    )
+    val mascotDuckDp by animateDpAsState(
+        targetValue = if (privacyTiltActive) 6.dp else 0.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        label = "mascotDuck"
+    )
+
+    val pageBackground = if (isDark) Color(0xFF070D1A) else Color(0xFFF3F7FD)
+    val cardBackground = if (isDark) Color(0xFF111827) else Color(0xFFFFFFFF)
+    val cardBorder = if (isDark) Color(0xFF24324A) else Color(0xFFDCE8F7)
+    val primaryLinkColor = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+    val heroBrush = Brush.verticalGradient(
+        colors = if (isDark) {
+            listOf(Color(0xFF040B1C), Color(0xFF0B1C45), Color(0xFF132E6B))
+        } else {
+            listOf(Color(0xFF071638), Color(0xFF0F275E), Color(0xFF1B4091))
+        }
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(pageBackground)
     ) {
-        val backdropHaze = LocalHazeState.current
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent
@@ -236,179 +292,293 @@ fun WelcomeLoginScreen(
                     .imePadding()
                     .verticalScroll(rememberScrollState())
             ) {
-                OverlappingHeroLayout(overlap = 20.dp) {
-                    // 1. Navy Hero Header with luminous multi-orb SGU hazeSource backdrop (exact compact vertical rhythm)
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .hazeSource(state = headerHaze, zIndex = 0f)
-                                .then(
-                                    if (backdropHaze != null) {
-                                        Modifier.hazeSource(state = backdropHaze, zIndex = 1f)
-                                    } else {
-                                        Modifier
-                                    }
+                OverlappingHeroLayout(overlap = 26.dp) {
+                    // 1. Executive Royal-Navy Hero Stage + Smart Graduate Mascot
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(heroBrush)
+                            .drawBehind {
+                                val w = size.width
+                                val h = size.height
+                                if (w <= 0f || h <= 0f) return@drawBehind
+                                // Focused top-center skylight halo behind the mascot
+                                val center = Offset(w * 0.5f, h * 0.72f)
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            Color(0xFF3B82F6).copy(alpha = 0.36f),
+                                            Color(0xFF1D4ED8).copy(alpha = 0.14f),
+                                            Color.Transparent
+                                        ),
+                                        center = center,
+                                        radius = w * 0.48f
+                                    ),
+                                    radius = w * 0.48f,
+                                    center = center
                                 )
-                                .background(heroBrush)
-                                .drawBehind {
-                                    val w = size.width
-                                    val h = size.height
-                                    if (w <= 0f || h <= 0f) return@drawBehind
-                                    drawRect(
-                                        brush = Brush.radialGradient(
-                                            colors = listOf(
-                                                CyanAccent.copy(alpha = 0.42f),
-                                                Color.Transparent
-                                            ),
-                                            center = Offset(w * 0.14f, h * 0.22f),
-                                            radius = max(w, h) * 0.62f
-                                        )
-                                    )
-                                    drawRect(
-                                        brush = Brush.radialGradient(
-                                            colors = listOf(
-                                                Color(0xFF3B82F6).copy(alpha = 0.55f),
-                                                Color.Transparent
-                                            ),
-                                            center = Offset(w * 0.86f, h * 0.34f),
-                                            radius = max(w, h) * 0.68f
-                                        )
-                                    )
-                                    drawRect(
-                                        brush = Brush.radialGradient(
-                                            colors = listOf(
-                                                GoldAccent.copy(alpha = 0.22f),
-                                                CoralAccent.copy(alpha = 0.14f),
-                                                Color.Transparent
-                                            ),
-                                            center = Offset(w * 0.22f, h * 0.96f),
-                                            radius = max(w, h) * 0.46f
-                                        )
-                                    )
-                                }
-                        )
-
+                                // Subtle golden warmth echoing the graduation cap tassel
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            GoldAccent.copy(alpha = 0.16f),
+                                            Color.Transparent
+                                        ),
+                                        center = Offset(w * 0.64f, h * 0.58f),
+                                        radius = w * 0.24f
+                                    ),
+                                    radius = w * 0.24f,
+                                    center = Offset(w * 0.64f, h * 0.58f)
+                                )
+                                // Crisp subtle architectural rings
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.06f),
+                                    radius = w * 0.29f,
+                                    center = center,
+                                    style = Stroke(width = 1.dp.toPx())
+                                )
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.035f),
+                                    radius = w * 0.43f,
+                                    center = center,
+                                    style = Stroke(width = 1.dp.toPx())
+                                )
+                            }
+                    ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .statusBarsPadding()
-                                .padding(bottom = 28.dp),
+                                .statusBarsPadding(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            // Top bar for Support & Language
+                            // Floating Top Utility Bar (Support | Theme + Language)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 HeaderGlassPill(
                                     onClick = { activeSheet = LoginInfoSheet.CONTACT_US },
                                     icon = Icons.Default.SupportAgent,
-                                    label = bi("Support", "الدعم"),
-                                    hazeState = headerHaze
+                                    label = bi("Support", "الدعم")
                                 )
 
-                                HeaderGlassPill(
-                                    onClick = appState::toggleLanguage,
-                                    icon = Icons.Default.Translate,
-                                    label = if (uiState.isArabic) "EN" else "العربية",
-                                    hazeState = headerHaze
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(2.dp))
-
-                            // Rounded square Salheya University crest badge (outward-only shadow)
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                val crestShape = RoundedCornerShape(18.dp)
-                                Box(
-                                    modifier = Modifier
-                                        .size(62.dp)
-                                        .outwardAmbientShadow(
-                                            shape = crestShape,
-                                            elevation = 8.dp,
-                                            color = Color(0x38050B18)
-                                        )
-                                        .clip(crestShape)
-                                        .background(Color.White, crestShape)
-                                        .border(
-                                            BorderStroke(1.5.dp, Color.White.copy(alpha = 0.55f)),
-                                            crestShape
-                                        ),
-                                    contentAlignment = Alignment.Center
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.salheya_logo),
-                                        contentDescription = bi("SGU Logo", "شعار جامعة الصالحية الجديدة"),
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(6.dp)
+                                    HeaderIconPill(
+                                        onClick = appState::toggleDarkTheme,
+                                        icon = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                        contentDescription = if (isDark) {
+                                            bi("Switch to light mode", "التبديل للوضع الفاتح")
+                                        } else {
+                                            bi("Switch to dark mode", "التبديل للوضع الداكن")
+                                        }
+                                    )
+                                    HeaderGlassPill(
+                                        onClick = appState::toggleLanguage,
+                                        icon = Icons.Default.Translate,
+                                        label = if (uiState.isArabic) "EN" else "العربية"
                                     )
                                 }
                             }
 
                             Spacer(modifier = Modifier.height(6.dp))
 
-                            Text(
-                                text = "SGU",
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.4.sp
-                                ),
-                                color = Color.White
-                            )
-                            Text(
-                                text = bi(
-                                    "El Saleheya El Gadida University",
-                                    "جامعة الصالحية الجديدة"
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFFDBEAFE),
-                                textAlign = TextAlign.Center
-                            )
+                            // Authoritative University Identity Lockup Pill
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = 0.11f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(start = 6.dp, end = 14.dp, top = 5.dp, bottom = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White)
+                                            .padding(3.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Image(
+                                            painter = painterResource(id = R.drawable.salheya_logo),
+                                            contentDescription = bi("SGU Logo", "شعار جامعة الصالحية الجديدة"),
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    Text(
+                                        text = bi(
+                                            "SGU · El Saleheya University",
+                                            "SGU · جامعة الصالحية الجديدة"
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            letterSpacing = 0.2.sp
+                                        ),
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            // Smartly Integrated Graduate Boy Mascot resting seamlessly behind the sign-in card
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(164.dp),
+                                contentAlignment = Alignment.BottomCenter
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.sgu_login_graduate),
+                                    contentDescription = bi(
+                                        "SGU Graduate Welcome Illustration",
+                                        "شخصية الطالب الخريج الترحيبية لجامعة الصالحية الجديدة"
+                                    ),
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier
+                                        .height(162.dp)
+                                        .graphicsLayer {
+                                            translationY = (floatOffset.dp + mascotDuckDp).toPx()
+                                            rotationZ = mascotTilt
+                                            scaleX = mascotScale
+                                            scaleY = mascotScale
+                                        }
+                                )
+
+                                // Subtle privacy shield badge appears when entering hidden password
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = privacyTiltActive,
+                                    enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.8f),
+                                    exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.8f),
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = 14.dp, start = 136.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = Color(0xFF1E3A8A).copy(alpha = 0.92f),
+                                        border = BorderStroke(1.dp, Color(0xFF93C5FD).copy(alpha = 0.65f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Lock,
+                                                contentDescription = null,
+                                                tint = Color(0xFFBFDBFE),
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Text(
+                                                text = bi("Private", "آمن"),
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 10.sp
+                                                ),
+                                                color = Color.White
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
-                    // 2. Overlapping Frosted Glass Sign-in Card + Compact Footer Actions
+                    // 2. Crisp Modern Overlapping Sign-In Card + Compact Footer
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 18.dp)
                             .navigationBarsPadding(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        GlassSurface(
-                            modifier = Modifier.fillMaxWidth(),
-                            intensity = GlassIntensity.Thick,
-                            shape = RoundedCornerShape(22.dp),
-                            elevation = GlassElevation.floating,
-                            tintOverride = if (isDark) Color(0xD90F1F40) else Color(0xD9FFFFFF)
+                        val cardShape = RoundedCornerShape(28.dp)
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .outwardAmbientShadow(
+                                    shape = cardShape,
+                                    elevation = if (isDark) 10.dp else 16.dp,
+                                    color = if (isDark) Color(0x66000000) else Color(0x1C0A1B42)
+                                ),
+                            shape = cardShape,
+                            color = cardBackground,
+                            border = BorderStroke(1.dp, cardBorder)
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 18.dp, vertical = 14.dp)
+                                    .padding(horizontal = 22.dp, vertical = 22.dp)
                             ) {
-                                Text(
-                                    text = bi("Welcome back, SGU!", "مرحباً بعودتك في SGU!"),
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 19.sp
-                                    ),
-                                    color = glass.textPrimary
-                                )
-                                Text(
-                                    text = bi(
-                                        "Sign in with your ID or username",
-                                        "سجّل الدخول بالرقم الجامعي أو اسم المستخدم"
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = glass.textSecondary
-                                )
+                                // Card Header
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = bi("Welcome back", "أهلاً بعودتك"),
+                                            style = MaterialTheme.typography.headlineSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 22.sp
+                                            ),
+                                            color = glass.textPrimary
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = bi(
+                                                "Sign in with your university code to continue",
+                                                "سجّل دخولك بكودك الجامعي للمتابعة"
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                            color = glass.textSecondary
+                                        )
+                                    }
+
+                                    if (uiState.isOffline) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+                                            border = BorderStroke(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.error.copy(alpha = 0.30f)
+                                            )
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.WifiOff,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.error,
+                                                    modifier = Modifier.size(13.dp)
+                                                )
+                                                Text(
+                                                    text = bi("Offline", "غير متصل"),
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = FontWeight.SemiBold
+                                                    ),
+                                                    color = MaterialTheme.colorScheme.error
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
 
                                 val bannerMessage = if (uiState.isArabic) {
                                     uiState.lastBannerMessageAr
@@ -416,7 +586,7 @@ fun WelcomeLoginScreen(
                                     uiState.lastBannerMessageEn
                                 }
                                 if (!bannerMessage.isNullOrBlank()) {
-                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Spacer(modifier = Modifier.height(12.dp))
                                     InlineFeedbackBanner(
                                         message = bannerMessage,
                                         isError = uiState.isBannerError,
@@ -424,19 +594,18 @@ fun WelcomeLoginScreen(
                                     )
                                 }
 
-                                Spacer(modifier = Modifier.height(12.dp))
+                                Spacer(modifier = Modifier.height(18.dp))
 
-                                // ID / Username Field Header
+                                // University Code / Email Field
                                 Text(
-                                    text = bi("ID / USERNAME", "الرقم الجامعي / اسم المستخدم"),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        letterSpacing = 0.5.sp
+                                    text = bi("University Code or Email", "الكود الجامعي أو البريد"),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.SemiBold
                                     ),
-                                    color = glass.textSecondary
+                                    color = glass.textPrimary
                                 )
 
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(6.dp))
 
                                 LoginCompactField(
                                     value = identifier,
@@ -447,8 +616,9 @@ fun WelcomeLoginScreen(
                                         submitErrorAr = null
                                         appState.clearAuthError()
                                     },
-                                    placeholder = bi("Enter your username", "أدخل اسم المستخدم"),
+                                    placeholder = bi("e.g. 241650 or student@sgu.edu.eg", "مثال: 241650 أو البريد الجامعي"),
                                     isError = identifierError != null,
+                                    isDark = isDark,
                                     leadingIcon = Icons.Outlined.Badge,
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Text,
@@ -456,7 +626,7 @@ fun WelcomeLoginScreen(
                                     )
                                 )
                                 if (identifierError != null) {
-                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = identifierError,
                                         style = MaterialTheme.typography.bodySmall,
@@ -464,19 +634,18 @@ fun WelcomeLoginScreen(
                                     )
                                 }
 
-                                Spacer(modifier = Modifier.height(10.dp))
+                                Spacer(modifier = Modifier.height(14.dp))
 
-                                // Password Field Header
+                                // Password Field
                                 Text(
-                                    text = bi("PASSWORD", "كلمة المرور"),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        letterSpacing = 0.5.sp
+                                    text = bi("Password", "كلمة المرور"),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.SemiBold
                                     ),
-                                    color = glass.textSecondary
+                                    color = glass.textPrimary
                                 )
 
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(6.dp))
 
                                 LoginCompactField(
                                     value = password,
@@ -489,7 +658,9 @@ fun WelcomeLoginScreen(
                                     },
                                     placeholder = bi("Enter your password", "أدخل كلمة المرور"),
                                     isError = passwordError != null,
+                                    isDark = isDark,
                                     leadingIcon = Icons.Outlined.Lock,
+                                    onFocusChanged = { passwordFocused = it },
                                     visualTransformation = if (passwordVisible) {
                                         VisualTransformation.None
                                     } else {
@@ -501,14 +672,18 @@ fun WelcomeLoginScreen(
                                             modifier = Modifier.size(36.dp)
                                         ) {
                                             Icon(
-                                                imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                                imageVector = if (passwordVisible) {
+                                                    Icons.Default.VisibilityOff
+                                                } else {
+                                                    Icons.Default.Visibility
+                                                },
                                                 contentDescription = if (passwordVisible) {
                                                     bi("Hide password", "إخفاء كلمة المرور")
                                                 } else {
                                                     bi("Show password", "إظهار كلمة المرور")
                                                 },
                                                 tint = glass.textSecondary,
-                                                modifier = Modifier.size(18.dp)
+                                                modifier = Modifier.size(19.dp)
                                             )
                                         }
                                     },
@@ -519,7 +694,7 @@ fun WelcomeLoginScreen(
                                     keyboardActions = KeyboardActions(onDone = { attemptSignIn() })
                                 )
                                 if (passwordError != null) {
-                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = passwordError,
                                         style = MaterialTheme.typography.bodySmall,
@@ -527,15 +702,19 @@ fun WelcomeLoginScreen(
                                     )
                                 }
 
-                                // Forget Password link aligned to end
+                                // Forgot Password link aligned to end
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp),
                                     horizontalArrangement = Arrangement.End
                                 ) {
                                     Text(
-                                        text = bi("Forget Password", "نسيت كلمة المرور؟"),
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.primary,
+                                        text = bi("Forgot Password?", "نسيت كلمة المرور؟"),
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = primaryLinkColor,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
                                             .clickable(onClick = onNavigateToForgotPassword)
@@ -546,6 +725,7 @@ fun WelcomeLoginScreen(
                                 val displayedSubmitError = submitErrorEn?.let { bi(it, submitErrorAr ?: it) }
                                     ?: uiState.authError
                                 if (!displayedSubmitError.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.height(4.dp))
                                     InlineFeedbackBanner(
                                         message = displayedSubmitError,
                                         isError = true
@@ -553,86 +733,135 @@ fun WelcomeLoginScreen(
                                     Spacer(modifier = Modifier.height(6.dp))
                                 }
 
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(10.dp))
 
-                                // Primary Login button + Quick-access / Face icon square button (tactile press)
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                // Primary Login CTA Button
+                                val loginInteraction = remember { MutableInteractionSource() }
+                                val loginPressed by loginInteraction.collectIsPressedAsState()
+                                val loginScale by animateFloatAsState(
+                                    targetValue = if (loginPressed && !uiState.isLoading) 0.975f else 1f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessMedium
+                                    ),
+                                    label = "loginBtnScale"
+                                )
+                                val buttonShape = RoundedCornerShape(16.dp)
+                                Surface(
+                                    onClick = ::attemptSignIn,
+                                    enabled = !uiState.isLoading,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp)
+                                        .graphicsLayer {
+                                            scaleX = loginScale
+                                            scaleY = loginScale
+                                        }
+                                        .outwardAmbientShadow(
+                                            shape = buttonShape,
+                                            elevation = if (isDark) 6.dp else 10.dp,
+                                            color = Color(0xFF2563EB).copy(alpha = if (isDark) 0.30f else 0.28f)
+                                        ),
+                                    shape = buttonShape,
+                                    color = Color.Transparent,
+                                    interactionSource = loginInteraction
                                 ) {
-                                    val loginInteraction = remember { MutableInteractionSource() }
-                                    val loginPressed by loginInteraction.collectIsPressedAsState()
-                                    val loginScale by animateFloatAsState(
-                                        targetValue = if (loginPressed && !uiState.isLoading) 0.98f else 1f,
-                                        label = "loginBtnScale"
-                                    )
-                                    val buttonShape = RoundedCornerShape(13.dp)
-                                    Surface(
-                                        onClick = ::attemptSignIn,
-                                        enabled = !uiState.isLoading,
+                                    Box(
                                         modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(46.dp)
-                                            .graphicsLayer {
-                                                scaleX = loginScale
-                                                scaleY = loginScale
-                                            },
-                                        shape = buttonShape,
-                                        color = Color.Transparent,
-                                        interactionSource = loginInteraction
+                                            .fillMaxSize()
+                                            .background(CampusGradients.primary, buttonShape)
+                                            .border(
+                                                BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                                                buttonShape
+                                            ),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .background(CampusGradients.primary, buttonShape)
-                                                .border(
-                                                    BorderStroke(1.dp, glass.borderHighlight),
-                                                    buttonShape
-                                                ),
-                                            contentAlignment = Alignment.Center
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                if (uiState.isLoading) {
-                                                    CircularProgressIndicator(
-                                                        modifier = Modifier.size(18.dp),
-                                                        color = Color.White,
-                                                        strokeWidth = 2.dp
-                                                    )
-                                                }
-                                                Text(
-                                                    text = if (uiState.isLoading) {
-                                                        bi("Signing in...", "جاري تسجيل الدخول...")
-                                                    } else {
-                                                        bi("Login", "تسجيل الدخول")
-                                                    },
-                                                    style = MaterialTheme.typography.titleSmall.copy(
-                                                        fontWeight = FontWeight.SemiBold
-                                                    ),
-                                                    color = Color.White
+                                            if (uiState.isLoading) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(19.dp),
+                                                    color = Color.White,
+                                                    strokeWidth = 2.2.dp
                                                 )
-                                                if (!uiState.isLoading) {
-                                                    Icon(
-                                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                                        contentDescription = null,
-                                                        tint = Color.White,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                }
+                                            }
+                                            Text(
+                                                text = if (uiState.isLoading) {
+                                                    bi("Signing in...", "جاري تسجيل الدخول...")
+                                                } else {
+                                                    bi("Sign In", "تسجيل الدخول")
+                                                },
+                                                style = MaterialTheme.typography.titleSmall.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 15.sp
+                                                ),
+                                                color = Color.White
+                                            )
+                                            if (!uiState.isLoading) {
+                                                Icon(
+                                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
                                             }
                                         }
                                     }
                                 }
                             }
                         }
+
+                        // Compact Campus Footer (Location Sheet + Version)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 14.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { activeSheet = LoginInfoSheet.LOCATION }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.LocationOn,
+                                    contentDescription = null,
+                                    tint = primaryLinkColor,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = bi("Campus Location", "موقع الجامعة"),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = primaryLinkColor
+                                )
+                            }
+
+                            Text(
+                                text = "·",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = glass.textSecondary.copy(alpha = 0.6f),
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+
+                            Text(
+                                text = "SGU v${BackendConfig.APP_VERSION_NAME}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = glass.textSecondary
+                            )
+                        }
                     }
                 }
             }
 
-            // Contextual Frosted Bottom Sheets for Contact Us and Campus Location
+            // Contextual Bottom Sheets for Contact Us and Campus Location
             when (activeSheet) {
                 LoginInfoSheet.CONTACT_US -> {
                     CampusModalBottomSheet(
@@ -727,67 +956,32 @@ private fun OverlappingHeroLayout(
 private fun HeaderGlassPill(
     onClick: () -> Unit,
     icon: ImageVector,
-    label: String,
-    hazeState: HazeState?
+    label: String
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
+        targetValue = if (isPressed) 0.95f else 1f,
         label = "headerPillScale"
     )
-    val rimBrush = Brush.linearGradient(
-        colors = listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.14f))
-    )
-    val pillGlassStyle = remember {
-        buildSmoothGlassStyle(
-            shape = CircleShape,
-            tint = Color.White.copy(alpha = 0.16f),
-            blurRadius = 16.dp,
-            specularIntensity = 0.30f,
-            useClearPreset = true
-        )
-    }
-    val blurModifier = if (hazeState != null) {
-        Modifier.hazeGlass(
-            input = HazeInput.Sources(hazeState),
-            style = pillGlassStyle
-        )
-    } else {
-        Modifier.background(Color.White.copy(alpha = 0.20f), CircleShape)
-    }
 
     Box(
         modifier = Modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
+            .defaultMinSize(minWidth = 44.dp, minHeight = 38.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .outwardAmbientShadow(
-                shape = CircleShape,
-                elevation = GlassElevation.subtle,
-                color = Color(0x28050B18)
-            )
             .clip(CircleShape)
-            .then(blurModifier)
-            .drawBehind {
-                drawRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
-                        start = Offset.Zero,
-                        end = Offset(size.width, size.height)
-                    )
-                )
-            }
-            .border(BorderStroke(1.dp, rimBrush), CircleShape)
+            .background(Color.White.copy(alpha = 0.13f), CircleShape)
+            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)), CircleShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
                 onClick = onClick
             )
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -798,15 +992,55 @@ private fun HeaderGlassPill(
                 imageVector = icon,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(15.dp)
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = Color.White,
                 maxLines = 1
             )
         }
+    }
+}
+
+@Composable
+private fun HeaderIconPill(
+    onClick: () -> Unit,
+    icon: ImageVector,
+    contentDescription: String
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.93f else 1f,
+        label = "headerIconPillScale"
+    )
+
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.13f), CircleShape)
+            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)), CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = Color.White,
+            modifier = Modifier.size(17.dp)
+        )
     }
 }
 
@@ -816,7 +1050,9 @@ private fun LoginCompactField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     isError: Boolean,
+    isDark: Boolean,
     leadingIcon: ImageVector,
+    onFocusChanged: ((Boolean) -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
@@ -825,33 +1061,63 @@ private fun LoginCompactField(
     val glass = GlassTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val borderColor = when {
-        isError -> MaterialTheme.colorScheme.error
-        isFocused -> glass.inputBorderFocused
-        else -> glass.inputBorder
+
+    androidx.compose.runtime.LaunchedEffect(isFocused) {
+        onFocusChanged?.invoke(isFocused)
     }
-    val borderWidth = if (isFocused || isError) 1.5.dp else 1.dp
+
+    val focusBlue = if (isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
+    val idleBorder = if (isDark) Color(0xFF28354D) else Color(0xFFD6E2F0)
+    val fillColor by animateColorAsState(
+        targetValue = when {
+            isFocused && isDark -> Color(0xFF172236)
+            isFocused -> Color(0xFFFFFFFF)
+            isDark -> Color(0xFF162033)
+            else -> Color(0xFFF6F9FE)
+        },
+        animationSpec = tween(180),
+        label = "fieldFill"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            isError -> MaterialTheme.colorScheme.error
+            isFocused -> focusBlue
+            else -> idleBorder
+        },
+        animationSpec = tween(180),
+        label = "fieldBorder"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = when {
+            isError -> MaterialTheme.colorScheme.error
+            isFocused -> focusBlue
+            else -> glass.textSecondary
+        },
+        animationSpec = tween(180),
+        label = "fieldIconTint"
+    )
+    val borderWidth = if (isFocused || isError) 1.6.dp else 1.dp
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 46.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = glass.inputFill,
+            .heightIn(min = 52.dp),
+        shape = RoundedCornerShape(14.dp),
+        color = fillColor,
         border = BorderStroke(borderWidth, borderColor)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = null,
-                tint = if (isFocused) glass.inputBorderFocused else glass.textSecondary,
-                modifier = Modifier.size(18.dp)
+                tint = iconTint,
+                modifier = Modifier.size(19.dp)
             )
             Box(
                 modifier = Modifier.weight(1f),
@@ -861,7 +1127,7 @@ private fun LoginCompactField(
                     Text(
                         text = placeholder,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = glass.textSecondary,
+                        color = glass.textSecondary.copy(alpha = 0.78f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -875,7 +1141,7 @@ private fun LoginCompactField(
                     textStyle = MaterialTheme.typography.bodyMedium.copy(
                         color = glass.textPrimary
                     ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    cursorBrush = SolidColor(focusBlue),
                     visualTransformation = visualTransformation,
                     keyboardOptions = keyboardOptions,
                     keyboardActions = keyboardActions
