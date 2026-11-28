@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.SGUMobile" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.SGU" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/sgu_splash_canvas</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowSplashScreenBackground">@color/sgu_splash_canvas</item>
