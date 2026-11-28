@@ -1198,6 +1198,20 @@ class CampusAppState(
     fun borrowBook(bookId: String) = execBorrowBook(bookId)
     fun returnBook(bookId: String) = execReturnBook(bookId)
     fun reserveBook(bookId: String) = execReserveBook(bookId)
+    fun registerPushToken(pushToken: String, deviceUuid: String = sessionDeviceId, deviceName: String = "SGU Android") {
+        val service = syncService ?: return
+        if (!_uiState.value.isAuthenticated || pushToken.isBlank()) return
+        viewModelScope.launch {
+            runCatching {
+                service.registerPushDevice(
+                    deviceUuid = deviceUuid,
+                    deviceName = deviceName,
+                    pushToken = pushToken,
+                )
+            }
+        }
+    }
+
     fun loadMoreNotifications() = execLoadMoreNotifications()
     fun markNotificationRead(notificationId: String) = execMarkNotificationRead(notificationId)
     fun markAllNotificationsRead() = execMarkAllNotificationsRead()

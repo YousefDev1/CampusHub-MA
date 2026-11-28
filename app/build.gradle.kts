@@ -2,6 +2,7 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
+  id("com.google.gms.google-services")
 }
 
 android {
@@ -11,8 +12,8 @@ android {
     applicationId = "com.sgu.app"
     minSdk = 24
     targetSdk = 36
-    versionCode = 25
-    versionName = "1.0.0-beta.25"
+    versionCode = 26
+    versionName = "1.0.0-beta.26"
     buildConfigField("boolean", "IS_BETA", "true")
     buildConfigField("String", "APP_CHANNEL", "\"beta\"")
     buildConfigField("String", "API_BASE_URL", "\"https://ro2ya-tech.com/api/v1\"")
@@ -91,4 +92,8 @@ dependencies {
   implementation(libs.okhttp.logging)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.androidx.security.crypto)
+
+  implementation(platform("com.google.firebase:firebase-bom:33.12.0"))
+  implementation("com.google.firebase:firebase-messaging")
+  implementation("com.google.firebase:firebase-analytics")
 }

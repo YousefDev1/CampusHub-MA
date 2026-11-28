@@ -1630,4 +1630,17 @@ class RemoteCampusSyncService(
             )
         }
     }
+
+    suspend fun registerPushDevice(
+        deviceUuid: String,
+        deviceName: String,
+        pushToken: String,
+    ): ApiResult<DeviceDto> = apiClient.registerDevice(
+        RegisterDeviceRequest(
+            device_uuid = deviceUuid,
+            device_name = deviceName,
+            platform = "android",
+            push_token = pushToken,
+        )
+    )
 }

@@ -44,6 +44,7 @@ import com.sgu.app.model.GradeStatus
 import com.sgu.app.model.RequestStatus
 import com.sgu.app.model.TicketStatus
 import com.sgu.app.model.UserRole
+import com.sgu.app.notifications.SguPushTokenManager
 import com.sgu.app.state.CampusAppState
 import com.sgu.app.state.CampusUiState
 import com.sgu.app.ui.components.navigation.CampusNavItem
@@ -250,6 +251,15 @@ fun SguApp(
             uiState.lastBannerMessageAr ?: uiState.lastBannerMessageEn
         } else {
             uiState.lastBannerMessageEn ?: uiState.lastBannerMessageAr
+        }
+
+        val appContext = androidx.compose.ui.platform.LocalContext.current
+        LaunchedEffect(uiState.isAuthenticated, uiState.currentUser.id) {
+            if (uiState.isAuthenticated) {
+                SguPushTokenManager.fetchFcmToken(appContext) { token, deviceUuid, deviceName ->
+                    appState.registerPushToken(token, deviceUuid, deviceName)
+                }
+            }
         }
 
         LaunchedEffect(bannerMessage, activeRoute) {
