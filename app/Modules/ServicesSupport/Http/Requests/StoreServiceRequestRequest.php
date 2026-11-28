@@ -15,8 +15,11 @@ class StoreServiceRequestRequest extends BaseFormRequest
     {
         return [
             'service_catalogue_id' => ['required', 'string'],
+            'title' => ['nullable', 'string', 'max:255'],
             'payload' => ['nullable', 'array'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'media_ids' => ['nullable', 'array'],
+            'media_ids.*' => ['string'],
         ];
     }
 }

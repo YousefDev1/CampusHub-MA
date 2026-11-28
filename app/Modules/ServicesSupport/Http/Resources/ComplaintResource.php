@@ -21,7 +21,10 @@ class ComplaintResource extends BaseResource
             'description' => $this->description,
             'is_anonymous' => (bool) $this->is_anonymous,
             'status' => $this->status,
+            'resolution_note' => $this->resolution_note,
+            'resolved_at' => $this->formatTimestamp($this->resolved_at),
             'created_at' => $this->formatTimestamp($this->created_at),
+            'updated_at' => $this->formatTimestamp($this->updated_at),
         ];
     }
 }

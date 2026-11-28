@@ -27,6 +27,10 @@ class Department extends Model
         'faculty_id',
         'name',
         'code',
+        'phone',
+        'email',
+        'office_location',
+        'head_name',
         'is_active',
     ];
 

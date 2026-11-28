@@ -19,11 +19,31 @@ final class EnrollmentController extends BaseApiController
     ) {
     }
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $enrollments = Enrollment::query()->paginate();
+        $user = $request->user();
+        $perPage = min(100, max(1, $request->integer('per_page', 15)));
+        $query = Enrollment::query()->where('institution_id', $user->institution_id);
 
-        return $this->paginated($enrollments, EnrollmentResource::class);
+        if ($user->hasRole('student') && ! $user->hasRole('super_admin', 'university_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
+            $studentId = \App\Modules\Identity\Domain\Models\Student::query()
+                ->where('user_id', $user->id)
+                ->value('id');
+            if ($studentId) {
+                $query->where('student_id', $studentId);
+            } else {
+                $query->whereRaw('1=0');
+            }
+        }
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->string('status')->toString());
+        }
+
+        return $this->paginated(
+            $query->latest('id')->paginate($perPage),
+            EnrollmentResource::class,
+        );
     }
 
     public function store(EnrollStudentRequest $request): JsonResponse

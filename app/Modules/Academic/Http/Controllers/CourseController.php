@@ -19,9 +19,10 @@ use Illuminate\Support\Str;
 
 final class CourseController extends BaseApiController
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $courses = Course::query()->paginate();
+        $perPage = min(100, max(1, $request->integer('per_page', 15)));
+        $courses = Course::query()->paginate($perPage);
 
         return $this->paginated($courses, CourseResource::class);
     }
@@ -60,20 +61,50 @@ final class CourseController extends BaseApiController
             ->where('institution_id', $user->institution_id)
             ->whereIn('course_offering_id', $offeringIds)
             ->latest('id')
-            ->get()
-            ->map(function (object $m) use ($course): array {
-                return [
-                    'id' => $m->public_id,
-                    'course_offering_id' => $m->course_offering_id,
-                    'media_file_id' => $m->media_file_id,
-                    'title' => $m->title,
-                    'is_published' => (bool) $m->is_published,
-                    'download_url' => url("/api/v1/courses/{$course}/materials/{$m->public_id}/download"),
-                    'created_at' => $m->created_at,
-                ];
-            });
+            ->get();
 
-        return $this->success($materials);
+        $mediaMap = collect();
+        $mediaIds = $materials->pluck('media_file_id')->filter()->unique()->values()->all();
+        if ($mediaIds !== []) {
+            $mediaMap = MediaFile::withoutGlobalScope('institution')
+                ->whereIn('id', $mediaIds)
+                ->get()
+                ->keyBy('id');
+        }
+
+        $result = $materials->map(function (object $m) use ($course, $mediaMap): array {
+            $directUrl = null;
+            $media = $m->media_file_id ? $mediaMap->get($m->media_file_id) : null;
+            if ($media) {
+                try {
+                    $storage = Storage::disk($media->disk);
+                    $directUrl = in_array($media->disk, ['s3', 'r2'], true) && method_exists($storage, 'temporaryUrl')
+                        ? $storage->temporaryUrl($media->object_key, now()->addMinutes(15))
+                        : $storage->url($media->object_key);
+                } catch (\Throwable) {
+                    $directUrl = null;
+                }
+            }
+
+            $fallbackUrl = url("/api/v1/courses/{$course}/materials/{$m->public_id}/download");
+
+            return [
+                'id' => $m->public_id,
+                'course_offering_id' => $m->course_offering_id,
+                'media_file_id' => $m->media_file_id,
+                'media_public_id' => $media?->public_id,
+                'file_name' => $media?->original_name,
+                'mime_type' => $media?->mime_type,
+                'size_bytes' => $media?->size_bytes,
+                'title' => $m->title,
+                'is_published' => (bool) $m->is_published,
+                'download_url' => $directUrl ?? $fallbackUrl,
+                'download_endpoint' => $fallbackUrl,
+                'created_at' => $m->created_at,
+            ];
+        });
+
+        return $this->success($result);
     }
 
     public function storeMaterial(StoreCourseMaterialRequest $request, string $course): JsonResponse

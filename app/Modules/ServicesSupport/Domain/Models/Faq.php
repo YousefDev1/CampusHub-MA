@@ -25,11 +25,15 @@ class Faq extends Model
         'answer',
         'display_order',
         'is_published',
+        'helpful_count',
+        'not_helpful_count',
     ];
 
     protected $casts = [
         'is_published' => 'boolean',
         'display_order' => 'integer',
+        'helpful_count' => 'integer',
+        'not_helpful_count' => 'integer',
     ];
 
     public function institution(): BelongsTo

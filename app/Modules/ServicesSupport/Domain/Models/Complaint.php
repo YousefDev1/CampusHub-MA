@@ -25,10 +25,14 @@ class Complaint extends Model
         'subject',
         'description',
         'status',
+        'resolution_note',
+        'resolved_by',
+        'resolved_at',
     ];
 
     protected $casts = [
         'is_anonymous' => 'boolean',
+        'resolved_at' => 'datetime',
     ];
 
     public function institution(): BelongsTo

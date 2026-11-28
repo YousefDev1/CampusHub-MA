@@ -14,12 +14,30 @@ final class ClassSessionResource extends BaseResource
      */
     public function toArray(Request $request): array
     {
+        $section = $this->resource->relationLoaded('courseSection') ? $this->courseSection : null;
+        $offering = ($section && $section->relationLoaded('courseOffering')) ? $section->courseOffering : null;
+        $course = ($offering && $offering->relationLoaded('course')) ? $offering->course : null;
+        $room = $this->resource->relationLoaded('room') ? $this->room : null;
+        $instructor = $this->resource->relationLoaded('instructor') ? $this->instructor : null;
+        $instructorUser = ($instructor && $instructor->relationLoaded('user')) ? $instructor->user : null;
+
         return [
             'id' => $this->public_id,
             'institution_id' => $this->institution_id,
             'course_section_id' => $this->course_section_id,
+            'section_public_id' => $section?->public_id,
+            'section_code' => $section?->section_code,
+            'course_offering_id' => $offering?->public_id,
+            'course_offering_numeric_id' => $offering?->id,
+            'course_code' => $course?->code,
+            'course_title' => $course?->title,
+            'course_name' => $course?->title,
             'room_id' => $this->room_id,
+            'room' => $room ? trim(($room->building ? "{$room->building} - " : '').$room->code) : null,
+            'room_code' => $room?->code,
+            'building' => $room?->building,
             'instructor_employee_id' => $this->instructor_employee_id,
+            'instructor_name' => $instructorUser?->name,
             'day_of_week' => $this->day_of_week,
             'starts_at' => $this->starts_at,
             'ends_at' => $this->ends_at,

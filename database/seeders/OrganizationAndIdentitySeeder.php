@@ -100,24 +100,32 @@ class OrganizationAndIdentitySeeder extends Seeder
 
         // 4. Departments (12 in CU + 1 in ANU)
         $departmentsData = [
-            ['code' => 'CS', 'faculty' => 'FCAI', 'name' => 'Computer Science'],
-            ['code' => 'AI', 'faculty' => 'FCAI', 'name' => 'Artificial Intelligence'],
-            ['code' => 'IS', 'faculty' => 'FCAI', 'name' => 'Information Systems'],
-            ['code' => 'SE', 'faculty' => 'FCAI', 'name' => 'Software Engineering'],
-            ['code' => 'CE', 'faculty' => 'ENG', 'name' => 'Computer Engineering'],
-            ['code' => 'EE', 'faculty' => 'ENG', 'name' => 'Electrical Power & Communications'],
-            ['code' => 'ME', 'faculty' => 'ENG', 'name' => 'Mechanical Design & Production'],
-            ['code' => 'SURG', 'faculty' => 'MED', 'name' => 'General Surgery & Anatomy'],
-            ['code' => 'PHARM', 'faculty' => 'MED', 'name' => 'Pharmacology & Clinical Medicine'],
-            ['code' => 'FIN', 'faculty' => 'BUS', 'name' => 'Finance & Investment'],
-            ['code' => 'MGT', 'faculty' => 'BUS', 'name' => 'Business Administration'],
-            ['code' => 'MATH', 'faculty' => 'SCI', 'name' => 'Mathematics & Applied Statistics'],
+            ['code' => 'CS', 'faculty' => 'FCAI', 'name' => 'Computer Science', 'phone' => '+20235674001', 'email' => 'cs-dept@cu.edu.eg', 'office' => 'FCAI Building, Floor 2, Room 201', 'head' => 'Prof. Sherif Nabil'],
+            ['code' => 'AI', 'faculty' => 'FCAI', 'name' => 'Artificial Intelligence', 'phone' => '+20235674002', 'email' => 'ai-dept@cu.edu.eg', 'office' => 'FCAI Building, Floor 3, Room 301', 'head' => 'Prof. Dina Soliman'],
+            ['code' => 'IS', 'faculty' => 'FCAI', 'name' => 'Information Systems', 'phone' => '+20235674003', 'email' => 'is-dept@cu.edu.eg', 'office' => 'FCAI Building, Floor 2, Room 210', 'head' => 'Prof. Amr El-Masry'],
+            ['code' => 'SE', 'faculty' => 'FCAI', 'name' => 'Software Engineering', 'phone' => '+20235674004', 'email' => 'se-dept@cu.edu.eg', 'office' => 'FCAI Building, Floor 4, Room 402', 'head' => 'Prof. Nadia Kamal'],
+            ['code' => 'CE', 'faculty' => 'ENG', 'name' => 'Computer Engineering', 'phone' => '+20235674005', 'email' => 'ce-dept@cu.edu.eg', 'office' => 'Engineering Hall A, Room 112', 'head' => 'Prof. Yasser Mahmoud'],
+            ['code' => 'EE', 'faculty' => 'ENG', 'name' => 'Electrical Power & Communications', 'phone' => '+20235674006', 'email' => 'ee-dept@cu.edu.eg', 'office' => 'Engineering Hall B, Room 105', 'head' => 'Prof. Tarek Abdelaziz'],
+            ['code' => 'ME', 'faculty' => 'ENG', 'name' => 'Mechanical Design & Production', 'phone' => '+20235674007', 'email' => 'me-dept@cu.edu.eg', 'office' => 'Engineering Workshops, Room 101', 'head' => 'Prof. Hisham Farid'],
+            ['code' => 'SURG', 'faculty' => 'MED', 'name' => 'General Surgery & Anatomy', 'phone' => '+20235674008', 'email' => 'surg-dept@cu.edu.eg', 'office' => 'Medical Sciences, Floor 1, Room 110', 'head' => 'Prof. Ahmed El-Gendy'],
+            ['code' => 'PHARM', 'faculty' => 'MED', 'name' => 'Pharmacology & Clinical Medicine', 'phone' => '+20235674009', 'email' => 'pharm-dept@cu.edu.eg', 'office' => 'Medical Sciences, Floor 2, Room 208', 'head' => 'Prof. Salwa Reda'],
+            ['code' => 'FIN', 'faculty' => 'BUS', 'name' => 'Finance & Investment', 'phone' => '+20235674010', 'email' => 'fin-dept@cu.edu.eg', 'office' => 'Business Wing, Floor 1, Room 104', 'head' => 'Prof. Laila Mansour'],
+            ['code' => 'MGT', 'faculty' => 'BUS', 'name' => 'Business Administration', 'phone' => '+20235674011', 'email' => 'mgt-dept@cu.edu.eg', 'office' => 'Business Wing, Floor 2, Room 206', 'head' => 'Prof. Magdy Helmy'],
+            ['code' => 'MATH', 'faculty' => 'SCI', 'name' => 'Mathematics & Applied Statistics', 'phone' => '+20235674012', 'email' => 'math-dept@cu.edu.eg', 'office' => 'Science Building, Floor 3, Room 315', 'head' => 'Prof. Karim Fouad'],
         ];
         $departments = [];
         foreach ($departmentsData as $d) {
             $departments[$d['code']] = Department::query()->updateOrCreate(
                 ['institution_id' => $cu->id, 'code' => $d['code']],
-                ['faculty_id' => $faculties[$d['faculty']]->id, 'name' => $d['name'], 'is_active' => true]
+                [
+                    'faculty_id' => $faculties[$d['faculty']]->id,
+                    'name' => $d['name'],
+                    'phone' => $d['phone'],
+                    'email' => $d['email'],
+                    'office_location' => $d['office'],
+                    'head_name' => $d['head'],
+                    'is_active' => true,
+                ]
             );
         }
         $anuDept = Department::query()->updateOrCreate(
@@ -377,6 +385,9 @@ class OrganizationAndIdentitySeeder extends Seeder
         ];
 
         $studRole = $roles['student'] ?? null;
+        $defaultAdvisorEmpId = Employee::query()->where('institution_id', $cu->id)->where('employee_number', 'EMP-3001')->value('id');
+        $csProgram = $programs['BSC-CS'] ?? null;
+        $aiProgram = $programs['BSC-AI'] ?? null;
         foreach ($studentProfiles as $idx => $st) {
             $user = User::query()->updateOrCreate(
                 ['email' => $st['email']],
@@ -408,9 +419,27 @@ class OrganizationAndIdentitySeeder extends Seeder
                 ]
             );
 
+            $assignedProgram = ($idx % 3 === 1 && $aiProgram) ? $aiProgram : $csProgram;
+            $assignedDeptId = $assignedProgram?->department_id ?? $departments['CS']->id;
+            $levelNum = ($idx % 4) + 1;
+            $levelLabel = match ($levelNum) {
+                1 => 'Level 1 (Freshman)',
+                2 => 'Level 2 (Sophomore)',
+                3 => 'Level 3 (Junior)',
+                default => 'Level 4 (Senior)',
+            };
+
             Student::query()->updateOrCreate(
                 ['institution_id' => $cu->id, 'student_number' => $st['num']],
-                ['user_id' => $user->id, 'status' => $st['status'] === 'active' ? 'active' : 'suspended']
+                [
+                    'user_id' => $user->id,
+                    'department_id' => $assignedDeptId,
+                    'program_id' => $assignedProgram?->id,
+                    'advisor_employee_id' => $defaultAdvisorEmpId,
+                    'academic_level' => $idx === 0 ? 'Level 4 (Senior)' : $levelLabel,
+                    'total_required_credits' => $assignedProgram?->total_credits ?? 132.00,
+                    'status' => $st['status'] === 'active' ? 'active' : 'suspended',
+                ]
             );
 
             if ($studRole) {

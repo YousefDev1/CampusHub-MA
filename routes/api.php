@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Academic\Http\Controllers\CourseController;
+use App\Modules\Academic\Http\Controllers\CourseSectionController;
 use App\Modules\Academic\Http\Controllers\EnrollmentController;
 use App\Modules\Academic\Http\Controllers\ExamSessionController;
 use App\Modules\Academic\Http\Controllers\OfferingController;
@@ -55,6 +56,7 @@ Route::get('/platform/settings', [PlatformSettingController::class, 'index']);
 // Phase 1: Identity & Auth (public)
 Route::middleware('throttle:auth')->group(function (): void {
     Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/2fa/login', [AuthController::class, 'login2fa']);
     Route::post('/auth/register', [AuthController::class, 'register']);
     Route::post('/auth/refresh', [AuthController::class, 'refresh']);
 });
@@ -87,6 +89,7 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::post('/auth/logout-all', [AuthController::class, 'logoutAll']);
     Route::get('/auth/me', [AuthController::class, 'me']);
+    Route::get('/me/academic-profile', [AuthController::class, 'academicProfile']);
     Route::patch('/auth/me', [AuthController::class, 'updateProfile']);
     Route::post('/auth/change-password', [AuthController::class, 'changePassword']);
     Route::get('/auth/sessions', [AuthController::class, 'sessions']);
@@ -105,11 +108,13 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/users/{user}/roles', [UserController::class, 'assignRole']);
     Route::get('/roles', [RoleController::class, 'index']);
     Route::get('/roles/matrix', [RoleController::class, 'matrix']);
+    Route::put('/roles/{role}/permissions', [RoleController::class, 'updatePermissions'])->middleware('role:super_admin,university_admin');
     Route::get('/permissions', [RoleController::class, 'permissions']);
     Route::apiResource('devices', DeviceController::class)->only(['index', 'store', 'destroy']);
 
     // Phase 2: Organization
     Route::apiResource('faculties', FacultyController::class)->only(['index', 'show']);
+    Route::get('/departments/contacts', [DepartmentController::class, 'contacts']);
     Route::apiResource('departments', DepartmentController::class)->only(['index', 'show']);
     Route::apiResource('programs', ProgramController::class)->only(['index', 'show']);
     Route::apiResource('academic-years', AcademicYearController::class)->only(['index', 'show']);
@@ -137,6 +142,8 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::delete('/courses/{course}/materials/{material}', [CourseController::class, 'destroyMaterial']);
 
     Route::apiResource('offerings', OfferingController::class)->only(['index', 'show']);
+    Route::get('/offerings/{offering}/roster', [OfferingController::class, 'roster']);
+    Route::get('/course-sections', [CourseSectionController::class, 'index']);
     Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar')->group(function (): void {
         Route::apiResource('offerings', OfferingController::class)->only(['store']);
     });
@@ -188,9 +195,11 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead']);
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead']);
+    Route::delete('/notifications/{notification}', [NotificationController::class, 'destroy']);
     Route::get('/notifications/preferences', [NotificationController::class, 'preferences']);
     Route::put('/notifications/preferences', [NotificationController::class, 'updatePreferences']);
 
+    Route::get('/me/events', [EventController::class, 'myEvents']);
     Route::get('/events', [EventController::class, 'index']);
     Route::post('/events', [EventController::class, 'store']);
     Route::get('/events/{event}', [EventController::class, 'show']);
@@ -206,6 +215,7 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/service-requests', [ServiceRequestController::class, 'store']);
     Route::get('/service-requests/{serviceRequest}', [ServiceRequestController::class, 'show']);
     Route::match(['put', 'patch'], '/service-requests/{serviceRequest}', [ServiceRequestController::class, 'update']);
+    Route::patch('/service-requests/{serviceRequest}/status', [ServiceRequestController::class, 'updateStatus']);
     Route::post('/service-requests/{serviceRequest}/documents', [ServiceRequestController::class, 'uploadDocument']);
 
     // Prompt 10 mobile compatibility paths for service requests
@@ -213,16 +223,22 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/requests', [ServiceRequestController::class, 'store']);
     Route::get('/requests/{serviceRequest}', [ServiceRequestController::class, 'show']);
     Route::match(['put', 'patch'], '/requests/{serviceRequest}', [ServiceRequestController::class, 'update']);
+    Route::patch('/requests/{serviceRequest}/status', [ServiceRequestController::class, 'updateStatus']);
     Route::post('/requests/{serviceRequest}/documents', [ServiceRequestController::class, 'uploadDocument']);
 
     Route::get('/complaints', [ComplaintController::class, 'index']);
     Route::post('/complaints', [ComplaintController::class, 'store']);
+    Route::get('/complaints/{complaint}', [ComplaintController::class, 'show']);
+    Route::patch('/complaints/{complaint}/status', [ComplaintController::class, 'updateStatus']);
 
     Route::get('/support-tickets', [SupportTicketController::class, 'index']);
     Route::post('/support-tickets', [SupportTicketController::class, 'store']);
     Route::get('/support-tickets/{ticket}', [SupportTicketController::class, 'show']);
+    Route::patch('/support-tickets/{ticket}/status', [SupportTicketController::class, 'updateStatus']);
     Route::post('/support-tickets/{ticket}/reply', [SupportTicketController::class, 'reply']);
+    Route::post('/support-tickets/{ticket}/rate', [SupportTicketController::class, 'rate']);
     Route::get('/faqs', [FaqController::class, 'index']);
+    Route::post('/faqs/{faq}/helpful', [FaqController::class, 'helpful']);
 
     // Phase 6 & Master Spec 11.15: Chat & Conversations (DO NOT ALTER)
     Broadcast::routes(['middleware' => ['jwt.auth']]);
@@ -283,6 +299,7 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/community/groups/{group}/join', [CommunityController::class, 'joinGroup']);
     Route::post('/community/groups/{group}/leave', [CommunityController::class, 'leaveGroup']);
     Route::get('/community/groups/{group}/posts', [CommunityController::class, 'groupPosts']);
+    Route::post('/community/groups/{group}/posts', [CommunityController::class, 'storeGroupPost']);
     Route::get('/community/clubs', [CommunityController::class, 'clubs']);
 
     Route::get('/library/books', [LibraryController::class, 'books']);

@@ -110,8 +110,22 @@ class NotificationController extends Controller
         return response()->json([
             'data' => [
                 'updated_count' => $updated,
-                'message' => 'All notifications marked as read.',
+                'message'       => 'All notifications marked as read.',
             ],
         ]);
+    }
+
+    public function destroy(Request $request, string $notification): JsonResponse
+    {
+        $user  = $request->user();
+        $model = Notification::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('user_id', $user->id)
+            ->where('public_id', $notification)
+            ->firstOrFail();
+
+        $model->delete();
+
+        return response()->json(['data' => ['deleted' => true, 'id' => $notification]]);
     }
 }

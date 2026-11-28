@@ -9,6 +9,17 @@ use App\Shared\Http\Requests\BaseFormRequest;
 class RecordAttendanceRequest extends BaseFormRequest
 {
     /**
+     * @return array<string, string>
+     */
+    protected function publicIdMap(): array
+    {
+        return [
+            'class_session_id' => 'class_sessions',
+            'student_id' => 'students',
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function rules(): array

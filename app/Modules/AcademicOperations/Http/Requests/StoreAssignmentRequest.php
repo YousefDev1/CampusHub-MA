@@ -9,6 +9,16 @@ use App\Shared\Http\Requests\BaseFormRequest;
 class StoreAssignmentRequest extends BaseFormRequest
 {
     /**
+     * @return array<string, string>
+     */
+    protected function publicIdMap(): array
+    {
+        return [
+            'course_offering_id' => 'course_offerings',
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function rules(): array

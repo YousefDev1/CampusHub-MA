@@ -23,7 +23,10 @@ class ServiceRequest extends Model
         'service_catalogue_id',
         'requester_user_id',
         'status',
+        'title',
         'payload_json',
+        'notes',
+        'staff_note',
     ];
 
     protected $casts = [

@@ -41,10 +41,14 @@ class MessageSent implements ShouldBroadcastNow
      */
     public function broadcastWith(): array
     {
+        $sender = $this->message->sender;
+
         return [
             'id' => $this->message->public_id,
             'conversation_id' => $this->conversation->public_id,
-            'sender_id' => $this->message->sender?->public_id,
+            'sender_id' => $sender?->public_id,
+            'sender_name' => $sender?->name,
+            'sender_avatar' => $sender?->avatar_media_id,
             'body' => $this->message->body,
             'message_type' => $this->message->message_type,
             'created_at' => $this->message->created_at?->toIso8601String(),

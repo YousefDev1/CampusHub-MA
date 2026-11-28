@@ -9,6 +9,19 @@ use App\Shared\Http\Requests\BaseFormRequest;
 class RecordGradeRequest extends BaseFormRequest
 {
     /**
+     * @return array<string, string>
+     */
+    protected function publicIdMap(): array
+    {
+        return [
+            'enrollment_id' => 'enrollments',
+            'course_offering_id' => 'course_offerings',
+            'student_id' => 'students',
+            'grading_scheme_id' => 'grading_schemes',
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function rules(): array

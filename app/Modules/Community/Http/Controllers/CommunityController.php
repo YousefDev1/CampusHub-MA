@@ -8,6 +8,7 @@ use App\Modules\Community\Domain\Models\SocialComment;
 use App\Modules\Community\Domain\Models\SocialGroup;
 use App\Modules\Community\Domain\Models\SocialGroupMember;
 use App\Modules\Community\Domain\Models\SocialPost;
+use App\Modules\Community\Http\Requests\StoreGroupPostRequest;
 use App\Modules\Community\Http\Requests\StorePostRequest;
 use App\Modules\Community\Http\Requests\StoreSocialCommentRequest;
 use App\Modules\Community\Http\Requests\StoreSocialGroupRequest;
@@ -25,9 +26,10 @@ class CommunityController extends BaseApiController
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
+        $perPage = min(100, max(1, $request->integer('per_page', 20)));
 
         $query = SocialPost::query()
-            ->with('group')
+            ->with(['group', 'author.roles', 'reactions'])
             ->withCount(['reactions', 'comments'])
             ->where('institution_id', $user->institution_id);
 
@@ -40,7 +42,7 @@ class CommunityController extends BaseApiController
             $query->where('social_group_id', $group?->id ?? 0);
         }
 
-        $paginator = $query->latest('id')->paginate(20);
+        $paginator = $query->latest('id')->paginate($perPage);
 
         return $this->paginated($paginator, SocialPostResource::class);
     }
@@ -49,7 +51,7 @@ class CommunityController extends BaseApiController
     {
         $user = $request->user();
         $model = SocialPost::query()
-            ->with('group')
+            ->with(['group', 'author.roles', 'reactions'])
             ->withCount(['reactions', 'comments'])
             ->where('institution_id', $user->institution_id)
             ->where('public_id', $post)
@@ -81,7 +83,9 @@ class CommunityController extends BaseApiController
             'status' => 'published',
         ]);
 
-        return $this->created(new SocialPostResource($post->load('group')->loadCount(['reactions', 'comments'])));
+        return $this->created(new SocialPostResource(
+            $post->load(['group', 'author.roles', 'reactions'])->loadCount(['reactions', 'comments'])
+        ));
     }
 
     public function destroy(Request $request, string $post): JsonResponse
@@ -129,7 +133,7 @@ class CommunityController extends BaseApiController
 
         SocialGroupMember::query()->firstOrCreate(
             ['social_group_id' => $group->id, 'user_id' => $user->id],
-            ['role' => 'admin', 'joined_at' => now()]
+            ['role' => 'owner']
         );
 
         return $this->created(new SocialGroupResource($group));
@@ -145,7 +149,7 @@ class CommunityController extends BaseApiController
 
         SocialGroupMember::query()->firstOrCreate(
             ['social_group_id' => $model->id, 'user_id' => $user->id],
-            ['role' => 'member', 'joined_at' => now()]
+            ['role' => 'member']
         );
 
         return $this->success([
@@ -178,20 +182,56 @@ class CommunityController extends BaseApiController
     public function groupPosts(Request $request, string $group): JsonResponse
     {
         $user = $request->user();
+        $perPage = min(100, max(1, $request->integer('per_page', 20)));
         $model = SocialGroup::query()
             ->where('institution_id', $user->institution_id)
             ->where('public_id', $group)
             ->firstOrFail();
 
         $posts = SocialPost::query()
-            ->with('group')
+            ->with(['group', 'author.roles', 'reactions'])
             ->withCount(['reactions', 'comments'])
             ->where('institution_id', $user->institution_id)
             ->where('social_group_id', $model->id)
             ->latest('id')
-            ->paginate(20);
+            ->paginate($perPage);
 
         return $this->paginated($posts, SocialPostResource::class);
+    }
+
+    public function storeGroupPost(StoreGroupPostRequest $request, string $group): JsonResponse
+    {
+        $user = $request->user();
+        $model = SocialGroup::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('public_id', $group)
+            ->firstOrFail();
+
+        if ($model->is_private) {
+            $isMember = SocialGroupMember::query()
+                ->where('social_group_id', $model->id)
+                ->where('user_id', $user->id)
+                ->exists();
+
+            if (! $isMember && ! $user->hasRole('super_admin', 'university_admin')) {
+                return $this->error('You must be a member of this group to post.', 403, 'NOT_A_MEMBER');
+            }
+        }
+
+        $validated = $request->validated();
+        $body = (string) ($validated['content'] ?? $validated['body']);
+
+        $post = SocialPost::query()->create([
+            'institution_id' => $user->institution_id,
+            'author_id' => $user->id,
+            'social_group_id' => $model->id,
+            'body' => $body,
+            'status' => 'published',
+        ]);
+
+        return $this->created(new SocialPostResource(
+            $post->load(['group', 'author.roles', 'reactions'])->loadCount(['reactions', 'comments'])
+        ));
     }
 
     public function clubs(Request $request): JsonResponse
@@ -241,6 +281,7 @@ class CommunityController extends BaseApiController
 
         return $this->success([
             'liked' => $liked,
+            'is_liked' => $liked,
             'likes_count' => $likesCount,
         ]);
     }
@@ -288,7 +329,7 @@ class CommunityController extends BaseApiController
             ->all();
 
         $paginator = SocialPost::query()
-            ->with('group')
+            ->with(['group', 'author.roles', 'reactions'])
             ->withCount(['reactions', 'comments'])
             ->where('institution_id', $user->institution_id)
             ->whereIn('id', $postIds)
@@ -307,6 +348,7 @@ class CommunityController extends BaseApiController
             ->firstOrFail();
 
         $comments = SocialComment::query()
+            ->with('author.roles')
             ->where('social_post_id', $model->id)
             ->latest('id')
             ->paginate(20);
@@ -330,12 +372,11 @@ class CommunityController extends BaseApiController
             'body' => $validated['body'],
         ]);
 
-        return $this->created([
-            'id' => $comment->public_id,
-            'post_id' => $model->public_id,
-            'author_id' => $user->id,
-            'body' => $comment->body,
-            'created_at' => $comment->created_at?->toIso8601String(),
-        ]);
+        $comment->load('author.roles');
+
+        return $this->created(array_merge(
+            (new SocialCommentResource($comment))->resolve($request),
+            ['post_id' => $model->public_id]
+        ));
     }
 }

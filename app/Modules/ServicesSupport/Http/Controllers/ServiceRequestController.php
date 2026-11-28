@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Modules\ServicesSupport\Http\Controllers;
 
+use App\Modules\Communications\Application\Services\FcmPushService;
 use App\Modules\ServicesSupport\Application\Services\ServiceRequestService;
+use App\Modules\ServicesSupport\Domain\Models\RequestStatusHistory;
 use App\Modules\ServicesSupport\Domain\Models\ServiceCatalogue;
 use App\Modules\ServicesSupport\Domain\Models\ServiceRequest;
 use App\Modules\ServicesSupport\Domain\Models\ServiceRequestDocument;
 use App\Modules\ServicesSupport\Http\Requests\StoreServiceRequestRequest;
 use App\Modules\ServicesSupport\Http\Requests\UpdateServiceRequestRequest;
+use App\Modules\ServicesSupport\Http\Requests\UpdateServiceRequestStatusRequest;
 use App\Modules\ServicesSupport\Http\Requests\UploadServiceDocumentRequest;
 use App\Modules\ServicesSupport\Http\Resources\ServiceCatalogueResource;
 use App\Modules\ServicesSupport\Http\Resources\ServiceRequestResource;
@@ -22,18 +25,27 @@ class ServiceRequestController extends BaseApiController
 {
     public function __construct(
         private readonly ServiceRequestService $serviceRequestService,
+        private readonly FcmPushService $fcmPushService,
     ) {}
 
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
+        $perPage = min(100, max(1, $request->integer('per_page', 20)));
 
-        $paginator = ServiceRequest::query()
-            ->with('serviceCatalogue')
-            ->where('institution_id', $user->institution_id)
-            ->where('requester_user_id', $user->id)
-            ->latest('id')
-            ->paginate(20);
+        $query = ServiceRequest::query()
+            ->with(['serviceCatalogue', 'documents'])
+            ->where('institution_id', $user->institution_id);
+
+        if (! $user->hasRole('super_admin', 'university_admin', 'student_affairs_staff', 'registrar')) {
+            $query->where('requester_user_id', $user->id);
+        }
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->string('status')->toString());
+        }
+
+        $paginator = $query->latest('id')->paginate($perPage);
 
         return $this->paginated($paginator, ServiceRequestResource::class);
     }
@@ -47,7 +59,7 @@ class ServiceRequestController extends BaseApiController
             ->where('public_id', $serviceRequest)
             ->firstOrFail();
 
-        if ((int) $model->requester_user_id !== (int) $user->id && ! $user->hasRole('super_admin', 'university_admin', 'student_affairs')) {
+        if ((int) $model->requester_user_id !== (int) $user->id && ! $user->hasRole('super_admin', 'university_admin', 'student_affairs_staff', 'registrar')) {
             return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
         }
 
@@ -86,7 +98,50 @@ class ServiceRequestController extends BaseApiController
             $model->forceFill(['payload_json' => $merged])->save();
         }
 
-        return $this->success(new ServiceRequestResource($model->fresh(['serviceCatalogue'])));
+        return $this->success(new ServiceRequestResource($model->fresh(['serviceCatalogue', 'documents'])));
+    }
+
+    public function updateStatus(UpdateServiceRequestStatusRequest $request, string $serviceRequest): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user->hasRole('super_admin', 'university_admin', 'student_affairs_staff', 'registrar')) {
+            return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
+        }
+
+        $model = ServiceRequest::query()
+            ->with('serviceCatalogue')
+            ->where('institution_id', $user->institution_id)
+            ->where('public_id', $serviceRequest)
+            ->firstOrFail();
+
+        $validated = $request->validated();
+        $fromStatus = $model->status;
+        $toStatus = $validated['status'];
+
+        $model->forceFill([
+            'status' => $toStatus,
+            'staff_note' => $validated['staff_note'] ?? $model->staff_note,
+        ])->save();
+
+        RequestStatusHistory::query()->create([
+            'service_request_id' => $model->id,
+            'changed_by' => $user->id,
+            'from_status' => $fromStatus,
+            'to_status' => $toStatus,
+            'note' => $validated['staff_note'] ?? null,
+            'created_at' => now(),
+        ]);
+
+        $this->fcmPushService->notifyUser(
+            institutionId: (int) $user->institution_id,
+            userId: (int) $model->requester_user_id,
+            type: 'service_request_status',
+            title: 'Service Request Updated',
+            body: "Your request status changed to {$toStatus}.",
+            data: ['service_request_id' => $model->public_id, 'status' => $toStatus],
+        );
+
+        return $this->success(new ServiceRequestResource($model->fresh(['serviceCatalogue', 'documents'])));
     }
 
     public function catalogue(Request $request): JsonResponse
@@ -111,7 +166,7 @@ class ServiceRequestController extends BaseApiController
             ->where('public_id', $serviceRequest)
             ->firstOrFail();
 
-        if ((int) $model->requester_user_id !== (int) $user->id && ! $user->hasRole('super_admin', 'university_admin', 'student_affairs')) {
+        if ((int) $model->requester_user_id !== (int) $user->id && ! $user->hasRole('super_admin', 'university_admin', 'student_affairs_staff', 'registrar')) {
             return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
         }
 

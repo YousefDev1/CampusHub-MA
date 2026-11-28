@@ -4,17 +4,22 @@ declare(strict_types=1);
 
 namespace App\Modules\Academic\Http\Controllers;
 
+use App\Modules\Academic\Domain\Models\ClassSession;
 use App\Modules\Academic\Domain\Models\CourseOffering;
+use App\Modules\Academic\Domain\Models\CourseSection;
 use App\Modules\Academic\Http\Requests\StoreOfferingRequest;
 use App\Modules\Academic\Http\Resources\CourseOfferingResource;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 final class OfferingController extends BaseApiController
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $offerings = CourseOffering::query()->paginate();
+        $perPage = min(100, max(1, $request->integer('per_page', 15)));
+        $offerings = CourseOffering::query()->latest('id')->paginate($perPage);
 
         return $this->paginated($offerings, CourseOfferingResource::class);
     }
@@ -29,5 +34,83 @@ final class OfferingController extends BaseApiController
     public function show(CourseOffering $offering): JsonResponse
     {
         return $this->success(CourseOfferingResource::make($offering));
+    }
+
+    public function roster(Request $request, string $offering): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user->hasRole('super_admin', 'university_admin', 'instructor', 'teaching_assistant', 'department_head', 'registrar')) {
+            return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
+        }
+
+        $offeringModel = CourseOffering::query()
+            ->where('institution_id', $user->institution_id)
+            ->where(fn ($q) => $q->where('public_id', $offering)->orWhere('id', is_numeric($offering) ? (int) $offering : 0))
+            ->firstOrFail();
+
+        $sectionIds = CourseSection::query()
+            ->where('course_offering_id', $offeringModel->id)
+            ->pluck('id')
+            ->all();
+
+        $sessionIds = $sectionIds !== []
+            ? ClassSession::query()->whereIn('course_section_id', $sectionIds)->pluck('id')->all()
+            : [];
+
+        $attendanceByStudent = [];
+        if ($sessionIds !== []) {
+            $rows = DB::table('attendance_records')
+                ->whereIn('class_session_id', $sessionIds)
+                ->select('student_id', 'status', DB::raw('COUNT(*) as cnt'))
+                ->groupBy('student_id', 'status')
+                ->get();
+
+            foreach ($rows as $row) {
+                $sid = (int) $row->student_id;
+                $attendanceByStudent[$sid] ??= ['present' => 0, 'absent' => 0, 'late' => 0, 'excused' => 0, 'total' => 0];
+                if (isset($attendanceByStudent[$sid][$row->status])) {
+                    $attendanceByStudent[$sid][$row->status] += (int) $row->cnt;
+                }
+                $attendanceByStudent[$sid]['total'] += (int) $row->cnt;
+            }
+        }
+
+        $roster = $offeringModel
+            ->enrollments()
+            ->with(['student.user', 'courseSection'])
+            ->whereIn('status', ['enrolled', 'completed', 'waitlisted'])
+            ->get()
+            ->map(function ($enrollment) use ($attendanceByStudent): array {
+                $stu = $enrollment->student;
+                $stuId = $stu?->id ?? 0;
+                $att = $attendanceByStudent[$stuId] ?? ['present' => 0, 'absent' => 0, 'late' => 0, 'excused' => 0, 'total' => 0];
+                $attended = $att['present'] + $att['late'] + $att['excused'];
+                $rate = $att['total'] > 0 ? round(($attended / $att['total']) * 100, 1) : 100.0;
+
+                return [
+                    'student_id' => $stu?->public_id,
+                    'student_numeric_id' => $stu?->id,
+                    'university_id' => $stu?->student_number,
+                    'student_number' => $stu?->student_number,
+                    'name' => $stu?->user?->name,
+                    'name_ar' => $stu?->user?->name_ar,
+                    'email' => $stu?->user?->email,
+                    'avatar_media_id' => $stu?->user?->avatar_media_id,
+                    'enrollment_id' => $enrollment->public_id,
+                    'section_code' => $enrollment->courseSection?->section_code,
+                    'status' => $enrollment->status,
+                    'attendance_summary' => [
+                        'total_sessions' => $att['total'],
+                        'present' => $att['present'],
+                        'absent' => $att['absent'],
+                        'late' => $att['late'],
+                        'excused' => $att['excused'],
+                        'attendance_rate' => $rate,
+                    ],
+                ];
+            })
+            ->values();
+
+        return $this->success($roster);
     }
 }

@@ -7,12 +7,14 @@ namespace App\Modules\ServicesSupport\Application\Services;
 use App\Modules\ServicesSupport\Domain\Models\RequestStatusHistory;
 use App\Modules\ServicesSupport\Domain\Models\ServiceCatalogue;
 use App\Modules\ServicesSupport\Domain\Models\ServiceRequest;
+use App\Modules\ServicesSupport\Domain\Models\ServiceRequestDocument;
+use App\Shared\Infrastructure\Models\MediaFile;
 use Illuminate\Support\Facades\DB;
 
 class ServiceRequestService
 {
     /**
-     * Submit a new service request and record its initial status history.
+     * Submit a new service request, attach optional media files, and record initial status history.
      *
      * @param  array<string, mixed>  $data
      */
@@ -29,8 +31,27 @@ class ServiceRequestService
                 'service_catalogue_id' => $catalogue->id,
                 'requester_user_id' => $requesterId,
                 'status' => 'submitted',
+                'title' => $data['title'] ?? $catalogue->name,
                 'payload_json' => $data['payload'] ?? [],
+                'notes' => $data['notes'] ?? null,
             ]);
+
+            if (! empty($data['media_ids']) && is_array($data['media_ids'])) {
+                foreach ($data['media_ids'] as $rawMedia) {
+                    $mediaId = is_numeric($rawMedia)
+                        ? (int) $rawMedia
+                        : MediaFile::withoutGlobalScope('institution')
+                            ->where('public_id', (string) $rawMedia)
+                            ->value('id');
+
+                    if ($mediaId) {
+                        ServiceRequestDocument::query()->firstOrCreate([
+                            'service_request_id' => $serviceRequest->id,
+                            'media_file_id' => $mediaId,
+                        ]);
+                    }
+                }
+            }
 
             RequestStatusHistory::query()->create([
                 'service_request_id' => $serviceRequest->id,
@@ -40,7 +61,7 @@ class ServiceRequestService
                 'created_at' => now(),
             ]);
 
-            return $serviceRequest->fresh(['serviceCatalogue', 'statusHistory']);
+            return $serviceRequest->fresh(['serviceCatalogue', 'documents', 'statusHistory']);
         });
     }
 }

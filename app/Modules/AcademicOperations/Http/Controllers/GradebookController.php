@@ -24,8 +24,12 @@ class GradebookController extends BaseApiController
 
     public function index(Request $request): JsonResponse
     {
+        $user = $request->user();
+        $perPage = min(100, max(1, $request->integer('per_page', 15)));
+
         $query = StudentCourseGrade::query()
             ->with('enrollment')
+            ->when($user?->institution_id, fn ($q) => $q->where('institution_id', $user->institution_id))
             ->when($request->filled('course_offering_id'), function ($q) use ($request): void {
                 $val = (string) $request->query('course_offering_id');
                 $q->whereHas('enrollment', function ($eq) use ($val): void {
@@ -48,11 +52,15 @@ class GradebookController extends BaseApiController
                     }
                 });
             })
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
-            ->latest('id');
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()));
+
+        if ($user && $user->hasRole('student') && ! $user->hasRole('super_admin', 'university_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
+            $studentId = \App\Modules\Identity\Domain\Models\Student::query()->where('user_id', $user->id)->value('id');
+            $query->whereHas('enrollment', fn ($eq) => $eq->where('student_id', $studentId ?? 0));
+        }
 
         return $this->paginated(
-            $query->paginate($request->integer('per_page', 15)),
+            $query->latest('id')->paginate($perPage),
             StudentCourseGradeResource::class,
         );
     }

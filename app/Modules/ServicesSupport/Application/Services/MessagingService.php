@@ -23,6 +23,7 @@ class MessagingService
     public function __construct(
         private readonly OutboxPublisher $outboxPublisher,
         private readonly UserBlockService $userBlockService,
+        private readonly \App\Modules\Communications\Application\Services\FcmPushService $fcmPushService,
     ) {}
 
     /**
@@ -140,13 +141,42 @@ class MessagingService
                 ],
             );
 
+            $message->load(['sender', 'attachments.mediaFile', 'reactions', 'replyTo']);
+
             try {
                 event(new MessageSent($message, $conversation));
             } catch (\Throwable) {
                 // Event dispatch failure should not roll back transaction
             }
 
-            return $message->load(['sender', 'attachments.mediaFile', 'reactions', 'replyTo']);
+            try {
+                $recipientIds = ConversationMember::query()
+                    ->where('conversation_id', $conversation->id)
+                    ->where('user_id', '!=', $senderId)
+                    ->whereNull('left_at')
+                    ->where(function ($q): void {
+                        $q->whereNull('muted_until')->orWhere('muted_until', '<', now());
+                    })
+                    ->pluck('user_id');
+
+                $preview = $message->body ?: 'Sent an attachment';
+                foreach ($recipientIds as $recipientId) {
+                    $this->fcmPushService->sendToUserDevices(
+                        userId: (int) $recipientId,
+                        title: $senderUser->name,
+                        body: mb_strimwidth((string) $preview, 0, 120, '...'),
+                        data: [
+                            'type' => 'chat_message',
+                            'conversation_id' => $conversation->public_id,
+                            'message_id' => $message->public_id,
+                        ],
+                    );
+                }
+            } catch (\Throwable) {
+                // Push failure should not roll back message delivery
+            }
+
+            return $message;
         });
     }
 

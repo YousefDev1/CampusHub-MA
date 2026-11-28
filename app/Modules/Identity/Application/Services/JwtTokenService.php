@@ -87,7 +87,7 @@ final class JwtTokenService
     {
         $parts = explode('.', $presentedToken, 2);
         if (count($parts) !== 2 || $parts[0] === '' || $parts[1] === '') {
-            throw new RuntimeException('AUTH_TOKEN_INVALID', 401);
+            throw new \Illuminate\Auth\AuthenticationException('AUTH_TOKEN_INVALID');
         }
 
         [$jti, $secret] = $parts;
@@ -100,7 +100,7 @@ final class JwtTokenService
                 ->first();
 
             if ($token === null || ! hash_equals((string) $token->token_hash, hash('sha256', $secret))) {
-                throw new RuntimeException('AUTH_TOKEN_INVALID', 401);
+                throw new \Illuminate\Auth\AuthenticationException('AUTH_TOKEN_INVALID');
             }
 
             if ($token->last_used_at !== null || $token->revoked_at !== null) {

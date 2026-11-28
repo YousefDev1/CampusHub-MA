@@ -6,6 +6,7 @@ namespace App\Modules\Identity\Http\Controllers;
 
 use App\Modules\Identity\Application\Services\AuthService;
 use App\Modules\Identity\Application\Services\JwtTokenService;
+use App\Modules\Identity\Application\Services\StudentAcademicProfileService;
 use App\Modules\Identity\Domain\Models\Profile;
 use App\Modules\Identity\Domain\Models\RefreshToken;
 use App\Modules\Identity\Domain\Models\Role;
@@ -15,6 +16,7 @@ use App\Modules\Identity\Http\Requests\ChangePasswordRequest;
 use App\Modules\Identity\Http\Requests\DeactivateAccountRequest;
 use App\Modules\Identity\Http\Requests\Disable2FaRequest;
 use App\Modules\Identity\Http\Requests\ForgotPasswordRequest;
+use App\Modules\Identity\Http\Requests\Login2FaRequest;
 use App\Modules\Identity\Http\Requests\LoginRequest;
 use App\Modules\Identity\Http\Requests\RefreshTokenRequest;
 use App\Modules\Identity\Http\Requests\RegisterUserRequest;
@@ -43,6 +45,36 @@ final class AuthController extends BaseApiController
     public function login(LoginRequest $request): JsonResponse
     {
         $result = $this->authService->login($request->validated());
+
+        if (! empty($result['two_factor_required'])) {
+            return $this->success([
+                'two_factor_required' => true,
+                'challenge_token' => $result['challenge_token'],
+                'temp_token' => $result['temp_token'],
+                'user_id' => $result['user_id'],
+                'message' => $result['message'],
+            ]);
+        }
+
+        return $this->success([
+            'user' => UserResource::make($result['user']),
+            'access_token' => $result['access_token'],
+            'refresh_token' => $result['refresh_token'],
+            'token_type' => 'Bearer',
+            'expires_in' => $result['expires_in'],
+        ]);
+    }
+
+    public function login2fa(Login2FaRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $challengeToken = (string) ($validated['challenge_token'] ?? $validated['temp_token']);
+
+        $result = $this->authService->verifyLogin2Fa(
+            $challengeToken,
+            (string) $validated['code'],
+            $validated['device_id'] ?? null,
+        );
 
         return $this->success([
             'user' => UserResource::make($result['user']),
@@ -138,9 +170,34 @@ final class AuthController extends BaseApiController
 
     public function me(Request $request): JsonResponse
     {
-        $user = $request->user()->loadMissing(['institution', 'roles', 'profile']);
+        $user = $request->user()->loadMissing([
+            'institution',
+            'roles',
+            'profile',
+            'student.department.faculty',
+            'student.program',
+            'student.advisor.user',
+            'student.academicStandings',
+        ]);
 
         return $this->success(UserResource::make($user));
+    }
+
+    public function academicProfile(Request $request, StudentAcademicProfileService $profileService): JsonResponse
+    {
+        $user = $request->user()->loadMissing([
+            'student.department.faculty',
+            'student.program',
+            'student.advisor.user',
+            'student.academicStandings',
+        ]);
+
+        $profile = $profileService->forUser($user);
+        if ($profile === null) {
+            return $this->error('Student academic profile not found for this account.', 404, 'STUDENT_PROFILE_NOT_FOUND');
+        }
+
+        return $this->success($profile);
     }
 
     public function updateProfile(UpdateProfileRequest $request): JsonResponse

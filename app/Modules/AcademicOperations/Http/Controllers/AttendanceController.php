@@ -22,13 +22,29 @@ class AttendanceController extends BaseApiController
 {
     public function index(Request $request): JsonResponse
     {
+        $user = $request->user();
+        $perPage = min(100, max(1, $request->integer('per_page', 15)));
+
         $query = AttendanceRecord::query()
-            ->when($request->filled('class_session_id'), fn ($q) => $q->where('class_session_id', $request->integer('class_session_id')))
-            ->when($request->filled('student_id'), fn ($q) => $q->where('student_id', $request->integer('student_id')))
-            ->latest('id');
+            ->when($user?->institution_id, fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->when($request->filled('class_session_id'), function ($q) use ($request): void {
+                $val = (string) $request->query('class_session_id');
+                $id = is_numeric($val) ? (int) $val : ClassSession::query()->where('public_id', $val)->value('id');
+                $q->where('class_session_id', $id ?? 0);
+            })
+            ->when($request->filled('student_id'), function ($q) use ($request): void {
+                $val = (string) $request->query('student_id');
+                $id = is_numeric($val) ? (int) $val : Student::query()->where('public_id', $val)->value('id');
+                $q->where('student_id', $id ?? 0);
+            });
+
+        if ($user && $user->hasRole('student') && ! $user->hasRole('super_admin', 'university_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head')) {
+            $studentId = Student::query()->where('user_id', $user->id)->value('id');
+            $query->where('student_id', $studentId ?? 0);
+        }
 
         return $this->paginated(
-            $query->paginate($request->integer('per_page', 15)),
+            $query->latest('id')->paginate($perPage),
             AttendanceRecordResource::class,
         );
     }

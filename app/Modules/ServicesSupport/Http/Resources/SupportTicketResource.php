@@ -21,7 +21,10 @@ class SupportTicketResource extends BaseResource
             'description' => $this->description,
             'priority' => $this->priority,
             'status' => $this->status,
+            'rating' => $this->rating !== null ? (int) $this->rating : null,
+            'feedback' => $this->feedback,
             'created_at' => $this->formatTimestamp($this->created_at),
+            'updated_at' => $this->formatTimestamp($this->updated_at),
         ];
     }
 }

@@ -35,9 +35,16 @@ final class RequireRole
         $submitted = $request->input('institution_id');
         if ($submitted !== null && $submitted !== ''
             && ! $user->hasRole('super_admin')
-            && $user->institution_id !== null
-            && (string) $submitted !== (string) $user->institution_id) {
-            return $this->forbidden($request, 'Cross-institution access is not allowed.');
+            && $user->institution_id !== null) {
+            $submittedNumericId = is_numeric($submitted)
+                ? (int) $submitted
+                : \App\Modules\Identity\Domain\Models\Institution::query()
+                    ->where('public_id', (string) $submitted)
+                    ->value('id');
+
+            if ((int) $submittedNumericId !== (int) $user->institution_id) {
+                return $this->forbidden($request, 'Cross-institution access is not allowed.');
+            }
         }
 
         return $next($request);

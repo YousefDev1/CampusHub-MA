@@ -26,6 +26,12 @@ class SupportTicket extends Model
         'description',
         'priority',
         'status',
+        'rating',
+        'feedback',
+    ];
+
+    protected $casts = [
+        'rating' => 'integer',
     ];
 
     public function institution(): BelongsTo
