@@ -1,7 +1,7 @@
-package com.example.sgumobile.data
+package com.sgu.app.data
 
-import com.example.sgumobile.R
-import com.example.sgumobile.model.*
+import com.sgu.app.R
+import com.sgu.app.model.*
 
 object SampleData {
 

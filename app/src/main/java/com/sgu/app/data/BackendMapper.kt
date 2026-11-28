@@ -1,38 +1,39 @@
-package com.example.sgumobile.data
+package com.sgu.app.data
 
-import com.example.sgumobile.model.*
-import com.example.sgumobile.network.*
+import com.sgu.app.data.mapper.MapperUtils
+import com.sgu.app.model.*
+import com.sgu.app.network.*
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
- * Pure mapping functions translating live Campus Hub API DTOs into SGU domain models.
- *
- * Handles:
- * - Nullable backend fields and fallback defaults.
- * - Both ISO-8601 (`2026-11-27T17:56:49Z`) and MySQL (`2026-11-27 17:56:49`) timestamps.
- * - Single-language backend strings (mapped to both En and Ar properties).
- * - Role slug normalization (`student`, `instructor`, `admin`, `academic_affairs`, etc.).
- * - Live `/sync/delta` entities (`enrollments`, `timetable_events`, `assignments`, `announcements`, `notifications`).
+ * Pure mapping functions translating live Campus Hub API (`api/v1`) DTOs into SGU domain models.
  */
 object BackendMapper {
 
     // -----------------------------------------------------------------------
-    // Role & Status Mappers
+    // Role & Status Mappers (13 Backend System Roles)
     // -----------------------------------------------------------------------
 
     fun mapRoleSlug(slug: String?): UserRole {
         return when (slug?.trim()?.lowercase()) {
             "student" -> UserRole.STUDENT
-            "instructor", "teaching_assistant", "ta", "lecturer", "faculty" -> UserRole.TEACHING_ASSISTANT
-            "admin", "super_admin", "administrator", "system_admin", "university_admin" -> UserRole.ADMIN
-            "academic_affairs", "staff_academic_affairs", "registrar" -> UserRole.STAFF_ACADEMIC_AFFAIRS
-            "student_affairs", "staff_student_affairs" -> UserRole.STAFF_STUDENT_AFFAIRS
-            "dept_head", "department_head", "staff_dept_head", "head" -> UserRole.STAFF_DEPT_HEAD
-            "support_agent", "support", "staff_support", "helpdesk" -> UserRole.STAFF_SUPPORT
+            "instructor", "teaching_assistant", "ta", "lecturer", "faculty",
+            "professor", "assistant_professor", "associate_professor", "doctor" -> UserRole.TEACHING_ASSISTANT
+            "admin", "super_admin", "administrator", "system_admin",
+            "university_admin", "campus_admin", "faculty_admin",
+            "dean", "faculty_dean", "dean_of_faculty" -> UserRole.ADMIN
+            "academic_affairs", "staff_academic_affairs", "registrar",
+            "academic_advisor", "finance_officer", "finance", "finance_staff" -> UserRole.STAFF_ACADEMIC_AFFAIRS
+            "student_affairs", "student_affairs_staff", "staff_student_affairs" -> UserRole.STAFF_STUDENT_AFFAIRS
+            "dept_head", "department_head", "staff_dept_head", "head", "head_of_department" -> UserRole.STAFF_DEPT_HEAD
+            "support_agent", "support", "staff_support", "helpdesk",
+            "it_support", "technical_support", "it_staff" -> UserRole.STAFF_SUPPORT
             else -> UserRole.STUDENT
         }
     }
@@ -70,46 +71,70 @@ object BackendMapper {
     // User & Auth
     // -----------------------------------------------------------------------
 
-    fun mapUser(dto: AuthMeDto, totalRequiredCredits: Int = 0): User {
+    fun mapUser(
+        dto: AuthMeDto,
+        totalRequiredCredits: Int = 0,
+        institutionNumericId: String = "",
+        studentNumericId: String = "",
+    ): User {
         val primaryRole = selectPrimaryRole(dto.roles)
         val role = mapRoleSlug(primaryRole?.slug)
         val institutionName = dto.institution?.name?.takeIf { it.isNotBlank() }.orEmpty()
         val deptName = primaryRole?.name?.takeIf { it.isNotBlank() }.orEmpty()
+        val nameAr = dto.name_ar?.takeIf { it.isNotBlank() } ?: dto.name
+        val bio = dto.bio.orEmpty()
 
         return User(
             id = dto.effectiveId,
             nameEn = dto.name,
-            nameAr = dto.name,
+            nameAr = nameAr,
             email = dto.email,
             role = role,
-            universityId = dto.public_id ?: dto.effectiveId,
+            universityId = dto.user_code?.takeIf { it.isNotBlank() } ?: dto.public_id ?: dto.effectiveId,
             facultyEn = institutionName,
             facultyAr = institutionName,
             departmentEn = deptName.ifBlank { role.displayNameEn },
             departmentAr = deptName.ifBlank { role.displayNameAr },
             avatarInitials = initialsFromName(dto.name),
             phone = dto.phone?.takeIf { it.isNotBlank() }.orEmpty(),
+            bioEn = bio,
+            bioAr = bio,
             totalRequiredCredits = totalRequiredCredits,
             isActive = dto.status.equals("active", ignoreCase = true),
+            twoFactorEnabled = dto.two_factor_enabled,
+            avatarMediaId = dto.avatar_media_id?.takeIf { it.isNotBlank() },
+            preferredLocale = dto.preferred_locale?.takeIf { it.isNotBlank() } ?: "en",
+            timezone = dto.timezone?.takeIf { it.isNotBlank() } ?: "UTC",
+            institutionNumericId = institutionNumericId,
+            studentNumericId = studentNumericId,
         )
     }
 
     fun mapUser(dto: AuthLoginUserDto, role: UserRole = UserRole.STUDENT): User {
+        val nameAr = dto.name_ar?.takeIf { it.isNotBlank() } ?: dto.name
+        val bio = dto.bio.orEmpty()
         return User(
             id = dto.effectiveId,
             nameEn = dto.name,
-            nameAr = dto.name,
+            nameAr = nameAr,
             email = dto.email,
             role = role,
-            universityId = dto.public_id ?: dto.effectiveId,
+            universityId = dto.user_code?.takeIf { it.isNotBlank() } ?: dto.public_id ?: dto.effectiveId,
             facultyEn = "",
             facultyAr = "",
             departmentEn = role.displayNameEn,
             departmentAr = role.displayNameAr,
             avatarInitials = initialsFromName(dto.name),
             phone = dto.phone?.takeIf { it.isNotBlank() }.orEmpty(),
+            bioEn = bio,
+            bioAr = bio,
             totalRequiredCredits = 0,
             isActive = dto.status.equals("active", ignoreCase = true),
+            twoFactorEnabled = dto.two_factor_enabled,
+            avatarMediaId = dto.avatar_media_id?.takeIf { it.isNotBlank() },
+            preferredLocale = dto.preferred_locale?.takeIf { it.isNotBlank() } ?: "en",
+            timezone = dto.timezone?.takeIf { it.isNotBlank() } ?: "UTC",
+            institutionNumericId = dto.institution_id.orEmpty(),
         )
     }
 
@@ -117,11 +142,14 @@ object BackendMapper {
         val primaryRole = selectPrimaryRole(dto.roles)
         val role = mapRoleSlug(primaryRole?.slug)
         val deptName = primaryRole?.name?.takeIf { it.isNotBlank() }.orEmpty()
+        val displayEn = dto.name.ifBlank { dto.email }
+        val displayAr = dto.name_ar?.takeIf { it.isNotBlank() } ?: displayEn
+        val bio = dto.bio.orEmpty()
 
         return User(
             id = dto.effectiveId,
-            nameEn = dto.name.ifBlank { dto.email },
-            nameAr = dto.name.ifBlank { dto.email },
+            nameEn = displayEn,
+            nameAr = displayAr,
             email = dto.email,
             role = role,
             universityId = dto.public_id ?: dto.effectiveId,
@@ -129,18 +157,26 @@ object BackendMapper {
             facultyAr = institutionName,
             departmentEn = deptName.ifBlank { role.displayNameEn },
             departmentAr = deptName.ifBlank { role.displayNameAr },
-            avatarInitials = initialsFromName(dto.name.ifBlank { dto.email }),
+            avatarInitials = initialsFromName(displayEn),
             phone = dto.phone?.takeIf { it.isNotBlank() }.orEmpty(),
+            bioEn = bio,
+            bioAr = bio,
             totalRequiredCredits = 0,
             isActive = dto.status.equals("active", ignoreCase = true),
+            twoFactorEnabled = dto.two_factor_enabled,
+            avatarMediaId = dto.avatar_media_id?.takeIf { it.isNotBlank() },
+            preferredLocale = dto.preferred_locale?.takeIf { it.isNotBlank() } ?: "en",
+            timezone = dto.timezone?.takeIf { it.isNotBlank() } ?: "UTC",
         )
     }
 
     private fun selectPrimaryRole(roles: List<AuthRoleDto>): AuthRoleDto? {
         if (roles.isEmpty()) return null
         val priority = listOf(
-            "admin", "super_admin", "academic_affairs", "dept_head",
-            "student_affairs", "support_agent", "instructor", "teaching_assistant", "student"
+            "super_admin", "university_admin", "campus_admin", "faculty_admin", "admin",
+            "academic_affairs", "registrar", "department_head", "dept_head",
+            "student_affairs_staff", "student_affairs", "finance_officer",
+            "support_agent", "academic_advisor", "instructor", "teaching_assistant", "student"
         )
         return roles.minByOrNull { role ->
             val idx = priority.indexOf(role.slug.trim().lowercase())
@@ -149,7 +185,7 @@ object BackendMapper {
     }
 
     // -----------------------------------------------------------------------
-    // Courses, Offerings & Enrollments
+    // Courses, Offerings, Materials & Enrollments
     // -----------------------------------------------------------------------
 
     fun mapCourse(
@@ -158,23 +194,40 @@ object BackendMapper {
         enrolledOfferingIds: Set<String> = emptySet(),
         departmentsById: Map<String, DepartmentDto> = emptyMap(),
         termsById: Map<String, TermDto> = emptyMap(),
+        isSingleCourseCatalog: Boolean = false,
+        hasAnyActiveEnrollment: Boolean = false,
+        courseNumericId: String? = null,
+        offeringNumericIdsByOfferingId: Map<String, String> = emptyMap(),
     ): Course {
-        val matchingOfferings = offerings.filter { offering ->
-            offering.course_id == dto.id || offering.course_id == dto.public_id
+        val directOfferings = offerings.filter { offering ->
+            offering.course_id == dto.id ||
+                offering.course_id == dto.public_id ||
+                (!courseNumericId.isNullOrBlank() && offering.course_id == courseNumericId)
+        }
+        val matchingOfferings = if (directOfferings.isEmpty() && isSingleCourseCatalog && offerings.size == 1) {
+            offerings
+        } else {
+            directOfferings
         }
         val primaryOffering = matchingOfferings.firstOrNull()
         val isEnrolled = matchingOfferings.any { offering ->
-            offering.id in enrolledOfferingIds || offering.effectiveId in enrolledOfferingIds
-        }
-        val deptName = dto.department_id?.let { departmentsById[it]?.name }?.takeIf { it.isNotBlank() }.orEmpty()
-        val termName = primaryOffering?.term_id?.let { termsById[it]?.name }?.takeIf { it.isNotBlank() }.orEmpty()
+            val numericOffId = offeringNumericIdsByOfferingId[offering.effectiveId]
+            offering.id in enrolledOfferingIds ||
+                offering.effectiveId in enrolledOfferingIds ||
+                (numericOffId != null && numericOffId in enrolledOfferingIds)
+        } || (isSingleCourseCatalog && offerings.size <= 1 && hasAnyActiveEnrollment)
+
+        val deptName = dto.department_id?.let { departmentsById[it]?.name }?.takeIf { it.isNotBlank() }
+            ?: if (departmentsById.size == 1) departmentsById.values.first().name else ""
+        val termName = primaryOffering?.term_id?.let { termsById[it]?.name }?.takeIf { it.isNotBlank() }
+            ?: if (termsById.size == 1) termsById.values.first().name else ""
 
         return Course(
             id = dto.effectiveId,
             code = dto.code.ifBlank { dto.effectiveId },
             nameEn = dto.title.ifBlank { dto.code },
             nameAr = dto.title.ifBlank { dto.code },
-            credits = dto.credits,
+            credits = dto.credits.roundToInt(),
             instructorEn = "",
             instructorAr = "",
             departmentEn = deptName,
@@ -186,6 +239,28 @@ object BackendMapper {
             progress = 0f,
             isEnrolled = isEnrolled,
             offeringId = primaryOffering?.effectiveId.orEmpty(),
+            institutionNumericId = dto.institution_id.orEmpty(),
+            departmentNumericId = dto.department_id.orEmpty(),
+        )
+    }
+
+    fun mapCourseMaterial(dto: CourseMaterialDto, courseId: String): CourseMaterial {
+        return CourseMaterial(
+            id = dto.id,
+            courseId = courseId,
+            titleEn = dto.title,
+            titleAr = dto.title,
+            typeEn = if (dto.is_published) "File" else "Draft",
+            typeAr = if (dto.is_published) "ملف" else "مسودة",
+            fileSize = "",
+            uploadedAt = formatTimestamp(dto.created_at),
+            uploadedByEn = "",
+            uploadedByAr = "",
+            weekNumber = 1,
+            isDownloaded = false,
+            downloadUrl = dto.download_url.orEmpty(),
+            mediaFileId = dto.media_file_id.orEmpty(),
+            courseOfferingId = dto.course_offering_id.orEmpty(),
         )
     }
 
@@ -197,14 +272,17 @@ object BackendMapper {
         termsById: Map<String, TermDto> = emptyMap(),
     ): EnrollmentRecord {
         val offering = dto.course_offering_id?.let { offeringsById[it] }
+            ?: if (offeringsById.size == 1) offeringsById.values.firstOrNull() else null
         val course = offering?.course_id?.let { coursesById[it] }
             ?: dto.course_offering_id?.let { coursesById[it] }
+            ?: if (coursesById.size == 1) coursesById.values.firstOrNull() else null
 
         val courseId = course?.effectiveId ?: dto.course_offering_id ?: dto.effectiveId
         val courseCode = course?.code?.takeIf { it.isNotBlank() } ?: dto.course_offering_id.orEmpty()
         val courseTitle = course?.title?.takeIf { it.isNotBlank() }.orEmpty()
         val statusRaw = dto.status?.takeIf { it.isNotBlank() }.orEmpty()
         val termName = offering?.term_id?.let { termsById[it]?.name }.orEmpty()
+            .ifBlank { if (termsById.size == 1) termsById.values.first().name else "" }
 
         return EnrollmentRecord(
             id = dto.effectiveId,
@@ -217,7 +295,7 @@ object BackendMapper {
             studentNameAr = currentUser?.nameAr.orEmpty(),
             semesterEn = termName,
             semesterAr = termName,
-            credits = course?.credits ?: 0,
+            credits = course?.credits?.roundToInt() ?: 0,
             statusEn = formatStatusLabel(statusRaw),
             statusAr = mapEnrollmentStatusAr(statusRaw),
             enrolledAt = formatTimestamp(dto.enrolled_at ?: dto.created_at),
@@ -239,13 +317,16 @@ object BackendMapper {
         val enrollment = dto.enrollment_id?.let { enrollmentsById[it] }
         val offeringId = dto.course_offering_id ?: enrollment?.course_offering_id
         val offering = offeringId?.let { offeringsById[it] }
+            ?: if (offeringsById.size == 1) offeringsById.values.firstOrNull() else null
         val course = offering?.course_id?.let { coursesById[it] }
             ?: offeringId?.let { coursesById[it] }
+            ?: if (coursesById.size == 1) coursesById.values.firstOrNull() else null
 
         val score = dto.numeric_score ?: dto.total_score ?: 0.0
         val letter = dto.letter_grade?.takeIf { it.isNotBlank() }
             ?: CampusRepository.scoreToLetterGrade(score)
         val termName = offering?.term_id?.let { termsById[it]?.name }.orEmpty()
+            .ifBlank { if (termsById.size == 1) termsById.values.first().name else "" }
 
         return GradeItem(
             id = dto.effectiveId,
@@ -275,8 +356,10 @@ object BackendMapper {
         offeringsById: Map<String, CourseOfferingDto> = emptyMap(),
     ): Assignment {
         val offering = dto.course_offering_id?.let { offeringsById[it] }
+            ?: if (offeringsById.size == 1) offeringsById.values.firstOrNull() else null
         val course = offering?.course_id?.let { coursesById[it] }
             ?: dto.course_offering_id?.let { coursesById[it] }
+            ?: if (coursesById.size == 1) coursesById.values.firstOrNull() else null
         val resolvedId = dto.public_id ?: dto.id ?: fallbackId("asg", dto.title, dto.due_at)
 
         return Assignment(
@@ -289,7 +372,7 @@ object BackendMapper {
             descriptionAr = dto.description.orEmpty(),
             dueDate = formatTimestamp(dto.due_at ?: dto.created_at),
             status = mapAssignmentStatus(dto.status),
-            maxScore = dto.max_score?.toInt()?.takeIf { it > 0 } ?: 100,
+            maxScore = dto.max_score?.roundToInt()?.takeIf { it > 0 } ?: 100,
         )
     }
 
@@ -322,6 +405,7 @@ object BackendMapper {
             studentId = dto.student_id ?: currentUser?.universityId.orEmpty(),
             studentNameEn = currentUser?.nameEn.orEmpty(),
             studentNameAr = currentUser?.nameAr.orEmpty(),
+            classSessionId = dto.class_session_id.orEmpty(),
         )
     }
 
@@ -333,22 +417,33 @@ object BackendMapper {
         dto: ClassSessionDto,
         coursesById: Map<String, CourseDto> = emptyMap(),
         offeringsById: Map<String, CourseOfferingDto> = emptyMap(),
+        roomsById: Map<String, RoomDto> = emptyMap(),
+        sectionToOfferingId: Map<String, String> = emptyMap(),
     ): TimetableEntry {
-        val offering = dto.course_offering_id?.let { offeringsById[it] }
+        val resolvedOfferingKey = dto.course_offering_id
+            ?: dto.course_section_id?.let { sectionToOfferingId[it] }
+            ?: dto.course_section_id
+        val offering = resolvedOfferingKey?.let { offeringsById[it] }
         val course = offering?.course_id?.let { coursesById[it] }
-            ?: dto.course_offering_id?.let { coursesById[it] }
+            ?: resolvedOfferingKey?.let { coursesById[it] }
 
         val dayIndex = ((dto.day_of_week ?: 0).coerceIn(0, 6))
         val (dayEn, dayAr) = dayOfWeekLabels(dayIndex)
-        val roomLabel = extractJsonLabel(dto.room, "code", "room_code", "name", "title").orEmpty()
-        val buildingLabel = extractJsonLabel(dto.room, "building", "building_name").orEmpty()
+        val matchedRoom = dto.room_id?.let { roomsById[it] }
+        val roomLabel = extractJsonLabel(dto.room, "code", "room_code", "name", "title")
+            ?: matchedRoom?.code.orEmpty()
+        val buildingLabel = extractJsonLabel(dto.room, "building", "building_name")
+            ?: matchedRoom?.building.orEmpty()
         val instructorLabel = extractJsonLabel(dto.instructor, "name", "full_name", "title").orEmpty()
         val title = dto.title?.takeIf { it.isNotBlank() } ?: course?.title.orEmpty()
-        val resolvedId = dto.public_id ?: dto.id ?: fallbackId("cls", dto.course_offering_id, dto.starts_at)
+        val resolvedId = dto.public_id ?: dto.id ?: fallbackId("cls", resolvedOfferingKey, dto.starts_at)
+        val isLab = matchedRoom?.room_type?.contains("lab", ignoreCase = true) == true
+        val typeEn = if (isLab) "Lab" else "Lecture"
+        val typeAr = if (isLab) "معمل" else "محاضرة"
 
         return TimetableEntry(
             id = resolvedId,
-            courseId = course?.effectiveId ?: dto.course_offering_id.orEmpty(),
+            courseId = course?.effectiveId ?: resolvedOfferingKey.orEmpty(),
             courseCode = course?.code?.takeIf { it.isNotBlank() }.orEmpty(),
             courseNameEn = title,
             courseNameAr = title,
@@ -359,11 +454,26 @@ object BackendMapper {
             room = roomLabel,
             buildingEn = buildingLabel,
             buildingAr = buildingLabel,
-            typeEn = "",
-            typeAr = "",
+            typeEn = typeEn,
+            typeAr = typeAr,
             instructorEn = instructorLabel,
             instructorAr = instructorLabel,
             dayIndex = dayIndex,
+        )
+    }
+
+    fun mapTranscriptEntry(grade: GradeItem, credits: Int, gradePoints: Double = CampusRepository.letterToGradePoints(grade.letterGrade)): TranscriptEntry {
+        return TranscriptEntry(
+            id = grade.id,
+            semesterEn = grade.semesterEn.ifBlank { "Current Term" },
+            semesterAr = grade.semesterAr.ifBlank { "الفصل الحالي" },
+            courseCode = grade.courseCode,
+            courseNameEn = grade.courseNameEn.ifBlank { grade.courseCode },
+            courseNameAr = grade.courseNameAr.ifBlank { grade.courseCode },
+            credits = credits.coerceAtLeast(1),
+            letterGrade = grade.letterGrade,
+            gradePoints = gradePoints,
+            semesterGpa = gradePoints,
         )
     }
 
@@ -371,14 +481,19 @@ object BackendMapper {
         dto: ExamSessionDto,
         coursesById: Map<String, CourseDto> = emptyMap(),
         offeringsById: Map<String, CourseOfferingDto> = emptyMap(),
+        roomsById: Map<String, RoomDto> = emptyMap(),
     ): ExamItem {
         val offering = dto.course_offering_id?.let { offeringsById[it] }
         val course = offering?.course_id?.let { coursesById[it] }
             ?: dto.course_offering_id?.let { coursesById[it] }
         val examType = dto.exam_type?.takeIf { it.isNotBlank() }.orEmpty()
-        val hall = extractJsonLabel(dto.room, "code", "room_code", "name", "title").orEmpty()
-        val building = extractJsonLabel(dto.room, "building", "building_name").orEmpty()
+        val matchedRoom = dto.room_id?.let { roomsById[it] }
+        val hall = extractJsonLabel(dto.room, "code", "room_code", "name", "title")
+            ?: matchedRoom?.code.orEmpty()
+        val building = extractJsonLabel(dto.room, "building", "building_name")
+            ?: matchedRoom?.building.orEmpty()
         val resolvedId = dto.public_id ?: dto.id ?: fallbackId("exam", dto.title ?: examType, dto.starts_at)
+        val duration = MapperUtils.computeDurationMinutes(dto.starts_at, dto.ends_at)
 
         return ExamItem(
             id = resolvedId,
@@ -390,7 +505,7 @@ object BackendMapper {
             examTypeAr = formatStatusLabel(examType),
             date = extractDate(dto.starts_at),
             time = extractTime(dto.starts_at),
-            durationMinutes = 0,
+            durationMinutes = duration,
             hall = hall,
             seatNumber = dto.seat_number?.takeIf { it.isNotBlank() }.orEmpty(),
             buildingEn = building,
@@ -406,9 +521,6 @@ object BackendMapper {
         val resolvedId = dto.effectiveId ?: fallbackId("ann", dto.title, dto.created_at)
         val authorUser = dto.author_id?.let { usersById[it] }
         val authorLabel = authorUser?.nameEn ?: dto.author_id?.let { "#$it" }.orEmpty()
-        val isPinned = dto.priority.equals("urgent", ignoreCase = true) ||
-            dto.priority.equals("high", ignoreCase = true) ||
-            dto.priority.equals("pinned", ignoreCase = true)
 
         return Announcement(
             id = resolvedId,
@@ -421,7 +533,7 @@ object BackendMapper {
             authorAr = authorUser?.nameAr ?: authorLabel,
             authorRole = authorUser?.role ?: UserRole.ADMIN,
             timestamp = formatTimestamp(dto.published_at ?: dto.created_at ?: dto.updated_at),
-            isPinned = isPinned,
+            isPinned = dto.is_pinned,
         )
     }
 
@@ -457,8 +569,15 @@ object BackendMapper {
         )
     }
 
-    fun mapLibraryBook(dto: LibraryBookDto): LibraryBook {
-        val author = dto.author?.takeIf { it.isNotBlank() }.orEmpty()
+    fun mapLibraryBook(
+        dto: LibraryBookDto,
+        activeLoan: LibraryLoanDto? = null,
+        reservation: LibraryReservationDto? = null,
+    ): LibraryBook {
+        val authorFromArray = dto.authors.firstNotNullOfOrNull { el ->
+            extractJsonLabel(el, "name", "full_name", "title")
+        }
+        val author = dto.author?.takeIf { it.isNotBlank() } ?: authorFromArray.orEmpty()
         val category = dto.category?.takeIf { it.isNotBlank() }.orEmpty()
 
         return LibraryBook(
@@ -471,29 +590,120 @@ object BackendMapper {
             categoryEn = category,
             categoryAr = category,
             isAvailable = dto.available_copies > 0,
+            dueDate = activeLoan?.due_at?.let { extractDate(it) },
+            borrowedByMe = activeLoan != null,
             shelfLocation = "",
             copiesAvailable = dto.available_copies,
             totalCopies = dto.total_copies.coerceAtLeast(dto.available_copies),
+            isReserved = reservation != null && reservation.status.equals("reserved", ignoreCase = true),
+            activeLoanId = activeLoan?.effectiveId,
+            reservationId = reservation?.effectiveId,
         )
     }
 
-    fun mapCommunityPost(dto: CommunityPostDto, usersById: Map<String, User> = emptyMap()): SocialPost {
+    fun mapLibraryLoanHistory(
+        dto: LibraryLoanDto,
+        booksById: Map<String, LibraryBookDto> = emptyMap(),
+    ): LibraryLoanHistoryItem {
+        val book = dto.book ?: dto.book_id?.let { booksById[it] }
+            ?: if (booksById.size == 1) booksById.values.firstOrNull() else null
+        val title = dto.book_title?.takeIf { it.isNotBlank() } ?: book?.title.orEmpty()
+        val author = book?.author ?: book?.authors?.firstNotNullOfOrNull {
+            extractJsonLabel(it, "name", "full_name")
+        }.orEmpty()
+        val statusRaw = dto.status?.trim()?.lowercase().orEmpty()
+        val (statusEn, statusAr) = when (statusRaw) {
+            "returned" -> "Returned" to "تم الإرجاع"
+            "overdue" -> "Overdue" to "متأخر"
+            else -> "Borrowed" to "مستعار"
+        }
+        return LibraryLoanHistoryItem(
+            id = dto.effectiveId ?: fallbackId("loan", dto.book_copy_id, dto.borrowed_at),
+            bookCopyId = dto.book_copy_id.orEmpty(),
+            titleEn = title,
+            titleAr = title,
+            authorEn = author,
+            authorAr = author,
+            borrowedDate = extractDate(dto.borrowed_at ?: dto.created_at),
+            returnedDate = extractDate(dto.returned_at),
+            dueDate = extractDate(dto.due_at),
+            statusEn = statusEn,
+            statusAr = statusAr,
+        )
+    }
+
+    fun mapCommunityPost(
+        dto: CommunityPostDto,
+        usersById: Map<String, User> = emptyMap(),
+        savedPostIds: Set<String> = emptySet(),
+    ): SocialPost {
+        val postId = dto.effectiveId
         val authorUser = dto.author_id?.let { usersById[it] }
         val authorLabel = authorUser?.nameEn ?: dto.author_id?.let { "#$it" }.orEmpty()
-        val body = dto.content?.takeIf { it.isNotBlank() }.orEmpty()
+        val text = dto.content?.takeIf { it.isNotBlank() } ?: dto.body.orEmpty()
         return SocialPost(
-            id = dto.effectiveId,
+            id = postId,
             authorNameEn = authorLabel,
             authorNameAr = authorUser?.nameAr ?: authorLabel,
             authorRole = authorUser?.role ?: UserRole.STUDENT,
             authorAvatarInitials = initialsFromName(authorLabel),
-            contentEn = body,
-            contentAr = body,
+            contentEn = text,
+            contentAr = text,
             timestamp = formatTimestamp(dto.created_at),
             likesCount = dto.likes_count,
             commentsCount = dto.comments_count,
             isLiked = false,
             authorId = dto.author_id.orEmpty(),
+            isSaved = postId in savedPostIds,
+        )
+    }
+
+    fun mapPostComment(dto: SocialCommentDto, usersById: Map<String, User> = emptyMap()): PostComment {
+        val author = dto.author_id?.let { usersById[it] }
+        val nameEn = author?.nameEn ?: dto.author_id?.let { "#$it" }.orEmpty()
+        return PostComment(
+            id = dto.id,
+            postId = dto.post_id.orEmpty(),
+            authorNameEn = nameEn,
+            authorNameAr = author?.nameAr ?: nameEn,
+            authorRole = author?.role ?: UserRole.STUDENT,
+            authorAvatarInitials = initialsFromName(nameEn),
+            textEn = dto.body,
+            textAr = dto.body,
+            timestamp = formatTimestamp(dto.created_at),
+        )
+    }
+
+    fun mapStudentGroup(dto: SocialGroupDto, joinedIds: Set<String> = emptySet()): StudentGroup {
+        return StudentGroup(
+            id = dto.id,
+            nameEn = dto.name,
+            nameAr = dto.name,
+            descriptionEn = "",
+            descriptionAr = "",
+            membersCount = 0,
+            isJoined = dto.id in joinedIds,
+            categoryEn = if (dto.is_private) "Private" else "Public",
+            categoryAr = if (dto.is_private) "خاصة" else "عامة",
+            slug = dto.slug.orEmpty(),
+        )
+    }
+
+    fun mapUniversityClub(dto: SocialGroupDto, joinedIds: Set<String> = emptySet()): UniversityClub {
+        return UniversityClub(
+            id = dto.id,
+            nameEn = dto.name,
+            nameAr = dto.name,
+            descriptionEn = "",
+            descriptionAr = "",
+            presidentEn = "",
+            presidentAr = "",
+            membersCount = 0,
+            isMember = dto.id in joinedIds,
+            categoryEn = if (dto.is_private) "Private Club" else "Campus Club",
+            categoryAr = if (dto.is_private) "نادي خاص" else "نادي طلابي",
+            meetingScheduleEn = "",
+            meetingScheduleAr = "",
         )
     }
 
@@ -505,8 +715,17 @@ object BackendMapper {
     ): ChatMessage {
         val senderId = dto.sender_id.orEmpty()
         val sender = usersById[senderId]
-        val text = dto.body.ifBlank { dto.content.orEmpty() }
+        val text = if (dto.is_deleted) "" else dto.body?.takeIf { it.isNotBlank() } ?: dto.content.orEmpty()
         val isFromMe = currentUser != null && senderId.isNotBlank() && senderId == currentUser.id
+        val firstAttachment = dto.attachments.firstOrNull()?.let { att ->
+            ChatAttachment(
+                id = att.media_public_id ?: att.id.orEmpty(),
+                fileName = att.original_name ?: "attachment",
+                fileType = att.mime_type?.substringAfter('/')?.uppercase() ?: "FILE",
+                fileSize = att.size_bytes?.let { "${(it / 1024).coerceAtLeast(1)} KB" }.orEmpty(),
+                mimeType = att.mime_type ?: "application/octet-stream",
+            )
+        }
         return ChatMessage(
             id = dto.public_id ?: dto.id ?: fallbackId("msg", text, dto.created_at),
             conversationId = dto.conversation_id ?: conversationId,
@@ -518,25 +737,51 @@ object BackendMapper {
             timestamp = formatTimestamp(dto.created_at),
             isFromMe = isFromMe,
             isRead = !dto.read_at.isNullOrBlank(),
+            replyToMessageId = dto.reply_to_message_id,
+            reactions = dto.reactions.map { it.emoji }.filter { it.isNotBlank() }.distinct(),
+            attachment = firstAttachment,
+            isDeleted = dto.is_deleted,
         )
     }
 
-    fun mapConversation(dto: ConversationDto, usersById: Map<String, User> = emptyMap()): ChatConversation {
-        val participant = dto.participant_id?.let { usersById[it] }
-        val name = dto.participant_name ?: dto.title ?: participant?.nameEn.orEmpty()
+    fun mapConversation(
+        dto: ConversationDto,
+        usersById: Map<String, User> = emptyMap(),
+        currentUserId: String? = null,
+    ): ChatConversation {
+        val otherMember = dto.members.firstOrNull { member ->
+            !currentUserId.isNullOrBlank() &&
+                member.user_id != currentUserId &&
+                member.id != currentUserId
+        } ?: dto.members.firstOrNull()
+        val participantKey = dto.participant_id ?: otherMember?.user_id
+        val participant = participantKey?.let { usersById[it] }
+        val isGroup = dto.is_group || dto.type.equals("group", ignoreCase = true)
+        val name = if (isGroup) {
+            dto.title?.takeIf { it.isNotBlank() }
+                ?: dto.participant_name?.takeIf { it.isNotBlank() }
+                ?: otherMember?.name.orEmpty()
+        } else {
+            dto.participant_name?.takeIf { it.isNotBlank() }
+                ?: otherMember?.name?.takeIf { it.isNotBlank() }
+                ?: participant?.nameEn?.takeIf { it.isNotBlank() }
+                ?: dto.title.orEmpty()
+        }
+        val lastMessageText = extractJsonLabel(dto.last_message, "body", "content", "text").orEmpty()
+
         return ChatConversation(
             id = dto.effectiveId,
             participantNameEn = name,
             participantNameAr = participant?.nameAr ?: name,
             participantRole = dto.participant_role?.let { mapRoleSlug(it) } ?: participant?.role ?: UserRole.STUDENT,
-            lastMessageEn = dto.last_message.orEmpty(),
-            lastMessageAr = dto.last_message.orEmpty(),
+            lastMessageEn = lastMessageText,
+            lastMessageAr = lastMessageText,
             timestamp = formatTimestamp(dto.updated_at),
             unreadCount = dto.unread_count,
             isOnline = false,
             avatarInitials = initialsFromName(name),
-            isGroup = dto.is_group,
-            participantId = dto.participant_id ?: dto.effectiveId,
+            isGroup = isGroup,
+            participantId = participantKey ?: dto.effectiveId,
         )
     }
 
@@ -551,25 +796,79 @@ object BackendMapper {
             locationEn = "",
             locationAr = "",
             ipAddress = "",
-            lastActiveEn = formatTimestamp(dto.last_active_at ?: dto.created_at),
-            lastActiveAr = formatTimestamp(dto.last_active_at ?: dto.created_at),
+            lastActiveEn = formatTimestamp(dto.last_seen_at ?: dto.last_used_at ?: dto.last_active_at ?: dto.created_at),
+            lastActiveAr = formatTimestamp(dto.last_seen_at ?: dto.last_used_at ?: dto.last_active_at ?: dto.created_at),
             isCurrent = !currentDeviceUuid.isNullOrBlank() && dto.device_uuid == currentDeviceUuid,
         )
     }
 
+    fun mapAuthSession(dto: AuthSessionDto): ActiveSession {
+        return ActiveSession(
+            id = dto.session_id,
+            deviceNameEn = dto.device_id?.takeIf { it.isNotBlank() } ?: "Mobile Session",
+            deviceNameAr = dto.device_id?.takeIf { it.isNotBlank() } ?: "جلسة موبايل",
+            osVersion = "",
+            locationEn = "",
+            locationAr = "",
+            ipAddress = dto.ip_address.orEmpty(),
+            lastActiveEn = formatTimestamp(dto.last_active_at),
+            lastActiveAr = formatTimestamp(dto.last_active_at),
+            isCurrent = false,
+        )
+    }
+
     fun mapAuditLog(dto: AuditLogDto): AuditLogEntry {
+        val targetLabel = dto.target?.takeIf { it.isNotBlank() }
+            ?: listOfNotNull(dto.subject_type, dto.subject_id)
+                .filter { it.isNotBlank() }
+                .joinToString(":")
         return AuditLogEntry(
-            id = dto.id ?: fallbackId("aud", dto.action, dto.created_at),
+            id = dto.effectiveId ?: fallbackId("aud", dto.action, dto.created_at),
             actionEn = dto.action.orEmpty(),
             actionAr = dto.action.orEmpty(),
-            actorNameEn = dto.actor_name.orEmpty(),
-            actorNameAr = dto.actor_name.orEmpty(),
+            actorNameEn = dto.actor_name ?: dto.actor_id?.let { "User #$it" }.orEmpty(),
+            actorNameAr = dto.actor_name ?: dto.actor_id?.let { "مستخدم #$it" }.orEmpty(),
             actorRole = mapRoleSlug(dto.actor_role),
-            targetEn = dto.target.orEmpty(),
-            targetAr = dto.target.orEmpty(),
+            targetEn = targetLabel,
+            targetAr = targetLabel,
             timestamp = formatTimestamp(dto.created_at),
             ipAddress = dto.ip_address.orEmpty(),
             severity = dto.severity.orEmpty(),
+        )
+    }
+
+    fun mapServiceCatalogue(dto: ServiceCatalogueDto): UniversityService {
+        val feeLabelEn = if (dto.fee_amount <= 0.0) "Free" else "${dto.fee_amount.roundToInt()} EGP"
+        val feeLabelAr = if (dto.fee_amount <= 0.0) "مجاني" else "${dto.fee_amount.roundToInt()} ج.م"
+        return UniversityService(
+            id = dto.id,
+            nameEn = dto.name,
+            nameAr = dto.name,
+            categoryEn = dto.code,
+            categoryAr = dto.code,
+            descriptionEn = "",
+            descriptionAr = "",
+            estimatedDaysEn = "",
+            estimatedDaysAr = "",
+            feeEn = feeLabelEn,
+            feeAr = feeLabelAr,
+            requiresDocumentsEn = emptyList(),
+            requiresDocumentsAr = emptyList(),
+            officeEn = "",
+            officeAr = "",
+        )
+    }
+
+    fun mapFaq(dto: FaqDto): FaqItem {
+        val cat = dto.category?.takeIf { it.isNotBlank() } ?: "General"
+        return FaqItem(
+            id = dto.id,
+            questionEn = dto.question,
+            questionAr = dto.question,
+            answerEn = dto.answer,
+            answerAr = dto.answer,
+            categoryEn = formatStatusLabel(cat),
+            categoryAr = formatStatusLabel(cat),
         )
     }
 
@@ -608,6 +907,29 @@ object BackendMapper {
         )
     }
 
+    fun mapSupportTicketDetail(
+        detail: SupportTicketDetailData,
+        usersById: Map<String, User> = emptyMap(),
+        currentUser: User? = null,
+    ): SupportTicket {
+        val base = mapSupportTicket(detail.ticket, currentUser)
+        val mappedMessages = detail.messages.map { msg ->
+            val sender = msg.user_id?.let { usersById[it] }
+            val senderName = sender?.nameEn ?: msg.user_id?.let { "#$it" }.orEmpty()
+            SupportMessage(
+                id = msg.id,
+                ticketId = detail.ticket.effectiveId,
+                senderNameEn = senderName,
+                senderNameAr = sender?.nameAr ?: senderName,
+                isStaff = msg.is_staff,
+                bodyEn = msg.body,
+                bodyAr = msg.body,
+                timestamp = formatTimestamp(msg.created_at),
+            )
+        }
+        return base.copy(messages = mappedMessages)
+    }
+
     fun mapComplaint(dto: ComplaintDto): ComplaintItem {
         val cat = dto.category?.takeIf { it.isNotBlank() }.orEmpty()
         val desc = dto.description.orEmpty()
@@ -638,7 +960,11 @@ object BackendMapper {
         )
     }
 
-    fun mapServiceRequest(dto: ServiceRequestDto, currentUser: User? = null): AdminRequest {
+    fun mapServiceRequest(
+        dto: ServiceRequestDto,
+        currentUser: User? = null,
+        serviceCatalogueById: Map<String, ServiceCatalogueDto> = emptyMap(),
+    ): AdminRequest {
         val status = when (dto.status?.trim()?.lowercase()) {
             "in_review", "processing" -> RequestStatus.IN_REVIEW
             "info_requested" -> RequestStatus.INFO_REQUESTED
@@ -647,22 +973,28 @@ object BackendMapper {
             "completed" -> RequestStatus.COMPLETED
             else -> RequestStatus.PENDING
         }
-        val ts = formatTimestamp(dto.created_at)
-        val title = dto.title?.takeIf { it.isNotBlank() }.orEmpty()
+        val catalogue = dto.service_catalogue_id?.let { serviceCatalogueById[it] }
+        val ts = formatTimestamp(dto.submitted_at ?: dto.created_at)
+        val title = dto.title?.takeIf { it.isNotBlank() }
+            ?: catalogue?.name?.takeIf { it.isNotBlank() }
+            ?: "Service Request"
+        val typeLabel = catalogue?.code?.takeIf { it.isNotBlank() }?.let { formatStatusLabel(it) }.orEmpty()
+        val description = dto.notes?.takeIf { it.isNotBlank() }
+            ?: MapperUtils.formatPayloadSummary(dto.payload)
         return AdminRequest(
             id = dto.effectiveId,
             titleEn = title,
             titleAr = title,
-            typeEn = "",
-            typeAr = "",
+            typeEn = typeLabel,
+            typeAr = typeLabel,
             requesterNameEn = currentUser?.nameEn.orEmpty(),
             requesterNameAr = currentUser?.nameAr.orEmpty(),
             requesterId = currentUser?.id.orEmpty(),
             status = status,
             createdAt = ts,
             updatedAt = formatTimestamp(dto.updated_at).ifBlank { ts },
-            descriptionEn = dto.notes.orEmpty(),
-            descriptionAr = dto.notes.orEmpty(),
+            descriptionEn = description,
+            descriptionAr = description,
             timeline = emptyList(),
         )
     }
@@ -683,6 +1015,7 @@ object BackendMapper {
 
     fun mapDepartment(dto: DepartmentDto, facultiesById: Map<String, FacultyDto> = emptyMap()): DepartmentItem {
         val facName = dto.faculty_id?.let { facultiesById[it]?.name }.orEmpty()
+            .ifBlank { if (facultiesById.size == 1) facultiesById.values.first().name else "" }
         return DepartmentItem(
             id = dto.id,
             facultyId = dto.faculty_id.orEmpty(),
@@ -718,6 +1051,43 @@ object BackendMapper {
         )
     }
 
+    fun mapPrivacySettings(json: JsonObject?): PrivacySettings {
+        if (json == null || json.isEmpty()) return PrivacySettings()
+        fun boolOf(key: String, default: Boolean): Boolean =
+            (json[key] as? JsonPrimitive)?.booleanOrNull ?: default
+        return PrivacySettings(
+            showProfileToStudents = boolOf("show_profile_to_students", true),
+            showEmail = boolOf("show_email", true),
+            showPhone = boolOf("show_phone", false),
+            allowDirectMessages = boolOf("allow_direct_messages", true),
+            showOnlineStatus = boolOf("show_online_status", true),
+            shareAcademicBadges = boolOf("share_academic_badges", true),
+        )
+    }
+
+    fun mapNotificationPreferences(rows: List<NotificationPreferenceRowDto>): NotificationPreferences {
+        if (rows.isEmpty()) return NotificationPreferences()
+        fun enabledFor(category: String, default: Boolean): Boolean {
+            val row = rows.firstOrNull { it.category.equals(category, ignoreCase = true) }
+                ?: return default
+            return row.push_enabled ?: row.is_enabled
+        }
+        val emailRow = rows.firstOrNull { it.channel.equals("email", ignoreCase = true) || it.email_enabled != null }
+        val quietRow = rows.firstOrNull { !it.quiet_hours_start.isNullOrBlank() && !it.quiet_hours_end.isNullOrBlank() }
+        return NotificationPreferences(
+            academicUpdates = enabledFor("academic", true),
+            gradePublished = enabledFor("grades", enabledFor("academic", true)),
+            attendanceAlerts = enabledFor("attendance", true),
+            announcements = enabledFor("announcements", true),
+            chatMessages = enabledFor("chat", true),
+            campusEvents = enabledFor("events", true),
+            serviceRequests = enabledFor("services", true),
+            socialActivity = enabledFor("community", false),
+            emailDigest = emailRow?.email_enabled ?: emailRow?.is_enabled ?: true,
+            quietHoursEnabled = quietRow != null,
+        )
+    }
+
     fun mapNotification(dto: NotificationDto): NotificationItem {
         val resolvedId = dto.effectiveId ?: fallbackId("notif", dto.title, dto.created_at)
         val category = dto.type?.takeIf { it.isNotBlank() }.orEmpty()
@@ -732,6 +1102,75 @@ object BackendMapper {
             category = category,
             isRead = !dto.read_at.isNullOrBlank(),
             categoryAr = category,
+        )
+    }
+
+    fun mapRoleMatrix(matrix: List<RoleMatrixDto>): List<RolePermissionItem> {
+        return matrix.map { roleDto ->
+            val role = mapRoleSlug(roleDto.slug)
+            val perms = roleDto.permissions.map { it.slug.lowercase() }
+            val moduleNames = roleDto.permissions.mapNotNull { it.module }.distinct()
+            val moduleLabel = if (moduleNames.isEmpty()) {
+                roleDto.scope_level?.let { formatStatusLabel(it) } ?: "System"
+            } else {
+                moduleNames.joinToString(", ") { formatStatusLabel(it) }
+            }
+            RolePermissionItem(
+                id = roleDto.id,
+                role = role,
+                moduleEn = "${roleDto.name} ($moduleLabel)",
+                moduleAr = "${role.displayNameAr} ($moduleLabel)",
+                canView = perms.isEmpty() || perms.any { it.contains("view") || it.contains("read") || it.contains("list") },
+                canCreate = perms.any { it.contains("create") || it.contains("store") || it.contains("manage") },
+                canEdit = perms.any { it.contains("edit") || it.contains("update") || it.contains("manage") },
+                canApprove = perms.any { it.contains("approve") || it.contains("publish") || it.contains("manage") },
+                canDelete = perms.any { it.contains("delete") || it.contains("destroy") || it.contains("manage") },
+            )
+        }
+    }
+
+    fun mapAnalytics(dto: AnalyticsDto): AnalyticsSummary {
+        return AnalyticsSummary(
+            totalUsers = dto.total_users,
+            totalCourses = dto.total_courses,
+            totalEnrollments = dto.total_enrollments,
+            announcementsPublished = dto.announcements_published,
+            openSupportTickets = dto.open_support_tickets,
+            eventsTotal = dto.events_total,
+            systemTimestamp = formatTimestamp(dto.system_timestamp),
+        )
+    }
+
+    fun mapSystemSetting(dto: SystemSettingDto): SystemSettingItem {
+        val rawValue = (dto.value ?: dto.value_json)?.toString().orEmpty()
+        return SystemSettingItem(
+            id = dto.id,
+            key = dto.key,
+            valueJson = rawValue,
+            isPublic = dto.is_public,
+            updatedAt = formatTimestamp(dto.updated_at),
+        )
+    }
+
+    fun mapBlockedUser(dto: UserBlockDto): BlockedUserItem {
+        return BlockedUserItem(
+            userId = dto.user_id ?: dto.id.orEmpty(),
+            name = dto.name,
+            email = dto.email.orEmpty(),
+            blockedAt = formatTimestamp(dto.blocked_at),
+        )
+    }
+
+    fun mapPaymentTransaction(dto: PaymentTransactionDto): PaymentTransactionItem {
+        val amt = dto.amount ?: ((dto.amount_cents ?: 0L) / 100.0)
+        return PaymentTransactionItem(
+            id = dto.public_id ?: dto.id,
+            assessmentId = (dto.assessment_id ?: dto.student_fee_assessment_id).orEmpty(),
+            amount = amt,
+            currency = dto.currency ?: "EGP",
+            status = dto.status.orEmpty(),
+            provider = dto.provider.orEmpty(),
+            createdAt = formatTimestamp(dto.created_at),
         )
     }
 
@@ -803,11 +1242,11 @@ object BackendMapper {
     fun formatTimestamp(raw: String?): String {
         if (raw.isNullOrBlank()) return ""
         val trimmed = raw.trim()
-        // Normalize ISO-8601 (`2026-11-27T17:56:49Z` or `.000000Z`) and MySQL (`2026-11-27 17:56:49`)
         val cleaned = trimmed
             .replace("T", " ")
             .substringBefore(".")
             .removeSuffix("Z")
+            .substringBefore("+")
             .trim()
         return if (cleaned.length >= 16) cleaned.substring(0, 16) else cleaned
     }
@@ -818,12 +1257,7 @@ object BackendMapper {
         return normalized.substringBefore(" ").take(10)
     }
 
-    fun extractTime(raw: String?): String {
-        if (raw.isNullOrBlank()) return ""
-        val normalized = raw.trim().replace("T", " ")
-        val timePart = normalized.substringAfter(" ", "")
-        return if (timePart.length >= 5) timePart.substring(0, 5) else timePart
-    }
+    fun extractTime(raw: String?): String = MapperUtils.extractTime(raw)
 
     private fun extractJsonLabel(element: JsonElement?, vararg keys: String): String? {
         if (element == null) return null
@@ -858,6 +1292,7 @@ object BackendMapper {
     private fun mapEnrollmentStatusAr(status: String): String {
         return when (status.trim().lowercase()) {
             "enrolled", "active" -> "مسجل"
+            "waitlisted" -> "قائمة انتظار"
             "dropped", "withdrawn" -> "منسحب"
             "completed", "passed" -> "مكتمل"
             "pending" -> "قيد الانتظار"

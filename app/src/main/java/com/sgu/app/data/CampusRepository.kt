@@ -1,13 +1,13 @@
-package com.example.sgumobile.data
+package com.sgu.app.data
 
-import com.example.sgumobile.model.*
-import com.example.sgumobile.network.FinanceAssessmentDto
-import com.example.sgumobile.network.ProgramDto
-import com.example.sgumobile.network.TermDto
+import com.sgu.app.model.*
+import com.sgu.app.network.FinanceAssessmentDto
+import com.sgu.app.network.ProgramDto
+import com.sgu.app.network.TermDto
 import kotlin.math.roundToInt
 
 /**
- * Immutable data snapshot backing [CampusRepository] and [com.example.sgumobile.state.CampusAppState].
+ * Immutable data snapshot backing [CampusRepository] and [com.sgu.app.state.CampusAppState].
  * Defaults strictly to empty collections so zero static/fake data ever appears in production.
  */
 data class CampusDataSnapshot(
@@ -31,10 +31,12 @@ data class CampusDataSnapshot(
     val campusEvents: List<CampusEvent> = emptyList(),
     val eventFeedbacks: List<EventFeedback> = emptyList(),
     val libraryBooks: List<LibraryBook> = emptyList(),
+    val libraryLoanHistory: List<LibraryLoanHistoryItem> = emptyList(),
     val departmentContacts: List<DepartmentContact> = emptyList(),
     val universityServices: List<UniversityService> = emptyList(),
     val conversations: List<ChatConversation> = emptyList(),
     val chatMessages: List<ChatMessage> = emptyList(),
+    val blockedUsers: List<BlockedUserItem> = emptyList(),
     val sharedMediaItems: List<SharedMediaItem> = emptyList(),
     val notifications: List<NotificationItem> = emptyList(),
     val adminRequests: List<AdminRequest> = emptyList(),
@@ -42,6 +44,7 @@ data class CampusDataSnapshot(
     val complaints: List<ComplaintItem> = emptyList(),
     val faqs: List<FaqItem> = emptyList(),
     val socialPosts: List<SocialPost> = emptyList(),
+    val savedPostIds: Set<String> = emptySet(),
     val studentGroups: List<StudentGroup> = emptyList(),
     val universityClubs: List<UniversityClub> = emptyList(),
     val faculties: List<FacultyItem> = emptyList(),
@@ -49,12 +52,17 @@ data class CampusDataSnapshot(
     val rolePermissions: List<RolePermissionItem> = emptyList(),
     val systemActivities: List<SystemActivityItem> = emptyList(),
     val auditLogs: List<AuditLogEntry> = emptyList(),
+    val analyticsSummary: AnalyticsSummary? = null,
+    val systemSettings: List<SystemSettingItem> = emptyList(),
     val financeAssessments: List<FinanceAssessmentDto> = emptyList(),
+    val paymentTransactions: List<PaymentTransactionItem> = emptyList(),
     val programs: List<ProgramDto> = emptyList(),
     val terms: List<TermDto> = emptyList(),
     val currentTermLabel: String = "",
     val institutionId: String = "",
     val institutionName: String = "",
+    val institutionNumericId: String = "",
+    val studentNumericId: String = "",
 )
 
 /**
