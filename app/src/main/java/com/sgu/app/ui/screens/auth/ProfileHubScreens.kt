@@ -57,7 +57,13 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.FactCheck
+import androidx.compose.material.icons.outlined.Grading
+import androidx.compose.material.icons.outlined.Publish
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SupportAgent
+import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.FilterChip
@@ -453,15 +459,59 @@ fun ProfileScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            val (roleIcon, roleTitle, roleSubtitle, roleRoute) = when (user.role) {
+                                UserRole.STUDENT -> RoleShortcutSpec(
+                                    Icons.Outlined.School,
+                                    bi("Academic Profile", "الملف الأكاديمي"),
+                                    if (user.gpa != null) {
+                                        "${bi("GPA", "المعدل")} ${String.format(Locale.US, "%.2f", user.gpa)}"
+                                    } else {
+                                        user.displayDepartment(uiState.isArabic)
+                                    },
+                                    CampusRoute.AcademicProfile
+                                )
+                                UserRole.ADMIN -> RoleShortcutSpec(
+                                    Icons.Outlined.Settings,
+                                    bi("System Settings", "إعدادات النظام"),
+                                    bi("Governance", "إدارة النظام"),
+                                    CampusRoute.SystemSettings
+                                )
+                                UserRole.TEACHING_ASSISTANT -> RoleShortcutSpec(
+                                    Icons.Outlined.Grading,
+                                    bi("Gradebook", "إدارة الدرجات"),
+                                    bi("Courses", "المقررات"),
+                                    CampusRoute.GradeManagement
+                                )
+                                UserRole.STAFF_DEPT_HEAD -> RoleShortcutSpec(
+                                    Icons.Outlined.FactCheck,
+                                    bi("Approvals", "اعتماد الدرجات"),
+                                    user.displayDepartment(uiState.isArabic),
+                                    CampusRoute.GradeApprovalQueue
+                                )
+                                UserRole.STAFF_ACADEMIC_AFFAIRS -> RoleShortcutSpec(
+                                    Icons.Outlined.Publish,
+                                    bi("Grade Publishing", "نشر النتائج"),
+                                    bi("Registrar", "التسجيل"),
+                                    CampusRoute.GradePublishing
+                                )
+                                UserRole.STAFF_STUDENT_AFFAIRS -> RoleShortcutSpec(
+                                    Icons.AutoMirrored.Outlined.Assignment,
+                                    bi("Student Requests", "طلبات الطلاب"),
+                                    bi("Affairs", "شؤون الطلاب"),
+                                    CampusRoute.MyRequests
+                                )
+                                UserRole.STAFF_SUPPORT -> RoleShortcutSpec(
+                                    Icons.Outlined.SupportAgent,
+                                    bi("Support Tickets", "تذاكر الدعم"),
+                                    bi("IT Desk", "الدعم الفني"),
+                                    CampusRoute.SupportTickets
+                                )
+                            }
                             ProfileBentoTile(
-                                icon = Icons.Outlined.School,
-                                title = bi("Academic Profile", "الملف الأكاديمي"),
-                                subtitle = if (user.role == UserRole.STUDENT && user.gpa != null) {
-                                    "${bi("GPA", "المعدل")} ${String.format(Locale.US, "%.2f", user.gpa)}"
-                                } else {
-                                    user.displayDepartment(uiState.isArabic)
-                                },
-                                onClick = { onNavigate(CampusRoute.AcademicProfile) },
+                                icon = roleIcon,
+                                title = roleTitle,
+                                subtitle = roleSubtitle,
+                                onClick = { onNavigate(roleRoute) },
                                 modifier = Modifier.weight(1f)
                             )
                             ProfileBentoTile(
@@ -555,6 +605,8 @@ fun ProfileScreen(
         }
     }
 }
+
+private data class RoleShortcutSpec(val icon: ImageVector, val title: String, val subtitle: String, val route: CampusRoute)
 
 @Composable
 private fun ProfileBentoTile(

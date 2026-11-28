@@ -330,6 +330,7 @@ object CampusRbac {
 
         // Role-specific Home screens
         CampusRoute.StudentHome -> role == UserRole.STUDENT || role == UserRole.ADMIN
+        CampusRoute.AcademicProfile -> role == UserRole.STUDENT
         CampusRoute.InstructorHome -> role == UserRole.TEACHING_ASSISTANT || role == UserRole.STAFF_DEPT_HEAD || role == UserRole.ADMIN
         CampusRoute.StaffHome -> role.isStaff || role == UserRole.ADMIN
         CampusRoute.AdminHome -> role == UserRole.ADMIN

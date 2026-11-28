@@ -530,4 +530,12 @@ class AuthRbacResponsiveE2ETest {
         assertEquals(CampusRoute.StudentHome, reopened.uiState.value.currentRoute)
         assertEquals("Mariam Tarek", reopened.uiState.value.currentUser.nameEn)
     }
+
+    @Test
+    fun academicProfileRoute_isRestrictedToStudentsOnly() {
+        assertTrue(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.AcademicProfile))
+        assertFalse(CampusRbac.canAccessRoute(UserRole.ADMIN, CampusRoute.AcademicProfile))
+        assertFalse(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.AcademicProfile))
+        assertFalse(CampusRbac.canAccessRoute(UserRole.STAFF_SUPPORT, CampusRoute.AcademicProfile))
+    }
 }
