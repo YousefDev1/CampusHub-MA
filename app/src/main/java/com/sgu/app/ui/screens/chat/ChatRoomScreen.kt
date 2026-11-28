@@ -1,6 +1,14 @@
 package com.sgu.app.ui.screens.chat
 
 import android.net.Uri
+import com.sgu.app.notifications.ActiveChatTracker
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import android.graphics.BitmapFactory
+import android.content.Intent
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -174,7 +182,9 @@ fun ChatRoomScreen(
     var replyingToMessageId by rememberSaveable { mutableStateOf<String?>(null) }
     var stagedAttachment by remember { mutableStateOf<ChatAttachment?>(null) }
     var stagedMediaPublicId by remember { mutableStateOf<String?>(null) }
+    var stagedPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var isUploadingAttachment by remember { mutableStateOf(false) }
+    var fullscreenPhoto by remember { mutableStateOf<Pair<Bitmap, String>?>(null) }
     var activeMessageActionId by remember { mutableStateOf<String?>(null) }
 
     val docPickerLauncher = rememberLauncherForActivityResult(
@@ -243,8 +253,18 @@ fun ChatRoomScreen(
                         fileName = fileName,
                         fileType = fileType,
                         fileSize = sizeLabel,
-                        mimeType = mimeType
+                        mimeType = preparedMime,
+                        previewUrl = result.data.url
                     )
+                    if (preparedMime.startsWith("image/", ignoreCase = true)) {
+                        scope.launch {
+                            stagedPreviewBitmap = withContext(Dispatchers.IO) {
+                                runCatching { BitmapFactory.decodeByteArray(preparedBytes, 0, preparedBytes.size) }.getOrNull()
+                            }
+                        }
+                    } else {
+                        stagedPreviewBitmap = null
+                    }
                     scope.launch {
                         snackbarHostState.showSnackbar(
                             bi(
@@ -295,6 +315,34 @@ fun ChatRoomScreen(
                     msg.senderNameAr.lowercase().contains(q) ||
                     (msg.attachment?.fileName?.lowercase()?.contains(q) == true)
                 if (matches) index else null
+            }
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(conversationId, lifecycleOwner) {
+        ActiveChatTracker.activeConversationId = conversationId
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    ActiveChatTracker.activeConversationId = conversationId
+                    if (!uiState.isOffline) {
+                        appState.markConversationRead(conversationId)
+                    }
+                }
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
+                    if (ActiveChatTracker.activeConversationId == conversationId) {
+                        ActiveChatTracker.activeConversationId = null
+                    }
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            if (ActiveChatTracker.activeConversationId == conversationId) {
+                ActiveChatTracker.activeConversationId = null
             }
         }
     }
@@ -587,12 +635,14 @@ fun ChatRoomScreen(
                 onDraftChange = { draftText = it },
                 replyingTo = replyingToMessage,
                 stagedAttachment = stagedAttachment,
+                stagedPreviewBitmap = stagedPreviewBitmap,
                 isUploadingAttachment = isUploadingAttachment,
                 isArabic = isArabic,
                 onCancelReply = { replyingToMessageId = null },
                 onRemoveAttachment = {
                     stagedAttachment = null
                     stagedMediaPublicId = null
+                    stagedPreviewBitmap = null
                 },
                 onOpenAttachmentPicker = {
                     if (!isUploadingAttachment) {
@@ -611,6 +661,7 @@ fun ChatRoomScreen(
                             replyingToMessageId = null
                             stagedAttachment = null
                             stagedMediaPublicId = null
+                            stagedPreviewBitmap = null
                             activeMessageActionId = null
                         } else {
                             scope.launch {
@@ -703,15 +754,33 @@ fun ChatRoomScreen(
                             activeMessageActionId = null
                             appState.toggleMessageReaction(message.id, emoji)
                         },
+                        onPhotoClick = { bmp, caption ->
+                            fullscreenPhoto = bmp to caption
+                        },
                         onAttachmentClick = { attachment ->
-                            scope.launch {
-                                snackbarHostState.showSnackbar(
-                                    bi(
-                                        "Attachment: ${attachment.fileName} (${attachment.fileSize})",
-                                        "المرفق: ${attachment.fileName} (${attachment.fileSize})",
-                                        isArabic
-                                    )
-                                )
+                            val direct = attachment.previewUrl
+                            if (!direct.isNullOrBlank()) {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(direct)))
+                                }
+                            } else if (attachment.id.isNotBlank()) {
+                                appState.resolveMediaUrl(attachment.id) { url ->
+                                    if (!url.isNullOrBlank()) {
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                        }
+                                    } else {
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar(
+                                                bi(
+                                                    "Unable to open ${attachment.fileName}",
+                                                    "تعذر فتح ${attachment.fileName}",
+                                                    isArabic
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     )
@@ -726,6 +795,57 @@ fun ChatRoomScreen(
                         horizontalArrangement = Arrangement.Absolute.Left
                     ) {
                         TypingIndicator(label = typingActor)
+                    }
+                }
+            }
+        }
+    }
+
+    fullscreenPhoto?.let { (bmp, caption) ->
+        Dialog(
+            onDismissRequest = { fullscreenPhoto = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.94f))
+                    .clickable { fullscreenPhoto = null }
+            ) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = caption,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp)
+                )
+                IconButton(
+                    onClick = { fullscreenPhoto = null },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(16.dp)
+                        .background(Color.Black.copy(alpha = 0.55f), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = bi("Close", "إغلاق", isArabic),
+                        tint = Color.White
+                    )
+                }
+                if (caption.isNotBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .background(Color.Black.copy(alpha = 0.6f))
+                            .padding(horizontal = 20.dp, vertical = 14.dp)
+                    ) {
+                        Text(
+                            text = caption,
+                            style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
+                            color = Color.White
+                        )
                     }
                 }
             }
@@ -775,6 +895,7 @@ private fun AcademicMessageItem(
     onToggleActionBar: () -> Unit,
     onReplyClick: () -> Unit,
     onReactionToggle: (String) -> Unit,
+    onPhotoClick: (Bitmap, String) -> Unit,
     onAttachmentClick: (ChatAttachment) -> Unit
 ) {
     val glass = GlassTheme.colors
@@ -820,9 +941,18 @@ private fun AcademicMessageItem(
         highlightFg = MaterialTheme.colorScheme.onTertiaryContainer
     )
 
+    val isPhotoAttachment = message.attachment != null && isImageAttachment(message.attachment)
+    val isPurePhotoBubble = isPhotoAttachment && messageText.isBlank() && replyPreview.isNullOrBlank()
+    val readTickColor = if (message.isRead) Color(0xFF7DD3FC) else metaColor
+    val compactTime = message.timestamp.substringAfter(" ").ifBlank { message.timestamp }
+
     val bubbleContent: @Composable () -> Unit = {
         Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = if (isPurePhotoBubble) {
+                Modifier.padding(4.dp)
+            } else {
+                Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+            },
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (!replyPreview.isNullOrBlank()) {
@@ -863,6 +993,11 @@ private fun AcademicMessageItem(
                 AttachmentPreviewCard(
                     attachment = message.attachment,
                     appState = appState,
+                    isArabic = isArabic,
+                    overlayTimestamp = if (isPurePhotoBubble) compactTime else null,
+                    overlayIsFromMe = isFromMe,
+                    overlayIsRead = message.isRead,
+                    onPhotoClick = { bmp -> onPhotoClick(bmp, messageText.ifBlank { message.attachment.fileName }) },
                     onClick = { onAttachmentClick(message.attachment) }
                 )
             }
@@ -880,31 +1015,33 @@ private fun AcademicMessageItem(
                 }
             }
 
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Row(
-                    modifier = Modifier.align(AbsoluteAlignment.Right),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = message.timestamp.substringAfter(" ").ifBlank { message.timestamp },
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Medium,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = metaColor
-                    )
-                    if (isFromMe) {
-                        Icon(
-                            imageVector = if (message.isRead) Icons.Default.DoneAll else Icons.Default.Check,
-                            contentDescription = if (message.isRead) {
-                                bi("Read", "مقروءة", isArabic)
-                            } else {
-                                bi("Sent", "مُرسلة", isArabic)
-                            },
-                            tint = metaColor,
-                            modifier = Modifier.size(16.dp)
+            if (!isPurePhotoBubble) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row(
+                        modifier = Modifier.align(AbsoluteAlignment.Right),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = compactTime,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = metaColor
                         )
+                        if (isFromMe) {
+                            Icon(
+                                imageVector = if (message.isRead) Icons.Default.DoneAll else Icons.Default.Check,
+                                contentDescription = if (message.isRead) {
+                                    bi("Read", "مقروءة", isArabic)
+                                } else {
+                                    bi("Sent", "مُرسلة", isArabic)
+                                },
+                                tint = readTickColor,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -1025,54 +1162,161 @@ private fun AcademicMessageItem(
     }
 }
 
+private fun isImageAttachment(attachment: ChatAttachment): Boolean {
+    val lowerName = attachment.fileName.lowercase()
+    return attachment.mimeType.startsWith("image/", ignoreCase = true) ||
+        attachment.fileType.uppercase() in setOf("JPEG", "JPG", "PNG", "WEBP", "GIF", "IMAGE", "HEIC") ||
+        lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg") ||
+        lowerName.endsWith(".png") || lowerName.endsWith(".webp") || lowerName.endsWith(".gif")
+}
+
 @Composable
 private fun AttachmentPreviewCard(
     attachment: ChatAttachment,
     appState: CampusAppState,
+    isArabic: Boolean,
+    overlayTimestamp: String? = null,
+    overlayIsFromMe: Boolean = false,
+    overlayIsRead: Boolean = false,
+    onPhotoClick: (Bitmap) -> Unit = {},
     onClick: () -> Unit
 ) {
     val glass = GlassTheme.colors
-    val isImage = attachment.mimeType.startsWith("image/", ignoreCase = true) ||
-        attachment.fileType.uppercase() in setOf("JPEG", "JPG", "PNG", "WEBP", "GIF", "IMAGE")
+    val isImage = isImageAttachment(attachment)
     val context = LocalContext.current
-    var imageUrl by remember(attachment.id) { mutableStateOf<String?>(null) }
+    var imageUrl by remember(attachment.id, attachment.previewUrl) { mutableStateOf(attachment.previewUrl) }
     var bitmap by remember(attachment.id) {
         mutableStateOf<Bitmap?>(
             if (attachment.id.isNotBlank()) RemoteImageLoader.getCached("chat_media_${attachment.id}") else null
         )
     }
-    if (isImage && attachment.id.isNotBlank()) {
-        LaunchedEffect(attachment.id) {
-            if (bitmap == null) {
+    var isLoadingPhoto by remember(attachment.id) { mutableStateOf(isImage && bitmap == null) }
+
+    if (isImage && (attachment.id.isNotBlank() || !attachment.previewUrl.isNullOrBlank())) {
+        LaunchedEffect(attachment.id, attachment.previewUrl) {
+            if (bitmap == null && imageUrl.isNullOrBlank() && attachment.id.isNotBlank()) {
                 appState.resolveMediaUrl(attachment.id) { resolved ->
-                    imageUrl = resolved
+                    if (!resolved.isNullOrBlank()) {
+                        imageUrl = resolved
+                    } else {
+                        isLoadingPhoto = false
+                    }
                 }
             }
         }
         LaunchedEffect(imageUrl) {
             val url = imageUrl
             if (bitmap == null && !url.isNullOrBlank()) {
-                bitmap = RemoteImageLoader.loadBitmap(
+                val loaded = RemoteImageLoader.loadBitmap(
                     context = context,
                     url = url,
-                    cacheKey = "chat_media_${attachment.id}"
+                    cacheKey = "chat_media_${attachment.id.ifBlank { url.hashCode() }}"
                 )
+                bitmap = loaded
+                isLoadingPhoto = false
             }
         }
+
         val loadedBitmap = bitmap
-        if (loadedBitmap != null) {
-            Image(
-                bitmap = loadedBitmap.asImageBitmap(),
-                contentDescription = attachment.fileName,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 130.dp, max = 220.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onClick)
-            )
-            return
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 165.dp, max = 260.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF0F172A).copy(alpha = 0.25f))
+                .clickable {
+                    if (loadedBitmap != null) onPhotoClick(loadedBitmap) else onClick()
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            if (loadedBitmap != null) {
+                Image(
+                    bitmap = loadedBitmap.asImageBitmap(),
+                    contentDescription = attachment.fileName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 165.dp, max = 260.dp)
+                )
+            } else if (isLoadingPhoto) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(24.dp)
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(26.dp),
+                        strokeWidth = 2.5.dp,
+                        color = Color.White.copy(alpha = 0.9f)
+                    )
+                    Text(
+                        text = bi("Loading photo...", "جارٍ تحميل الصورة...", isArabic),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.85f)
+                    )
+                }
+            } else {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(20.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Image,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(30.dp)
+                    )
+                    Text(
+                        text = attachment.fileName,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.9f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (!overlayTimestamp.isNullOrBlank()) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.52f),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = overlayTimestamp,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Medium,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = Color.White
+                            )
+                            if (overlayIsFromMe) {
+                                Icon(
+                                    imageVector = if (overlayIsRead) Icons.Default.DoneAll else Icons.Default.Check,
+                                    contentDescription = if (overlayIsRead) {
+                                        bi("Read", "مقروءة", isArabic)
+                                    } else {
+                                        bi("Sent", "مُرسلة", isArabic)
+                                    },
+                                    tint = if (overlayIsRead) Color(0xFF7DD3FC) else Color.White.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
+        return
     }
     val icon = attachmentIconForType(attachment.fileType)
     Surface(
@@ -1127,6 +1371,7 @@ private fun ChatComposerBar(
     onDraftChange: (String) -> Unit,
     replyingTo: ChatMessage?,
     stagedAttachment: ChatAttachment?,
+    stagedPreviewBitmap: Bitmap?,
     isUploadingAttachment: Boolean,
     isArabic: Boolean,
     onCancelReply: () -> Unit,
@@ -1232,12 +1477,23 @@ private fun ChatComposerBar(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = attachmentIconForType(stagedAttachment.fileType),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        if (stagedPreviewBitmap != null) {
+                            Image(
+                                bitmap = stagedPreviewBitmap.asImageBitmap(),
+                                contentDescription = stagedAttachment.fileName,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                            )
+                        } else {
+                            Icon(
+                                imageVector = attachmentIconForType(stagedAttachment.fileType),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                         Text(
                             text = "${stagedAttachment.fileName} (${stagedAttachment.fileSize})",
                             style = MaterialTheme.typography.labelMedium,

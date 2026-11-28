@@ -1193,7 +1193,7 @@ class CampusAppState(
         pusherChatClient.subscribe(conversationId, token) { incoming ->
             val msgId = incoming.id.ifBlank { return@subscribe }
             val text = incoming.body.orEmpty()
-            val isFromMe = incoming.sender_id.isNotBlank() && incoming.sender_id == currentUserId
+            val isFromMe = incoming.sender_id.isNotBlank() && incoming.sender_id.equals(currentUserId, ignoreCase = true)
             val mapped = ChatMessage(
                 id = msgId,
                 conversationId = incoming.conversation_id.ifBlank { conversationId },
@@ -1204,9 +1204,12 @@ class CampusAppState(
                 textAr = text,
                 timestamp = incoming.created_at?.substringAfter('T')?.take(5).orEmpty(),
                 isFromMe = isFromMe,
-                isRead = isFromMe,
+                isRead = false,
             )
             viewModelScope.launch {
+                if (!isFromMe) {
+                    runCatching { syncService?.markConversationRead(conversationId, msgId) }
+                }
                 val snap = repository.update { data ->
                     val alreadyExists = data.chatMessages.any { it.id == mapped.id }
                     val updatedMsgs = if (alreadyExists) data.chatMessages else data.chatMessages + mapped

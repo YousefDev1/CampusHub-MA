@@ -16,6 +16,7 @@ data class NotificationDto(
     val title: String = "",
     val body: String = "",
     val read_at: String? = null,
+    val is_read: Boolean? = null,
     val created_at: String? = null,
     val data: JsonObject? = null,
     val data_json: JsonObject? = null,
@@ -316,6 +317,8 @@ data class MessageAttachmentDto(
     val original_name: String? = null,
     val mime_type: String? = null,
     val size_bytes: Long? = null,
+    val url: String? = null,
+    val download_url: String? = null,
 ) {
     val effectiveMediaId: String get() = media_id ?: media_public_id ?: id.orEmpty()
 }
@@ -358,6 +361,7 @@ data class ChatMessageDto(
     val reactions: List<MessageReactionDto> = emptyList(),
     val is_deleted: Boolean = false,
     val read_at: String? = null,
+    val is_read: Boolean? = null,
     val sent_at: String? = null,
     val edited_at: String? = null,
     val created_at: String? = null,

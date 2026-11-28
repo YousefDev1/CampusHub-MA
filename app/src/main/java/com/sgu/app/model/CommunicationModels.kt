@@ -5,7 +5,8 @@ data class ChatAttachment(
     val fileName: String,
     val fileType: String,
     val fileSize: String,
-    val mimeType: String = "application/pdf"
+    val mimeType: String = "application/pdf",
+    val previewUrl: String? = null
 )
 
 data class SharedMediaItem(

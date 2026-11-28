@@ -760,7 +760,10 @@ object BackendMapper {
         val senderId = dto.sender_id?.takeIf { it.isNotBlank() } ?: dto.sender?.id.orEmpty()
         val sender = usersById[senderId]
         val text = if (dto.is_deleted) "" else dto.body?.takeIf { it.isNotBlank() } ?: dto.content.orEmpty()
-        val isFromMe = currentUser != null && senderId.isNotBlank() && senderId == currentUser.id
+        val isFromMe = currentUser != null && (
+            (senderId.isNotBlank() && senderId.equals(currentUser.id, ignoreCase = true)) ||
+            (!dto.sender?.email.isNullOrBlank() && dto.sender.email.equals(currentUser.email, ignoreCase = true))
+        )
         val senderName = dto.sender?.name?.takeIf { it.isNotBlank() }
             ?: sender?.nameEn
             ?: if (isFromMe) currentUser.nameEn else ""
@@ -774,6 +777,7 @@ object BackendMapper {
                 fileType = att.mime_type?.substringAfter('/')?.uppercase() ?: "FILE",
                 fileSize = att.size_bytes?.let { "${(it / 1024).coerceAtLeast(1)} KB" }.orEmpty(),
                 mimeType = att.mime_type ?: "application/octet-stream",
+                previewUrl = att.download_url?.takeIf { it.isNotBlank() } ?: att.url?.takeIf { it.isNotBlank() },
             )
         }
         val replyPreview = dto.reply_to?.body?.takeIf { it.isNotBlank() }
@@ -787,7 +791,7 @@ object BackendMapper {
             textAr = text,
             timestamp = formatTimestamp(dto.sent_at ?: dto.created_at),
             isFromMe = isFromMe,
-            isRead = !dto.read_at.isNullOrBlank(),
+            isRead = !dto.read_at.isNullOrBlank() || dto.is_read == true,
             replyToMessageId = dto.reply_to_message_id ?: dto.reply_to?.id,
             replyPreviewEn = replyPreview,
             replyPreviewAr = replyPreview,

@@ -425,7 +425,7 @@ internal fun CampusAppState.execSendMessage(conversationId: String, text: String
             )
         ) {
             is ApiResult.Success -> {
-                val confirmed = res.data
+                val confirmed = res.data.copy(isFromMe = true)
                 val snap = repository.update { data ->
                     data.copy(
                         conversations = data.conversations.map { conv ->

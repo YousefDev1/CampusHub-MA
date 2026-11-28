@@ -66,6 +66,13 @@ class SguFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
         super.onMessageReceived(remoteMessage)
+        val incomingConversationId = remoteMessage.data["conversation_id"]
+            ?: remoteMessage.data["conversationId"]
+            ?: remoteMessage.data["chat_id"]
+        if (ActiveChatTracker.isViewingConversation(incomingConversationId)) {
+            Log.d("SGU_FCM", "Suppressed notification for active open chat: $incomingConversationId")
+            return
+        }
         ensureNotificationChannel(applicationContext)
 
         val title = remoteMessage.notification?.title
@@ -248,5 +255,21 @@ object SguNotificationDeepLinkRouter {
         val current = _pendingRoute.value
         _pendingRoute.value = null
         return current
+    }
+}
+
+
+/**
+ * Tracks the currently visible open conversation (resumed on screen) so incoming FCM
+ * notifications for that exact chat are suppressed — matching WhatsApp behavior.
+ */
+object ActiveChatTracker {
+    @Volatile
+    var activeConversationId: String? = null
+
+    fun isViewingConversation(conversationId: String?): Boolean {
+        val incoming = conversationId?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+        val active = activeConversationId?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+        return incoming.equals(active, ignoreCase = true)
     }
 }
