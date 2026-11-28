@@ -252,13 +252,21 @@ suspend fun CampusApiClient.getDevices(): ApiResult<List<DeviceDto>> = executeJs
 suspend fun CampusApiClient.registerDevice(
     request: RegisterDeviceRequest,
     idempotencyKey: String = newIdempotencyKey(),
-): ApiResult<DeviceDto> = executeJson(
-    method = "POST",
-    path = "/devices",
-    jsonBody = json.encodeToString(RegisterDeviceRequest.serializer(), request),
-    idempotencyKey = idempotencyKey,
-    deserializer = ApiResponse.serializer(DeviceDto.serializer()),
-).map { it.data }
+): ApiResult<DeviceDto> {
+    val body = buildJsonObject {
+        put("device_uuid", request.device_uuid)
+        put("platform", request.platform.ifBlank { "android" })
+        put("push_token", request.push_token)
+        request.device_name?.takeIf { it.isNotBlank() }?.let { put("device_name", it) }
+    }.toString()
+    return executeJson(
+        method = "POST",
+        path = "/devices",
+        jsonBody = body,
+        idempotencyKey = idempotencyKey,
+        deserializer = ApiResponse.serializer(DeviceDto.serializer()),
+    ).map { it.data }
+}
 
 suspend fun CampusApiClient.deleteDevice(devicePublicId: String): ApiResult<Unit> = executeUnit(
     method = "DELETE",

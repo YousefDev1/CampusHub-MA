@@ -1202,12 +1202,28 @@ class CampusAppState(
         val service = syncService ?: return
         if (!_uiState.value.isAuthenticated || pushToken.isBlank()) return
         viewModelScope.launch {
-            runCatching {
+            var res = runCatching {
                 service.registerPushDevice(
                     deviceUuid = deviceUuid,
                     deviceName = deviceName,
                     pushToken = pushToken,
                 )
+            }.getOrNull()
+            if (res !is ApiResult.Success) {
+                kotlinx.coroutines.delay(2000L)
+                res = runCatching {
+                    service.registerPushDevice(
+                        deviceUuid = deviceUuid,
+                        deviceName = deviceName,
+                        pushToken = pushToken,
+                    )
+                }.getOrNull()
+            }
+            when (res) {
+                is ApiResult.Success -> android.util.Log.d("SGU_FCM", "Registered FCM device on /devices: ${res.data.public_id ?: res.data.id}")
+                is ApiResult.HttpError -> android.util.Log.w("SGU_FCM", "POST /devices failed (${res.statusCode}): ${res.message}")
+                is ApiResult.NetworkError -> android.util.Log.w("SGU_FCM", "POST /devices network error: ${res.message}")
+                null -> Unit
             }
         }
     }

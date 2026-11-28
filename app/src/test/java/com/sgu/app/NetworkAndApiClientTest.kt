@@ -936,4 +936,41 @@ class NetworkAndApiClientTest {
             SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("announcement_id" to "ann-42"))
         )
     }
+
+    @Test
+    fun registerDeviceExplicitlySendsPlatformAndPushToken() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(201)
+                    .setBody("""{"data":{"id":"01JDEV01","device_uuid":"android-abc","platform":"android","push_token":"real-fcm-token-123"}}""")
+            )
+            val storage = InMemoryTokenStorage(initialAccessToken = "jwt-token-xyz")
+            val client = CampusApiClient(
+                baseUrl = server.url("/api/v1").toString(),
+                tokenStorage = storage,
+            )
+            val res = client.registerDevice(
+                RegisterDeviceRequest(
+                    device_uuid = "android-abc",
+                    platform = "android",
+                    push_token = "real-fcm-token-123",
+                    device_name = "Pixel 9",
+                )
+            )
+            assertTrue(res is ApiResult.Success)
+            val recorded = server.takeRequest()
+            assertEquals("POST", recorded.method)
+            assertEquals("/api/v1/devices", recorded.path)
+            assertEquals("Bearer jwt-token-xyz", recorded.getHeader("Authorization"))
+            val bodyStr = recorded.body.readUtf8()
+            assertTrue("Expected platform in body: $bodyStr", bodyStr.contains("\"platform\":\"android\""))
+            assertTrue("Expected device_uuid in body: $bodyStr", bodyStr.contains("\"device_uuid\":\"android-abc\""))
+            assertTrue("Expected push_token in body: $bodyStr", bodyStr.contains("\"push_token\":\"real-fcm-token-123\""))
+        } finally {
+            server.shutdown()
+        }
+    }
 }
