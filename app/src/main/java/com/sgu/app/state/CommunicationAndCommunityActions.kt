@@ -615,7 +615,8 @@ internal fun CampusAppState.execCreateSocialPost(content: String, groupId: Strin
     }
     val visibility = if (!groupId.isNullOrBlank()) "group" else "public"
     viewModelScope.launch {
-        when (val res = service.createCommunityPost(content.trim(), groupId, visibility)) {
+        val mediaIds = mediaPublicId?.takeIf { it.isNotBlank() }?.let { listOf(it) }
+        when (val res = service.createCommunityPost(content.trim(), groupId, visibility, mediaIds)) {
             is ApiResult.Success -> {
                 val created = res.data
                 val snap = repository.update { data ->
@@ -995,6 +996,38 @@ internal fun CampusAppState.execDeleteNotification(notificationId: String) {
                 setBanner(en = "Notification deleted.", ar = "تم حذف الإشعار.")
             }
             else -> handleBackendFailure(res)
+        }
+    }
+}
+
+internal fun CampusAppState.execLoadMoreNotifications() {
+    val state = _uiState.value
+    if (state.isLoadingMoreNotifications || !state.notificationsHasMore) return
+    val service = requireBackendService() ?: return
+    val nextPage = state.notificationsPage + 1
+    _uiState.update { it.copy(isLoadingMoreNotifications = true) }
+    viewModelScope.launch {
+        when (val res = service.getNotificationsPage(page = nextPage, perPage = 20)) {
+            is ApiResult.Success -> {
+                val pageData = res.data
+                val snap = repository.update { data ->
+                    val existingIds = data.notifications.map { it.id }.toSet()
+                    val fresh = pageData.items.filterNot { it.id in existingIds }
+                    data.copy(notifications = data.notifications + fresh)
+                }
+                _uiState.update {
+                    it.copy(
+                        data = snap,
+                        notificationsPage = pageData.currentPage,
+                        notificationsHasMore = pageData.hasMore && pageData.items.isNotEmpty(),
+                        isLoadingMoreNotifications = false,
+                    )
+                }
+            }
+            else -> {
+                _uiState.update { it.copy(isLoadingMoreNotifications = false) }
+                handleBackendFailure(res)
+            }
         }
     }
 }

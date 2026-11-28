@@ -1198,6 +1198,7 @@ class CampusAppState(
     fun borrowBook(bookId: String) = execBorrowBook(bookId)
     fun returnBook(bookId: String) = execReturnBook(bookId)
     fun reserveBook(bookId: String) = execReserveBook(bookId)
+    fun loadMoreNotifications() = execLoadMoreNotifications()
     fun markNotificationRead(notificationId: String) = execMarkNotificationRead(notificationId)
     fun markAllNotificationsRead() = execMarkAllNotificationsRead()
     fun deleteNotification(notificationId: String) = execDeleteNotification(notificationId)

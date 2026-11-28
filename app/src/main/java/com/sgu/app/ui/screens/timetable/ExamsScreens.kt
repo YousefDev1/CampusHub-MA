@@ -424,7 +424,7 @@ fun ExamDetailScreen(
                                     shadowElevation = 0.dp
                                 ) {
                                     Text(
-                                        text = bi("Seat ${exam.seatNumber}", "مقعد ${exam.seatNumber}"),
+                                        text = if (exam.seatNumber.isNotBlank()) bi("Seat ${exam.seatNumber}", "مقعد ${exam.seatNumber}") else bi("Seat TBA", "المقعد لاحقاً"),
                                         style = MaterialTheme.typography.labelLarge.copy(
                                             fontWeight = FontWeight.Bold,
                                             fontFeatureSettings = "tnum"
@@ -486,7 +486,7 @@ fun ExamDetailScreen(
                                 )
                                 ExamAdmitSpecCell(
                                     label = bi("Assigned seat", "رقم المقعد"),
-                                    value = exam.seatNumber,
+                                    value = exam.seatNumber.ifBlank { bi("TBA", "يُحدد لاحقاً") },
                                     highlight = true,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -530,23 +530,26 @@ fun ExamDetailScreen(
                             title = bi("Exam rules & instructions", "تعليمات وقواعد الامتحان"),
                             intensity = GlassIntensity.Regular
                         ) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Gavel,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Text(
-                                    text = if (isArabic) exam.instructionsAr else exam.instructionsEn,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = glass.textPrimary
-                                )
+                            val instrText = (if (isArabic) exam.instructionsAr else exam.instructionsEn).trim()
+                            if (instrText.isNotBlank()) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Gavel,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = instrText,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = glass.textPrimary
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(CampusSpacing.md))
                             }
-                            Spacer(modifier = Modifier.height(CampusSpacing.md))
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
                                 verticalAlignment = Alignment.CenterVertically

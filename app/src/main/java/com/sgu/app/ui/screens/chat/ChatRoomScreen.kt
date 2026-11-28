@@ -3,7 +3,9 @@ package com.sgu.app.ui.screens.chat
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import com.sgu.app.ui.components.media.prepareMediaBytesForUpload
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -195,11 +197,12 @@ fun ChatRoomScreen(
             mimeType.contains("presentation", ignoreCase = true) || mimeType.contains("powerpoint", ignoreCase = true) -> "Slides"
             else -> "File"
         }
+        val (preparedBytes, preparedName, preparedMime) = prepareMediaBytesForUpload(bytes, fileName, mimeType)
         appState.uploadMedia(
-            bytes = bytes,
-            filename = fileName,
-            mimeType = mimeType,
-            category = "chat"
+            bytes = preparedBytes,
+            filename = preparedName,
+            mimeType = preparedMime,
+            category = "general"
         ) { result ->
             when (result) {
                 is ApiResult.Success -> {
@@ -550,7 +553,7 @@ fun ChatRoomScreen(
                     stagedAttachment = null
                     stagedMediaPublicId = null
                 },
-                onOpenAttachmentPicker = { docPickerLauncher.launch(arrayOf("*/*")) },
+                onOpenAttachmentPicker = { docPickerLauncher.launch(arrayOf("image/*", "application/pdf", "*/*")) },
                 onSend = {
                     appState.sendMessage(
                         conversationId = conversation.id,

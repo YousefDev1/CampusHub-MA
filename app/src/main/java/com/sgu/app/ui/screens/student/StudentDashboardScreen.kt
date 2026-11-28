@@ -291,16 +291,29 @@ fun StudentDashboardScreen(
                     "${entry.dayOfWeekAr} · ${entry.startTime} – ${entry.endTime}"
                 )
             )
-            Spacer(modifier = Modifier.height(CampusSpacing.sm))
-            LectureDetailMetaRow(
-                icon = Icons.Default.LocationOn,
-                label = "${entry.room} · ${if (isArabic) entry.buildingAr else entry.buildingEn}"
-            )
-            Spacer(modifier = Modifier.height(CampusSpacing.sm))
-            LectureDetailMetaRow(
-                icon = Icons.Default.School,
-                label = if (isArabic) entry.instructorAr else entry.instructorEn
-            )
+            val locRoom = entry.room.trim()
+            val locBldg = (if (isArabic) entry.buildingAr else entry.buildingEn).trim()
+            val locLabel = when {
+                locRoom.isBlank() -> locBldg
+                locBldg.isBlank() || locRoom.equals(locBldg, ignoreCase = true) || locRoom.contains(locBldg, ignoreCase = true) -> locRoom
+                locBldg.contains(locRoom, ignoreCase = true) -> locBldg
+                else -> "$locRoom · $locBldg"
+            }
+            if (locLabel.isNotBlank()) {
+                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                LectureDetailMetaRow(
+                    icon = Icons.Default.LocationOn,
+                    label = locLabel
+                )
+            }
+            val instrName = (if (isArabic) entry.instructorAr else entry.instructorEn).trim()
+            if (instrName.isNotBlank()) {
+                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                LectureDetailMetaRow(
+                    icon = Icons.Default.School,
+                    label = instrName
+                )
+            }
             Spacer(modifier = Modifier.height(CampusSpacing.lg))
             Row(
                 modifier = Modifier.fillMaxWidth(),

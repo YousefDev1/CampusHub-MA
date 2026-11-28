@@ -306,6 +306,9 @@ fun ClubDetailScreen(
                 )
             }
 
+            val clubSched = bi(club.meetingScheduleEn, club.meetingScheduleAr, isArabic).trim()
+            val clubLoc = bi(club.locationEn, club.locationAr, isArabic).trim()
+            if (clubSched.isNotBlank() || clubLoc.isNotBlank()) {
             GlassContainer(
                 title = bi("Meeting schedule & venue", "مواعيد الاجتماعات والمقر")
             ) {
@@ -358,6 +361,10 @@ fun ClubDetailScreen(
                 }
             }
 
+            }
+
+            val clubPres = bi(club.presidentEn, club.presidentAr, isArabic).trim()
+            if (clubPres.isNotBlank()) {
             GlassContainer(
                 title = bi("Club leadership", "قيادة النادي")
             ) {
@@ -397,6 +404,8 @@ fun ClubDetailScreen(
                         )
                     }
                 }
+            }
+
             }
 
             Spacer(modifier = Modifier.height(CampusSpacing.md))

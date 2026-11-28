@@ -20,6 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -493,7 +497,21 @@ fun NotificationsCenterScreen(
                             }
 
                             else -> {
+                                val listState = rememberLazyListState()
+                                val shouldLoadMore by remember(listState, uiState.notificationsHasMore, uiState.isLoadingMoreNotifications) {
+                                    derivedStateOf {
+                                        val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                                        val totalItems = listState.layoutInfo.totalItemsCount
+                                        totalItems > 0 && lastVisible >= totalItems - 3 && uiState.notificationsHasMore && !uiState.isLoadingMoreNotifications
+                                    }
+                                }
+                                LaunchedEffect(shouldLoadMore) {
+                                    if (shouldLoadMore) {
+                                        appState.loadMoreNotifications()
+                                    }
+                                }
                                 LazyColumn(
+                                    state = listState,
                                     modifier = Modifier.fillMaxSize(),
                                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -502,22 +520,46 @@ fun NotificationsCenterScreen(
                                         items = filteredNotifications,
                                         key = { it.id }
                                     ) { item ->
-                                        SwipeableNotificationRow(
+                                        NotificationRichCard(
                                             item = item,
-                                            onOpen = {
+                                            onClick = {
                                                 appState.markNotificationRead(item.id)
                                                 selectedNotification = item.copy(isRead = true)
                                             },
                                             onMarkRead = {
                                                 appState.markNotificationRead(item.id)
-                                            },
-                                            onSwipedDelete = {
-                                                appState.deleteNotification(item.id)
-                                            },
-                                            onExplicitDelete = {
-                                                pendingDeleteItem = item
                                             }
                                         )
+                                    }
+                                    if (uiState.isLoadingMoreNotifications) {
+                                        item(key = "notif_loading_more") {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(vertical = 14.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(24.dp),
+                                                    strokeWidth = 2.5.dp
+                                                )
+                                            }
+                                        }
+                                    } else if (uiState.notificationsHasMore) {
+                                        item(key = "notif_load_more_btn") {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(vertical = 8.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                OutlinedButton(
+                                                    onClick = { appState.loadMoreNotifications() }
+                                                ) {
+                                                    Text(text = bi("Load older notifications", "تحميل إشعارات أقدم"))
+                                                }
+                                            }
+                                        }
                                     }
                                     item(key = "bottom_spacer") {
                                         Spacer(modifier = Modifier.height(110.dp + LocalBottomBarHeight.current))
@@ -532,83 +574,11 @@ fun NotificationsCenterScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SwipeableNotificationRow(
-    item: NotificationItem,
-    onOpen: () -> Unit,
-    onMarkRead: () -> Unit,
-    onSwipedDelete: () -> Unit,
-    onExplicitDelete: () -> Unit
-) {
-    val dismissState = rememberSwipeToDismissBoxState()
-
-    LaunchedEffect(dismissState.currentValue) {
-        if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-            onSwipedDelete()
-        }
-    }
-
-    SwipeToDismissBox(
-        state = dismissState,
-        enableDismissFromStartToEnd = false,
-        enableDismissFromEndToStart = true,
-        backgroundContent = {
-            val isSwiping = dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart ||
-                dismissState.targetValue == SwipeToDismissBoxValue.EndToStart
-            if (isSwiping) {
-                val bgColor by animateColorAsState(
-                    targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
-                        MaterialTheme.colorScheme.errorContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant
-                    },
-                    label = "swipeBg"
-                )
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    shape = GlassShapes.card,
-                    color = bgColor
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = bi("Delete", "حذف"),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                    }
-                }
-            }
-        },
-        content = {
-            NotificationRichCard(
-                item = item,
-                onClick = onOpen,
-                onMarkRead = onMarkRead,
-                onDeleteClick = onExplicitDelete
-            )
-        }
-    )
-}
-
 @Composable
 private fun NotificationRichCard(
     item: NotificationItem,
     onClick: () -> Unit,
-    onMarkRead: () -> Unit,
-    onDeleteClick: () -> Unit
+    onMarkRead: () -> Unit
 ) {
     val style = notificationVisualStyle(item)
     val glass = GlassTheme.colors
@@ -728,20 +698,6 @@ private fun NotificationRichCard(
                                         }
                                     )
                                 }
-                                DropdownMenuItem(
-                                    text = { Text(bi("Delete", "حذف")) },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Default.DeleteOutline,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.error
-                                        )
-                                    },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onDeleteClick()
-                                    }
-                                )
                             }
                         }
                     }

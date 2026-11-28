@@ -86,7 +86,7 @@ fun AttendanceOverviewScreen(
     var selectedRecord by remember { mutableStateOf<AttendanceRecord?>(null) }
 
     val courseCodes = remember(uiState.data.attendanceRecords) {
-        listOf("ALL") + uiState.data.attendanceRecords.map { it.courseCode }.distinct()
+        listOf("ALL") + uiState.data.attendanceRecords.map { it.courseCode.trim() }.filter { it.isNotBlank() }.distinct()
     }
     val filterLabels = courseCodes.mapIndexed { idx, code ->
         if (idx == 0) bi("All courses", "كل المقررات") else code
@@ -371,7 +371,11 @@ private fun CourseAttendanceCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CampusTagChip(text = record.courseCode)
+            if (record.courseCode.isNotBlank()) {
+                CampusTagChip(text = record.courseCode)
+            } else {
+                Spacer(modifier = Modifier.size(1.dp))
+            }
             AttendanceStatusPill(status = record.status)
         }
         Spacer(modifier = Modifier.height(CampusSpacing.sm))
@@ -380,14 +384,19 @@ private fun CourseAttendanceCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
+                val cName = (if (isArabic) record.courseNameAr else record.courseNameEn).trim()
+                if (cName.isNotBlank()) {
+                    Text(
+                        text = cName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                }
+                val sTitle = (if (isArabic) record.sessionTitleAr else record.sessionTitleEn).trim()
+                val subtitle = if (sTitle.isNotBlank()) "$sTitle · ${record.date}" else record.date
                 Text(
-                    text = if (isArabic) record.courseNameAr else record.courseNameEn,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "${if (isArabic) record.sessionTitleAr else record.sessionTitleEn} · ${record.date}",
+                    text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

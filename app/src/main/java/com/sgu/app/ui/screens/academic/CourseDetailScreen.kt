@@ -520,16 +520,20 @@ private fun CourseOverviewTab(
             }
         }
 
-        GlassContainer(
-            title = bi("Course description", "وصف المقرر"),
-            intensity = GlassIntensity.Regular
-        ) {
-            Text(
-                text = if (isArabic) course.descriptionAr else course.descriptionEn,
-                style = MaterialTheme.typography.bodyMedium,
-                color = glass.textSecondary
-            )
-            if (course.syllabusOverviewEn.isNotBlank()) {
+        val descText = if (isArabic) course.descriptionAr else course.descriptionEn
+        if (descText.isNotBlank() || course.syllabusOverviewEn.isNotBlank()) {
+            GlassContainer(
+                title = bi("Course description", "وصف المقرر"),
+                intensity = GlassIntensity.Regular
+            ) {
+                if (descText.isNotBlank()) {
+                    Text(
+                        text = descText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = glass.textSecondary
+                    )
+                }
+                if (course.syllabusOverviewEn.isNotBlank()) {
                 Spacer(modifier = Modifier.height(CampusSpacing.md))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(modifier = Modifier.height(CampusSpacing.md))
@@ -544,6 +548,7 @@ private fun CourseOverviewTab(
                     style = MaterialTheme.typography.bodySmall,
                     color = glass.textSecondary
                 )
+                }
             }
         }
 
@@ -551,48 +556,53 @@ private fun CourseOverviewTab(
             title = bi("Schedule & enrollment", "المواعيد والتسجيل"),
             intensity = GlassIntensity.Regular
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Schedule,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Text(
-                    text = if (isArabic) course.scheduleSummaryAr else course.scheduleSummaryEn,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                    color = glass.textPrimary
-                )
-            }
-            Spacer(modifier = Modifier.height(CampusSpacing.sm))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            val schedText = (if (isArabic) course.scheduleSummaryAr else course.scheduleSummaryEn).trim()
+            if (schedText.isNotBlank()) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.LocationOn,
+                        imageVector = Icons.Default.Schedule,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = bi("Room ${course.room}", "قاعة ${course.room}"),
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = schedText,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         color = glass.textPrimary
                     )
                 }
-                CampusOutlinedButton(
-                    text = bi("Room info", "تفاصيل القاعة"),
-                    onClick = onOpenRoom
-                )
+                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+            }
+            if (course.room.isNotBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocationOn,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = bi("Room ${course.room}", "قاعة ${course.room}"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = glass.textPrimary
+                        )
+                    }
+                    CampusOutlinedButton(
+                        text = bi("Room info", "تفاصيل القاعة"),
+                        onClick = onOpenRoom
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(CampusSpacing.md))
             Text(

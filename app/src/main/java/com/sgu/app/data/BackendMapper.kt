@@ -451,12 +451,17 @@ object BackendMapper {
         val dayIndex = ((dto.day_of_week ?: 0).coerceIn(0, 6))
         val (dayEn, dayAr) = dayOfWeekLabels(dayIndex)
         val matchedRoom = dto.room_id?.let { roomsById[it] }
-        val roomLabel = extractJsonLabel(dto.room, "code", "room_code", "name", "title")
+        val roomLabel = dto.room_code?.takeIf { it.isNotBlank() }
+            ?: extractJsonLabel(dto.room, "code", "room_code", "name", "title")
             ?: matchedRoom?.code.orEmpty()
-        val buildingLabel = extractJsonLabel(dto.room, "building", "building_name")
+        val buildingLabel = dto.building?.takeIf { it.isNotBlank() }
+            ?: extractJsonLabel(dto.room, "building", "building_name")
             ?: matchedRoom?.building.orEmpty()
-        val instructorLabel = extractJsonLabel(dto.instructor, "name", "full_name", "title").orEmpty()
-        val title = dto.title?.takeIf { it.isNotBlank() } ?: course?.title.orEmpty()
+        val instructorLabel = dto.instructor_name?.takeIf { it.isNotBlank() }
+            ?: extractJsonLabel(dto.instructor, "name", "full_name", "title").orEmpty()
+        val title = dto.course_title?.takeIf { it.isNotBlank() }
+            ?: dto.title?.takeIf { it.isNotBlank() }
+            ?: course?.title.orEmpty()
         val resolvedId = dto.public_id ?: dto.id ?: fallbackId("cls", resolvedOfferingKey, dto.starts_at)
         val isLab = matchedRoom?.room_type?.contains("lab", ignoreCase = true) == true
         val typeEn = if (isLab) "Lab" else "Lecture"

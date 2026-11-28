@@ -223,7 +223,7 @@ private fun RoomDirectoryCard(
             color = MaterialTheme.colorScheme.onSurface
         )
         Text(
-            text = "${if (isArabic) room.buildingAr else room.buildingEn} · ${if (isArabic) room.floorAr else room.floorEn}",
+            text = listOf(if (isArabic) room.buildingAr else room.buildingEn, if (isArabic) room.floorAr else room.floorEn).filter { it.isNotBlank() }.joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -335,11 +335,14 @@ fun RoomDetailScreen(
                                 icon = Icons.Default.Apartment,
                                 label = if (isArabic) room.buildingAr else room.buildingEn
                             )
-                            Spacer(modifier = Modifier.height(CampusSpacing.sm))
-                            RoomSpecRow(
-                                icon = Icons.Default.Layers,
-                                label = if (isArabic) room.floorAr else room.floorEn
-                            )
+                            val floorLabel = (if (isArabic) room.floorAr else room.floorEn).trim()
+                            if (floorLabel.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                                RoomSpecRow(
+                                    icon = Icons.Default.Layers,
+                                    label = floorLabel
+                                )
+                            }
                             Spacer(modifier = Modifier.height(CampusSpacing.sm))
                             RoomSpecRow(
                                 icon = Icons.Default.Groups,

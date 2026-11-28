@@ -258,6 +258,7 @@ data class CreateCommunityPostRequest(
     val content: String,
     val group_id: String? = null,
     val visibility: String = "public",
+    val media_ids: List<String>? = null,
 )
 
 @Serializable

@@ -39,7 +39,9 @@ import androidx.compose.ui.unit.dp
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import com.sgu.app.ui.components.media.prepareMediaBytesForUpload
 import androidx.compose.ui.platform.LocalContext
 import com.sgu.app.network.ApiResult
 import com.sgu.app.state.CampusAppState
@@ -118,19 +120,20 @@ fun CreatePostScreen(
                 if (i >= 0) c.getString(i) else null
             } else null
         } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "post_attachment"
-        val mimeType = resolver.getType(uri) ?: "application/octet-stream"
-        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
-        if (bytes == null || bytes.isEmpty()) {
+        val rawMime = resolver.getType(uri) ?: "application/octet-stream"
+        val rawBytes = resolver.openInputStream(uri)?.use { it.readBytes() }
+        if (rawBytes == null || rawBytes.isEmpty()) {
             uploadError = bi("Could not read selected file.", "تعذر قراءة الملف المختار.", isArabic)
             return@rememberLauncherForActivityResult
         }
+        val (bytes, uploadName, mimeType) = prepareMediaBytesForUpload(rawBytes, fileName, rawMime)
         isUploadingMedia = true
         uploadError = null
         appState.uploadMedia(
             bytes = bytes,
-            filename = fileName,
+            filename = uploadName,
             mimeType = mimeType,
-            category = "posts"
+            category = "community"
         ) { result ->
             isUploadingMedia = false
             when (result) {
@@ -143,6 +146,59 @@ fun CreatePostScreen(
                     attachedFileName = null
                     attachedMediaId = null
                     uploadError = result.message.ifBlank { bi("Upload rejected by server.", "رفض الخادم رفع الملف.", isArabic) }
+                }
+                is ApiResult.NetworkError -> {
+                    attachedFileName = null
+                    attachedMediaId = null
+                    uploadError = result.message.ifBlank { bi("Network error during upload.", "خطأ في الشبكة أثناء الرفع.", isArabic) }
+                }
+            }
+        }
+    }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val resolver = context.contentResolver
+        val fileName = resolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { c ->
+            if (c.moveToFirst()) {
+                val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (i >= 0) c.getString(i) else null
+            } else null
+        } ?: "post_photo.jpg"
+        val rawMime = resolver.getType(uri) ?: "image/jpeg"
+        val rawBytes = resolver.openInputStream(uri)?.use { it.readBytes() }
+        if (rawBytes == null || rawBytes.isEmpty()) {
+            uploadError = bi("Could not read selected image.", "تعذر قراءة الصورة المختارة.", isArabic)
+            return@rememberLauncherForActivityResult
+        }
+        val (bytes, uploadName, mimeType) = prepareMediaBytesForUpload(rawBytes, fileName, rawMime)
+        isUploadingMedia = true
+        uploadError = null
+        appState.uploadMedia(
+            bytes = bytes,
+            filename = uploadName,
+            mimeType = mimeType,
+            category = "community"
+        ) { result ->
+            isUploadingMedia = false
+            when (result) {
+                is ApiResult.Success -> {
+                    attachedFileName = uploadName
+                    attachedMediaId = result.data.effectiveMediaId.ifBlank { null }
+                    uploadError = null
+                }
+                is ApiResult.HttpError -> {
+                    attachedFileName = null
+                    attachedMediaId = null
+                    uploadError = result.message.ifBlank { bi("Upload rejected by server.", "رفض الخادم رفع الصورة.", isArabic) }
                 }
                 is ApiResult.NetworkError -> {
                     attachedFileName = null
@@ -410,15 +466,31 @@ fun CreatePostScreen(
                             style = MaterialTheme.typography.titleSmall,
                             color = glass.textPrimary
                         )
-                        CampusSecondaryButton(
-                            text = when {
-                                isUploadingMedia -> bi("Uploading file...", "جاري رفع الملف...")
-                                attachedFileName != null -> bi("Replace: $attachedFileName", "تغيير: $attachedFileName")
-                                else -> bi("Choose file from device", "اختيار ملف من الجهاز")
-                            },
-                            enabled = !isUploadingMedia && !uiState.isLoading,
-                            onClick = { mediaPicker.launch(arrayOf("*/*")) }
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CampusSecondaryButton(
+                                text = if (isUploadingMedia) {
+                                    bi("Uploading...", "جاري الرفع...")
+                                } else {
+                                    bi("Attach photo", "إرفاق صورة")
+                                },
+                                enabled = !isUploadingMedia && !uiState.isLoading,
+                                onClick = {
+                                    photoPicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            CampusSecondaryButton(
+                                text = bi("Attach file", "إرفاق ملف"),
+                                enabled = !isUploadingMedia && !uiState.isLoading,
+                                onClick = { mediaPicker.launch(arrayOf("*/*")) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         if (attachedFileName != null) {
                             CampusTagChip(text = attachedFileName!!)
                         }

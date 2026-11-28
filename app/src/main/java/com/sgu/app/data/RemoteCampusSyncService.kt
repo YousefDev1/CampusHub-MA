@@ -14,6 +14,14 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
+data class PaginatedNotificationsPage(
+    val items: List<NotificationItem>,
+    val currentPage: Int,
+    val lastPage: Int,
+) {
+    val hasMore: Boolean get() = currentPage < lastPage
+}
+
 data class SyncHydrationResult(
     val user: User,
     val snapshot: CampusDataSnapshot,
@@ -584,12 +592,14 @@ class RemoteCampusSyncService(
         content: String,
         groupId: String? = null,
         visibility: String = "public",
+        mediaIds: List<String>? = null,
     ): ApiResult<SocialPost> {
         return apiClient.createCommunityPost(
             CreateCommunityPostRequest(
                 content = content,
                 group_id = groupId,
                 visibility = visibility,
+                media_ids = mediaIds?.takeIf { it.isNotEmpty() },
             )
         ).map { dto -> BackendMapper.mapCommunityPost(dto) }
     }
@@ -1605,4 +1615,19 @@ class RemoteCampusSyncService(
         courseId: String? = null,
     ): ApiResult<List<CourseSectionDto>> =
         apiClient.getCourseSections(courseOfferingId, courseId)
+
+    suspend fun getNotificationsPage(
+        page: Int,
+        perPage: Int = 20,
+    ): ApiResult<PaginatedNotificationsPage> {
+        return apiClient.getNotifications(page = page, perPage = perPage).map { res ->
+            val current = res.meta?.current_page ?: page
+            val last = res.meta?.last_page ?: if (res.data.size >= perPage) current + 1 else current
+            PaginatedNotificationsPage(
+                items = res.data.map { BackendMapper.mapNotification(it) },
+                currentPage = current,
+                lastPage = last,
+            )
+        }
+    }
 }
