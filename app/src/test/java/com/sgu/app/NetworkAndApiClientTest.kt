@@ -1,23 +1,24 @@
-package com.example.sgumobile
+package com.sgu.app
 
-import com.example.sgumobile.data.BackendMapper
-import com.example.sgumobile.data.RemoteCampusSyncService
-import com.example.sgumobile.network.AnnouncementDto
-import com.example.sgumobile.network.ApiErrorResponse
-import com.example.sgumobile.network.ApiResponse
-import com.example.sgumobile.network.ApiResult
-import com.example.sgumobile.network.AuthMeDto
-import com.example.sgumobile.network.CampusApiClient
-import com.example.sgumobile.network.CommunityPostDto
-import com.example.sgumobile.network.CourseDto
-import com.example.sgumobile.network.CreateEnrollmentRequest
-import com.example.sgumobile.network.DeltaSyncResponseData
-import com.example.sgumobile.network.DirectoryUserDto
-import com.example.sgumobile.network.InMemoryTokenStorage
-import com.example.sgumobile.network.LoginResponseData
-import com.example.sgumobile.network.PaginatedApiResponse
-import com.example.sgumobile.network.RefreshResponseData
-import com.example.sgumobile.network.campusApiJson
+import com.sgu.app.data.BackendMapper
+import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.network.AnnouncementDto
+import com.sgu.app.network.ApiErrorResponse
+import com.sgu.app.network.ApiResponse
+import com.sgu.app.network.ApiResult
+import com.sgu.app.network.AuthMeDto
+import com.sgu.app.network.*
+import com.sgu.app.network.CampusApiClient
+import com.sgu.app.network.CommunityPostDto
+import com.sgu.app.network.CourseDto
+import com.sgu.app.network.CreateEnrollmentRequest
+import com.sgu.app.network.DeltaSyncResponseData
+import com.sgu.app.network.DirectoryUserDto
+import com.sgu.app.network.InMemoryTokenStorage
+import com.sgu.app.network.LoginResponseData
+import com.sgu.app.network.PaginatedApiResponse
+import com.sgu.app.network.RefreshResponseData
+import com.sgu.app.network.campusApiJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -457,7 +458,7 @@ class NetworkAndApiClientTest {
         assertEquals("application/json", recorded.getHeader("Accept"))
         assertFalse(recorded.getHeader("X-Request-ID").isNullOrBlank())
         assertEquals("Bearer token-abc", recorded.getHeader("Authorization"))
-        assertEquals("idem-key-123", recorded.getHeader("X-Idempotency-Key"))
+        assertEquals("idem-key-123", recorded.getHeader("Idempotency-Key"))
     }
 
     @Test
@@ -717,7 +718,7 @@ class NetworkAndApiClientTest {
         assertEquals("R2_UPLOAD_URL_MISSING", err.code)
 
         val initReq = server.takeRequest()
-        assertTrue(initReq.body.readUtf8().contains(""""category":"general""""))
+        assertTrue(initReq.body.readUtf8().contains(""""category":"avatars""""))
         assertEquals(1, server.requestCount)
     }
 
@@ -780,7 +781,7 @@ class NetworkAndApiClientTest {
         assertEquals("clean", confirmed.scan_status)
 
         val initReq = server.takeRequest()
-        assertTrue(initReq.body.readUtf8().contains(""""category":"general""""))
+        assertTrue(initReq.body.readUtf8().contains(""""category":"avatars""""))
         val putReq = server.takeRequest()
         assertEquals("PUT", putReq.method)
         val confirmReq = server.takeRequest()
@@ -817,7 +818,72 @@ class NetworkAndApiClientTest {
         )
         val mapped = BackendMapper.mapDirectoryUser(parsedUsers.data.first())
         assertEquals("Dr. Sara Hassan", mapped.nameEn)
-        assertEquals(com.example.sgumobile.model.UserRole.TEACHING_ASSISTANT, mapped.role)
+        assertEquals(com.sgu.app.model.UserRole.TEACHING_ASSISTANT, mapped.role)
         assertTrue(mapped.isActive)
+    }
+
+    @Test
+    fun parsesStringCreditsAndUpdatedOtpResetAndGradeAndLoanReturnContracts() = runBlocking {
+        val courseJson = """
+            {
+              "data": [
+                {"id": "01M8C1", "institution_id": 1, "department_id": 1, "code": "CS101", "title": "Intro to CS", "credits": "3.00"}
+              ]
+            }
+        """.trimIndent()
+        val parsedCourses = campusApiJson.decodeFromString(
+            PaginatedApiResponse.serializer(CourseDto.serializer()),
+            courseJson,
+        )
+        assertEquals(3, BackendMapper.mapCourse(parsedCourses.data.first()).credits)
+
+        val storage = InMemoryTokenStorage(initialAccessToken = "tok-1")
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody("""{"data":{"reset_token":"rst-abc-999","expires_in":900}}""")
+        )
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody("""{"data":{"message":"Password reset"}}""")
+        )
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody("""{"data":{"id":"gr-1","public_id":"gr-1","numeric_score":91.5,"letter_grade":"A-","status":"submitted"}}""")
+        )
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody("""{"data":{"id":"loan-7","book_id":"bk-1","status":"returned","returned_at":"2026-11-27T18:00:00Z"}}""")
+        )
+
+        val client = CampusApiClient(tokenStorage = storage, baseUrl = server.url("/api/api/v1").toString())
+        val otpRes = client.verifyOtp("student@cu.edu.eg", "123456")
+        assertTrue(otpRes is ApiResult.Success<*>)
+        assertEquals("rst-abc-999", (otpRes as ApiResult.Success).data.reset_token)
+
+        val resetRes = client.resetPassword("rst-abc-999", "NewPass123!")
+        assertTrue(resetRes is ApiResult.Success<*>)
+
+        val gradeRes = client.updateGrade("gr-1", com.sgu.app.network.UpdateGradeRequest(status = "submitted"))
+        assertTrue(gradeRes is ApiResult.Success<*>)
+        assertEquals("submitted", (gradeRes as ApiResult.Success).data.status)
+
+        val returnRes = client.returnBook("loan-7")
+        assertTrue(returnRes is ApiResult.Success<*>)
+
+        val req1 = server.takeRequest()
+        assertEquals("/api/api/v1/auth/verify-otp", req1.path)
+        val req2 = server.takeRequest()
+        assertEquals("/api/api/v1/auth/reset-password", req2.path)
+        assertTrue(req2.body.readUtf8().contains(""""reset_token":"rst-abc-999""""))
+        val req3 = server.takeRequest()
+        assertEquals("PUT", req3.method)
+        assertEquals("/api/api/v1/grades/gr-1", req3.path)
+        val req4 = server.takeRequest()
+        assertEquals("POST", req4.method)
+        assertEquals("/api/api/v1/library/loans/loan-7/return", req4.path)
     }
 }

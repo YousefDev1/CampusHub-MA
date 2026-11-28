@@ -1,21 +1,21 @@
-package com.example.sgumobile
+package com.sgu.app
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.sgumobile.data.CampusDataSnapshot
-import com.example.sgumobile.data.CampusRepository
-import com.example.sgumobile.data.RemoteCampusSyncService
-import com.example.sgumobile.model.*
-import com.example.sgumobile.navigation.CampusRbac
-import com.example.sgumobile.navigation.CampusRoute
-import com.example.sgumobile.navigation.bottomNavTabsForRole
-import com.example.sgumobile.navigation.homeRouteForRole
-import com.example.sgumobile.network.CampusApiClient
-import com.example.sgumobile.network.InMemoryTokenStorage
-import com.example.sgumobile.state.CampusAppState
-import com.example.sgumobile.state.CampusUiState
-import com.example.sgumobile.ui.theme.*
+import com.sgu.app.data.CampusDataSnapshot
+import com.sgu.app.data.CampusRepository
+import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.model.*
+import com.sgu.app.navigation.CampusRbac
+import com.sgu.app.navigation.CampusRoute
+import com.sgu.app.navigation.bottomNavTabsForRole
+import com.sgu.app.navigation.homeRouteForRole
+import com.sgu.app.network.CampusApiClient
+import com.sgu.app.network.InMemoryTokenStorage
+import com.sgu.app.state.CampusAppState
+import com.sgu.app.state.CampusUiState
+import com.sgu.app.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -752,12 +752,36 @@ class FoundationAndDesignAuditTest {
                                 }
                                 """.trimIndent()
                             )
-                        path.endsWith("/grades/gr-99/submit") ||
-                            path.endsWith("/grades/gr-99/approve") ||
-                            path.endsWith("/grades/gr-99/reject") ||
-                            path.endsWith("/grades/gr-99/publish") -> MockResponse()
+                        path.endsWith("/grades/gr-99") && request.method == "PUT" -> {
+                            val reqBody = request.body.readUtf8()
+                            val nextStatus = when {
+                                reqBody.contains("submitted") -> "submitted"
+                                reqBody.contains("approved") -> "approved"
+                                reqBody.contains("published") -> "published"
+                                else -> "draft"
+                            }
+                            MockResponse()
+                                .setResponseCode(200)
+                                .setBody(
+                                    """
+                                    {
+                                      "data": {
+                                        "id": "gr-99",
+                                        "public_id": "gr-99",
+                                        "enrollment_id": "enr-1",
+                                        "course_offering_id": "off-1",
+                                        "student_id": "stu-1",
+                                        "numeric_score": 94.0,
+                                        "letter_grade": "A",
+                                        "status": "$nextStatus"
+                                      }
+                                    }
+                                    """.trimIndent()
+                                )
+                        }
+                        path.endsWith("/grades/gr-99/publish") -> MockResponse()
                             .setResponseCode(200)
-                            .setBody("{}")
+                            .setBody("""{"data":{"id":"gr-99","public_id":"gr-99","numeric_score":94.0,"letter_grade":"A","status":"published"}}""")
                         else -> MockResponse().setResponseCode(200).setBody("""{"data":[]}""")
                     }
                 }

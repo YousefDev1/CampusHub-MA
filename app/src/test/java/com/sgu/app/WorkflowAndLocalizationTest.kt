@@ -1,17 +1,18 @@
-package com.example.sgumobile
+package com.sgu.app
 
-import com.example.sgumobile.data.CampusRepository
-import com.example.sgumobile.data.RemoteCampusSyncService
-import com.example.sgumobile.model.AdminRequest
-import com.example.sgumobile.model.UserRole
-import com.example.sgumobile.navigation.CampusRbac
-import com.example.sgumobile.navigation.CampusRoute
-import com.example.sgumobile.navigation.bottomNavTabsForRole
-import com.example.sgumobile.navigation.homeRouteForRole
-import com.example.sgumobile.network.CampusApiClient
-import com.example.sgumobile.network.InMemoryTokenStorage
-import com.example.sgumobile.state.CampusAppState
-import com.example.sgumobile.ui.theme.bi
+import com.sgu.app.data.CampusRepository
+import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.model.AdminRequest
+import com.sgu.app.model.UserRole
+import com.sgu.app.navigation.CampusRbac
+import com.sgu.app.navigation.CampusRoute
+import com.sgu.app.navigation.bottomNavTabsForRole
+import com.sgu.app.navigation.homeRouteForRole
+import com.sgu.app.network.*
+import com.sgu.app.network.CampusApiClient
+import com.sgu.app.network.InMemoryTokenStorage
+import com.sgu.app.state.CampusAppState
+import com.sgu.app.ui.theme.bi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -230,7 +231,7 @@ class WorkflowAndLocalizationTest {
             requesterNameEn = "",
             requesterNameAr = "",
             requesterId = "",
-            status = com.example.sgumobile.model.RequestStatus.PENDING,
+            status = com.sgu.app.model.RequestStatus.PENDING,
             createdAt = "",
             updatedAt = "",
             descriptionEn = "",
