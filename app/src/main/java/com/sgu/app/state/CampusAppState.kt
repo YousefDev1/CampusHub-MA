@@ -273,32 +273,46 @@ class CampusAppState(
     }
 
     fun setArabic(isArabic: Boolean) {
-        appPreferences.setIsArabic(isArabic)
-        _uiState.update { it.copy(isArabic = isArabic) }
-        syncPreferredLocaleToServer(isArabic)
+        val service = syncService
+        if (!_uiState.value.isAuthenticated || service == null) {
+            // Pre-login (or unit test without backend): apply & save locally
+            appPreferences.setIsArabic(isArabic)
+            _uiState.update { it.copy(isArabic = isArabic) }
+            return
+        }
+        val locale = if (isArabic) "ar" else "en"
+        viewModelScope.launch {
+            when (
+                val res = service.updateProfile(
+                    name = null,
+                    nameAr = null,
+                    phone = null,
+                    bio = null,
+                    preferredLocale = locale,
+                    timezone = null,
+                )
+            ) {
+                is ApiResult.Success -> {
+                    appPreferences.setIsArabic(isArabic)
+                    val updatedUser = _uiState.value.currentUser.copy(preferredLocale = locale)
+                    persistCachedUser(updatedUser)
+                    _uiState.update {
+                        it.copy(
+                            isArabic = isArabic,
+                            currentUser = updatedUser,
+                            lastBannerMessageEn = "Language saved.",
+                            lastBannerMessageAr = "تم حفظ اللغة بنجاح.",
+                            isBannerError = false
+                        )
+                    }
+                }
+                else -> handleBackendFailure(res)
+            }
+        }
     }
 
     fun toggleLanguage() {
-        val next = !_uiState.value.isArabic
-        appPreferences.setIsArabic(next)
-        _uiState.update { it.copy(isArabic = next) }
-        syncPreferredLocaleToServer(next)
-    }
-
-    private fun syncPreferredLocaleToServer(isArabic: Boolean) {
-        val service = syncService ?: return
-        if (!_uiState.value.isAuthenticated) return
-        val locale = if (isArabic) "ar" else "en"
-        viewModelScope.launch {
-            service.updateProfile(
-                name = null,
-                nameAr = null,
-                phone = null,
-                bio = null,
-                preferredLocale = locale,
-                timezone = null,
-            )
-        }
+        setArabic(!_uiState.value.isArabic)
     }
 
     fun setSimulationMode(mode: UiSimulationMode) {

@@ -713,7 +713,7 @@ class FoundationAndDesignAuditTest {
                                 }
                                 """.trimIndent()
                             )
-                        path.endsWith("/auth/me") && request.method == "GET" -> MockResponse()
+                        path.endsWith("/auth/me") && (request.method == "GET" || request.method == "PATCH") -> MockResponse()
                             .setResponseCode(200)
                             .setBody(
                                 """
@@ -816,6 +816,7 @@ class FoundationAndDesignAuditTest {
             state.toggleDarkTheme()
             assertTrue(state.uiState.value.isDarkTheme)
             state.toggleLanguage()
+            awaitUntil { state.uiState.value.isArabic }
             assertTrue(state.uiState.value.isArabic)
 
             // Grade lifecycle (Draft -> Submitted -> Rejected -> Draft -> Submitted -> Approved -> Published)

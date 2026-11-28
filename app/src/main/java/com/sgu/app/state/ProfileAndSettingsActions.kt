@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.io.File
 import java.util.UUID
 
 // ========================================================================
@@ -52,6 +53,7 @@ internal fun CampusAppState.execUpdateProfile(nameEn: String, nameAr: String, ph
                     institutionNumericId = current.institutionNumericId,
                     studentNumericId = current.studentNumericId
                 )
+                persistCachedUser(serverUser)
                 val snap = repository.update { data ->
                     data.copy(users = data.users.map { if (it.id == serverUser.id) serverUser else it })
                 }
@@ -93,6 +95,7 @@ internal fun CampusAppState.execUpdateProfileAvatar(localPath: String, bytes: By
         val confirmed = when (uploadRes) {
             is ApiResult.Success -> uploadRes.data
             else -> {
+                runCatching { if (localPath.isNotBlank()) File(localPath).delete() }
                 _uiState.update { it.copy(isLoading = false) }
                 handleBackendFailure(uploadRes)
                 onComplete(false)
@@ -122,6 +125,7 @@ internal fun CampusAppState.execUpdateProfileAvatar(localPath: String, bytes: By
                     institutionNumericId = current.institutionNumericId,
                     studentNumericId = current.studentNumericId
                 )
+                persistCachedUser(updatedUser)
                 val snap = repository.update { data ->
                     data.copy(users = data.users.map { if (it.id == updatedUser.id) updatedUser else it })
                 }
@@ -138,6 +142,7 @@ internal fun CampusAppState.execUpdateProfileAvatar(localPath: String, bytes: By
                 onComplete(true)
             }
             else -> {
+                runCatching { if (localPath.isNotBlank()) File(localPath).delete() }
                 _uiState.update { it.copy(isLoading = false) }
                 handleBackendFailure(profileRes)
                 onComplete(false)
@@ -153,12 +158,12 @@ internal fun CampusAppState.execChangePassword(currentPassword: String, newPassw
     }
     _uiState.update { it.copy(isLoading = true) }
     viewModelScope.launch {
-        val userEmail = _uiState.value.currentUser.email
+        val loginIdentifier = _uiState.value.currentUser.universityId.ifBlank { _uiState.value.currentUser.email }
         when (val res = service.changePassword(currentPassword, newPassword)) {
             is ApiResult.Success -> {
                 // Backend revokes all tokens on password change; obtain a fresh session automatically.
-                val relogin = if (userEmail.isNotBlank()) {
-                    service.login(userEmail, newPassword, sessionDeviceId, "SGU Mobile Android")
+                val relogin = if (loginIdentifier.isNotBlank()) {
+                    service.login(loginIdentifier, newPassword, sessionDeviceId, "SGU Mobile Android")
                 } else {
                     null
                 }
@@ -192,24 +197,49 @@ internal fun CampusAppState.execChangePassword(currentPassword: String, newPassw
 
 internal fun CampusAppState.execUpdateNotificationPreferences(preferences: NotificationPreferences) {
     val service = requireBackendService() ?: return
+    val prev = _uiState.value.notificationPreferences
+    val quietStart = if (preferences.quietHoursEnabled) "22:00:00" else null
+    val quietEnd = if (preferences.quietHoursEnabled) "07:00:00" else null
+
+    val changes = buildList {
+        if (prev.academicUpdates != preferences.academicUpdates) add(Triple("push", "academic", preferences.academicUpdates))
+        if (prev.gradePublished != preferences.gradePublished) add(Triple("push", "grades", preferences.gradePublished))
+        if (prev.attendanceAlerts != preferences.attendanceAlerts) add(Triple("push", "attendance", preferences.attendanceAlerts))
+        if (prev.announcements != preferences.announcements) add(Triple("push", "announcements", preferences.announcements))
+        if (prev.chatMessages != preferences.chatMessages) add(Triple("push", "messages", preferences.chatMessages))
+        if (prev.campusEvents != preferences.campusEvents) add(Triple("push", "events", preferences.campusEvents))
+        if (prev.serviceRequests != preferences.serviceRequests) add(Triple("push", "services", preferences.serviceRequests))
+        if (prev.socialActivity != preferences.socialActivity) add(Triple("push", "social", preferences.socialActivity))
+        if (prev.emailDigest != preferences.emailDigest) add(Triple("email", "digest", preferences.emailDigest))
+        if (isEmpty()) add(Triple("push", "academic", preferences.academicUpdates))
+    }
+
     viewModelScope.launch {
-        val res = service.updateNotificationPreferences(
-            channel = "push",
-            category = "academic",
-            isEnabled = preferences.academicUpdates,
-            quietHoursStart = if (preferences.quietHoursEnabled) "22:00:00" else null,
-            quietHoursEnd = if (preferences.quietHoursEnabled) "07:00:00" else null
-        )
-        when (res) {
-            is ApiResult.Success -> _uiState.update {
+        var failure: ApiResult<Unit>? = null
+        for ((channel, category, enabled) in changes) {
+            val res = service.updateNotificationPreferences(
+                channel = channel,
+                category = category,
+                isEnabled = enabled,
+                quietHoursStart = quietStart,
+                quietHoursEnd = quietEnd
+            )
+            if (res !is ApiResult.Success) {
+                failure = res
+                break
+            }
+        }
+        if (failure == null) {
+            _uiState.update {
                 it.copy(
                     notificationPreferences = preferences,
-                    lastBannerMessageEn = "Notification preferences updated.",
-                    lastBannerMessageAr = "تم تحديث تفضيلات الإشعارات.",
+                    lastBannerMessageEn = "Notification preferences saved on server.",
+                    lastBannerMessageAr = "تم حفظ تفضيلات الإشعارات على الخادم.",
                     isBannerError = false
                 )
             }
-            else -> handleBackendFailure(res)
+        } else {
+            handleBackendFailure(failure)
         }
     }
 }
@@ -277,6 +307,7 @@ internal fun CampusAppState.execConfirmTwoFactorSetup(code: String, onComplete: 
         when (val res = service.verifyTwoFactor(code.trim())) {
             is ApiResult.Success -> {
                 val updated = _uiState.value.currentUser.copy(twoFactorEnabled = true)
+                persistCachedUser(updated)
                 val snap = repository.update { data ->
                     data.copy(users = data.users.map { if (it.id == updated.id) updated else it })
                 }
@@ -309,6 +340,7 @@ internal fun CampusAppState.execDisableTwoFactor(password: String, onComplete: (
         when (val res = service.disableTwoFactor(password)) {
             is ApiResult.Success -> {
                 val updated = _uiState.value.currentUser.copy(twoFactorEnabled = false)
+                persistCachedUser(updated)
                 val snap = repository.update { data ->
                     data.copy(users = data.users.map { if (it.id == updated.id) updated else it })
                 }
