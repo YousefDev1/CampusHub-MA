@@ -16,6 +16,10 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.sgu.app.MainActivity
 import com.sgu.app.R
+import com.sgu.app.navigation.CampusRoute
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import com.sgu.app.network.EncryptedTokenStorage
 import com.sgu.app.network.BackendConfig
 import com.sgu.app.network.CampusApiClient
@@ -179,5 +183,56 @@ object SguPushTokenManager {
                 }
             }
         }
+    }
+}
+
+/**
+ * Resolves FCM notification data payloads into in-app [CampusRoute] targets
+ * for both cold-start (onCreate) and warm-start (onNewIntent) notification taps.
+ */
+object SguNotificationDeepLinkRouter {
+    private val _pendingRoute = MutableStateFlow<CampusRoute?>(null)
+    val pendingRoute: StateFlow<CampusRoute?> = _pendingRoute.asStateFlow()
+
+    fun resolveRouteFromData(data: Map<String, String?>): CampusRoute? {
+        fun clean(key: String): String? = data[key]?.trim()?.takeIf { it.isNotEmpty() }
+
+        clean("conversation_id")?.let { return CampusRoute.ChatRoom(it) }
+        clean("service_request_id")?.let { return CampusRoute.RequestDetail(it) }
+        clean("ticket_id")?.let { return CampusRoute.TicketDetail(it) }
+        clean("complaint_id")?.let { return CampusRoute.ComplaintsList }
+        clean("announcement_id")?.let { return CampusRoute.AnnouncementDetail(it) }
+        clean("event_id")?.let { return CampusRoute.EventDetail(it) }
+        clean("post_id")?.let { return CampusRoute.PostDetail(it) }
+        clean("course_id")?.let { return CampusRoute.CourseDetail(it) }
+
+        val type = clean("type")?.lowercase() ?: return null
+        return when {
+            type.contains("chat") || type.contains("message") -> CampusRoute.ChatList
+            type.contains("service") || type.contains("request") -> CampusRoute.MyRequests
+            type.contains("ticket") || type.contains("support") -> CampusRoute.SupportTickets
+            type.contains("complaint") -> CampusRoute.ComplaintsList
+            type.contains("announcement") -> CampusRoute.AnnouncementsFeed
+            type.contains("grade") -> CampusRoute.GradesOverview
+            type.contains("event") -> CampusRoute.EventsList
+            else -> CampusRoute.NotificationsCenter
+        }
+    }
+
+    fun handleIntent(intent: Intent?) {
+        val extras = intent?.extras ?: return
+        val keys = listOf(
+            "type", "conversation_id", "service_request_id", "ticket_id",
+            "complaint_id", "announcement_id", "event_id", "post_id", "course_id"
+        )
+        val map = keys.associateWith { key -> extras.getString(key) }
+        val resolved = resolveRouteFromData(map) ?: return
+        _pendingRoute.value = resolved
+    }
+
+    fun consumePendingRoute(): CampusRoute? {
+        val current = _pendingRoute.value
+        _pendingRoute.value = null
+        return current
     }
 }

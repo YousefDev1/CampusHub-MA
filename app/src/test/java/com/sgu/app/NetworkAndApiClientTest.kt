@@ -7,7 +7,9 @@ import com.sgu.app.network.ApiErrorResponse
 import com.sgu.app.network.ApiResponse
 import com.sgu.app.network.ApiResult
 import com.sgu.app.network.AuthMeDto
+import com.sgu.app.navigation.CampusRoute
 import com.sgu.app.network.*
+import com.sgu.app.notifications.SguNotificationDeepLinkRouter
 import com.sgu.app.network.CampusApiClient
 import com.sgu.app.network.CommunityPostDto
 import com.sgu.app.network.CourseDto
@@ -909,5 +911,29 @@ class NetworkAndApiClientTest {
         val req4 = server.takeRequest()
         assertEquals("POST", req4.method)
         assertEquals("/api/api/v1/library/loans/loan-7/return", req4.path)
+    }
+
+    @Test
+    fun resolveNotificationDeepLinkRoutes() {
+        assertEquals(
+            CampusRoute.ChatRoom("conv-123"),
+            SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("type" to "chat", "conversation_id" to "conv-123"))
+        )
+        assertEquals(
+            CampusRoute.RequestDetail("req-456"),
+            SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("service_request_id" to "req-456"))
+        )
+        assertEquals(
+            CampusRoute.TicketDetail("tkt-789"),
+            SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("ticket_id" to "tkt-789"))
+        )
+        assertEquals(
+            CampusRoute.ComplaintsList,
+            SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("complaint_id" to "cmp-1"))
+        )
+        assertEquals(
+            CampusRoute.AnnouncementDetail("ann-42"),
+            SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("announcement_id" to "ann-42"))
+        )
     }
 }

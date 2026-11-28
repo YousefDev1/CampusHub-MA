@@ -23,7 +23,9 @@ import android.content.pm.PackageManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.sgu.app.network.BackendConfig
+import android.content.Intent
 import com.sgu.app.notifications.SguFirebaseMessagingService
+import com.sgu.app.notifications.SguNotificationDeepLinkRouter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -43,6 +45,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SguFirebaseMessagingService.ensureNotificationChannel(this)
+        SguNotificationDeepLinkRouter.handleIntent(intent)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -204,6 +207,12 @@ class MainActivity : ComponentActivity() {
             ensureComposePreloaded()
             tryRevealCompose()
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        SguNotificationDeepLinkRouter.handleIntent(intent)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

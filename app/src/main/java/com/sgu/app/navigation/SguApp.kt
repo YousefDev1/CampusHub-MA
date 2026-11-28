@@ -44,6 +44,7 @@ import com.sgu.app.model.GradeStatus
 import com.sgu.app.model.RequestStatus
 import com.sgu.app.model.TicketStatus
 import com.sgu.app.model.UserRole
+import com.sgu.app.notifications.SguNotificationDeepLinkRouter
 import com.sgu.app.notifications.SguPushTokenManager
 import com.sgu.app.state.CampusAppState
 import com.sgu.app.state.CampusUiState
@@ -251,6 +252,17 @@ fun SguApp(
             uiState.lastBannerMessageAr ?: uiState.lastBannerMessageEn
         } else {
             uiState.lastBannerMessageEn ?: uiState.lastBannerMessageAr
+        }
+
+        val pendingDeepLink by SguNotificationDeepLinkRouter.pendingRoute.collectAsState()
+        LaunchedEffect(pendingDeepLink, uiState.isAuthenticated) {
+            if (uiState.isAuthenticated && pendingDeepLink != null) {
+                val target = SguNotificationDeepLinkRouter.consumePendingRoute() ?: return@LaunchedEffect
+                appState.navigateTo(target)
+                if (target is CampusRoute.ChatRoom) {
+                    appState.loadConversationMessages(target.conversationId)
+                }
+            }
         }
 
         val appContext = androidx.compose.ui.platform.LocalContext.current
