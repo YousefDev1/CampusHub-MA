@@ -1,0 +1,1102 @@
+package com.sgu.app.state
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.sgu.app.data.BackendMapper
+import com.sgu.app.data.CampusDataSnapshot
+import com.sgu.app.data.CampusRepository
+import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.model.*
+import com.sgu.app.navigation.CampusPermission
+import com.sgu.app.navigation.CampusRbac
+import com.sgu.app.navigation.CampusRoute
+import com.sgu.app.navigation.homeRouteForRole
+import com.sgu.app.network.ApiResult
+import com.sgu.app.network.AppPreferencesStorage
+import com.sgu.app.network.InMemoryAppPreferences
+import com.sgu.app.network.AttendanceSessionRecordInput
+import com.sgu.app.network.MediaConfirmResponse
+import com.sgu.app.network.PaymentIntentDto
+import com.sgu.app.network.TwoFactorSetupDto
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.util.UUID
+
+/**
+ * Single source of truth reactive state holder (ViewModel) for SGU.
+ * Pure-JVM friendly (no Android Context required) so unit tests run directly on JUnit.
+ */
+class CampusAppState(
+    internal val repository: CampusRepository = CampusRepository(),
+    internal val syncService: RemoteCampusSyncService? = null,
+    internal val appPreferences: AppPreferencesStorage = InMemoryAppPreferences()
+) : ViewModel() {
+
+    internal val sessionDeviceId = "android-${UUID.randomUUID()}"
+
+    @Serializable
+    private data class CachedUserProfile(
+        val id: String,
+        val nameEn: String,
+        val nameAr: String,
+        val email: String,
+        val roleName: String,
+        val universityId: String,
+        val facultyEn: String,
+        val facultyAr: String,
+        val departmentEn: String,
+        val departmentAr: String,
+        val avatarInitials: String,
+        val gpa: Double? = null,
+        val completedCredits: Int = 0,
+        val totalRequiredCredits: Int = 0,
+        val avatarUrl: String? = null,
+        val avatarMediaId: String? = null,
+        val twoFactorEnabled: Boolean = false,
+        val institutionNumericId: String = "",
+        val studentNumericId: String = "",
+    )
+
+    private val cachedUserJsonCodec = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    private fun loadCachedUser(): User? {
+        val raw = appPreferences.getCachedUserJson() ?: return null
+        return runCatching {
+            val c = cachedUserJsonCodec.decodeFromString(CachedUserProfile.serializer(), raw)
+            val role = UserRole.entries.firstOrNull { it.name == c.roleName } ?: UserRole.STUDENT
+            User(
+                id = c.id,
+                nameEn = c.nameEn,
+                nameAr = c.nameAr,
+                email = c.email,
+                role = role,
+                universityId = c.universityId,
+                facultyEn = c.facultyEn,
+                facultyAr = c.facultyAr,
+                departmentEn = c.departmentEn,
+                departmentAr = c.departmentAr,
+                avatarInitials = c.avatarInitials,
+                gpa = c.gpa,
+                completedCredits = c.completedCredits,
+                totalRequiredCredits = c.totalRequiredCredits,
+                avatarUrl = c.avatarUrl,
+                avatarMediaId = c.avatarMediaId,
+                twoFactorEnabled = c.twoFactorEnabled,
+                isActive = true,
+                institutionNumericId = c.institutionNumericId,
+                studentNumericId = c.studentNumericId,
+            )
+        }.getOrNull()
+    }
+
+    internal fun persistCachedUser(user: User?) {
+        if (user == null || user.id.isBlank()) {
+            appPreferences.setCachedUserJson(null)
+            return
+        }
+        val payload = CachedUserProfile(
+            id = user.id,
+            nameEn = user.nameEn,
+            nameAr = user.nameAr,
+            email = user.email,
+            roleName = user.role.name,
+            universityId = user.universityId,
+            facultyEn = user.facultyEn,
+            facultyAr = user.facultyAr,
+            departmentEn = user.departmentEn,
+            departmentAr = user.departmentAr,
+            avatarInitials = user.avatarInitials,
+            gpa = user.gpa,
+            completedCredits = user.completedCredits,
+            totalRequiredCredits = user.totalRequiredCredits,
+            avatarUrl = user.avatarUrl,
+            avatarMediaId = user.avatarMediaId,
+            twoFactorEnabled = user.twoFactorEnabled,
+            institutionNumericId = user.institutionNumericId,
+            studentNumericId = user.studentNumericId,
+        )
+        runCatching {
+            appPreferences.setCachedUserJson(
+                cachedUserJsonCodec.encodeToString(CachedUserProfile.serializer(), payload)
+            )
+        }
+    }
+
+    private val initialHasToken = syncService?.hasSavedSession() == true
+    private val initialCachedUser = if (initialHasToken) loadCachedUser() else null
+    private val initialHome = initialCachedUser?.let { homeRouteForRole(it.role) }
+
+    internal val _uiState = MutableStateFlow(
+        CampusUiState(
+            isAuthenticated = initialCachedUser != null,
+            hasCompletedOnboarding = initialCachedUser != null,
+            currentUser = initialCachedUser ?: User.empty(),
+            data = repository.current(),
+            currentRoute = initialHome ?: CampusRoute.Splash,
+            backStack = listOf(initialHome ?: CampusRoute.Splash),
+            isArabic = appPreferences.getIsArabic() ?: false,
+            isDarkTheme = appPreferences.getIsDarkTheme() ?: false,
+            isRestoringSession = initialHasToken && initialCachedUser == null,
+            isLoading = initialHasToken && initialCachedUser == null,
+            isSyncing = initialCachedUser != null
+        )
+    )
+    val uiState: StateFlow<CampusUiState> = _uiState.asStateFlow()
+
+    init {
+        if (syncService != null) {
+            restoreSession()
+        }
+    }
+
+    // ========================================================================
+    // RBAC & Navigation
+    // ========================================================================
+
+    fun canAccessRoute(role: UserRole, route: CampusRoute): Boolean =
+        CampusRbac.canAccessRoute(role, route)
+
+    fun navigateTo(route: CampusRoute): Boolean {
+        val state = _uiState.value
+        if (!state.isAuthenticated && !CampusRbac.isAuthRoute(route)) {
+            setBanner(
+                en = "Please sign in first to access SGU.",
+                ar = "يرجى تسجيل الدخول أولاً للوصول إلى التطبيق.",
+                isError = true
+            )
+            _uiState.update {
+                it.copy(
+                    currentRoute = CampusRoute.Welcome,
+                    backStack = listOf(CampusRoute.Welcome),
+                    permissionDeniedRoute = null
+                )
+            }
+            return false
+        }
+        if (!CampusRbac.canAccessRoute(state.currentUser.role, route)) {
+            _uiState.update {
+                it.copy(
+                    permissionDeniedRoute = route,
+                    isBannerError = true,
+                    lastBannerMessageEn = "Access restricted for ${state.currentUser.role.displayNameEn}.",
+                    lastBannerMessageAr = "الوصول مقيد لدور ${state.currentUser.role.displayNameAr}."
+                )
+            }
+            return false
+        }
+        _uiState.update { current ->
+            val updatedStack = if (current.currentRoute == route) {
+                current.backStack
+            } else {
+                current.backStack + route
+            }
+            current.copy(
+                currentRoute = route,
+                backStack = updatedStack,
+                permissionDeniedRoute = null
+            )
+        }
+        return true
+    }
+
+    fun selectBottomTab(route: CampusRoute): Boolean {
+        val state = _uiState.value
+        if (!state.isAuthenticated && !CampusRbac.isAuthRoute(route)) {
+            setBanner(
+                en = "Please sign in first.",
+                ar = "يرجى تسجيل الدخول أولاً.",
+                isError = true
+            )
+            _uiState.update {
+                it.copy(
+                    currentRoute = CampusRoute.Welcome,
+                    backStack = listOf(CampusRoute.Welcome),
+                    permissionDeniedRoute = null
+                )
+            }
+            return false
+        }
+        if (!CampusRbac.canAccessRoute(state.currentUser.role, route)) {
+            _uiState.update { it.copy(permissionDeniedRoute = route) }
+            return false
+        }
+        _uiState.update {
+            it.copy(
+                currentRoute = route,
+                backStack = listOf(route),
+                permissionDeniedRoute = null
+            )
+        }
+        return true
+    }
+
+    fun navigateBack(): Boolean {
+        val stack = _uiState.value.backStack
+        if (stack.size <= 1) return false
+        val newStack = stack.dropLast(1)
+        _uiState.update {
+            it.copy(
+                currentRoute = newStack.last(),
+                backStack = newStack,
+                permissionDeniedRoute = null
+            )
+        }
+        return true
+    }
+
+    fun clearPermissionDenied() {
+        _uiState.update { it.copy(permissionDeniedRoute = null) }
+    }
+
+    // ========================================================================
+    // Theme & Locale
+    // ========================================================================
+
+    fun setDarkTheme(enabled: Boolean) {
+        appPreferences.setIsDarkTheme(enabled)
+        _uiState.update { it.copy(isDarkTheme = enabled) }
+    }
+
+    fun toggleDarkTheme() {
+        val next = !_uiState.value.isDarkTheme
+        appPreferences.setIsDarkTheme(next)
+        _uiState.update { it.copy(isDarkTheme = next) }
+    }
+
+    fun setArabic(isArabic: Boolean) {
+        appPreferences.setIsArabic(isArabic)
+        _uiState.update { it.copy(isArabic = isArabic) }
+        syncPreferredLocaleToServer(isArabic)
+    }
+
+    fun toggleLanguage() {
+        val next = !_uiState.value.isArabic
+        appPreferences.setIsArabic(next)
+        _uiState.update { it.copy(isArabic = next) }
+        syncPreferredLocaleToServer(next)
+    }
+
+    private fun syncPreferredLocaleToServer(isArabic: Boolean) {
+        val service = syncService ?: return
+        if (!_uiState.value.isAuthenticated) return
+        val locale = if (isArabic) "ar" else "en"
+        viewModelScope.launch {
+            service.updateProfile(
+                name = null,
+                nameAr = null,
+                phone = null,
+                bio = null,
+                preferredLocale = locale,
+                timezone = null,
+            )
+        }
+    }
+
+    fun setSimulationMode(mode: UiSimulationMode) {
+        _uiState.update { it.copy(simulationMode = mode) }
+    }
+
+
+    fun updateNetworkStatus(isOnline: Boolean) {
+        val wasOffline = _uiState.value.isOffline
+        if (!isOnline) {
+            if (!wasOffline) {
+                _uiState.update {
+                    it.copy(
+                        isOffline = true,
+                        isLoading = false,
+                        isSyncing = false,
+                    )
+                }
+            }
+        } else if (wasOffline) {
+            _uiState.update {
+                it.copy(
+                    isOffline = false,
+                    lastBannerMessageEn = "Back online — syncing latest data...",
+                    lastBannerMessageAr = "عاد الاتصال بالإنترنت — جارٍ تحديث البيانات...",
+                    isBannerError = false,
+                )
+            }
+            if (_uiState.value.isAuthenticated && syncService != null) {
+                syncDelta()
+            }
+        }
+    }
+
+    fun clearBannerMessage() {
+        _uiState.update {
+            it.copy(
+                lastBannerMessageEn = null,
+                lastBannerMessageAr = null,
+                isBannerError = false
+            )
+        }
+    }
+
+    fun clearAuthError() {
+        _uiState.update { it.copy(authError = null) }
+    }
+
+    internal fun setBanner(en: String, ar: String, isError: Boolean = false) {
+        _uiState.update {
+            it.copy(
+                lastBannerMessageEn = en,
+                lastBannerMessageAr = ar,
+                isBannerError = isError
+            )
+        }
+    }
+
+
+    internal fun requirePermission(permission: CampusPermission): Boolean {
+        val role = _uiState.value.currentUser.role
+        if (!CampusRbac.canPerform(role, permission)) {
+            setBanner(
+                en = "Permission denied: your role (${role.displayNameEn}) cannot perform this action.",
+                ar = "صلاحية مرفوضة: دورك الحالي (${role.displayNameAr}) لا يملك صلاحية تنفيذ هذا الإجراء.",
+                isError = true
+            )
+            return false
+        }
+        return true
+    }
+
+    internal fun requireBackendService(): RemoteCampusSyncService? {
+        val service = syncService
+        if (service == null) {
+            setBanner(
+                en = "Backend connection is not configured.",
+                ar = "الاتصال بالخادم غير مُعدّ.",
+                isError = true
+            )
+            return null
+        }
+        return service
+    }
+
+    internal fun handleBackendFailure(result: ApiResult<*>) {
+        val isNetErr = result is ApiResult.NetworkError
+        val msgEn = when (result) {
+            is ApiResult.HttpError -> ApiResult.sanitizeUserMessage(result.message, "Request failed (${result.statusCode}).")
+            is ApiResult.NetworkError -> ApiResult.sanitizeUserMessage(result.message, "Unable to connect. Please check your internet connection.")
+            is ApiResult.Success -> return
+        }
+        val msgAr = when (result) {
+            is ApiResult.HttpError -> ApiResult.sanitizeUserMessage(result.message, "تعذر تنفيذ الطلب (${result.statusCode}).")
+            is ApiResult.NetworkError -> "تعذر الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى."
+            is ApiResult.Success -> return
+        }
+        _uiState.update {
+            it.copy(
+                isOffline = isNetErr,
+                screenErrorEn = msgEn,
+                screenErrorAr = msgAr,
+                lastBannerMessageEn = msgEn,
+                lastBannerMessageAr = msgAr,
+                isBannerError = true
+            )
+        }
+    }
+
+    internal fun resolveInstitutionNumericId(): String {
+        val snap = _uiState.value.data
+        return snap.institutionNumericId
+            .ifBlank { _uiState.value.currentUser.institutionNumericId }
+            .ifBlank { snap.institutionId }
+    }
+
+    internal fun resolveStudentNumericId(fallback: String = _uiState.value.currentUser.id): String {
+        val state = _uiState.value
+        return state.currentUser.studentNumericId
+            .ifBlank { state.data.studentNumericId }
+            .ifBlank { fallback }
+    }
+
+    // ========================================================================
+    // Module A – Authentication & Session Restoration
+    // ========================================================================
+
+    fun restoreSession() {
+        val service = syncService ?: run {
+            _uiState.update { it.copy(isRestoringSession = false, isLoading = false) }
+            return
+        }
+        if (!service.hasSavedSession()) {
+            _uiState.update {
+                it.copy(
+                    isRestoringSession = false,
+                    isLoading = false,
+                    isAuthenticated = false,
+                    currentRoute = if (it.currentRoute == CampusRoute.Splash) CampusRoute.Welcome else it.currentRoute,
+                    backStack = if (it.currentRoute == CampusRoute.Splash) listOf(CampusRoute.Welcome) else it.backStack
+                )
+            }
+            return
+        }
+        val hasInstantSession = _uiState.value.isAuthenticated && _uiState.value.currentUser.id.isNotBlank()
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isRestoringSession = !hasInstantSession,
+                    isLoading = !hasInstantSession,
+                    isSyncing = hasInstantSession,
+                    authError = null,
+                    screenErrorEn = null,
+                    screenErrorAr = null,
+                    isOffline = false
+                )
+            }
+            when (val result = service.restoreSession(sessionDeviceId)) {
+                null -> _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isRestoringSession = false,
+                        isAuthenticated = false,
+                        currentRoute = if (it.currentRoute == CampusRoute.Splash) CampusRoute.Welcome else it.currentRoute,
+                        backStack = if (it.currentRoute == CampusRoute.Splash) listOf(CampusRoute.Welcome) else it.backStack
+                    )
+                }
+                is ApiResult.Success -> {
+                    val hydration = result.data
+                    val avatarUrl = hydration.user.avatarMediaId?.let { mediaId ->
+                        (service.getMediaDownloadUrl(mediaId) as? ApiResult.Success)?.data
+                    }
+                    val userWithAvatar = if (!avatarUrl.isNullOrBlank()) {
+                        hydration.user.copy(avatarUrl = avatarUrl)
+                    } else {
+                        hydration.user
+                    }
+                    persistCachedUser(userWithAvatar)
+                    repository.update { hydration.snapshot }
+                    val home = homeRouteForRole(userWithAvatar.role)
+                    _uiState.update {
+                        it.copy(
+                            isAuthenticated = true,
+                            isSyncing = false,
+                            hasCompletedOnboarding = true,
+                            currentUser = userWithAvatar,
+                            data = hydration.snapshot,
+                            privacySettings = hydration.privacySettings,
+                            notificationPreferences = hydration.notificationPreferences,
+                            syncWarnings = hydration.syncWarnings,
+                            currentRoute = home,
+                            backStack = listOf(home),
+                            permissionDeniedRoute = null,
+                            isLoading = false,
+                        isRestoringSession = false,
+                            isOffline = false,
+                            screenErrorEn = null,
+                            screenErrorAr = null,
+                            authError = null
+                        )
+                    }
+                }
+                is ApiResult.HttpError -> {
+                    val unauthorized = result.statusCode == 401 || result.statusCode == 403
+                    if (unauthorized) {
+                        persistCachedUser(null)
+                        repository.clear()
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                        isRestoringSession = false,
+                            isAuthenticated = false,
+                            currentUser = User.empty(),
+                            data = if (unauthorized) CampusDataSnapshot() else it.data,
+                            currentRoute = if (it.currentRoute == CampusRoute.Splash) CampusRoute.Welcome else it.currentRoute,
+                            backStack = if (it.currentRoute == CampusRoute.Splash) listOf(CampusRoute.Welcome) else it.backStack,
+                            screenErrorEn = if (unauthorized) null else result.message,
+                            screenErrorAr = if (unauthorized) null else result.message,
+                            authError = if (unauthorized) null else result.message
+                        )
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    val msg = result.message.ifBlank { "Network error. Please check your connection." }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isSyncing = false,
+                            isRestoringSession = false,
+                            isOffline = true,
+                            screenErrorEn = msg,
+                            screenErrorAr = "تعذر الاتصال بالخادم.",
+                            currentRoute = if (it.currentRoute == CampusRoute.Splash) CampusRoute.Welcome else it.currentRoute,
+                            backStack = if (it.currentRoute == CampusRoute.Splash) listOf(CampusRoute.Welcome) else it.backStack,
+                            lastBannerMessageEn = msg,
+                            lastBannerMessageAr = "تعذر الاتصال بالخادم.",
+                            isBannerError = true
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun refreshFromBackend() {
+        val service = requireBackendService() ?: return
+        service.clearCache()
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isSyncing = true,
+                    screenErrorEn = null,
+                    screenErrorAr = null,
+                    isOffline = false
+                )
+            }
+            when (val result = service.restoreSession(sessionDeviceId)) {
+                is ApiResult.Success -> {
+                    val hydration = result.data
+                    val avatarUrl = hydration.user.avatarMediaId?.let { mediaId ->
+                        (service.getMediaDownloadUrl(mediaId) as? ApiResult.Success)?.data
+                    }
+                    val userWithAvatar = if (!avatarUrl.isNullOrBlank()) {
+                        hydration.user.copy(avatarUrl = avatarUrl)
+                    } else {
+                        hydration.user
+                    }
+                    repository.update { hydration.snapshot }
+                    _uiState.update {
+                        it.copy(
+                            currentUser = userWithAvatar,
+                            data = hydration.snapshot,
+                            privacySettings = hydration.privacySettings,
+                            notificationPreferences = hydration.notificationPreferences,
+                            syncWarnings = hydration.syncWarnings,
+                            isSyncing = false,
+                            isOffline = false,
+                            screenErrorEn = null,
+                            screenErrorAr = null
+                        )
+                    }
+                }
+                is ApiResult.HttpError, is ApiResult.NetworkError -> {
+                    _uiState.update { it.copy(isSyncing = false) }
+                    handleBackendFailure(result)
+                }
+                null -> {
+                    _uiState.update { it.copy(isSyncing = false) }
+                    onSessionExpired()
+                }
+            }
+        }
+    }
+
+    fun syncDelta() {
+        val service = requireBackendService() ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSyncing = true, screenErrorEn = null, screenErrorAr = null) }
+            when (val result = service.syncDelta(_uiState.value.data)) {
+                is ApiResult.Success -> {
+                    repository.update { result.data }
+                    _uiState.update {
+                        it.copy(
+                            data = result.data,
+                            isSyncing = false,
+                            isOffline = false,
+                            screenErrorEn = null,
+                            screenErrorAr = null
+                        )
+                    }
+                }
+                is ApiResult.HttpError, is ApiResult.NetworkError -> {
+                    _uiState.update { it.copy(isSyncing = false) }
+                    handleBackendFailure(result)
+                }
+            }
+        }
+    }
+
+    fun onSessionExpired() {
+        val current = _uiState.value
+        if (!current.isAuthenticated &&
+            (current.currentRoute == CampusRoute.Welcome || current.currentRoute == CampusRoute.Login)
+        ) {
+            return
+        }
+        persistCachedUser(null)
+        repository.clear()
+        _uiState.update {
+            it.copy(
+                isAuthenticated = false,
+                isLoading = false,
+                isSyncing = false,
+                currentUser = User.empty(),
+                data = CampusDataSnapshot(),
+                authError = null,
+                currentRoute = CampusRoute.Welcome,
+                backStack = listOf(CampusRoute.Welcome),
+                permissionDeniedRoute = null,
+                lastBannerMessageEn = "Your session expired. Please sign in again.",
+                lastBannerMessageAr = "انتهت صلاحية الجلسة. يرجى تسجيل الدخول مرة أخرى.",
+                isBannerError = true
+            )
+        }
+    }
+
+    fun completeOnboarding() {
+        _uiState.update {
+            it.copy(
+                hasCompletedOnboarding = true,
+                currentRoute = CampusRoute.Welcome,
+                backStack = listOf(CampusRoute.Welcome)
+            )
+        }
+    }
+
+    fun loginWithCredentials(
+        identifier: String,
+        password: String,
+        deviceId: String = sessionDeviceId,
+        deviceName: String = "SGU Mobile Android"
+    ): Boolean {
+        val cleanId = identifier.trim()
+        if (cleanId.isEmpty() || password.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    authError = "Please enter your email or university ID and password.",
+                    lastBannerMessageEn = "Please enter your credentials.",
+                    lastBannerMessageAr = "يرجى إدخال البريد الإلكتروني وكلمة المرور.",
+                    isBannerError = true
+                )
+            }
+            return false
+        }
+        if (_uiState.value.isOffline) {
+            _uiState.update {
+                it.copy(
+                    authError = if (it.isArabic) {
+                        "لا يوجد اتصال بالإنترنت. تحقق من الواي فاي أو بيانات الهاتف وحاول مجدداً."
+                    } else {
+                        "No internet connection. Check your Wi-Fi or mobile data and try again."
+                    },
+                    lastBannerMessageEn = "No internet connection.",
+                    lastBannerMessageAr = "لا يوجد اتصال بالإنترنت.",
+                    isBannerError = true
+                )
+            }
+            return false
+        }
+        val service = syncService
+        if (service == null) {
+            _uiState.update {
+                it.copy(
+                    authError = "Backend service unavailable. Cannot verify credentials offline.",
+                    lastBannerMessageEn = "Backend service unavailable.",
+                    lastBannerMessageAr = "خدمة الخادم غير متاحة.",
+                    isBannerError = true
+                )
+            }
+            return false
+        }
+        _uiState.update {
+            it.copy(
+                isLoading = true,
+                authError = null,
+                isOffline = false,
+                screenErrorEn = null,
+                screenErrorAr = null
+            )
+        }
+        viewModelScope.launch {
+            when (val result = service.login(cleanId, password, deviceId, deviceName)) {
+                is ApiResult.Success -> {
+                    val hydration = result.data
+                    val avatarUrl = hydration.user.avatarMediaId?.let { mediaId ->
+                        (service.getMediaDownloadUrl(mediaId) as? ApiResult.Success)?.data
+                    }
+                    val userWithAvatar = if (!avatarUrl.isNullOrBlank()) {
+                        hydration.user.copy(avatarUrl = avatarUrl)
+                    } else {
+                        hydration.user
+                    }
+                    persistCachedUser(userWithAvatar)
+                    repository.update { hydration.snapshot }
+                    val home = homeRouteForRole(userWithAvatar.role)
+                    _uiState.update {
+                        it.copy(
+                            isAuthenticated = true,
+                            isSyncing = false,
+                            hasCompletedOnboarding = true,
+                            currentUser = userWithAvatar,
+                            data = hydration.snapshot,
+                            privacySettings = hydration.privacySettings,
+                            notificationPreferences = hydration.notificationPreferences,
+                            syncWarnings = hydration.syncWarnings,
+                            currentRoute = home,
+                            backStack = listOf(home),
+                            permissionDeniedRoute = null,
+                            isLoading = false,
+                            isOffline = false,
+                            authError = null,
+                            lastBannerMessageEn = "Welcome back, ${userWithAvatar.nameEn}.",
+                            lastBannerMessageAr = "مرحباً بعودتك، ${userWithAvatar.nameAr}.",
+                            isBannerError = false
+                        )
+                    }
+                }
+                is ApiResult.HttpError -> {
+                    val isUserCodeRequired = result.statusCode == 422 &&
+                        result.message.contains("user code", ignoreCase = true)
+                    val msgEn = when {
+                        isUserCodeRequired -> "Please sign in using your 6-digit university code (e.g., 260001)."
+                        result.code == "ACCOUNT_SUSPENDED" -> "This account is suspended. Please contact university administration."
+                        result.code == "ACCOUNT_INACTIVE" || result.code == "ACCOUNT_DISABLED" -> "This account is inactive. Please contact university administration."
+                        else -> result.message.ifBlank { "Sign-in failed (${result.statusCode})." }
+                    }
+                    val msgAr = when {
+                        isUserCodeRequired -> "يرجى تسجيل الدخول باستخدام كود المستخدم المكون من 6 أرقام (مثال: 260001)."
+                        result.code == "ACCOUNT_SUSPENDED" -> "هذا الحساب موقوف. يرجى التواصل مع إدارة الجامعة."
+                        result.code == "ACCOUNT_INACTIVE" || result.code == "ACCOUNT_DISABLED" -> "هذا الحساب غير نشط. يرجى التواصل مع إدارة الجامعة."
+                        else -> msgEn
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            authError = if (it.isArabic) msgAr else msgEn,
+                            lastBannerMessageEn = msgEn,
+                            lastBannerMessageAr = msgAr,
+                            isBannerError = true
+                        )
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    val msg = result.message.ifBlank { "Network error. Please check your connection." }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isOffline = true,
+                            authError = msg,
+                            lastBannerMessageEn = msg,
+                            lastBannerMessageAr = "تعذر الاتصال بالخادم.",
+                            isBannerError = true
+                        )
+                    }
+                }
+            }
+        }
+        return true
+    }
+
+    fun registerAccount(
+        name: String,
+        email: String,
+        password: String,
+        universityId: String? = null,
+        facultyId: String? = null,
+        departmentId: String? = null,
+        nameAr: String? = null,
+        phone: String? = null,
+        onResult: (Boolean) -> Unit = {}
+    ) {
+        val service = requireBackendService() ?: run {
+            onResult(false)
+            return
+        }
+        _uiState.update { it.copy(isLoading = true, authError = null) }
+        viewModelScope.launch {
+            val instInt = universityId?.trim()?.toIntOrNull()
+            when (
+                val res = service.register(
+                    name = name.trim(),
+                    nameAr = nameAr?.trim()?.takeIf { it.isNotBlank() },
+                    email = email.trim(),
+                    password = password,
+                    phone = phone?.trim()?.takeIf { it.isNotBlank() },
+                    institutionId = instInt
+                )
+            ) {
+                is ApiResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            lastBannerMessageEn = "Account created. Completing workspace setup...",
+                            lastBannerMessageAr = "تم إنشاء الحساب بنجاح.",
+                            isBannerError = false
+                        )
+                    }
+                    restoreSession()
+                    onResult(true)
+                }
+                is ApiResult.HttpError -> {
+                    val msg = res.message.ifBlank { "Registration failed (${res.statusCode})." }
+                    _uiState.update { it.copy(isLoading = false, authError = msg) }
+                    handleBackendFailure(res)
+                    onResult(false)
+                }
+                is ApiResult.NetworkError -> {
+                    val msg = res.message.ifBlank { "Registration failed." }
+                    _uiState.update { it.copy(isLoading = false, authError = msg) }
+                    handleBackendFailure(res)
+                    onResult(false)
+                }
+            }
+        }
+    }
+
+    fun requestPasswordReset(email: String, onSuccess: () -> Unit = {}) {
+        val trimmed = email.trim()
+        if (!trimmed.contains("@")) {
+            setBanner("Enter a valid email address.", "أدخل بريداً إلكترونياً صحيحاً.", isError = true)
+            return
+        }
+        val service = requireBackendService() ?: return
+        _uiState.update { it.copy(isLoading = true, authError = null) }
+        viewModelScope.launch {
+            when (val res = service.forgotPassword(trimmed)) {
+                is ApiResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            pendingResetEmail = trimmed,
+                            pendingResetToken = "",
+                            currentRoute = CampusRoute.OtpVerification,
+                            backStack = it.backStack + CampusRoute.OtpVerification,
+                            lastBannerMessageEn = "Verification code sent to $trimmed.",
+                            lastBannerMessageAr = "تم إرسال رمز التحقق إلى $trimmed.",
+                            isBannerError = false
+                        )
+                    }
+                    onSuccess()
+                }
+                else -> {
+                    _uiState.update { it.copy(isLoading = false) }
+                    handleBackendFailure(res)
+                }
+            }
+        }
+    }
+
+    fun verifyOtp(code: String, onSuccess: () -> Unit = {}) {
+        val trimmedCode = code.trim()
+        if (trimmedCode.length < 4) {
+            setBanner("Enter the verification code.", "أدخل رمز التحقق.", isError = true)
+            return
+        }
+        val email = _uiState.value.pendingResetEmail
+        val service = requireBackendService() ?: return
+        _uiState.update { it.copy(isLoading = true, authError = null) }
+        viewModelScope.launch {
+            when (val res = service.verifyOtp(email, trimmedCode)) {
+                is ApiResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            pendingResetOtp = trimmedCode,
+                            pendingResetToken = res.data.reset_token.orEmpty(),
+                            currentRoute = CampusRoute.ResetPassword,
+                            backStack = it.backStack + CampusRoute.ResetPassword,
+                            isBannerError = false
+                        )
+                    }
+                    onSuccess()
+                }
+                else -> {
+                    _uiState.update { it.copy(isLoading = false) }
+                    handleBackendFailure(res)
+                }
+            }
+        }
+    }
+
+    fun resetPassword(newPassword: String, onSuccess: () -> Unit = {}) {
+        if (newPassword.length < 8) {
+            setBanner("Password must be at least 8 characters.", "يجب أن تكون كلمة المرور 8 أحرف على الأقل.", isError = true)
+            return
+        }
+        val service = requireBackendService() ?: return
+        val resetToken = _uiState.value.pendingResetToken.ifBlank { _uiState.value.pendingResetOtp }
+        _uiState.update { it.copy(isLoading = true, authError = null) }
+        viewModelScope.launch {
+            when (val res = service.resetPassword(resetToken, newPassword)) {
+                is ApiResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            pendingResetOtp = "",
+                            pendingResetToken = "",
+                            currentRoute = CampusRoute.Login,
+                            backStack = listOf(CampusRoute.Welcome, CampusRoute.Login),
+                            lastBannerMessageEn = "Password updated. Sign in with your new credentials.",
+                            lastBannerMessageAr = "تم تحديث كلمة المرور. سجل الدخول ببياناتك الجديدة.",
+                            isBannerError = false
+                        )
+                    }
+                    onSuccess()
+                }
+                else -> {
+                    _uiState.update { it.copy(isLoading = false) }
+                    handleBackendFailure(res)
+                }
+            }
+        }
+    }
+
+    fun logout(allDevices: Boolean = false) {
+        persistCachedUser(null)
+        syncService?.let { service ->
+            viewModelScope.launch {
+                service.logout(allDevices)
+            }
+        }
+        persistCachedUser(null)
+        repository.clear()
+        _uiState.update {
+            it.copy(
+                isAuthenticated = false,
+                isLoading = false,
+                isSyncing = false,
+                currentUser = User.empty(),
+                data = CampusDataSnapshot(),
+                pendingResetToken = "",
+                pendingTwoFactorSetup = null,
+                authError = null,
+                currentRoute = CampusRoute.Welcome,
+                backStack = listOf(CampusRoute.Welcome),
+                permissionDeniedRoute = null
+            )
+        }
+    }
+
+    // ========================================================================
+    // Media Upload Helper (Cloudflare R2 Presigned URL & Local Storage Fallback)
+    // ========================================================================
+
+    fun uploadMedia(
+        bytes: ByteArray,
+        filename: String,
+        mimeType: String,
+        category: String,
+        onResult: (ApiResult<MediaConfirmResponse>) -> Unit
+    ) {
+        val service = requireBackendService() ?: run {
+            onResult(ApiResult.NetworkError(IllegalStateException("Backend connection is not configured.")))
+            return
+        }
+        _uiState.update { it.copy(isLoading = true) }
+        viewModelScope.launch {
+            val result = service.uploadMediaToR2(filename, mimeType, bytes, category)
+            _uiState.update { it.copy(isLoading = false) }
+            if (result !is ApiResult.Success) {
+                handleBackendFailure(result)
+            }
+            onResult(result)
+        }
+    }
+
+    internal fun roleToBackendSlug(role: UserRole): String = when (role) {
+        UserRole.ADMIN -> "university_admin"
+        UserRole.TEACHING_ASSISTANT -> "instructor"
+        UserRole.STAFF_ACADEMIC_AFFAIRS -> "academic_affairs"
+        UserRole.STAFF_STUDENT_AFFAIRS -> "student_affairs_staff"
+        UserRole.STAFF_DEPT_HEAD -> "department_head"
+        UserRole.STAFF_SUPPORT -> "support_agent"
+        UserRole.STUDENT -> "student"
+    }
+
+
+    // Domain Action Delegates (SRP coordinators in state/*Actions.kt)
+    fun updateProfile(nameEn: String, nameAr: String, phone: String, bioEn: String, bioAr: String, onComplete: (Boolean) -> Unit = {}) = execUpdateProfile(nameEn, nameAr, phone, bioEn, bioAr, onComplete)
+    fun updateProfileAvatar(localPath: String, bytes: ByteArray? = null, filename: String = "avatar.jpg", mimeType: String = "image/jpeg", onComplete: (Boolean) -> Unit = {}) = execUpdateProfileAvatar(localPath, bytes, filename, mimeType, onComplete)
+    fun changePassword(currentPassword: String, newPassword: String, onComplete: (Boolean) -> Unit = {}) = execChangePassword(currentPassword, newPassword, onComplete)
+    fun updateNotificationPreferences(preferences: NotificationPreferences) = execUpdateNotificationPreferences(preferences)
+    fun updatePrivacySettings(settings: PrivacySettings) = execUpdatePrivacySettings(settings)
+    fun initiateTwoFactorSetup(onResult: (TwoFactorSetupDto?) -> Unit = {}) = execInitiateTwoFactorSetup(onResult)
+    fun confirmTwoFactorSetup(code: String, onComplete: (Boolean) -> Unit = {}) = execConfirmTwoFactorSetup(code, onComplete)
+    fun disableTwoFactor(password: String, onComplete: (Boolean) -> Unit = {}) = execDisableTwoFactor(password, onComplete)
+    fun requestDataExport() = execRequestDataExport()
+    fun requestAccountDeactivation(password: String = "") = execRequestAccountDeactivation(password)
+    fun revokeSession(sessionId: String) = execRevokeSession(sessionId)
+    fun revokeAllOtherSessions() = execRevokeAllOtherSessions()
+    fun enrollInCourse(courseId: String) = execEnrollInCourse(courseId)
+    fun dropCourse(courseId: String) = execDropCourse(courseId)
+    fun uploadCourseMaterial(courseId: String, title: String, bytes: ByteArray, filename: String, mimeType: String, onComplete: (Boolean) -> Unit = {}) = execUploadCourseMaterial(courseId, title, bytes, filename, mimeType, onComplete)
+    fun fetchCourseMaterialDownloadUrl(courseId: String, materialId: String, onResult: (String?) -> Unit) = execFetchCourseMaterialDownloadUrl(courseId, materialId, onResult)
+    fun submitAssignment(assignmentId: String, note: String, mediaPublicId: String? = null, attachmentName: String? = null, onComplete: (Boolean) -> Unit = {}) = execSubmitAssignment(assignmentId, note, mediaPublicId, attachmentName, onComplete)
+    fun submitAttendanceExcuse(attendanceRecordId: String?, reason: String, mediaPublicId: String? = null, onComplete: (Boolean) -> Unit = {}) = execSubmitAttendanceExcuse(attendanceRecordId, reason, mediaPublicId, onComplete)
+    fun approveAttendanceExcuse(excuseId: String) = execApproveAttendanceExcuse(excuseId)
+    fun rejectAttendanceExcuse(excuseId: String) = execRejectAttendanceExcuse(excuseId)
+    fun saveAttendanceSession(classSessionId: String, records: List<Pair<String, AttendanceStatus>>, remarks: String? = null, onComplete: (Boolean) -> Unit = {}) = execSaveAttendanceSession(classSessionId, records, remarks, onComplete)
+    fun createPaymentIntent(assessmentId: String, amount: Double, currency: String = "EGP", onResult: (PaymentIntentDto?) -> Unit = {}) = execCreatePaymentIntent(assessmentId, amount, currency, onResult)
+    fun requestRefund(transactionId: String, amount: Double?, reason: String, onComplete: (Boolean) -> Unit = {}) = execRequestRefund(transactionId, amount, reason, onComplete)
+    fun gradeAssignment(assignmentId: String, score: Int, feedbackEn: String, feedbackAr: String) = execGradeAssignment(assignmentId, score, feedbackEn, feedbackAr)
+    fun markStudentAttendance(courseId: String, studentId: String, status: AttendanceStatus) = execMarkStudentAttendance(courseId, studentId, status)
+    fun createGrade(courseId: String, studentId: String, numericScore: Double, onComplete: (Boolean) -> Unit = {}) = execCreateGrade(courseId, studentId, numericScore, onComplete)
+    fun submitGradeForApproval(gradeId: String) = execSubmitGradeForApproval(gradeId)
+    fun approveGrade(gradeId: String) = execApproveGrade(gradeId)
+    fun rejectGradeToDraft(gradeId: String, reason: String) = execRejectGradeToDraft(gradeId, reason)
+    fun publishGrade(gradeId: String) = execPublishGrade(gradeId)
+    fun batchUpdateGrades(courseId: String, targetStatus: GradeStatus) = execBatchUpdateGrades(courseId, targetStatus)
+    fun requestGradeAmendment(gradeId: String, proposedScore: Double, reason: String, onComplete: (Boolean) -> Unit = {}) = execRequestGradeAmendment(gradeId, proposedScore, reason, onComplete)
+    fun createAnnouncement(titleEn: String, titleAr: String, bodyEn: String, bodyAr: String, scope: AnnouncementScope, courseId: String? = null, priority: String = "normal", onComplete: (Boolean) -> Unit = {}) = execCreateAnnouncement(titleEn, titleAr, bodyEn, bodyAr, scope, courseId, priority, onComplete)
+    fun editAnnouncement(announcementId: String, titleEn: String, titleAr: String, bodyEn: String, bodyAr: String, scope: AnnouncementScope, onComplete: (Boolean) -> Unit = {}) = execEditAnnouncement(announcementId, titleEn, titleAr, bodyEn, bodyAr, scope, onComplete)
+    fun deleteAnnouncement(announcementId: String) = execDeleteAnnouncement(announcementId)
+    fun markAnnouncementRead(announcementId: String) = execMarkAnnouncementRead(announcementId)
+    fun togglePinAnnouncement(announcementId: String) = execTogglePinAnnouncement(announcementId)
+    fun toggleEventRsvp(eventId: String) = execToggleEventRsvp(eventId)
+    fun checkInEvent(eventId: String, registrationOrQrCode: String? = null) = execCheckInEvent(eventId, registrationOrQrCode)
+    fun submitEventFeedback(eventId: String, rating: Int, commentEn: String, commentAr: String, onComplete: (Boolean) -> Unit = {}) = execSubmitEventFeedback(eventId, rating, commentEn, commentAr, onComplete)
+    fun refreshConversations(silent: Boolean = true) = execRefreshConversations(silent)
+    fun loadConversationMessages(conversationId: String, silent: Boolean = false) = execLoadConversationMessages(conversationId, silent)
+    fun markConversationRead(conversationId: String) = execMarkConversationRead(conversationId)
+    fun sendMessage(conversationId: String, text: String, mediaPublicId: String? = null, replyToMessageId: String? = null, onComplete: (Boolean) -> Unit = {}) = execSendMessage(conversationId, text, mediaPublicId, replyToMessageId, onComplete)
+    fun startNewConversation(targetUserId: String, initialMessage: String, onResult: (String?) -> Unit = {}) = execStartNewConversation(targetUserId, initialMessage, onResult)
+    fun createGroupConversation(title: String, memberIds: List<String>, onResult: (String?) -> Unit = {}) = execCreateGroupConversation(title, memberIds, onResult)
+    fun toggleMessageReaction(messageId: String, emoji: String) = execToggleMessageReaction(messageId, emoji)
+    fun editMessage(messageId: String, newBody: String) = execEditMessage(messageId, newBody)
+    fun deleteMessage(messageId: String) = execDeleteMessage(messageId)
+    fun blockUser(userId: String) = execBlockUser(userId)
+    fun reportContent(targetType: String, targetId: String, reason: String, details: String? = null) = execReportContent(targetType, targetId, reason, details)
+    fun createSocialPost(content: String, groupId: String? = null, mediaPublicId: String? = null, onComplete: (Boolean) -> Unit = {}) = execCreateSocialPost(content, groupId, mediaPublicId, onComplete)
+    fun togglePostLike(postId: String) = execTogglePostLike(postId)
+    fun togglePostSave(postId: String) = execTogglePostSave(postId)
+    fun loadPostComments(postId: String) = execLoadPostComments(postId)
+    fun addPostComment(postId: String, text: String, onComplete: (Boolean) -> Unit = {}) = execAddPostComment(postId, text, onComplete)
+    fun deleteSocialPost(postId: String) = execDeleteSocialPost(postId)
+    fun toggleJoinGroup(groupId: String) = execToggleJoinGroup(groupId)
+    fun toggleJoinClub(clubId: String) = execToggleJoinClub(clubId)
+    fun borrowBook(bookId: String) = execBorrowBook(bookId)
+    fun returnBook(bookId: String) = execReturnBook(bookId)
+    fun reserveBook(bookId: String) = execReserveBook(bookId)
+    fun markNotificationRead(notificationId: String) = execMarkNotificationRead(notificationId)
+    fun markAllNotificationsRead() = execMarkAllNotificationsRead()
+    fun deleteNotification(notificationId: String) = execDeleteNotification(notificationId)
+    fun submitServiceRequest(serviceId: String, notes: String, onResult: (AdminRequest?) -> Unit = {}) = execSubmitServiceRequest(serviceId, notes, onResult)
+    fun updateServiceRequestInfo(requestId: String, notes: String, mediaFileId: String? = null, onComplete: (Boolean) -> Unit = {}) = execUpdateServiceRequestInfo(requestId, notes, mediaFileId, onComplete)
+    fun updateRequestStatus(requestId: String, newStatus: RequestStatus, note: String? = null) = execUpdateRequestStatus(requestId, newStatus, note)
+    fun submitComplaint(subject: String, category: String, description: String, isAnonymous: Boolean, onResult: (ComplaintItem?) -> Unit = {}) = execSubmitComplaint(subject, category, description, isAnonymous, onResult)
+    fun updateComplaintStatus(complaintId: String, status: RequestStatus, note: String?) = execUpdateComplaintStatus(complaintId, status, note)
+    fun loadSupportTicketDetail(ticketId: String) = execLoadSupportTicketDetail(ticketId)
+    fun createSupportTicket(subject: String, category: String, description: String, priority: TicketPriority, onResult: (SupportTicket?) -> Unit = {}) = execCreateSupportTicket(subject, category, description, priority, onResult)
+    fun replyToSupportTicket(ticketId: String, messageText: String) = execReplyToSupportTicket(ticketId, messageText)
+    fun updateTicketStatus(ticketId: String, status: TicketStatus) = execUpdateTicketStatus(ticketId, status)
+    fun rateSupportTicket(ticketId: String, rating: Int, feedback: String) = execRateSupportTicket(ticketId, rating, feedback)
+    fun toggleFaqHelpful(faqId: String) = execToggleFaqHelpful(faqId)
+    fun adminCreateUser(name: String, email: String, password: String, role: UserRole, nameAr: String? = null, phone: String? = null, onResult: (User?) -> Unit = {}) = execAdminCreateUser(name, email, password, role, nameAr, phone, onResult)
+    fun adminUpdateUserRole(userId: String, newRole: UserRole) = execAdminUpdateUserRole(userId, newRole)
+    fun adminToggleUserActive(userId: String) = execAdminToggleUserActive(userId)
+    fun adminDeleteUser(userId: String) = execAdminDeleteUser(userId)
+    fun adminCreateFaculty(code: String, name: String, onResult: (FacultyItem?) -> Unit = {}) = execAdminCreateFaculty(code, name, onResult)
+    fun adminDeleteFaculty(facultyId: String) = execAdminDeleteFaculty(facultyId)
+    fun adminCreateDepartment(facultyId: String, code: String, name: String, onResult: (DepartmentItem?) -> Unit = {}) = execAdminCreateDepartment(facultyId, code, name, onResult)
+    fun adminDeleteDepartment(departmentId: String) = execAdminDeleteDepartment(departmentId)
+    fun adminCreateCourse(departmentId: String, code: String, title: String, credits: Int, onResult: (Course?) -> Unit = {}) = execAdminCreateCourse(departmentId, code, title, credits, onResult)
+    fun adminDeleteCourse(courseId: String) = execAdminDeleteCourse(courseId)
+    fun adminCreateEnrollment(courseId: String, studentId: String, onResult: (EnrollmentRecord?) -> Unit = {}) = execAdminCreateEnrollment(courseId, studentId, onResult)
+    fun adminRemoveEnrollment(enrollmentId: String) = execAdminRemoveEnrollment(enrollmentId)
+    fun adminToggleRolePermission(permissionId: String, field: String) = execAdminToggleRolePermission(permissionId, field)
+    fun adminUpdateSystemSetting(key: String, value: String, isPublic: Boolean = false) = execAdminUpdateSystemSetting(key, value, isPublic)
+    fun adminLogAudit(action: String, subjectType: String? = null, subjectId: String? = null) = execAdminLogAudit(action, subjectType, subjectId)
+}

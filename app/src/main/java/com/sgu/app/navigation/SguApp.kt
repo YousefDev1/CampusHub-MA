@@ -1,4 +1,4 @@
-package com.example.sgumobile.navigation
+package com.sgu.app.navigation
 
 import android.content.Context
 import android.content.ContextWrapper
@@ -19,6 +19,12 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -34,123 +40,130 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.sgumobile.model.GradeStatus
-import com.example.sgumobile.model.RequestStatus
-import com.example.sgumobile.model.TicketStatus
-import com.example.sgumobile.model.UserRole
-import com.example.sgumobile.state.CampusAppState
-import com.example.sgumobile.state.CampusUiState
-import com.example.sgumobile.ui.components.CampusNavItem
-import com.example.sgumobile.ui.components.GlassNavigationBar
-import com.example.sgumobile.ui.components.GradientBackground
-import com.example.sgumobile.ui.components.PermissionDeniedView
-import com.example.sgumobile.ui.screens.academic.AssignmentDetailScreen
-import com.example.sgumobile.ui.screens.academic.CourseAssignmentsScreen
-import com.example.sgumobile.ui.screens.academic.CourseDetailScreen
-import com.example.sgumobile.ui.screens.academic.CourseGradesDetailScreen
-import com.example.sgumobile.ui.screens.academic.CourseMaterialsScreen
-import com.example.sgumobile.ui.screens.academic.CourseRegistrationScreen
-import com.example.sgumobile.ui.screens.academic.CoursesListScreen
-import com.example.sgumobile.ui.screens.academic.GpaCalculatorScreen
-import com.example.sgumobile.ui.screens.academic.GradesOverviewScreen
-import com.example.sgumobile.ui.screens.academic.InstructorFeedbackScreen
-import com.example.sgumobile.ui.screens.academic.TranscriptScreen
-import com.example.sgumobile.ui.screens.admin.AdminDashboardScreen
-import com.example.sgumobile.ui.screens.admin.AuditLogsScreen
-import com.example.sgumobile.ui.screens.admin.CourseManagementAdminScreen
-import com.example.sgumobile.ui.screens.admin.DepartmentManagementScreen
-import com.example.sgumobile.ui.screens.admin.EnrollmentManagementScreen
-import com.example.sgumobile.ui.screens.admin.FacultyManagementScreen
-import com.example.sgumobile.ui.screens.admin.RolesPermissionsScreen
-import com.example.sgumobile.ui.screens.admin.SystemAnalyticsScreen
-import com.example.sgumobile.ui.screens.admin.SystemSettingsScreen
-import com.example.sgumobile.ui.screens.admin.UserDetailAdminScreen
-import com.example.sgumobile.ui.screens.admin.UserManagementScreen
-import com.example.sgumobile.ui.screens.announcements.AnnouncementDetailScreen
-import com.example.sgumobile.ui.screens.announcements.AnnouncementsFeedScreen
-import com.example.sgumobile.ui.screens.announcements.CreateEditAnnouncementScreen
-import com.example.sgumobile.ui.screens.auth.AcademicProfileScreen
-import com.example.sgumobile.ui.screens.auth.AccountPendingScreen
-import com.example.sgumobile.ui.screens.auth.AccountSettingsScreen
-import com.example.sgumobile.ui.screens.auth.ActiveSessionsScreen
-import com.example.sgumobile.ui.screens.auth.EditProfileScreen
-import com.example.sgumobile.ui.screens.auth.ForgotPasswordScreen
-import com.example.sgumobile.ui.screens.auth.HelpAboutScreen
-import com.example.sgumobile.ui.screens.auth.LanguageAppearanceScreen
-import com.example.sgumobile.ui.screens.auth.OtpVerificationScreen
-import com.example.sgumobile.ui.screens.auth.PrivacySettingsScreen
-import com.example.sgumobile.ui.screens.auth.ProfileScreen
-import com.example.sgumobile.ui.screens.auth.RegisterScreen
-import com.example.sgumobile.ui.screens.auth.ResetPasswordScreen
-import com.example.sgumobile.ui.screens.auth.RoleSelectionScreen
-import com.example.sgumobile.ui.screens.auth.SecuritySettingsScreen
-import com.example.sgumobile.ui.screens.auth.SplashScreen
-import com.example.sgumobile.ui.screens.auth.WelcomeLoginScreen
-import com.example.sgumobile.ui.screens.chat.ChatListScreen
-import com.example.sgumobile.ui.screens.chat.ChatRoomScreen
-import com.example.sgumobile.ui.screens.chat.NewConversationScreen
-import com.example.sgumobile.ui.screens.chat.SharedMediaScreen
-import com.example.sgumobile.ui.screens.events.EventCheckInScreen
-import com.example.sgumobile.ui.screens.events.EventDetailScreen
-import com.example.sgumobile.ui.screens.events.EventFeedbackScreen
-import com.example.sgumobile.ui.screens.events.EventTicketScreen
-import com.example.sgumobile.ui.screens.events.EventsListScreen
-import com.example.sgumobile.ui.screens.instructor.GradeApprovalQueueScreen
-import com.example.sgumobile.ui.screens.instructor.GradeEntryScreen
-import com.example.sgumobile.ui.screens.instructor.GradeManagementScreen
-import com.example.sgumobile.ui.screens.instructor.GradePublishingScreen
-import com.example.sgumobile.ui.screens.instructor.InstructorAssignmentsMaterialsScreen
-import com.example.sgumobile.ui.screens.instructor.InstructorHomeScreen
-import com.example.sgumobile.ui.screens.instructor.MarkAttendanceScreen
-import com.example.sgumobile.ui.screens.library.BookDetailScreen
-import com.example.sgumobile.ui.screens.library.LibraryCatalogScreen
-import com.example.sgumobile.ui.screens.library.MyBorrowedBooksScreen
-import com.example.sgumobile.ui.screens.notifications.NotificationPreferencesScreen
-import com.example.sgumobile.ui.screens.notifications.NotificationsCenterScreen
-import com.example.sgumobile.ui.screens.services.ComplaintsListScreen
-import com.example.sgumobile.ui.screens.services.DepartmentDirectoryScreen
-import com.example.sgumobile.ui.screens.services.MyRequestsScreen
-import com.example.sgumobile.ui.screens.services.RequestDetailScreen
-import com.example.sgumobile.ui.screens.services.ServiceCatalogScreen
-import com.example.sgumobile.ui.screens.services.ServiceDetailScreen
-import com.example.sgumobile.ui.screens.services.StaffRequestReviewScreen
-import com.example.sgumobile.ui.screens.services.SubmitComplaintScreen
-import com.example.sgumobile.ui.screens.services.SubmitServiceRequestScreen
-import com.example.sgumobile.ui.screens.social.ClubDetailScreen
-import com.example.sgumobile.ui.screens.social.CommunityFeedScreen
-import com.example.sgumobile.ui.screens.social.CreatePostScreen
-import com.example.sgumobile.ui.screens.social.GroupDetailScreen
-import com.example.sgumobile.ui.screens.social.PostDetailScreen
-import com.example.sgumobile.ui.screens.social.StudentGroupsScreen
-import com.example.sgumobile.ui.screens.social.UniversityClubsScreen
-import com.example.sgumobile.ui.screens.staff.AcademicAffairsDashboardScreen
-import com.example.sgumobile.ui.screens.staff.DeptHeadDashboardScreen
-import com.example.sgumobile.ui.screens.staff.StudentAffairsDashboardScreen
-import com.example.sgumobile.ui.screens.staff.SupportAgentDashboardScreen
-import com.example.sgumobile.ui.screens.student.GlobalSearchScreen
-import com.example.sgumobile.ui.screens.student.ServicesHubScreen
-import com.example.sgumobile.ui.screens.student.StudentDashboardScreen
-import com.example.sgumobile.ui.screens.support.CreateTicketScreen
-import com.example.sgumobile.ui.screens.support.FaqListScreen
-import com.example.sgumobile.ui.screens.support.SupportHomeScreen
-import com.example.sgumobile.ui.screens.support.SupportTicketsScreen
-import com.example.sgumobile.ui.screens.support.TicketDetailScreen
-import com.example.sgumobile.ui.screens.timetable.AttendanceOverviewScreen
-import com.example.sgumobile.ui.screens.timetable.ExamDetailScreen
-import com.example.sgumobile.ui.screens.timetable.ExamNotificationsScreen
-import com.example.sgumobile.ui.screens.timetable.ExamsScheduleScreen
-import com.example.sgumobile.ui.screens.timetable.RoomDetailScreen
-import com.example.sgumobile.ui.screens.timetable.RoomDirectoryScreen
-import com.example.sgumobile.ui.screens.timetable.TimetableScreen
-import com.example.sgumobile.ui.theme.CampusTheme
-import com.example.sgumobile.ui.theme.GlassBackdropVariant
-import com.example.sgumobile.ui.theme.LocalBottomBarHeight
-import com.example.sgumobile.ui.theme.LocalChromeHazeState
-import com.example.sgumobile.ui.theme.SkyIceBackground
-import com.example.sgumobile.ui.theme.bi
+import com.sgu.app.model.GradeStatus
+import com.sgu.app.model.RequestStatus
+import com.sgu.app.model.TicketStatus
+import com.sgu.app.model.UserRole
+import com.sgu.app.state.CampusAppState
+import com.sgu.app.state.CampusUiState
+import com.sgu.app.ui.components.navigation.CampusNavItem
+import com.sgu.app.ui.components.glass.GlassNavigationBar
+import com.sgu.app.ui.components.glass.GradientBackground
+import com.sgu.app.ui.components.feedback.LoadingStateView
+import com.sgu.app.ui.components.feedback.OfflineStateView
+import com.sgu.app.ui.components.feedback.PermissionDeniedView
+import com.sgu.app.ui.screens.academic.AssignmentDetailScreen
+import com.sgu.app.ui.screens.academic.CourseAssignmentsScreen
+import com.sgu.app.ui.screens.academic.CourseDetailScreen
+import com.sgu.app.ui.screens.academic.CourseGradesDetailScreen
+import com.sgu.app.ui.screens.academic.CourseMaterialsScreen
+import com.sgu.app.ui.screens.academic.CourseRegistrationScreen
+import com.sgu.app.ui.screens.academic.CoursesListScreen
+import com.sgu.app.ui.screens.academic.GpaCalculatorScreen
+import com.sgu.app.ui.screens.academic.GradesOverviewScreen
+import com.sgu.app.ui.screens.academic.InstructorFeedbackScreen
+import com.sgu.app.ui.screens.academic.TranscriptScreen
+import com.sgu.app.ui.screens.admin.AdminDashboardScreen
+import com.sgu.app.ui.screens.admin.AuditLogsScreen
+import com.sgu.app.ui.screens.admin.CourseManagementAdminScreen
+import com.sgu.app.ui.screens.admin.DepartmentManagementScreen
+import com.sgu.app.ui.screens.admin.EnrollmentManagementScreen
+import com.sgu.app.ui.screens.admin.FacultyManagementScreen
+import com.sgu.app.ui.screens.admin.RolesPermissionsScreen
+import com.sgu.app.ui.screens.admin.SystemAnalyticsScreen
+import com.sgu.app.ui.screens.admin.SystemSettingsScreen
+import com.sgu.app.ui.screens.admin.UserDetailAdminScreen
+import com.sgu.app.ui.screens.admin.UserManagementScreen
+import com.sgu.app.ui.screens.announcements.AnnouncementDetailScreen
+import com.sgu.app.ui.screens.announcements.AnnouncementsFeedScreen
+import com.sgu.app.ui.screens.announcements.CreateEditAnnouncementScreen
+import com.sgu.app.ui.screens.auth.AcademicProfileScreen
+import com.sgu.app.ui.screens.auth.AccountPendingScreen
+import com.sgu.app.ui.screens.auth.AccountSettingsScreen
+import com.sgu.app.ui.screens.auth.ActiveSessionsScreen
+import com.sgu.app.ui.screens.auth.EditProfileScreen
+import com.sgu.app.ui.screens.auth.ForgotPasswordScreen
+import com.sgu.app.ui.screens.auth.HelpAboutScreen
+import com.sgu.app.ui.screens.auth.LanguageAppearanceScreen
+import com.sgu.app.ui.screens.auth.OtpVerificationScreen
+import com.sgu.app.ui.screens.auth.PrivacySettingsScreen
+import com.sgu.app.ui.screens.auth.ProfileScreen
+import com.sgu.app.ui.screens.auth.RegisterScreen
+import com.sgu.app.ui.screens.auth.ResetPasswordScreen
+import com.sgu.app.ui.screens.auth.RoleSelectionScreen
+import com.sgu.app.ui.screens.auth.SecuritySettingsScreen
+import com.sgu.app.ui.screens.auth.SplashScreen
+import com.sgu.app.ui.screens.auth.WelcomeLoginScreen
+import com.sgu.app.ui.screens.chat.ChatListScreen
+import com.sgu.app.ui.screens.chat.ChatRoomScreen
+import com.sgu.app.ui.screens.chat.NewConversationScreen
+import com.sgu.app.ui.screens.chat.SharedMediaScreen
+import com.sgu.app.ui.screens.events.EventCheckInScreen
+import com.sgu.app.ui.screens.events.EventDetailScreen
+import com.sgu.app.ui.screens.events.EventFeedbackScreen
+import com.sgu.app.ui.screens.events.EventTicketScreen
+import com.sgu.app.ui.screens.events.EventsListScreen
+import com.sgu.app.ui.screens.instructor.GradeApprovalQueueScreen
+import com.sgu.app.ui.screens.instructor.GradeEntryScreen
+import com.sgu.app.ui.screens.instructor.GradeManagementScreen
+import com.sgu.app.ui.screens.instructor.GradePublishingScreen
+import com.sgu.app.ui.screens.instructor.InstructorAssignmentsMaterialsScreen
+import com.sgu.app.ui.screens.instructor.InstructorHomeScreen
+import com.sgu.app.ui.screens.instructor.MarkAttendanceScreen
+import com.sgu.app.ui.screens.library.BookDetailScreen
+import com.sgu.app.ui.screens.library.LibraryCatalogScreen
+import com.sgu.app.ui.screens.library.MyBorrowedBooksScreen
+import com.sgu.app.ui.screens.notifications.NotificationPreferencesScreen
+import com.sgu.app.ui.screens.notifications.NotificationsCenterScreen
+import com.sgu.app.ui.screens.services.ComplaintsListScreen
+import com.sgu.app.ui.screens.services.DepartmentDirectoryScreen
+import com.sgu.app.ui.screens.services.MyRequestsScreen
+import com.sgu.app.ui.screens.services.RequestDetailScreen
+import com.sgu.app.ui.screens.services.ServiceCatalogScreen
+import com.sgu.app.ui.screens.services.ServiceDetailScreen
+import com.sgu.app.ui.screens.services.StaffRequestReviewScreen
+import com.sgu.app.ui.screens.services.SubmitComplaintScreen
+import com.sgu.app.ui.screens.services.SubmitServiceRequestScreen
+import com.sgu.app.ui.screens.social.ClubDetailScreen
+import com.sgu.app.ui.screens.social.CommunityFeedScreen
+import com.sgu.app.ui.screens.social.CreatePostScreen
+import com.sgu.app.ui.screens.social.GroupDetailScreen
+import com.sgu.app.ui.screens.social.PostDetailScreen
+import com.sgu.app.ui.screens.social.StudentGroupsScreen
+import com.sgu.app.ui.screens.social.UniversityClubsScreen
+import com.sgu.app.ui.screens.staff.AcademicAffairsDashboardScreen
+import com.sgu.app.ui.screens.staff.DeptHeadDashboardScreen
+import com.sgu.app.ui.screens.staff.StudentAffairsDashboardScreen
+import com.sgu.app.ui.screens.staff.SupportAgentDashboardScreen
+import com.sgu.app.ui.screens.student.GlobalSearchScreen
+import com.sgu.app.ui.screens.student.ServicesHubScreen
+import com.sgu.app.ui.screens.student.StudentDashboardScreen
+import com.sgu.app.ui.screens.support.CreateTicketScreen
+import com.sgu.app.ui.screens.support.FaqListScreen
+import com.sgu.app.ui.screens.support.SupportHomeScreen
+import com.sgu.app.ui.screens.support.SupportTicketsScreen
+import com.sgu.app.ui.screens.support.TicketDetailScreen
+import com.sgu.app.ui.screens.timetable.AttendanceOverviewScreen
+import com.sgu.app.ui.screens.timetable.ExamDetailScreen
+import com.sgu.app.ui.screens.timetable.ExamNotificationsScreen
+import com.sgu.app.ui.screens.timetable.ExamsScheduleScreen
+import com.sgu.app.ui.screens.timetable.RoomDetailScreen
+import com.sgu.app.ui.screens.timetable.RoomDirectoryScreen
+import com.sgu.app.ui.screens.timetable.TimetableScreen
+import com.sgu.app.ui.theme.CampusTheme
+import com.sgu.app.ui.theme.GlassBackdropVariant
+import com.sgu.app.ui.theme.LocalBottomBarHeight
+import com.sgu.app.ui.theme.LocalChromeHazeState
+import com.sgu.app.ui.theme.LocalResponsiveMetrics
+import com.sgu.app.ui.theme.ProvideResponsiveMetrics
+import com.sgu.app.ui.theme.responsiveContainerWidth
+import com.sgu.app.ui.theme.responsiveNavBarWidth
+import com.sgu.app.ui.theme.DarkBackground
+import com.sgu.app.ui.theme.SkyIceBackground
+import com.sgu.app.ui.theme.bi
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import com.example.sgumobile.ui.screens.instructor.CourseRosterScreen as InstructorCourseRosterScreen
+import com.sgu.app.ui.screens.instructor.CourseRosterScreen as InstructorCourseRosterScreen
 
 private tailrec fun Context.findComponentActivity(): ComponentActivity? = when (this) {
     is ComponentActivity -> this
@@ -178,6 +191,7 @@ fun SguApp(
     }
 
     val activeRoute = when {
+        uiState.isRestoringSession -> CampusRoute.Splash
         skipSplash && uiState.currentRoute == CampusRoute.Splash && !uiState.isAuthenticated ->
             CampusRoute.Welcome
         !uiState.isAuthenticated && !CampusRbac.isAuthRoute(uiState.currentRoute) ->
@@ -186,21 +200,21 @@ fun SguApp(
     }
 
     CampusTheme(
-        darkTheme = false,
+        darkTheme = uiState.isDarkTheme,
         isArabic = uiState.isArabic
     ) {
         // ── System bars & edge-to-edge sync ──────────────────────────────────
         // Only apply window styling once SguApp is visible (after the native splash finishes)
         // so the video canvas stays untouched during launch.
         val view = LocalView.current
-        val isDark = false
+        val isDark = uiState.isDarkTheme
         val usesDarkTopHeader = activeRoute == CampusRoute.Welcome ||
             activeRoute == CampusRoute.Login ||
             activeRoute == CampusRoute.UniversityIdLogin
-        val lightStatusBarIcons = !usesDarkTopHeader
+        val lightStatusBarIcons = !isDark && !usesDarkTopHeader
         val isPostLoginRoute = !CampusRbac.isAuthRoute(activeRoute)
         val backgroundArgb = (
-            if (isPostLoginRoute) SkyIceBackground else MaterialTheme.colorScheme.background
+            if (isDark) DarkBackground else if (isPostLoginRoute) SkyIceBackground else MaterialTheme.colorScheme.background
         ).toArgb()
         if (!view.isInEditMode && isVisible) {
             DisposableEffect(isDark, lightStatusBarIcons, backgroundArgb) {
@@ -295,21 +309,29 @@ fun SguApp(
         val chromeHazeState = rememberHazeState()
         val bottomBarHeight = if (showBottomBar) 96.dp else 0.dp
 
-        CompositionLocalProvider(
-            LocalChromeHazeState provides chromeHazeState,
-            LocalBottomBarHeight provides bottomBarHeight
-        ) {
-            GradientBackground(
-                modifier = Modifier.fillMaxSize(),
-                variant = backdropVariant
+        ProvideResponsiveMetrics {
+            val responsiveMetrics = LocalResponsiveMetrics.current
+            CompositionLocalProvider(
+                LocalChromeHazeState provides chromeHazeState,
+                LocalBottomBarHeight provides bottomBarHeight
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    // Full-screen content flows smoothly behind the floating glass bottom bar
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .hazeSource(state = chromeHazeState, zIndex = 1f)
-                    ) {
+                GradientBackground(
+                    modifier = Modifier.fillMaxSize(),
+                    variant = backdropVariant
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        // Full-screen content flows smoothly behind the floating glass bottom bar;
+                        // centered adaptive max-width on Medium/Expanded tablets, 100% native full-bleed on phones.
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .hazeSource(state = chromeHazeState, zIndex = 1f),
+                            contentAlignment = Alignment.TopCenter
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .responsiveContainerWidth(responsiveMetrics, isAuth = !isPostLoginRoute)
+                            ) {
                         Crossfade(
                             targetState = activeRoute,
                             animationSpec = tween(durationMillis = 180),
@@ -338,6 +360,26 @@ fun SguApp(
                                         .fillMaxSize()
                                         .statusBarsPadding()
                                 )
+                            } else if (isPostLoginRoute && uiState.isLoading) {
+                                LoadingStateView(
+                                    message = bi("Loading your SGU workspace...", "جارٍ تحميل بيانات حسابك..."),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .statusBarsPadding()
+                                )
+                            } else if (
+                                isPostLoginRoute &&
+                                uiState.isOffline &&
+                                uiState.data.courses.isEmpty() &&
+                                uiState.data.announcements.isEmpty() &&
+                                uiState.data.campusEvents.isEmpty()
+                            ) {
+                                OfflineStateView(
+                                    onRetry = { appState.refreshFromBackend() },
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .statusBarsPadding()
+                                )
                             } else {
                                 SguRouteContent(
                                     route = targetRoute,
@@ -345,6 +387,31 @@ fun SguApp(
                                     appState = appState
                                 )
                             }
+                            }
+                        }
+                    }
+
+
+                    AnimatedVisibility(
+                        visible = uiState.isOffline,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .statusBarsPadding()
+                            .padding(top = 8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                            shadowElevation = 4.dp
+                        ) {
+                            Text(
+                                text = bi("Offline mode • Showing cached data", "وضع عدم الاتصال • عرض البيانات المحفوظة"),
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                            )
                         }
                     }
 
@@ -390,10 +457,11 @@ fun SguApp(
                             onItemSelected = { index ->
                                 tabs.getOrNull(index)?.let { appState.selectBottomTab(it.route) }
                             },
-                            modifier = Modifier.align(Alignment.BottomCenter)
+                            modifier = Modifier.align(Alignment.BottomCenter).responsiveNavBarWidth(responsiveMetrics)
                         )
                     }
                 }
+            }
             }
         }
     }

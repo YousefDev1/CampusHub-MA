@@ -1,4 +1,4 @@
-package com.example.sgumobile.navigation
+package com.sgu.app.navigation
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
@@ -32,7 +32,7 @@ import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.example.sgumobile.model.UserRole
+import com.sgu.app.model.UserRole
 
 /**
  * Typed navigation contract covering Modules A–P of SGU.
@@ -293,6 +293,25 @@ fun bottomNavTabsForRole(role: UserRole): List<CampusNavTab> = when (role) {
 /**
  * Strict Role-Based Access Control (RBAC) guard for every [CampusRoute].
  */
+
+/**
+ * Fine-grained action-level RBAC permissions enforced by [CampusAppState.requirePermission]
+ * before any privileged server mutation is dispatched.
+ */
+enum class CampusPermission {
+    MANAGE_GRADES,
+    APPROVE_GRADES,
+    PUBLISH_GRADES,
+    MANAGE_ATTENDANCE,
+    POST_OFFICIAL_ANNOUNCEMENTS,
+    CHECK_IN_EVENTS,
+    MANAGE_STAFF_REQUESTS,
+    MANAGE_COMPLAINTS,
+    MANAGE_SUPPORT_TICKETS,
+    ADMIN_GOVERNANCE,
+    ADMIN_AUDIT_LOGS,
+}
+
 object CampusRbac {
 
     fun canAccessRoute(role: UserRole, route: CampusRoute): Boolean = when (route) {
@@ -356,6 +375,24 @@ object CampusRbac {
 
         // Shared Campus Screens (Modules B–N)
         else -> true
+    }
+
+
+    fun canPerform(role: UserRole, permission: CampusPermission): Boolean = when (permission) {
+        CampusPermission.MANAGE_GRADES -> role.canManageGrades
+        CampusPermission.APPROVE_GRADES -> role.canApproveGrades
+        CampusPermission.PUBLISH_GRADES -> role.canPublishGrades
+        CampusPermission.MANAGE_ATTENDANCE -> role.canManageGrades
+        CampusPermission.POST_OFFICIAL_ANNOUNCEMENTS -> role.canPostOfficialAnnouncements
+        CampusPermission.CHECK_IN_EVENTS ->
+            role == UserRole.STAFF_STUDENT_AFFAIRS ||
+                role == UserRole.TEACHING_ASSISTANT ||
+                role == UserRole.ADMIN
+        CampusPermission.MANAGE_STAFF_REQUESTS -> role.isStaff || role == UserRole.ADMIN
+        CampusPermission.MANAGE_COMPLAINTS -> role == UserRole.STAFF_STUDENT_AFFAIRS || role == UserRole.ADMIN
+        CampusPermission.MANAGE_SUPPORT_TICKETS -> role == UserRole.STAFF_SUPPORT || role == UserRole.ADMIN
+        CampusPermission.ADMIN_GOVERNANCE -> role == UserRole.ADMIN
+        CampusPermission.ADMIN_AUDIT_LOGS -> role == UserRole.ADMIN
     }
 
     fun isAuthRoute(route: CampusRoute): Boolean = when (route) {
