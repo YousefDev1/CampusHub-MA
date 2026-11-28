@@ -1,0 +1,1185 @@
+package com.sgu.app.ui.screens.admin
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.HowToReg
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.sgu.app.model.Course
+import com.sgu.app.model.DepartmentItem
+import com.sgu.app.model.EnrollmentRecord
+import com.sgu.app.model.FacultyItem
+import com.sgu.app.model.UserRole
+import com.sgu.app.navigation.CampusRoute
+import com.sgu.app.state.CampusAppState
+import com.sgu.app.state.CampusUiState
+import com.sgu.app.ui.components.cards.CampusCard
+import com.sgu.app.ui.components.cards.CampusCardVariant
+import com.sgu.app.ui.components.feedback.CampusConfirmationDialog
+import com.sgu.app.ui.components.inputs.CampusDropdownField
+import com.sgu.app.ui.components.inputs.CampusFilterChipRow
+import com.sgu.app.ui.components.navigation.CampusModalBottomSheet
+import com.sgu.app.ui.components.buttons.CampusOutlinedButton
+import com.sgu.app.ui.components.buttons.CampusPrimaryButton
+import com.sgu.app.ui.components.inputs.CampusSearchBar
+import com.sgu.app.ui.components.feedback.CampusStateScaffold
+import com.sgu.app.ui.components.feedback.CampusTagChip
+import com.sgu.app.ui.components.inputs.CampusTextField
+import com.sgu.app.ui.components.feedback.EmptyStateView
+import com.sgu.app.ui.components.glass.GlassCard
+import com.sgu.app.ui.components.feedback.SearchNoResultsView
+import com.sgu.app.ui.theme.CampusSpacing
+import com.sgu.app.ui.theme.CampusTextStyles
+import com.sgu.app.ui.theme.CampusTheme
+import com.sgu.app.ui.theme.GlassIntensity
+import com.sgu.app.ui.theme.LocalBottomBarHeight
+import com.sgu.app.ui.theme.bi
+
+/**
+ * Module N / P – Faculty Management Screen (browse, search, create, delete faculties).
+ */
+@Composable
+fun FacultyManagementScreen(
+    appState: CampusAppState,
+    uiState: CampusUiState,
+    modifier: Modifier = Modifier
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    var showCreateSheet by remember { mutableStateOf(false) }
+    var deleteTarget by remember { mutableStateOf<FacultyItem?>(null) }
+
+    val faculties = uiState.data.faculties
+    val filtered = remember(faculties, searchQuery) {
+        faculties.filter { fac ->
+            searchQuery.isBlank() ||
+                fac.code.contains(searchQuery, ignoreCase = true) ||
+                fac.nameEn.contains(searchQuery, ignoreCase = true) ||
+                fac.nameAr.contains(searchQuery, ignoreCase = true) ||
+                fac.deanEn.contains(searchQuery, ignoreCase = true)
+        }
+    }
+
+    AdminRoleGuard(
+        title = bi("Faculty management", "إدارة الكليات"),
+        subtitle = bi("${faculties.size} university faculties", "${faculties.size} كليات جامعية"),
+        appState = appState,
+        uiState = uiState,
+        showBack = uiState.backStack.size > 1,
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { showCreateSheet = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = bi("Add faculty", "إضافة كلية")
+                )
+            }
+        }
+    ) { contentModifier ->
+        CampusStateScaffold(
+            isLoading = uiState.isLoading && faculties.isEmpty(),
+            isOffline = uiState.isOffline && faculties.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = false,
+            modifier = contentModifier.then(modifier),
+            onRetry = { appState.refreshFromBackend() }
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = CampusSpacing.screenHorizontal,
+                    end = CampusSpacing.screenHorizontal,
+                    top = CampusSpacing.screenVertical,
+                    bottom = 84.dp + LocalBottomBarHeight.current
+                ),
+                verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+            ) {
+                item {
+                    AdminBannerStrip(
+                        uiState = uiState,
+                        onDismiss = { appState.clearBannerMessage() }
+                    )
+                }
+
+                item {
+                    CampusSearchBar(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = bi("Search faculties or deans...", "ابحث باسم الكلية أو العميد...")
+                    )
+                }
+
+                if (filtered.isEmpty()) {
+                    item {
+                        if (faculties.isEmpty()) {
+                            EmptyStateView(
+                                title = bi("No faculties configured", "لا توجد كليات مضافة"),
+                                description = bi("Add the first faculty to organize academic departments.", "أضف أول كلية لتنظيم الأقسام الأكاديمية."),
+                                icon = Icons.Filled.AccountBalance,
+                                actionLabel = bi("Add faculty", "إضافة كلية"),
+                                onAction = { showCreateSheet = true }
+                            )
+                        } else {
+                            SearchNoResultsView(
+                                query = searchQuery,
+                                onClearSearch = { searchQuery = "" }
+                            )
+                        }
+                    }
+                } else {
+                    items(filtered, key = { it.id }) { faculty ->
+                        CampusCard(variant = CampusCardVariant.Outlined) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CampusTagChip(text = faculty.code)
+                                IconButton(
+                                    onClick = { deleteTarget = faculty },
+                                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Delete,
+                                        contentDescription = bi("Delete ${faculty.nameEn}", "حذف ${faculty.nameAr}"),
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                            Text(
+                                text = bi(faculty.nameEn, faculty.nameAr),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = bi("Dean: ${faculty.deanEn}", "العميد: ${faculty.deanAr}"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                GovernanceStatPair(bi("Departments", "الأقسام"), faculty.departmentsCount.toString())
+                                GovernanceStatPair(bi("Students", "الطلاب"), "%,d".format(faculty.studentsCount))
+                                GovernanceStatPair(bi("Courses", "المقررات"), faculty.activeCoursesCount.toString())
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            CampusOutlinedButton(
+                                text = bi("Manage departments", "إدارة الأقسام"),
+                                onClick = { appState.navigateTo(CampusRoute.DepartmentManagement) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+
+                item { Spacer(modifier = Modifier.height(72.dp)) }
+            }
+        }
+    }
+
+    if (showCreateSheet) {
+        CreateFacultyModalSheet(
+            isArabic = uiState.isArabic,
+            onDismiss = { showCreateSheet = false },
+            onCreate = { code, name ->
+                appState.adminCreateFaculty(code, name) { created ->
+                    if (created != null) showCreateSheet = false
+                }
+            }
+        )
+    }
+
+    deleteTarget?.let { target ->
+        CampusConfirmationDialog(
+            title = bi("Delete faculty?", "حذف الكلية؟"),
+            message = bi(
+                "Deleting ${target.nameEn} (${target.code}) also removes its linked departments. This action cannot be undone.",
+                "حذف ${target.nameAr} (${target.code}) يؤدي أيضاً إلى حذف الأقسام المرتبطة بها ولا يمكن التراجع عنه."
+            ),
+            confirmLabel = bi("Delete faculty", "حذف الكلية"),
+            dismissLabel = bi("Cancel", "إلغاء"),
+            isDestructive = true,
+            onConfirm = {
+                appState.adminDeleteFaculty(target.id)
+                deleteTarget = null
+            },
+            onDismiss = { deleteTarget = null }
+        )
+    }
+}
+
+/**
+ * Module N / P – Department Management Screen (browse, search, filter by faculty, create, delete).
+ */
+@Composable
+fun DepartmentManagementScreen(
+    appState: CampusAppState,
+    uiState: CampusUiState,
+    modifier: Modifier = Modifier
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    var facultyFilterIndex by remember { mutableIntStateOf(0) }
+    var showCreateSheet by remember { mutableStateOf(false) }
+    var deleteTarget by remember { mutableStateOf<DepartmentItem?>(null) }
+
+    val facultyOptions = remember(uiState.data.faculties, uiState.isArabic) {
+        listOf(bi("All faculties", "جميع الكليات", uiState.isArabic)) +
+            uiState.data.faculties.map { it.code }
+    }
+    val selectedFacultyId = if (facultyFilterIndex == 0) {
+        null
+    } else {
+        uiState.data.faculties.getOrNull(facultyFilterIndex - 1)?.id
+    }
+
+    val departments = uiState.data.departments
+    val filtered = remember(departments, searchQuery, selectedFacultyId) {
+        departments.filter { dept ->
+            val matchesQuery = searchQuery.isBlank() ||
+                dept.code.contains(searchQuery, ignoreCase = true) ||
+                dept.nameEn.contains(searchQuery, ignoreCase = true) ||
+                dept.nameAr.contains(searchQuery, ignoreCase = true) ||
+                dept.headNameEn.contains(searchQuery, ignoreCase = true)
+            val matchesFaculty = selectedFacultyId == null || dept.facultyId == selectedFacultyId
+            matchesQuery && matchesFaculty
+        }
+    }
+
+    AdminRoleGuard(
+        title = bi("Department management", "إدارة الأقسام الأكاديمية"),
+        subtitle = bi("${departments.size} active departments", "${departments.size} أقسام نشطة"),
+        appState = appState,
+        uiState = uiState,
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { showCreateSheet = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = bi("Add department", "إضافة قسم")
+                )
+            }
+        }
+    ) { contentModifier ->
+        CampusStateScaffold(
+            isLoading = uiState.isLoading && departments.isEmpty(),
+            isOffline = uiState.isOffline && departments.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = false,
+            modifier = contentModifier.then(modifier),
+            onRetry = { appState.refreshFromBackend() }
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = CampusSpacing.screenHorizontal,
+                    end = CampusSpacing.screenHorizontal,
+                    top = CampusSpacing.screenVertical,
+                    bottom = 84.dp + LocalBottomBarHeight.current
+                ),
+                verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+            ) {
+                item {
+                    AdminBannerStrip(
+                        uiState = uiState,
+                        onDismiss = { appState.clearBannerMessage() }
+                    )
+                }
+
+                item {
+                    CampusSearchBar(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = bi("Search departments or heads...", "ابحث باسم القسم أو رئيس القسم...")
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    CampusFilterChipRow(
+                        options = facultyOptions,
+                        selectedIndex = facultyFilterIndex.coerceIn(0, facultyOptions.lastIndex),
+                        onSelected = { facultyFilterIndex = it }
+                    )
+                }
+
+                if (filtered.isEmpty()) {
+                    item {
+                        if (departments.isEmpty()) {
+                            EmptyStateView(
+                                title = bi("No departments available", "لا توجد أقسام متاحة"),
+                                description = bi("Create a department under an active faculty.", "أضف قسماً جديداً تحت إحدى الكليات."),
+                                icon = Icons.Filled.Apartment,
+                                actionLabel = bi("Add department", "إضافة قسم"),
+                                onAction = { showCreateSheet = true }
+                            )
+                        } else {
+                            SearchNoResultsView(
+                                query = searchQuery.ifBlank { facultyOptions[facultyFilterIndex] },
+                                onClearSearch = {
+                                    searchQuery = ""
+                                    facultyFilterIndex = 0
+                                }
+                            )
+                        }
+                    }
+                } else {
+                    items(filtered, key = { it.id }) { dept ->
+                        CampusCard(variant = CampusCardVariant.Outlined) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CampusTagChip(text = dept.code)
+                                IconButton(
+                                    onClick = { deleteTarget = dept },
+                                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Delete,
+                                        contentDescription = bi("Delete ${dept.nameEn}", "حذف ${dept.nameAr}"),
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                            Text(
+                                text = bi(dept.nameEn, dept.nameAr),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = bi(dept.facultyNameEn, dept.facultyNameAr),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = bi("Head: ${dept.headNameEn}", "رئيس القسم: ${dept.headNameAr}"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                GovernanceStatPair(bi("Students", "الطلاب"), "%,d".format(dept.studentsCount))
+                                GovernanceStatPair(bi("Courses", "المقررات"), dept.coursesCount.toString())
+                            }
+                        }
+                    }
+                }
+
+                item { Spacer(modifier = Modifier.height(72.dp)) }
+            }
+        }
+    }
+
+    if (showCreateSheet) {
+        CreateDepartmentModalSheet(
+            uiState = uiState,
+            onDismiss = { showCreateSheet = false },
+            onCreate = { facultyId, code, name ->
+                appState.adminCreateDepartment(facultyId, code, name) { created ->
+                    if (created != null) showCreateSheet = false
+                }
+            }
+        )
+    }
+
+    deleteTarget?.let { target ->
+        CampusConfirmationDialog(
+            title = bi("Delete department?", "حذف القسم الأكاديمي؟"),
+            message = bi(
+                "Remove ${target.nameEn} (${target.code}) from ${target.facultyNameEn}. This action is recorded in Audit Logs.",
+                "حذف قسم ${target.nameAr} (${target.code}) من ${target.facultyNameAr}. يتم توثيق الإجراء في سجل التدقيق."
+            ),
+            confirmLabel = bi("Delete department", "حذف القسم"),
+            dismissLabel = bi("Cancel", "إلغاء"),
+            isDestructive = true,
+            onConfirm = {
+                appState.adminDeleteDepartment(target.id)
+                deleteTarget = null
+            },
+            onDismiss = { deleteTarget = null }
+        )
+    }
+}
+
+/**
+ * Module N / P – Course Management Admin Screen (create, delete, inspect Course Details).
+ */
+@Composable
+fun CourseManagementAdminScreen(
+    appState: CampusAppState,
+    uiState: CampusUiState,
+    modifier: Modifier = Modifier
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    var showCreateSheet by remember { mutableStateOf(false) }
+    var inspectCourse by remember { mutableStateOf<Course?>(null) }
+    var deleteCourseTarget by remember { mutableStateOf<Course?>(null) }
+
+    val courses = uiState.data.courses
+    val filtered = remember(courses, searchQuery) {
+        courses.filter { course ->
+            searchQuery.isBlank() ||
+                course.code.contains(searchQuery, ignoreCase = true) ||
+                course.nameEn.contains(searchQuery, ignoreCase = true) ||
+                course.nameAr.contains(searchQuery, ignoreCase = true) ||
+                course.instructorEn.contains(searchQuery, ignoreCase = true) ||
+                course.departmentEn.contains(searchQuery, ignoreCase = true)
+        }
+    }
+
+    AdminRoleGuard(
+        title = bi("Course catalog admin", "إدارة المقررات الدراسية"),
+        subtitle = bi("${courses.size} courses in catalog", "${courses.size} مقرر في الدليل"),
+        appState = appState,
+        uiState = uiState,
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { showCreateSheet = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = bi("Create course", "إنشاء مقرر")
+                )
+            }
+        }
+    ) { contentModifier ->
+        CampusStateScaffold(
+            isLoading = uiState.isLoading && courses.isEmpty(),
+            isOffline = uiState.isOffline && courses.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = false,
+            modifier = contentModifier.then(modifier),
+            onRetry = { appState.refreshFromBackend() }
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = CampusSpacing.screenHorizontal,
+                    end = CampusSpacing.screenHorizontal,
+                    top = CampusSpacing.screenVertical,
+                    bottom = 84.dp + LocalBottomBarHeight.current
+                ),
+                verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+            ) {
+                item {
+                    AdminBannerStrip(
+                        uiState = uiState,
+                        onDismiss = { appState.clearBannerMessage() }
+                    )
+                }
+
+                item {
+                    CampusSearchBar(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = bi("Search code, title, instructor, or dept...", "ابحث بالكود أو الاسم أو المحاضر...")
+                    )
+                }
+
+                if (filtered.isEmpty()) {
+                    item {
+                        SearchNoResultsView(
+                            query = searchQuery,
+                            onClearSearch = { searchQuery = "" }
+                        )
+                    }
+                } else {
+                    items(filtered, key = { it.id }) { course ->
+                        val ratio = (course.enrolledCount.toFloat() / course.capacity.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        CampusCard(
+                            variant = CampusCardVariant.Outlined,
+                            onClick = { inspectCourse = course }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    CampusTagChip(text = course.code)
+                                    Text(
+                                        text = bi("${course.credits} credits", "${course.credits} ساعات"),
+                                        style = CampusTextStyles.tabularLabel,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Row {
+                                    IconButton(
+                                        onClick = { inspectCourse = course },
+                                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Info,
+                                            contentDescription = bi("Inspect ${course.code}", "فحص مقرر ${course.code}"),
+                                            tint = MaterialTheme.colorScheme.secondary
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { deleteCourseTarget = course },
+                                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Delete,
+                                            contentDescription = bi("Delete ${course.code}", "حذف مقرر ${course.code}"),
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = bi(course.nameEn, course.nameAr),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "${bi(course.instructorEn, course.instructorAr)} · ${bi(course.departmentEn, course.departmentAr)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = bi("Capacity", "السعة الاستيعابية"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${course.enrolledCount} / ${course.capacity}",
+                                    style = CampusTextStyles.tabularLabel,
+                                    color = if (ratio > 0.9f) CampusTheme.extendedColors.warning else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            LinearProgressIndicator(
+                                progress = { ratio },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+
+                item { Spacer(modifier = Modifier.height(72.dp)) }
+            }
+        }
+    }
+
+    if (showCreateSheet) {
+        CreateCourseModalSheet(
+            uiState = uiState,
+            onDismiss = { showCreateSheet = false },
+            onCreate = { departmentId, code, title, credits ->
+                appState.adminCreateCourse(departmentId, code, title, credits) { created ->
+                    if (created != null) showCreateSheet = false
+                }
+            }
+        )
+    }
+
+    inspectCourse?.let { course ->
+        val courseEnrollments = uiState.data.enrollmentRecords.filter { it.courseId == course.id }
+        CampusModalBottomSheet(
+            onDismissRequest = { inspectCourse = null },
+            title = "${course.code} · ${bi(course.nameEn, course.nameAr)}"
+        ) {
+            Text(
+                text = bi(
+                    course.descriptionEn.ifBlank { "Core academic course in ${course.departmentEn}." },
+                    course.descriptionAr.ifBlank { "مقرر أكاديمي أساسي في قسم ${course.departmentAr}." }
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = bi("Instructor: ${course.instructorEn}", "المحاضر: ${course.instructorAr}"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = bi("Room: ${course.room} · ${course.semesterEn}", "القاعة: ${course.room} · ${course.semesterAr}"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = bi("Tracked enrollment records: ${courseEnrollments.size}", "سجلات التسجيل المسجلة: ${courseEnrollments.size}"),
+                style = CampusTextStyles.tabularBody,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CampusOutlinedButton(
+                    text = bi("Enrollments", "التسجيلات"),
+                    onClick = {
+                        inspectCourse = null
+                        appState.navigateTo(CampusRoute.EnrollmentManagement)
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                CampusPrimaryButton(
+                    text = bi("Open course", "فتح المقرر"),
+                    onClick = {
+                        inspectCourse = null
+                        appState.navigateTo(CampusRoute.CourseDetail(course.id))
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+
+    deleteCourseTarget?.let { target ->
+        CampusConfirmationDialog(
+            title = bi("Delete course ${target.code}?", "حذف مقرر ${target.code}؟"),
+            message = bi(
+                "Remove ${target.nameEn} from the course catalog.",
+                "سيتم حذف مقرر ${target.nameAr} من دليل المقررات."
+            ),
+            confirmLabel = bi("Delete course", "حذف المقرر"),
+            dismissLabel = bi("Cancel", "إلغاء"),
+            isDestructive = true,
+            onConfirm = {
+                appState.adminDeleteCourse(target.id)
+                deleteCourseTarget = null
+            },
+            onDismiss = { deleteCourseTarget = null }
+        )
+    }
+}
+
+/**
+ * Module N / P – Enrollment Management Screen (create & remove student enrollment records).
+ */
+@Composable
+fun EnrollmentManagementScreen(
+    appState: CampusAppState,
+    uiState: CampusUiState,
+    modifier: Modifier = Modifier
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    var courseFilterIndex by remember { mutableIntStateOf(0) }
+    var showCreateSheet by remember { mutableStateOf(false) }
+    var removeTarget by remember { mutableStateOf<EnrollmentRecord?>(null) }
+
+    val courseOptions = remember(uiState.data.courses, uiState.isArabic) {
+        listOf(bi("All courses", "جميع المقررات", uiState.isArabic)) +
+            uiState.data.courses.map { it.code }
+    }
+    val selectedCourseId = if (courseFilterIndex == 0) {
+        null
+    } else {
+        uiState.data.courses.getOrNull(courseFilterIndex - 1)?.id
+    }
+
+    val records = uiState.data.enrollmentRecords
+    val filtered = remember(records, searchQuery, selectedCourseId) {
+        records.filter { rec ->
+            val matchesQuery = searchQuery.isBlank() ||
+                rec.studentNameEn.contains(searchQuery, ignoreCase = true) ||
+                rec.studentNameAr.contains(searchQuery, ignoreCase = true) ||
+                rec.studentId.contains(searchQuery, ignoreCase = true) ||
+                rec.courseCode.contains(searchQuery, ignoreCase = true)
+            val matchesCourse = selectedCourseId == null || rec.courseId == selectedCourseId
+            matchesQuery && matchesCourse
+        }
+    }
+
+    AdminRoleGuard(
+        title = bi("Enrollment management", "إدارة تسجيل المقررات"),
+        subtitle = bi("${records.size} active enrollment records", "${records.size} سجل تسجيل نشط"),
+        appState = appState,
+        uiState = uiState,
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { showCreateSheet = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = bi("Enroll student", "تسجيل طالب")
+                )
+            }
+        }
+    ) { contentModifier ->
+        CampusStateScaffold(
+            isLoading = uiState.isLoading && records.isEmpty(),
+            isOffline = uiState.isOffline && records.isEmpty(),
+            errorMessage = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty()).ifBlank { null },
+            isEmpty = false,
+            modifier = contentModifier.then(modifier),
+            onRetry = { appState.refreshFromBackend() }
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = CampusSpacing.screenHorizontal,
+                    end = CampusSpacing.screenHorizontal,
+                    top = CampusSpacing.screenVertical,
+                    bottom = 84.dp + LocalBottomBarHeight.current
+                ),
+                verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+            ) {
+                item {
+                    AdminBannerStrip(
+                        uiState = uiState,
+                        onDismiss = { appState.clearBannerMessage() }
+                    )
+                }
+
+                item {
+                    GlassCard(
+                        intensity = GlassIntensity.Hero,
+                        accentGlow = MaterialTheme.colorScheme.primary
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            GovernanceStatPair(bi("Records", "السجلات"), records.size.toString())
+                            GovernanceStatPair(
+                                bi("Students", "الطلاب"),
+                                records.map { it.studentId }.distinct().size.toString()
+                            )
+                            GovernanceStatPair(
+                                bi("Credit hours", "الساعات"),
+                                records.sumOf { it.credits }.toString()
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    CampusSearchBar(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = bi("Search student name, ID, or course...", "ابحث باسم الطالب أو الرقم أو المقرر...")
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    CampusFilterChipRow(
+                        options = courseOptions,
+                        selectedIndex = courseFilterIndex.coerceIn(0, courseOptions.lastIndex),
+                        onSelected = { courseFilterIndex = it }
+                    )
+                }
+
+                if (filtered.isEmpty()) {
+                    item {
+                        if (records.isEmpty()) {
+                            EmptyStateView(
+                                title = bi("No enrollment records", "لا توجد سجلات تسجيل"),
+                                description = bi("Enroll students into active courses.", "سجّل الطلاب في المقررات النشطة."),
+                                icon = Icons.Filled.HowToReg,
+                                actionLabel = bi("Enroll student", "تسجيل طالب"),
+                                onAction = { showCreateSheet = true }
+                            )
+                        } else {
+                            SearchNoResultsView(
+                                query = searchQuery.ifBlank { courseOptions[courseFilterIndex] },
+                                onClearSearch = {
+                                    searchQuery = ""
+                                    courseFilterIndex = 0
+                                }
+                            )
+                        }
+                    }
+                } else {
+                    items(filtered, key = { it.id }) { rec ->
+                        CampusCard(variant = CampusCardVariant.Outlined) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    CampusTagChip(text = rec.courseCode)
+                                    CampusTagChip(
+                                        text = bi(rec.statusEn, rec.statusAr),
+                                        containerColor = CampusTheme.extendedColors.successContainer,
+                                        contentColor = CampusTheme.extendedColors.onSuccessContainer
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { removeTarget = rec },
+                                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Delete,
+                                        contentDescription = bi("Remove enrollment", "حذف التسجيل"),
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "${bi(rec.studentNameEn, rec.studentNameAr)} · ${rec.studentId}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "${bi(rec.courseNameEn, rec.courseNameAr)} · ${bi("${rec.credits} cr", "${rec.credits} س")} · ${rec.enrolledAt}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                item { Spacer(modifier = Modifier.height(72.dp)) }
+            }
+        }
+    }
+
+    if (showCreateSheet) {
+        CreateEnrollmentModalSheet(
+            uiState = uiState,
+            onDismiss = { showCreateSheet = false },
+            onEnroll = { courseId, studentId ->
+                appState.adminCreateEnrollment(courseId, studentId)
+                showCreateSheet = false
+            }
+        )
+    }
+
+    removeTarget?.let { target ->
+        CampusConfirmationDialog(
+            title = bi("Remove enrollment record?", "حذف سجل التسجيل؟"),
+            message = bi(
+                "Drop ${target.studentNameEn} (${target.studentId}) from ${target.courseCode}.",
+                "إزالة تسجيل ${target.studentNameAr} (${target.studentId}) من مقرر ${target.courseCode}."
+            ),
+            confirmLabel = bi("Remove enrollment", "حذف التسجيل"),
+            dismissLabel = bi("Cancel", "إلغاء"),
+            isDestructive = true,
+            onConfirm = {
+                appState.adminRemoveEnrollment(target.id)
+                removeTarget = null
+            },
+            onDismiss = { removeTarget = null }
+        )
+    }
+}
+
+@Composable
+private fun GovernanceStatPair(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.Start) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = CampusTextStyles.tabularMetric,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
+@Composable
+private fun CreateFacultyModalSheet(
+    isArabic: Boolean,
+    onDismiss: () -> Unit,
+    onCreate: (code: String, name: String) -> Unit
+) {
+    var code by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    CampusModalBottomSheet(
+        onDismissRequest = onDismiss,
+        title = bi("Add new faculty", "إضافة كلية جديدة")
+    ) {
+        CampusTextField(
+            value = code,
+            onValueChange = { code = it.take(8); error = null },
+            label = bi("Faculty code", "كود الكلية"),
+            placeholder = "MED"
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        CampusTextField(
+            value = name,
+            onValueChange = { name = it; error = null },
+            label = bi("Faculty name", "اسم الكلية"),
+            placeholder = bi("Enter faculty name", "أدخل اسم الكلية")
+        )
+        if (error != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(text = error!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CampusOutlinedButton(text = bi("Cancel", "إلغاء"), onClick = onDismiss, modifier = Modifier.weight(1f))
+            CampusPrimaryButton(
+                text = bi("Add faculty", "إضافة الكلية"),
+                onClick = {
+                    if (code.isBlank() || name.isBlank()) {
+                        error = bi("Enter faculty code and name.", "أدخل كود الكلية واسمها.", isArabic)
+                    } else {
+                        onCreate(code.trim(), name.trim())
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CreateDepartmentModalSheet(
+    uiState: CampusUiState,
+    onDismiss: () -> Unit,
+    onCreate: (facultyId: String, code: String, name: String) -> Unit
+) {
+    var selectedFaculty by remember { mutableStateOf(uiState.data.faculties.firstOrNull()) }
+    var code by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    CampusModalBottomSheet(
+        onDismissRequest = onDismiss,
+        title = bi("Add academic department", "إضافة قسم أكاديمي")
+    ) {
+        CampusDropdownField(
+            label = bi("Parent faculty", "الكلية التابعة"),
+            options = uiState.data.faculties,
+            selectedOption = selectedFaculty,
+            onOptionSelected = { selectedFaculty = it },
+            optionLabel = { bi(it.nameEn, it.nameAr, uiState.isArabic) }
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        CampusTextField(
+            value = code,
+            onValueChange = { code = it.take(8); error = null },
+            label = bi("Department code", "كود القسم"),
+            placeholder = "DS"
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        CampusTextField(
+            value = name,
+            onValueChange = { name = it; error = null },
+            label = bi("Department name", "اسم القسم"),
+            placeholder = bi("Enter department name", "أدخل اسم القسم")
+        )
+        if (error != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(text = error!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CampusOutlinedButton(text = bi("Cancel", "إلغاء"), onClick = onDismiss, modifier = Modifier.weight(1f))
+            CampusPrimaryButton(
+                text = bi("Add department", "إضافة القسم"),
+                onClick = {
+                    val fac = selectedFaculty
+                    if (fac == null || code.isBlank() || name.isBlank()) {
+                        error = bi("Select a faculty and enter code and name.", "اختر الكلية وأدخل الكود واسم القسم.", uiState.isArabic)
+                    } else {
+                        onCreate(fac.id, code.trim(), name.trim())
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CreateCourseModalSheet(
+    uiState: CampusUiState,
+    onDismiss: () -> Unit,
+    onCreate: (departmentId: String, code: String, title: String, credits: Int) -> Unit
+) {
+    var code by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
+    var credits by remember { mutableStateOf("3") }
+    var selectedDept by remember { mutableStateOf(uiState.data.departments.firstOrNull()) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    CampusModalBottomSheet(
+        onDismissRequest = onDismiss,
+        title = bi("Create university course", "إنشاء مقرر جامعي")
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CampusTextField(
+                value = code,
+                onValueChange = { code = it.take(10); error = null },
+                label = bi("Code", "الكود"),
+                placeholder = "CS420",
+                modifier = Modifier.weight(1f)
+            )
+            CampusTextField(
+                value = credits,
+                onValueChange = { credits = it.filter(Char::isDigit).take(1) },
+                label = bi("Credits", "الساعات"),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(0.7f)
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        CampusTextField(
+            value = title,
+            onValueChange = { title = it; error = null },
+            label = bi("Course title", "اسم المقرر"),
+            placeholder = bi("Enter course title", "أدخل اسم المقرر")
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        CampusDropdownField(
+            label = bi("Department", "القسم"),
+            options = uiState.data.departments,
+            selectedOption = selectedDept,
+            onOptionSelected = { selectedDept = it },
+            optionLabel = { bi(it.nameEn, it.nameAr, uiState.isArabic) }
+        )
+        if (error != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(text = error!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CampusOutlinedButton(text = bi("Cancel", "إلغاء"), onClick = onDismiss, modifier = Modifier.weight(1f))
+            CampusPrimaryButton(
+                text = bi("Create course", "إنشاء المقرر"),
+                onClick = {
+                    val dept = selectedDept
+                    if (dept == null || code.isBlank() || title.isBlank()) {
+                        error = bi("Select a department and enter code and title.", "اختر القسم وأدخل كود المقرر واسمه.", uiState.isArabic)
+                    } else {
+                        onCreate(
+                            dept.id,
+                            code.trim(),
+                            title.trim(),
+                            credits.toIntOrNull()?.coerceIn(1, 6) ?: 3
+                        )
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CreateEnrollmentModalSheet(
+    uiState: CampusUiState,
+    onDismiss: () -> Unit,
+    onEnroll: (courseId: String, studentId: String) -> Unit
+) {
+    val students = remember(uiState.data.users) {
+        uiState.data.users.filter { it.role == UserRole.STUDENT }
+    }
+    var selectedStudent by remember { mutableStateOf(students.firstOrNull()) }
+    var selectedCourse by remember { mutableStateOf(uiState.data.courses.firstOrNull()) }
+
+    CampusModalBottomSheet(
+        onDismissRequest = onDismiss,
+        title = bi("Enroll student in course", "تسجيل طالب في مقرر")
+    ) {
+        CampusDropdownField(
+            label = bi("Student", "الطالب"),
+            options = students,
+            selectedOption = selectedStudent,
+            onOptionSelected = { selectedStudent = it },
+            optionLabel = { "${bi(it.nameEn, it.nameAr, uiState.isArabic)} (${it.universityId})" }
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        CampusDropdownField(
+            label = bi("Course", "المقرر"),
+            options = uiState.data.courses,
+            selectedOption = selectedCourse,
+            onOptionSelected = { selectedCourse = it },
+            optionLabel = { "${it.code} · ${bi(it.nameEn, it.nameAr, uiState.isArabic)}" }
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CampusOutlinedButton(text = bi("Cancel", "إلغاء"), onClick = onDismiss, modifier = Modifier.weight(1f))
+            CampusPrimaryButton(
+                text = bi("Enroll student", "تأكيد التسجيل"),
+                onClick = {
+                    val s = selectedStudent
+                    val c = selectedCourse
+                    if (s != null && c != null) {
+                        onEnroll(c.id, s.id)
+                    }
+                },
+                enabled = selectedStudent != null && selectedCourse != null,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
