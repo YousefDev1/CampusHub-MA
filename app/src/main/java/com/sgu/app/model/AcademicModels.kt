@@ -1,4 +1,4 @@
-package com.example.sgumobile.model
+package com.sgu.app.model
 
 enum class GradeStatus(
     val labelEn: String,
@@ -54,7 +54,10 @@ data class Course(
     val syllabusOverviewAr: String = "",
     val isEnrolled: Boolean = false,
     val offeringId: String = "",
-    val prerequisiteCodes: List<String> = emptyList()
+    val prerequisiteCodes: List<String> = emptyList(),
+    val numericId: String = "",
+    val institutionNumericId: String = "",
+    val departmentNumericId: String = ""
 )
 
 data class CourseMaterial(
@@ -69,7 +72,10 @@ data class CourseMaterial(
     val uploadedByEn: String,
     val uploadedByAr: String,
     val weekNumber: Int,
-    val isDownloaded: Boolean = false
+    val isDownloaded: Boolean = false,
+    val downloadUrl: String = "",
+    val mediaFileId: String = "",
+    val courseOfferingId: String = ""
 )
 
 data class CourseStudent(
@@ -277,5 +283,6 @@ data class AttendanceRecord(
     val studentNameEn: String = "",
     val studentNameAr: String = "",
     val sessionTitleEn: String = "",
-    val sessionTitleAr: String = ""
+    val sessionTitleAr: String = "",
+    val classSessionId: String = ""
 )

@@ -1,4 +1,4 @@
-package com.example.sgumobile.model
+package com.sgu.app.model
 
 data class ChatAttachment(
     val id: String,
@@ -53,7 +53,8 @@ data class ChatMessage(
     val replyPreviewEn: String? = null,
     val replyPreviewAr: String? = null,
     val reactions: List<String> = emptyList(),
-    val attachment: ChatAttachment? = null
+    val attachment: ChatAttachment? = null,
+    val isDeleted: Boolean = false
 )
 
 data class NotificationItem(

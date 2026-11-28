@@ -5,14 +5,18 @@ plugins {
 }
 
 android {
-  namespace = "com.example.sgumobile"
+  namespace = "com.sgu.app"
   compileSdk = 37
   defaultConfig {
-    applicationId = "com.example.sgumobile"
+    applicationId = "com.sgu.app"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 13
+    versionName = "1.0.0-beta.13"
+    buildConfigField("boolean", "IS_BETA", "true")
+    buildConfigField("String", "APP_CHANNEL", "\"beta\"")
+    buildConfigField("String", "API_BASE_URL", "\"https://ro2ya-tech.com/api/v1\"")
+    buildConfigField("String", "APP_DISPLAY_NAME", "\"SGU\"")
   }
 
   buildTypes {
@@ -28,7 +32,7 @@ android {
   buildFeatures {
     compose = true
     aidl = false
-    buildConfig = false
+    buildConfig = true
     shaders = false
   }
 
@@ -50,49 +54,39 @@ dependencies {
   implementation(composeBom)
   androidTestImplementation(composeBom)
 
-  // Core Android dependencies
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.activity.compose)
   implementation(libs.kotlinx.coroutines.android)
 
-  // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
 
-  // Compose
   implementation(libs.androidx.compose.foundation)
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.material.icons.extended)
-  // Haze 2.1.0 (Core + Blur + Stable Glass)
   implementation(libs.haze)
   implementation(libs.haze.blur)
   implementation(libs.haze.glass)
-  // Tooling
   debugImplementation(libs.androidx.compose.ui.tooling)
-  // Instrumented tests
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
 
-  // Local tests: jUnit, coroutines, Android runner, MockWebServer
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.okhttp.mockwebserver)
 
-  // Instrumented tests: jUnit rules and runners
   androidTestImplementation(libs.androidx.test.core)
   androidTestImplementation(libs.androidx.test.ext.junit)
   androidTestImplementation(libs.androidx.test.runner)
   androidTestImplementation(libs.androidx.test.espresso.core)
 
-  // Navigation
   implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.navigation3.runtime)
   implementation(libs.androidx.lifecycle.viewmodel.navigation3)
 
-  // Networking & Serialization & Secure Storage
   implementation(libs.okhttp)
   implementation(libs.okhttp.logging)
   implementation(libs.kotlinx.serialization.json)

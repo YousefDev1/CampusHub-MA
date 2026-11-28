@@ -1,4 +1,4 @@
-package com.example.sgumobile.model
+package com.sgu.app.model
 
 enum class AnnouncementScope(
     val labelEn: String,
@@ -85,7 +85,23 @@ data class LibraryBook(
     val publisher: String = "",
     val copiesAvailable: Int = 0,
     val totalCopies: Int = 0,
-    val isReserved: Boolean = false
+    val isReserved: Boolean = false,
+    val activeLoanId: String? = null,
+    val reservationId: String? = null
+)
+
+data class LibraryLoanHistoryItem(
+    val id: String,
+    val bookCopyId: String = "",
+    val titleEn: String,
+    val titleAr: String,
+    val authorEn: String = "",
+    val authorAr: String = "",
+    val borrowedDate: String,
+    val returnedDate: String,
+    val dueDate: String = "",
+    val statusEn: String,
+    val statusAr: String
 )
 
 data class DepartmentContact(

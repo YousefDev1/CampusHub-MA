@@ -1,4 +1,4 @@
-package com.example.sgumobile.model
+package com.sgu.app.model
 
 data class PostComment(
     val id: String,
@@ -65,7 +65,8 @@ data class StudentGroup(
     val categoryAr: String,
     val adminNameEn: String = "",
     val adminNameAr: String = "",
-    val discussions: List<GroupDiscussion> = emptyList()
+    val discussions: List<GroupDiscussion> = emptyList(),
+    val slug: String = ""
 )
 
 data class UniversityClub(

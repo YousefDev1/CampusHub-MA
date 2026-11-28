@@ -1,4 +1,4 @@
-package com.example.sgumobile.model
+package com.sgu.app.model
 
 enum class UserRole(
     val displayNameEn: String,
@@ -76,7 +76,13 @@ data class User(
     val officeHoursAr: String? = null,
     val twoFactorEnabled: Boolean = false,
     val avatarRes: Int? = null,
-    val avatarLocalPath: String? = null
+    val avatarLocalPath: String? = null,
+    val avatarMediaId: String? = null,
+    val avatarUrl: String? = null,
+    val preferredLocale: String = "en",
+    val timezone: String = "UTC",
+    val institutionNumericId: String = "",
+    val studentNumericId: String = ""
 ) {
     fun displayName(isArabic: Boolean): String = if (isArabic) nameAr else nameEn
     fun displayFaculty(isArabic: Boolean): String = if (isArabic) facultyAr else facultyEn

@@ -1,4 +1,4 @@
-package com.example.sgumobile.model
+package com.sgu.app.model
 
 enum class RequestStatus(
     val labelEn: String,
@@ -194,4 +194,39 @@ data class AuditLogEntry(
     val timestamp: String,
     val ipAddress: String,
     val severity: String
+)
+
+data class AnalyticsSummary(
+    val totalUsers: Int = 0,
+    val totalCourses: Int = 0,
+    val totalEnrollments: Int = 0,
+    val announcementsPublished: Int = 0,
+    val openSupportTickets: Int = 0,
+    val eventsTotal: Int = 0,
+    val systemTimestamp: String = ""
+)
+
+data class SystemSettingItem(
+    val id: String,
+    val key: String,
+    val valueJson: String,
+    val isPublic: Boolean = false,
+    val updatedAt: String = ""
+)
+
+data class BlockedUserItem(
+    val userId: String,
+    val name: String,
+    val email: String = "",
+    val blockedAt: String = ""
+)
+
+data class PaymentTransactionItem(
+    val id: String,
+    val assessmentId: String = "",
+    val amount: Double = 0.0,
+    val currency: String = "EGP",
+    val status: String = "",
+    val provider: String = "",
+    val createdAt: String = ""
 )
