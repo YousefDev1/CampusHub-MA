@@ -266,7 +266,7 @@ fun WelcomeLoginScreen(
         label = "mascotNod"
     )
 
-    val pageBackground = if (isDark) Color(0xFF070D1A) else Color(0xFFF3F7FD)
+    val pageBackground = if (isDark) Color(0xFF111827) else Color(0xFFFFFFFF)
     val cardBackground = if (isDark) Color(0xFF111827) else Color(0xFFFFFFFF)
     val cardBorder = if (isDark) Color(0xFF24324A) else Color(0xFFDCE8F7)
     val primaryLinkColor = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
@@ -512,31 +512,23 @@ fun WelcomeLoginScreen(
                         }
                     }
 
-                    // 2. Crisp Modern Overlapping Sign-In Card + Compact Footer
+                    // 2. Full-Width Edge-to-Edge Sign-In Sheet (no side margins, no border)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp)
                             .navigationBarsPadding(),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        val cardShape = RoundedCornerShape(28.dp)
+                        val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
                         Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .outwardAmbientShadow(
-                                    shape = cardShape,
-                                    elevation = if (isDark) 10.dp else 16.dp,
-                                    color = if (isDark) Color(0x66000000) else Color(0x1C0A1B42)
-                                ),
-                            shape = cardShape,
-                            color = cardBackground,
-                            border = BorderStroke(1.dp, cardBorder)
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = sheetShape,
+                            color = cardBackground
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 22.dp, vertical = 22.dp)
+                                    .padding(horizontal = 24.dp, vertical = 26.dp)
                             ) {
                                 // Card Header
                                 Row(
