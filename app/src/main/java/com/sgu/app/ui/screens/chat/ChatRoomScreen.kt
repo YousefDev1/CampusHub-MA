@@ -74,6 +74,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -268,10 +269,19 @@ fun ChatRoomScreen(
         }
     }
 
+    DisposableEffect(conversationId, uiState.isOffline) {
+        if (!uiState.isOffline) {
+            appState.subscribeConversationRealtime(conversationId)
+        }
+        onDispose {
+            appState.unsubscribeConversationRealtime()
+        }
+    }
+
     LaunchedEffect(conversationId, uiState.isOffline) {
         appState.loadConversationMessages(conversationId, silent = false)
         while (!uiState.isOffline) {
-            delay(5_000L)
+            delay(20_000L)
             appState.loadConversationMessages(conversationId, silent = true)
         }
     }
@@ -392,7 +402,7 @@ fun ChatRoomScreen(
                             CampusAvatar(
                                 initials = conversation.avatarInitials,
                                 size = 38.dp,
-                                isOnline = conversation.isOnline && !conversation.isGroup,
+                                isOnline = false,
                                 containerColor = if (conversation.isGroup) {
                                     MaterialTheme.colorScheme.secondaryContainer
                                 } else {
@@ -1284,7 +1294,7 @@ private fun ConversationInfoModalSheet(
                 CampusAvatar(
                     initials = conversation.avatarInitials,
                     size = 52.dp,
-                    isOnline = conversation.isOnline && !conversation.isGroup
+                    isOnline = false
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -1424,7 +1434,7 @@ private fun ConversationInfoModalSheet(
                             CampusAvatar(
                                 initials = member.avatarInitials,
                                 size = 36.dp,
-                                isOnline = member.isActive
+                                isOnline = false
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(

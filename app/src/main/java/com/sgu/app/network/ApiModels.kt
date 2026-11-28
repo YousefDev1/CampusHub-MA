@@ -311,16 +311,35 @@ data class GroupMembershipResponse(
 @Serializable
 data class MessageAttachmentDto(
     val id: FlexibleId? = null,
+    val media_id: String? = null,
     val media_public_id: String? = null,
     val original_name: String? = null,
     val mime_type: String? = null,
     val size_bytes: Long? = null,
-)
+) {
+    val effectiveMediaId: String get() = media_id ?: media_public_id ?: id.orEmpty()
+}
 
 @Serializable
 data class MessageReactionDto(
     val emoji: String = "",
+    val count: Int = 1,
+    val reacted_by_me: Boolean = false,
     val user_id: FlexibleId? = null,
+)
+
+@Serializable
+data class MessageSenderDto(
+    val id: FlexibleId? = null,
+    val name: String? = null,
+    val email: String? = null,
+)
+
+@Serializable
+data class MessageReplyPreviewDto(
+    val id: FlexibleId? = null,
+    val sender_name: String? = null,
+    val body: String? = null,
 )
 
 @Serializable
@@ -329,14 +348,18 @@ data class ChatMessageDto(
     val public_id: String? = null,
     val conversation_id: FlexibleId? = null,
     val sender_id: FlexibleId? = null,
+    val sender: MessageSenderDto? = null,
     val body: String? = null,
     val content: String? = null,
     val message_type: String? = null,
     val reply_to_message_id: FlexibleId? = null,
+    val reply_to: MessageReplyPreviewDto? = null,
     val attachments: List<MessageAttachmentDto> = emptyList(),
     val reactions: List<MessageReactionDto> = emptyList(),
     val is_deleted: Boolean = false,
     val read_at: String? = null,
+    val sent_at: String? = null,
+    val edited_at: String? = null,
     val created_at: String? = null,
 )
 
@@ -376,6 +399,7 @@ data class ConversationDto(
     val public_id: String? = null,
     val type: String? = null,
     val title: String? = null,
+    val subject: String? = null,
     val participant_id: FlexibleId? = null,
     val participant_name: String? = null,
     val participant_role: String? = null,
@@ -383,6 +407,7 @@ data class ConversationDto(
     val unread_count: Int = 0,
     val is_group: Boolean = false,
     val members: List<ConversationMemberDto> = emptyList(),
+    val last_message_at: String? = null,
     val updated_at: String? = null,
 ) {
     val effectiveId: String get() = public_id ?: id
@@ -394,6 +419,7 @@ data class CreateConversationRequest(
     val recipient_id: String? = null,
     val title: String? = null,
     val member_ids: List<String>? = null,
+    val department_id: String? = null,
 )
 
 @Serializable

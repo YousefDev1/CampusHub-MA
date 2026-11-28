@@ -2,6 +2,10 @@ package com.sgu.app.network
 
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 // -----------------------------------------------------------------------
 // Notifications, Announcements & Events (`/notifications`, `/announcements`, `/events`)
@@ -374,13 +378,24 @@ suspend fun CampusApiClient.getConversations(
 suspend fun CampusApiClient.createConversation(
     request: CreateConversationRequest,
     idempotencyKey: String = newIdempotencyKey(),
-): ApiResult<ConversationDto> = executeJson(
-    method = "POST",
-    path = "/conversations",
-    jsonBody = json.encodeToString(CreateConversationRequest.serializer(), request),
-    idempotencyKey = idempotencyKey,
-    deserializer = ApiResponse.serializer(ConversationDto.serializer()),
-).map { it.data }
+): ApiResult<ConversationDto> {
+    val body = buildJsonObject {
+        put("type", request.type.ifBlank { "direct" })
+        request.recipient_id?.takeIf { it.isNotBlank() }?.let { put("recipient_id", it) }
+        request.title?.takeIf { it.isNotBlank() }?.let { put("title", it) }
+        request.department_id?.takeIf { it.isNotBlank() }?.let { put("department_id", it) }
+        request.member_ids?.takeIf { it.isNotEmpty() }?.let { ids ->
+            putJsonArray("member_ids") { ids.forEach { add(it) } }
+        }
+    }.toString()
+    return executeJson(
+        method = "POST",
+        path = "/conversations",
+        jsonBody = body,
+        idempotencyKey = idempotencyKey,
+        deserializer = ApiResponse.serializer(ConversationDto.serializer()),
+    ).map { it.data }
+}
 
 suspend fun CampusApiClient.markConversationRead(
     conversationId: String,
@@ -423,13 +438,29 @@ suspend fun CampusApiClient.sendConversationMessage(
     conversationId: String,
     request: SendMessageRequest,
     idempotencyKey: String = newIdempotencyKey(),
-): ApiResult<ChatMessageDto> = executeJson(
-    method = "POST",
-    path = "/conversations/$conversationId/messages",
-    jsonBody = json.encodeToString(SendMessageRequest.serializer(), request),
-    idempotencyKey = idempotencyKey,
-    deserializer = ApiResponse.serializer(ChatMessageDto.serializer()),
-).map { it.data }
+): ApiResult<ChatMessageDto> {
+    val resolvedType = if (!request.media_ids.isNullOrEmpty() && request.body.isNullOrBlank()) {
+        "media"
+    } else {
+        request.message_type.ifBlank { "text" }
+    }
+    val body = buildJsonObject {
+        request.body?.let { put("body", it) }
+        request.client_message_id?.takeIf { it.isNotBlank() }?.let { put("client_message_id", it) }
+        put("message_type", resolvedType)
+        request.media_ids?.takeIf { it.isNotEmpty() }?.let { ids ->
+            putJsonArray("media_ids") { ids.forEach { add(it) } }
+        }
+        request.reply_to_message_id?.takeIf { it.isNotBlank() }?.let { put("reply_to_message_id", it) }
+    }.toString()
+    return executeJson(
+        method = "POST",
+        path = "/conversations/$conversationId/messages",
+        jsonBody = body,
+        idempotencyKey = idempotencyKey,
+        deserializer = ApiResponse.serializer(ChatMessageDto.serializer()),
+    ).map { it.data }
+}
 
 suspend fun CampusApiClient.editMessage(messageId: String, body: String): ApiResult<ChatMessageDto> = executeJson(
     method = "PATCH",

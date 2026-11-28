@@ -145,6 +145,8 @@ class RemoteCampusSyncService(
         )
     }
 
+    fun currentAccessToken(): String? = tokenStorage.getAccessToken()
+
     fun hasSavedSession(): Boolean =
         !tokenStorage.getAccessToken().isNullOrBlank() || !tokenStorage.getRefreshToken().isNullOrBlank()
 

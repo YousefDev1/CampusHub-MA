@@ -757,31 +757,40 @@ object BackendMapper {
         currentUser: User? = null,
         usersById: Map<String, User> = emptyMap(),
     ): ChatMessage {
-        val senderId = dto.sender_id.orEmpty()
+        val senderId = dto.sender_id?.takeIf { it.isNotBlank() } ?: dto.sender?.id.orEmpty()
         val sender = usersById[senderId]
         val text = if (dto.is_deleted) "" else dto.body?.takeIf { it.isNotBlank() } ?: dto.content.orEmpty()
         val isFromMe = currentUser != null && senderId.isNotBlank() && senderId == currentUser.id
+        val senderName = dto.sender?.name?.takeIf { it.isNotBlank() }
+            ?: sender?.nameEn
+            ?: if (isFromMe) currentUser.nameEn else ""
+        val senderNameAr = sender?.nameAr
+            ?: dto.sender?.name?.takeIf { it.isNotBlank() }
+            ?: if (isFromMe) currentUser.nameAr else ""
         val firstAttachment = dto.attachments.firstOrNull()?.let { att ->
             ChatAttachment(
-                id = att.media_public_id ?: att.id.orEmpty(),
+                id = att.effectiveMediaId,
                 fileName = att.original_name ?: "attachment",
                 fileType = att.mime_type?.substringAfter('/')?.uppercase() ?: "FILE",
                 fileSize = att.size_bytes?.let { "${(it / 1024).coerceAtLeast(1)} KB" }.orEmpty(),
                 mimeType = att.mime_type ?: "application/octet-stream",
             )
         }
+        val replyPreview = dto.reply_to?.body?.takeIf { it.isNotBlank() }
         return ChatMessage(
-            id = dto.public_id ?: dto.id ?: fallbackId("msg", text, dto.created_at),
+            id = dto.public_id ?: dto.id ?: fallbackId("msg", text, dto.sent_at ?: dto.created_at),
             conversationId = dto.conversation_id ?: conversationId,
             senderId = senderId,
-            senderNameEn = sender?.nameEn ?: if (isFromMe) currentUser.nameEn else "",
-            senderNameAr = sender?.nameAr ?: if (isFromMe) currentUser.nameAr else "",
+            senderNameEn = senderName,
+            senderNameAr = senderNameAr,
             textEn = text,
             textAr = text,
-            timestamp = formatTimestamp(dto.created_at),
+            timestamp = formatTimestamp(dto.sent_at ?: dto.created_at),
             isFromMe = isFromMe,
             isRead = !dto.read_at.isNullOrBlank(),
-            replyToMessageId = dto.reply_to_message_id,
+            replyToMessageId = dto.reply_to_message_id ?: dto.reply_to?.id,
+            replyPreviewEn = replyPreview,
+            replyPreviewAr = replyPreview,
             reactions = dto.reactions.map { it.emoji }.filter { it.isNotBlank() }.distinct(),
             attachment = firstAttachment,
             isDeleted = dto.is_deleted,

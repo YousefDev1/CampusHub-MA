@@ -374,7 +374,7 @@ private fun ConversationRowCard(
                 CampusAvatar(
                     initials = conversation.avatarInitials,
                     size = 48.dp,
-                    isOnline = conversation.isOnline && !conversation.isGroup,
+                    isOnline = false,
                     containerColor = if (conversation.isGroup) {
                         MaterialTheme.colorScheme.secondaryContainer
                     } else {

@@ -12,6 +12,7 @@ import com.sgu.app.navigation.CampusRbac
 import com.sgu.app.navigation.CampusRoute
 import com.sgu.app.navigation.homeRouteForRole
 import com.sgu.app.network.ApiResult
+import com.sgu.app.network.PusherChatClient
 import com.sgu.app.network.AppPreferencesStorage
 import com.sgu.app.network.InMemoryAppPreferences
 import com.sgu.app.network.AttendanceSessionRecordInput
@@ -40,6 +41,8 @@ class CampusAppState(
     internal val syncService: RemoteCampusSyncService? = null,
     internal val appPreferences: AppPreferencesStorage = InMemoryAppPreferences()
 ) : ViewModel() {
+    private val pusherChatClient = PusherChatClient()
+
 
     internal val sessionDeviceId = "android-${UUID.randomUUID()}"
 
@@ -1177,6 +1180,49 @@ class CampusAppState(
     fun checkInEvent(eventId: String, registrationOrQrCode: String? = null) = execCheckInEvent(eventId, registrationOrQrCode)
     fun submitEventFeedback(eventId: String, rating: Int, commentEn: String, commentAr: String, onComplete: (Boolean) -> Unit = {}) = execSubmitEventFeedback(eventId, rating, commentEn, commentAr, onComplete)
     fun refreshConversations(silent: Boolean = true) = execRefreshConversations(silent)
+    fun subscribeConversationRealtime(conversationId: String) {
+        val token = syncService?.currentAccessToken() ?: return
+        val currentUserId = _uiState.value.currentUser.id
+        pusherChatClient.subscribe(conversationId, token) { incoming ->
+            val msgId = incoming.id.ifBlank { return@subscribe }
+            val text = incoming.body.orEmpty()
+            val isFromMe = incoming.sender_id.isNotBlank() && incoming.sender_id == currentUserId
+            val mapped = ChatMessage(
+                id = msgId,
+                conversationId = incoming.conversation_id.ifBlank { conversationId },
+                senderId = incoming.sender_id,
+                senderNameEn = incoming.sender_name.orEmpty(),
+                senderNameAr = incoming.sender_name.orEmpty(),
+                textEn = text,
+                textAr = text,
+                timestamp = incoming.created_at?.substringAfter('T')?.take(5).orEmpty(),
+                isFromMe = isFromMe,
+                isRead = isFromMe,
+            )
+            viewModelScope.launch {
+                val snap = repository.update { data ->
+                    val alreadyExists = data.chatMessages.any { it.id == mapped.id }
+                    val updatedMsgs = if (alreadyExists) data.chatMessages else data.chatMessages + mapped
+                    val updatedConvs = data.conversations.map { conv ->
+                        if (conv.id == mapped.conversationId) {
+                            conv.copy(
+                                lastMessageEn = text.ifBlank { conv.lastMessageEn },
+                                lastMessageAr = text.ifBlank { conv.lastMessageAr },
+                                timestamp = mapped.timestamp.ifBlank { conv.timestamp },
+                            )
+                        } else conv
+                    }
+                    data.copy(chatMessages = updatedMsgs, conversations = updatedConvs)
+                }
+                _uiState.update { it.copy(data = snap) }
+            }
+        }
+    }
+
+    fun unsubscribeConversationRealtime() {
+        pusherChatClient.disconnect()
+    }
+
     fun loadConversationMessages(conversationId: String, silent: Boolean = false) = execLoadConversationMessages(conversationId, silent)
     fun markConversationRead(conversationId: String) = execMarkConversationRead(conversationId)
     fun sendMessage(conversationId: String, text: String, mediaPublicId: String? = null, replyToMessageId: String? = null, onComplete: (Boolean) -> Unit = {}) = execSendMessage(conversationId, text, mediaPublicId, replyToMessageId, onComplete)

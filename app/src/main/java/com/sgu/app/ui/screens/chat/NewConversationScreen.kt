@@ -389,7 +389,7 @@ private fun ContactDirectoryCard(
             CampusAvatar(
                 initials = user.avatarInitials,
                 size = 46.dp,
-                isOnline = user.isActive
+                isOnline = false
             )
             Column(
                 modifier = Modifier.weight(1f),

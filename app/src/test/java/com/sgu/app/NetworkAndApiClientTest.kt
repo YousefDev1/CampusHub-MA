@@ -973,4 +973,50 @@ class NetworkAndApiClientTest {
             server.shutdown()
         }
     }
+
+    @Test
+    fun parsePusherMessageSentAndCreateDirectConversation() = runBlocking {
+        val pusher = PusherChatClient()
+        val payload = """
+            {
+              "id": "01M8MSG0000000000000000001",
+              "conversation_id": "01M8CONV000000000000000001",
+              "sender_id": "01M8USER000000000000000001",
+              "sender_name": "Omar Ahmed",
+              "sender_avatar": null,
+              "body": "Hello from Pusher!",
+              "message_type": "text",
+              "created_at": "2026-11-28T21:45:00.000000Z"
+            }
+        """.trimIndent()
+        val parsed = pusher.parseMessageSentPayload(payload)
+        assertNotNull(parsed)
+        assertEquals("01M8MSG0000000000000000001", parsed?.id)
+        assertEquals("Omar Ahmed", parsed?.sender_name)
+        assertEquals("Hello from Pusher!", parsed?.body)
+
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(201)
+                    .setBody("""{"data":{"id":"01M8CONV000000000000000001","type":"direct","title":"Dr. Sara"}}""")
+            )
+            val client = CampusApiClient(
+                baseUrl = server.url("/api/v1").toString(),
+                tokenStorage = InMemoryTokenStorage(initialAccessToken = "jwt-chat-1"),
+            )
+            val res = client.createConversation(
+                CreateConversationRequest(type = "direct", recipient_id = "01M8USER000000000000000002")
+            )
+            assertTrue(res is ApiResult.Success)
+            val recorded = server.takeRequest()
+            val bodyStr = recorded.body.readUtf8()
+            assertTrue("Expected type=direct in body: $bodyStr", bodyStr.contains("\"type\":\"direct\""))
+            assertTrue("Expected recipient_id in body: $bodyStr", bodyStr.contains("\"recipient_id\":\"01M8USER000000000000000002\""))
+        } finally {
+            server.shutdown()
+        }
+    }
 }
