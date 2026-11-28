@@ -1,4 +1,12 @@
-package com.example.sgumobile.ui.components
+package com.sgu.app.ui.components.feedback
+
+import com.sgu.app.ui.components.buttons.*
+import com.sgu.app.ui.components.cards.*
+import com.sgu.app.ui.components.chat.*
+import com.sgu.app.ui.components.glass.*
+import com.sgu.app.ui.components.inputs.*
+import com.sgu.app.ui.components.media.*
+import com.sgu.app.ui.components.navigation.*
 
 import android.graphics.Matrix
 import android.graphics.SurfaceTexture
@@ -74,11 +82,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.example.sgumobile.R
-import com.example.sgumobile.ui.theme.CoralAccent
-import com.example.sgumobile.ui.theme.CyanAccent
-import com.example.sgumobile.ui.theme.GoldAccent
-import com.example.sgumobile.ui.theme.bi
+import com.sgu.app.R
+import com.sgu.app.ui.theme.CoralAccent
+import com.sgu.app.ui.theme.CyanAccent
+import com.sgu.app.ui.theme.GoldAccent
+import com.sgu.app.ui.theme.bi
 import kotlinx.coroutines.delay
 
 private val RibbonBlue = Color(0xFF1E3A8A)

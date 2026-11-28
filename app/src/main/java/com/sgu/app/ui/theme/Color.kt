@@ -1,4 +1,4 @@
-package com.example.sgumobile.ui.theme
+package com.sgu.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
@@ -69,20 +69,20 @@ val LightSurfaceContainerHighest = Color(0xFFDBEAFE)
 val LightOutline = Color(0xFF6B7280)               // 5.0:1 on #FFFFFF (Secondary Text)
 val LightOutlineVariant = Color(0xFFE5E7EB)        // Border — subtle dividers
 
-// ── Neutral Surfaces – Dark ──────────────────────────────────────────────────
-val DarkBackground = Color(0xFF090F1E)             // Deep Navy base
-val DarkOnBackground = Color(0xFFF1F5F9)           // 17.5:1 on #090F1E
-val DarkSurface = Color(0xFF142747)                // Dark Surface from new palette
-val DarkOnSurface = Color(0xFFF1F5F9)              // 12.8:1 on #142747
-val DarkSurfaceVariant = Color(0xFF1E3A8A)         // Royal Blue surface variant
-val DarkOnSurfaceVariant = Color(0xFFCBD5E1)       // 10.1:1 on #142747
-val DarkSurfaceContainerLowest = Color(0xFF090F1E)
-val DarkSurfaceContainerLow = Color(0xFF0B1F44)
-val DarkSurfaceContainer = Color(0xFF142747)
-val DarkSurfaceContainerHigh = Color(0xFF1A3060)
-val DarkSurfaceContainerHighest = Color(0xFF1E3A8A)
-val DarkOutline = Color(0xFF94A3B8)                // 5.1:1 on #142747 (>= 3.5:1 WCAG AA UI)
-val DarkOutlineVariant = Color(0xFF1E3A8A)         // Subtle dark dividers
+// ── Neutral Surfaces – Dark (Strong Deep Midnight Obsidian) ─────────────────
+val DarkBackground = Color(0xFF070B14)             // Strong deep obsidian-midnight base
+val DarkOnBackground = Color(0xFFF8FAFC)           // 19.2:1 on #050811
+val DarkSurface = Color(0xFF141C2E)                // Rich elevated dark surface
+val DarkOnSurface = Color(0xFFF8FAFC)              // 16.4:1 on #0E1628
+val DarkSurfaceVariant = Color(0xFF16233E)         // Deep navy surface variant
+val DarkOnSurfaceVariant = Color(0xFFCBD5E1)       // 11.4:1 on #0E1628
+val DarkSurfaceContainerLowest = Color(0xFF070B14)
+val DarkSurfaceContainerLow = Color(0xFF0A1020)
+val DarkSurfaceContainer = Color(0xFF141C2E)
+val DarkSurfaceContainerHigh = Color(0xFF1B2640)
+val DarkSurfaceContainerHighest = Color(0xFF1C2C4D)
+val DarkOutline = Color(0xFF94A3B8)                // 6.2:1 on #0E1628 (>= 4.5:1 WCAG AA UI)
+val DarkOutlineVariant = Color(0xFF1E2D4D)         // Crisp dark dividers
 
 // ── Semantic Colors – Light ──────────────────────────────────────────────────
 val SuccessLight = Color(0xFF15803D)               // 5.02:1 on #FFFFFF, 4.57:1 on #DCFCE7

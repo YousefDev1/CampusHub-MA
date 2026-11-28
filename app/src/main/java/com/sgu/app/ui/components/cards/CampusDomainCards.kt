@@ -1,4 +1,12 @@
-package com.example.sgumobile.ui.components
+package com.sgu.app.ui.components.cards
+
+import com.sgu.app.ui.components.buttons.*
+import com.sgu.app.ui.components.chat.*
+import com.sgu.app.ui.components.feedback.*
+import com.sgu.app.ui.components.glass.*
+import com.sgu.app.ui.components.inputs.*
+import com.sgu.app.ui.components.media.*
+import com.sgu.app.ui.components.navigation.*
 
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.RepeatMode
@@ -37,6 +45,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -49,12 +61,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.sgumobile.R
-import com.example.sgumobile.ui.theme.CampusGradients
-import com.example.sgumobile.ui.theme.CampusTheme
-import com.example.sgumobile.ui.theme.CyanAccent
-import com.example.sgumobile.ui.theme.DarkBackground
-import com.example.sgumobile.ui.theme.OnCyanBrand
+import com.sgu.app.R
+import com.sgu.app.ui.theme.CampusGradients
+import com.sgu.app.ui.theme.CampusTheme
+import com.sgu.app.ui.theme.CyanAccent
+import com.sgu.app.ui.theme.DarkBackground
+import com.sgu.app.ui.theme.OnCyanBrand
 
 /**
  * Signature element: "Academic Pulse" live temporal strip paired with crisp editorial framing.
@@ -181,14 +193,32 @@ fun CampusAvatar(
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     avatarRes: Int? = null,
-    avatarPath: String? = null
+    avatarPath: String? = null,
+    avatarUrl: String? = null
 ) {
     val extended = CampusTheme.extendedColors
+    val context = LocalContext.current
     val localBitmap = remember(avatarPath) {
         avatarPath?.let { path ->
             runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
         }
     }
+    var remoteBitmap by remember(avatarUrl) {
+        mutableStateOf(
+            avatarUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                RemoteImageLoader.getCached(url.substringBefore('?'))?.asImageBitmap()
+            }
+        )
+    }
+    LaunchedEffect(avatarUrl, localBitmap) {
+        if (localBitmap == null && !avatarUrl.isNullOrBlank()) {
+            val loaded = RemoteImageLoader.loadBitmap(context, avatarUrl)
+            if (loaded != null) {
+                remoteBitmap = loaded.asImageBitmap()
+            }
+        }
+    }
+    val resolvedBitmap = localBitmap ?: remoteBitmap
     val resolvedRes = avatarRes
     Box(modifier = modifier.size(size)) {
         Surface(
@@ -196,9 +226,9 @@ fun CampusAvatar(
             shape = CircleShape,
             color = containerColor
         ) {
-            if (localBitmap != null) {
+            if (resolvedBitmap != null) {
                 Image(
-                    bitmap = localBitmap,
+                    bitmap = resolvedBitmap,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier

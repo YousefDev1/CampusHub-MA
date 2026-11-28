@@ -1,4 +1,12 @@
-package com.example.sgumobile.ui.components
+package com.sgu.app.ui.components.navigation
+
+import com.sgu.app.ui.components.buttons.*
+import com.sgu.app.ui.components.cards.*
+import com.sgu.app.ui.components.chat.*
+import com.sgu.app.ui.components.feedback.*
+import com.sgu.app.ui.components.glass.*
+import com.sgu.app.ui.components.inputs.*
+import com.sgu.app.ui.components.media.*
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -84,14 +92,14 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import com.example.sgumobile.ui.theme.CampusGradients
-import com.example.sgumobile.ui.theme.CyanAccent
-import com.example.sgumobile.ui.theme.GlassElevation
-import com.example.sgumobile.ui.theme.GlassTheme
-import com.example.sgumobile.ui.theme.LocalChromeHazeState
-import com.example.sgumobile.ui.theme.LocalHazeState
-import com.example.sgumobile.ui.theme.NavyPrimary
-import com.example.sgumobile.ui.theme.RoyalSecondary
+import com.sgu.app.ui.theme.CampusGradients
+import com.sgu.app.ui.theme.CyanAccent
+import com.sgu.app.ui.theme.GlassElevation
+import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.LocalChromeHazeState
+import com.sgu.app.ui.theme.LocalHazeState
+import com.sgu.app.ui.theme.NavyPrimary
+import com.sgu.app.ui.theme.RoyalSecondary
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -334,309 +342,164 @@ fun CampusNavigationBar(
 ) {
     if (items.isEmpty()) return
 
-    val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val glass = GlassTheme.colors
-
-    val barHeight = 68.dp
-    val domeRise = 18.dp
-    val totalHeight = barHeight + domeRise
-    val orbSize = 48.dp
-    val orbRadius = orbSize / 2f
-    val cornerRadius = 20.dp
-    val horizontalPad = 4.dp
-
-    val horizontalPadPx = with(density) { horizontalPad.toPx() }
-    val orbRadiusPx = with(density) { orbRadius.toPx() }
-    val orbTopOffsetPx = with(density) { 7.dp.toPx() }
-    val cornerRadiusPx = with(density) { cornerRadius.toPx() }
-    val domeRisePx = with(density) { domeRise.toPx() }
-    val domeHalfWidthPx = with(density) { 35.dp.toPx() }
-    val orbShadowPx = with(density) { 10.dp.toPx() }
-
     val safeSelected = selectedIndex.coerceIn(0, items.lastIndex)
 
-    val activeLabelColor = Color(0xFF7DD3FC)
-    val inactiveColor = Color.White.copy(alpha = 0.78f)
+    val dockShape = RoundedCornerShape(26.dp)
+    val dockContainer = if (isDark) Color(0xF5111827) else Color(0xFAFFFFFF)
+    val dockBorder = if (isDark) Color(0xFF24324A) else Color(0xFFCDE1F5)
+    val activePillBg = Color(0xFF2563EB)
+    val activeIconColor = Color.White
+    val activeLabelColor = if (isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
+    val inactiveColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
 
-    val orbBrush = Brush.linearGradient(
-        colors = listOf(Color(0xFF1D4ED8), Color(0xFF2563EB))
+    // Smooth spring-driven sliding index for fluid pill glide across tabs
+    val animatedIndex by animateFloatAsState(
+        targetValue = safeSelected.toFloat(),
+        animationSpec = spring(
+            dampingRatio = 0.76f,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "navSlidingPillIndex"
     )
-    val orbGlowColor = CyanAccent.copy(alpha = 0.50f)
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        val barWidthPx = constraints.maxWidth.toFloat()
-        val targetCenterX = tabCenterX(safeSelected, barWidthPx, items.size, horizontalPadPx, isRtl)
-        val animatedOrbCenterX = remember { Animatable(-1f) }
-
-        LaunchedEffect(safeSelected, barWidthPx, items.size, isRtl) {
-            if (barWidthPx <= 0f) return@LaunchedEffect
-            val targetX = tabCenterX(safeSelected, barWidthPx, items.size, horizontalPadPx, isRtl)
-            if (animatedOrbCenterX.value < 0f) {
-                animatedOrbCenterX.snapTo(targetX)
-            } else {
-                animatedOrbCenterX.animateTo(
-                    targetValue = targetX,
-                    animationSpec = spring(
-                        dampingRatio = 0.78f,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                )
-            }
-        }
-
-        val domeCenterX = if (animatedOrbCenterX.value >= 0f) animatedOrbCenterX.value else targetCenterX
-
-        val barShape = remember(barWidthPx, domeCenterX, cornerRadiusPx, domeHalfWidthPx, domeRisePx) {
-            ConvexDomePillBarShape(
-                cornerRadiusPx = cornerRadiusPx,
-                domeCenterX = domeCenterX,
-                domeHalfWidthPx = domeHalfWidthPx,
-                domeRisePx = domeRisePx
-            )
-        }
-
-        val hazeState: HazeState? = LocalChromeHazeState.current ?: LocalHazeState.current
-        // SGU Royal Navy & Ocean Cyan frosted glass matching GPA Hero Card
-        val barFrostTint = if (isDark) glass.fillRegular else Color(0xD60C224E)
-        val barContainerColor = if (isDark) glass.fallbackFillThick else Color(0xF00C224E)
-        val barBlurModifier = if (hazeState != null) {
-            val barBlurStyle = remember(barFrostTint, barContainerColor, barShape) {
-                HazeBlurStyle {
-                    blurRadius(22.dp)
-                    noiseFactor(0.02f)
-                    colorEffects(listOf(HazeColorEffect.tint(barFrostTint)))
-                    fallbackColorEffect(HazeColorEffect.tint(barContainerColor))
-                    blurredEdgeTreatment(BlurredEdgeTreatment(barShape))
-                }
-            }
-            Modifier.hazeBlur(
-                input = HazeInput.Sources(hazeState),
-                style = barBlurStyle
-            )
-        } else {
-            Modifier.background(barContainerColor, barShape)
-        }
-
-        val borderBrush = Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.78f),
-                CyanAccent.copy(alpha = 0.42f)
-            )
-        )
-
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(totalHeight)
+                .height(66.dp)
+                .outwardAmbientShadow(
+                    shape = dockShape,
+                    elevation = 14.dp,
+                    color = if (isDark) Color(0x88000000) else Color(0x1F1E3A8A)
+                )
+                .clip(dockShape)
+                .background(dockContainer, dockShape)
+                .border(BorderStroke(1.dp, dockBorder), dockShape)
+                .padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
-            // 1. Floating SGU Royal Navy & Cyan frosted pill bar matching Hero edge glass treatment
+            val count = items.size
+            val slotWidth = maxWidth / count
+            val pillWidth = (slotWidth - 12.dp).coerceIn(44.dp, 60.dp)
+            val pillOffsetX = slotWidth * animatedIndex + (slotWidth - pillWidth) / 2f
+
+            // Sliding active pill backdrop (Alignment.TopStart + Modifier.offset mirror cleanly in RTL)
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .zIndex(0f)
-                    .clip(barShape)
-                    .then(barBlurModifier)
-                    .drawBehind {
-                        val w = size.width
-                        val h = size.height
-                        if (w <= 0f || h <= 0f) return@drawBehind
-                        val r = max(w, h) * 0.72f
-                        drawRect(
-                            brush = Brush.radialGradient(
-                                colors = listOf(Color(0xFF2563EB).copy(alpha = 0.52f), Color.Transparent),
-                                center = Offset(w * 0.16f, h * 0.25f),
-                                radius = r
-                            )
-                        )
-                        drawRect(
-                            brush = Brush.radialGradient(
-                                colors = listOf(Color(0xFF0284C7).copy(alpha = 0.44f), Color.Transparent),
-                                center = Offset(w * 0.85f, h * 0.78f),
-                                radius = r
-                            )
-                        )
-                        drawRect(
-                            brush = Brush.radialGradient(
-                                colors = listOf(CyanAccent.copy(alpha = 0.24f), Color.Transparent),
-                                center = Offset(w * 0.88f, h * 0.16f),
-                                radius = r * 0.75f
-                            )
-                        )
-                        // Soft diagonal glass sheen matching GlassHeroBackdropCard
-                        drawRect(
-                            brush = Brush.linearGradient(
-                                colors = listOf(Color.White.copy(alpha = 0.14f), Color.Transparent),
-                                start = Offset.Zero,
-                                end = Offset(w, h)
-                            )
-                        )
-                    }
-                    .innerFrostedGlow(
-                        shape = barShape,
-                        glowColor = Color(0xB8E0F2FE),
-                        strokeWidth = 18.dp,
-                        blurRadius = 14.dp
-                    )
-                    .border(BorderStroke(1.dp, borderBrush), barShape)
+                    .align(Alignment.TopStart)
+                    .offset(x = pillOffsetX, y = 4.dp)
+                    .width(pillWidth)
+                    .height(31.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(activePillBg)
+            )
+
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(barHeight)
-                        .align(Alignment.BottomCenter)
-                        .padding(horizontal = horizontalPad),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    items.forEachIndexed { index, item ->
-                        val isSelected = index == safeSelected
-                        val iconAlpha by animateFloatAsState(
-                            targetValue = if (isSelected) 0f else 1f,
-                            animationSpec = tween(180),
-                            label = "tabIconAlpha"
-                        )
-                        val labelColor by animateColorAsState(
-                            targetValue = if (isSelected) activeLabelColor else inactiveColor,
-                            animationSpec = tween(220),
-                            label = "tabLabelColor"
-                        )
+                items.forEachIndexed { index, item ->
+                    val isSelected = index == safeSelected
+                    val iconColor by animateColorAsState(
+                        targetValue = if (isSelected) activeIconColor else inactiveColor,
+                        animationSpec = tween(160),
+                        label = "navIconColor"
+                    )
+                    val labelColor by animateColorAsState(
+                        targetValue = if (isSelected) activeLabelColor else inactiveColor,
+                        animationSpec = tween(160),
+                        label = "navLabelColor"
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.08f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = 0.7f,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "navIconScale"
+                    )
 
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                .semantics(mergeDescendants = true) {
-                                    contentDescription = item.label
-                                    role = Role.Tab
-                                    selected = isSelected
-                                }
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = {
-                                        if (index != safeSelected) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onItemSelected(index)
-                                        }
-                                    }
-                                )
-                                .padding(bottom = 10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Bottom
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .graphicsLayer {
-                                        alpha = iconAlpha
-                                        scaleX = 0.75f + 0.25f * iconAlpha
-                                        scaleY = 0.75f + 0.25f * iconAlpha
-                                    },
-                                contentAlignment = Alignment.Center
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Tab
                             ) {
-                                if (item.badgeCount > 0) {
-                                    BadgedBox(
-                                        badge = {
-                                            Badge(
-                                                containerColor = MaterialTheme.colorScheme.error,
-                                                contentColor = MaterialTheme.colorScheme.onError
-                                            ) {
-                                                Text(
-                                                    text = if (item.badgeCount > 99) "99+" else item.badgeCount.toString(),
-                                                    fontSize = 10.sp
-                                                )
-                                            }
+                                if (!isSelected) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onItemSelected(index)
+                            }
+                            .semantics {
+                                selected = isSelected
+                                role = Role.Tab
+                                contentDescription = item.label
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .height(31.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (item.badgeCount > 0) {
+                                BadgedBox(
+                                    badge = {
+                                        Badge(
+                                            containerColor = MaterialTheme.colorScheme.error,
+                                            contentColor = Color.White
+                                        ) {
+                                            Text(
+                                                text = if (item.badgeCount > 99) "99+" else item.badgeCount.toString(),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp)
+                                            )
                                         }
-                                    ) {
-                                        Icon(
-                                            imageVector = item.icon,
-                                            contentDescription = null,
-                                            tint = inactiveColor,
-                                            modifier = Modifier.size(22.dp)
-                                        )
                                     }
-                                } else {
-                                    Icon(
-                                        imageVector = item.icon,
-                                        contentDescription = null,
-                                        tint = inactiveColor,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = item.label,
-                                fontSize = if (item.label.length > 10) 9.5.sp else 10.5.sp,
-                                letterSpacing = (-0.2).sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = labelColor,
-                                softWrap = false,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 2. Moving glowing SGU brand orb aligned to physical TopLeft (RTL/LTR invariant)
-            if (barWidthPx > 0f) {
-                Box(
-                    modifier = Modifier
-                        .align(AbsoluteAlignment.TopLeft)
-                        .zIndex(2f)
-                        .size(orbSize)
-                        .graphicsLayer {
-                            translationX = domeCenterX - orbRadiusPx
-                            translationY = orbTopOffsetPx
-                            shadowElevation = orbShadowPx
-                            shape = CircleShape
-                            clip = false
-                            ambientShadowColor = orbGlowColor
-                            spotShadowColor = orbGlowColor
-                        }
-                        .clip(CircleShape)
-                        .background(brush = orbBrush, shape = CircleShape)
-                        .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Crossfade(
-                        targetState = safeSelected,
-                        animationSpec = tween(200),
-                        label = "orbIconCrossfade"
-                    ) { targetIdx ->
-                        val activeItem = items[targetIdx]
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = activeItem.selectedIcon,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(23.dp)
-                            )
-                            if (activeItem.badgeCount > 0) {
-                                Badge(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .offset(x = 6.dp, y = (-4).dp),
-                                    containerColor = MaterialTheme.colorScheme.error,
-                                    contentColor = MaterialTheme.colorScheme.onError
                                 ) {
-                                    Text(
-                                        text = if (activeItem.badgeCount > 99) "99+" else activeItem.badgeCount.toString(),
-                                        fontSize = 10.sp
+                                    Icon(
+                                        imageVector = if (isSelected) item.selectedIcon else item.icon,
+                                        contentDescription = null,
+                                        tint = iconColor,
+                                        modifier = Modifier.size(21.dp)
                                     )
                                 }
+                            } else {
+                                Icon(
+                                    imageVector = if (isSelected) item.selectedIcon else item.icon,
+                                    contentDescription = null,
+                                    tint = iconColor,
+                                    modifier = Modifier.size(21.dp)
+                                )
                             }
                         }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = item.label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.5.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                            ),
+                            color = labelColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -644,7 +507,6 @@ fun CampusNavigationBar(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CampusTabBar(
     tabs: List<String>,

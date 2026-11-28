@@ -1,4 +1,12 @@
-package com.example.sgumobile.ui.components
+package com.sgu.app.ui.components.inputs
+
+import com.sgu.app.ui.components.buttons.*
+import com.sgu.app.ui.components.cards.*
+import com.sgu.app.ui.components.chat.*
+import com.sgu.app.ui.components.feedback.*
+import com.sgu.app.ui.components.glass.*
+import com.sgu.app.ui.components.media.*
+import com.sgu.app.ui.components.navigation.*
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +26,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,9 +45,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.sgumobile.ui.theme.GlassTheme
-import com.example.sgumobile.ui.theme.LocalIsArabic
-import com.example.sgumobile.ui.theme.bi
+import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.LocalIsArabic
+import com.sgu.app.ui.theme.bi
 
 @Composable
 fun CampusTextField(
@@ -261,6 +270,18 @@ fun CampusFilterChipRow(
                 selected = index == selectedIndex,
                 onClick = { onSelected(index) },
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    labelColor = MaterialTheme.colorScheme.onSurface,
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = index == selectedIndex,
+                    borderColor = MaterialTheme.colorScheme.outlineVariant,
+                    selectedBorderColor = MaterialTheme.colorScheme.primary
+                ),
                 label = { Text(text = label, style = MaterialTheme.typography.labelMedium) }
             )
         }

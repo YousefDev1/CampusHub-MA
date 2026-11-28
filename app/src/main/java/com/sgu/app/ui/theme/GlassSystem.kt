@@ -1,4 +1,4 @@
-package com.example.sgumobile.ui.theme
+package com.sgu.app.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -90,25 +90,25 @@ val LightGlassColors = GlassColors(
 )
 
 val DarkGlassColors = GlassColors(
-    fillUltraThin = Color(0x470E1E3D),        // 28% deep translucent sapphire
-    fillRegular = Color(0x6612264C),          // 40% rich translucent sapphire
-    fillThick = Color(0xEB0F1F40),            // 92% sheets/dialogs
-    fillHero = Color(0x59163268),             // 35% luminous sapphire hero mist
-    fallbackFillUltraThin = Color(0xCC0E1E3D),
-    fallbackFillRegular = Color(0xD912264C),
-    fallbackFillThick = Color(0xF20F1F40),
-    fallbackFillHero = Color(0xD9163268),
-    borderHighlight = Color(0x5993C5FD),      // 35% crisp sky rim
-    borderSubtle = Color(0x1F60A5FA),         // 12% subtle sapphire rim
-    innerTopHighlight = Color(0x26FFFFFF),    // 15% gentle top inner highlight
-    innerGlowColor = Color(0x3393C5FD),       // 20% crisp ice-blue inward glow (no gray haze)
-    innerGlowHeroColor = Color(0x4D93C5FD),   // 30% luminous royal sky inward glow
-    ambientShadowColor = Color(0x4D020617),   // 30% deep outward slate shadow
+    fillUltraThin = Color(0x730A1122),        // 45% deep obsidian glass
+    fillRegular = Color(0x990E1629),          // 60% rich dark midnight glass
+    fillThick = Color(0xF20A1222),            // 95% deep dark sheets/dialogs
+    fillHero = Color(0x8C111E38),             // 55% luminous midnight hero glass
+    fallbackFillUltraThin = Color(0xD90A1122),
+    fallbackFillRegular = Color(0xE80E1629),
+    fallbackFillThick = Color(0xF50A1222),
+    fallbackFillHero = Color(0xE8111E38),
+    borderHighlight = Color(0x4D60A5FA),      // 30% crisp electric-blue rim
+    borderSubtle = Color(0x263B82F6),         // 15% subtle sapphire rim
+    innerTopHighlight = Color(0x1FFFFFFF),    // 12% crisp top specular veil
+    innerGlowColor = Color(0x2660A5FA),       // 15% subtle ice-blue inward glow
+    innerGlowHeroColor = Color(0x3860A5FA),   // 22% refined hero inward glow
+    ambientShadowColor = Color(0x80000000),   // 50% deep black outward shadow
     textPrimary = Color(0xFFF8FAFC),
     textSecondary = Color(0xFFCBD5E1),
     textOnGradient = Color(0xFFF8FAFC),
-    readabilityScrim = Color(0x99050B18),
-    inputFill = Color(0x9912264C),
+    readabilityScrim = Color(0xB303060E),
+    inputFill = Color(0xCC0D1526),
     inputBorder = Color(0xFF94A3B8),
     inputBorderFocused = Color(0xFF38BDF8)
 )

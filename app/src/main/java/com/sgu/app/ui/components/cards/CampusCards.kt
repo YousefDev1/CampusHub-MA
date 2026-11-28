@@ -1,4 +1,12 @@
-package com.example.sgumobile.ui.components
+package com.sgu.app.ui.components.cards
+
+import com.sgu.app.ui.components.buttons.*
+import com.sgu.app.ui.components.chat.*
+import com.sgu.app.ui.components.feedback.*
+import com.sgu.app.ui.components.glass.*
+import com.sgu.app.ui.components.inputs.*
+import com.sgu.app.ui.components.media.*
+import com.sgu.app.ui.components.navigation.*
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -32,10 +40,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.sgumobile.ui.theme.CyanAccent
-import com.example.sgumobile.ui.theme.GlassIntensity
-import com.example.sgumobile.ui.theme.NavyPrimary
-import com.example.sgumobile.ui.theme.RoyalSecondary
+import com.sgu.app.ui.theme.CyanAccent
+import com.sgu.app.ui.theme.GlassIntensity
+import com.sgu.app.ui.theme.NavyPrimary
+import com.sgu.app.ui.theme.RoyalSecondary
 import kotlin.math.max
 
 enum class CampusCardVariant {

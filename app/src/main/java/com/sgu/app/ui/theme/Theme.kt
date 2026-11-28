@@ -1,4 +1,4 @@
-package com.example.sgumobile.ui.theme
+package com.sgu.app.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -216,12 +216,9 @@ fun CampusTheme(
     layoutDirection: LayoutDirection = if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
     content: @Composable () -> Unit
 ) {
-    // Light Mode only across SGU Mobile
-    @Suppress("UNUSED_VARIABLE")
-    val ignoredDark = darkTheme
-    val colorScheme = LightColorScheme
-    val extendedColors = LightExtendedColors
-    val glassColors = LightGlassColors
+    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
+    val glassColors = if (darkTheme) DarkGlassColors else LightGlassColors
 
     CompositionLocalProvider(
         LocalCampusExtendedColors provides extendedColors,

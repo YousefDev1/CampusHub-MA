@@ -1,4 +1,4 @@
-package com.example.sgumobile.ui.theme
+package com.sgu.app.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
@@ -6,7 +6,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.example.sgumobile.R
+import com.sgu.app.R
 
 // ── Thmanyah Sans — Arabic brand font ───────────────────────────────────────
 // Used for all Arabic UI text. Falls back to system SansSerif for Latin.

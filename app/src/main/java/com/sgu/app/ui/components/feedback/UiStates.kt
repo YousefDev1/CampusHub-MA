@@ -1,5 +1,14 @@
-package com.example.sgumobile.ui.components
+package com.sgu.app.ui.components.feedback
 
+import com.sgu.app.ui.components.buttons.*
+import com.sgu.app.ui.components.cards.*
+import com.sgu.app.ui.components.chat.*
+import com.sgu.app.ui.components.glass.*
+import com.sgu.app.ui.components.inputs.*
+import com.sgu.app.ui.components.media.*
+import com.sgu.app.ui.components.navigation.*
+
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -17,6 +26,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
@@ -38,38 +51,171 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.sgumobile.model.UiSimulationMode
-import com.example.sgumobile.ui.theme.CampusTheme
-import com.example.sgumobile.ui.theme.LocalIsArabic
-import com.example.sgumobile.ui.theme.bi
+import com.sgu.app.model.UiSimulationMode
+import com.sgu.app.ui.theme.CampusTheme
+import com.sgu.app.ui.theme.LocalIsArabic
+import com.sgu.app.ui.theme.bi
+
+@Composable
+private fun rememberShimmerBrush(): Brush {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val base = if (isDark) Color(0xFF1A2438) else Color(0xFFE2ECF8)
+    val highlight = if (isDark) Color(0xFF283754) else Color(0xFFF4F8FE)
+    val transition = rememberInfiniteTransition(label = "sguShimmer")
+    val shift by transition.animateFloat(
+        initialValue = -300f,
+        targetValue = 900f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1150, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "sguShimmerShift"
+    )
+    return Brush.linearGradient(
+        colors = listOf(base, highlight, base),
+        start = Offset(shift, 0f),
+        end = Offset(shift + 320f, 180f)
+    )
+}
+
+@Composable
+private fun rememberStaticSkeletonBrush(): Brush {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val c = if (isDark) Color(0xFF1A2438) else Color(0xFFE2ECF8)
+    return Brush.linearGradient(listOf(c, c))
+}
+
+@Composable
+private fun CampusScreenSkeleton(
+    animated: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val brush = if (animated) rememberShimmerBrush() else rememberStaticSkeletonBrush()
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // 1. Top Header Skeleton (avatar + greeting/ID + action circle)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(brush = brush, shape = CircleShape)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .width(120.dp)
+                            .height(14.dp)
+                            .background(brush = brush, shape = RoundedCornerShape(6.dp))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(84.dp)
+                            .height(10.dp)
+                            .background(brush = brush, shape = RoundedCornerShape(6.dp))
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(modifier = Modifier.size(36.dp).background(brush = brush, shape = CircleShape))
+                Box(modifier = Modifier.size(36.dp).background(brush = brush, shape = CircleShape))
+            }
+        }
+
+        // 2. Hero Metric Card Skeleton (ring + big figure + progress bar)
+        CampusCard(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                    Box(modifier = Modifier.width(96.dp).height(12.dp).background(brush = brush, shape = RoundedCornerShape(6.dp)))
+                    Box(modifier = Modifier.width(130.dp).height(30.dp).background(brush = brush, shape = RoundedCornerShape(8.dp)))
+                    Box(modifier = Modifier.width(105.dp).height(10.dp).background(brush = brush, shape = RoundedCornerShape(6.dp)))
+                }
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .background(brush = brush, shape = CircleShape)
+                )
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .background(brush = brush, shape = RoundedCornerShape(999.dp))
+            )
+        }
+
+        // 3. Quick Access 4-Icon Row Skeleton
+        CampusCard(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                repeat(4) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(modifier = Modifier.size(32.dp).background(brush = brush, shape = RoundedCornerShape(10.dp)))
+                        Box(modifier = Modifier.width(42.dp).height(9.dp).background(brush = brush, shape = RoundedCornerShape(5.dp)))
+                    }
+                }
+            }
+        }
+
+        // 4. Content / Schedule Cards Skeleton
+        repeat(3) {
+            CampusCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(modifier = Modifier.width(58.dp).height(18.dp).background(brush = brush, shape = RoundedCornerShape(999.dp)))
+                            Box(modifier = Modifier.width(46.dp).height(18.dp).background(brush = brush, shape = RoundedCornerShape(999.dp)))
+                        }
+                        Box(modifier = Modifier.fillMaxWidth(0.75f).height(14.dp).background(brush = brush, shape = RoundedCornerShape(6.dp)))
+                        Box(modifier = Modifier.fillMaxWidth(0.48f).height(11.dp).background(brush = brush, shape = RoundedCornerShape(6.dp)))
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Box(modifier = Modifier.width(44.dp).height(24.dp).background(brush = brush, shape = RoundedCornerShape(8.dp)))
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun LoadingStateView(
     modifier: Modifier = Modifier,
-    message: String = bi("Loading...", "جاري التحميل...", LocalIsArabic.current)
+    @Suppress("UNUSED_PARAMETER") message: String = ""
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        SalheyaLoopingLoader(size = 132.dp)
-        Spacer(modifier = Modifier.height(14.dp))
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-    }
+    CampusScreenSkeleton(animated = true, modifier = modifier)
 }
 
 @Composable
@@ -77,22 +223,11 @@ fun SkeletonBox(
     modifier: Modifier = Modifier,
     height: Dp = 16.dp
 ) {
-    val transition = rememberInfiniteTransition(label = "skeleton")
-    val alpha by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.75f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 850),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "skeletonAlpha"
-    )
     Box(
         modifier = modifier
             .height(height)
-            .alpha(alpha)
             .background(
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                brush = rememberShimmerBrush(),
                 shape = MaterialTheme.shapes.small
             )
     )
@@ -205,23 +340,57 @@ fun ErrorStateView(
 
 @Composable
 fun OfflineStateView(
-    title: String = bi("You're offline", "أنت غير متصل", LocalIsArabic.current),
-    description: String = bi("Check your internet connection and try again.", "تحقق من اتصالك بالإنترنت وحاول مرة أخرى.", LocalIsArabic.current),
+    title: String = bi("No internet connection", "لا يوجد اتصال بالإنترنت", LocalIsArabic.current),
+    description: String = bi("Check your connection and try again.", "تحقق من اتصال الإنترنت وحاول مرة أخرى.", LocalIsArabic.current),
     modifier: Modifier = Modifier,
-    retryLabel: String = bi("Reconnect", "إعادة الاتصال", LocalIsArabic.current),
+    retryLabel: String = bi("Retry", "إعادة المحاولة", LocalIsArabic.current),
     onRetry: (() -> Unit)? = null
 ) {
-    val extended = CampusTheme.extendedColors
-    StateMessageLayout(
-        icon = Icons.Default.Refresh,
-        iconTint = extended.warning,
-        iconContainerColor = extended.warningContainer,
-        title = title,
-        description = description,
-        actionLabel = if (onRetry != null) retryLabel else null,
-        onAction = onRetry,
-        modifier = modifier
-    )
+    Column(modifier = modifier.fillMaxWidth()) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.WifiOff,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.alpha(0.85f)
+                    )
+                }
+                if (onRetry != null) {
+                    TextButton(onClick = onRetry) {
+                        Text(
+                            text = retryLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            }
+        }
+        CampusScreenSkeleton(animated = false)
+    }
 }
 
 @Composable

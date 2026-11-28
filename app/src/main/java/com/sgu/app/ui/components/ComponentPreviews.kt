@@ -1,4 +1,13 @@
-package com.example.sgumobile.ui.components
+package com.sgu.app.ui.components
+
+import com.sgu.app.ui.components.buttons.*
+import com.sgu.app.ui.components.cards.*
+import com.sgu.app.ui.components.chat.*
+import com.sgu.app.ui.components.feedback.*
+import com.sgu.app.ui.components.glass.*
+import com.sgu.app.ui.components.inputs.*
+import com.sgu.app.ui.components.media.*
+import com.sgu.app.ui.components.navigation.*
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,9 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.example.sgumobile.model.GradeStatus
-import com.example.sgumobile.ui.theme.CampusTheme
-import com.example.sgumobile.ui.theme.bi
+import com.sgu.app.model.GradeStatus
+import com.sgu.app.ui.theme.CampusTheme
+import com.sgu.app.ui.theme.bi
 
 @Composable
 private fun DesignSystemShowcase(isArabic: Boolean) {

@@ -1,4 +1,4 @@
-package com.example.sgumobile.ui.theme
+package com.sgu.app.ui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
