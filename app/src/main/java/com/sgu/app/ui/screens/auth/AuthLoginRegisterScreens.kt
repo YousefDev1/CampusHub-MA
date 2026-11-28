@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.EaseInOutSine
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -247,22 +248,22 @@ fun WelcomeLoginScreen(
         label = "mascotFloatY"
     )
 
-    // Smart privacy micro-interaction when typing a hidden password
-    val privacyTiltActive = passwordFocused && !passwordVisible
-    val mascotTilt by animateFloatAsState(
-        targetValue = if (privacyTiltActive) -4.5f else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-        label = "mascotTilt"
+    // Choreographed eyes-covered transition when typing a hidden password
+    val coverEyesActive = passwordFocused && !passwordVisible
+    val coverProgress by animateFloatAsState(
+        targetValue = if (coverEyesActive) 1f else 0f,
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        label = "mascotCoverProgress"
     )
     val mascotScale by animateFloatAsState(
-        targetValue = if (privacyTiltActive) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        targetValue = if (coverEyesActive) 1.02f else 1f,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMediumLow),
         label = "mascotScale"
     )
-    val mascotDuckDp by animateDpAsState(
-        targetValue = if (privacyTiltActive) 6.dp else 0.dp,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-        label = "mascotDuck"
+    val mascotNodDp by animateDpAsState(
+        targetValue = if (coverEyesActive) 3.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMediumLow),
+        label = "mascotNod"
     )
 
     val pageBackground = if (isDark) Color(0xFF070D1A) else Color(0xFFF3F7FD)
@@ -432,65 +433,47 @@ fun WelcomeLoginScreen(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            // Smartly Integrated Graduate Boy Mascot resting seamlessly behind the sign-in card
+                            // Smartly Integrated Graduate Boy Mascot with pixel-locked eyes-covered transition
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(164.dp),
                                 contentAlignment = Alignment.BottomCenter
                             ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.sgu_login_graduate),
-                                    contentDescription = bi(
-                                        "SGU Graduate Welcome Illustration",
-                                        "شخصية الطالب الخريج الترحيبية لجامعة الصالحية الجديدة"
-                                    ),
-                                    contentScale = ContentScale.Fit,
+                                Box(
                                     modifier = Modifier
                                         .height(162.dp)
                                         .graphicsLayer {
-                                            translationY = (floatOffset.dp + mascotDuckDp).toPx()
-                                            rotationZ = mascotTilt
+                                            translationY = (floatOffset.dp + mascotNodDp).toPx()
                                             scaleX = mascotScale
                                             scaleY = mascotScale
-                                        }
-                                )
-
-                                // Subtle privacy shield badge appears when entering hidden password
-                                androidx.compose.animation.AnimatedVisibility(
-                                    visible = privacyTiltActive,
-                                    enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.8f),
-                                    exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.8f),
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .padding(top = 14.dp, start = 136.dp)
+                                        },
+                                    contentAlignment = Alignment.BottomCenter
                                 ) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = Color(0xFF1E3A8A).copy(alpha = 0.92f),
-                                        border = BorderStroke(1.dp, Color(0xFF93C5FD).copy(alpha = 0.65f))
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Lock,
-                                                contentDescription = null,
-                                                tint = Color(0xFFBFDBFE),
-                                                modifier = Modifier.size(12.dp)
-                                            )
-                                            Text(
-                                                text = bi("Private", "آمن"),
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    fontSize = 10.sp
-                                                ),
-                                                color = Color.White
-                                            )
-                                        }
-                                    }
+                                    Image(
+                                        painter = painterResource(id = R.drawable.sgu_login_graduate),
+                                        contentDescription = bi(
+                                            "SGU Graduate Welcome Illustration",
+                                            "شخصية الطالب الخريج الترحيبية لجامعة الصالحية الجديدة"
+                                        ),
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .height(162.dp)
+                                            .graphicsLayer {
+                                                alpha = 1f - coverProgress
+                                            }
+                                    )
+                                    Image(
+                                        painter = painterResource(id = R.drawable.sgu_login_graduate_cover),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .height(162.dp)
+                                            .graphicsLayer {
+                                                alpha = coverProgress
+                                                translationY = ((1f - coverProgress) * 5f).dp.toPx()
+                                            }
+                                    )
                                 }
                             }
                         }
