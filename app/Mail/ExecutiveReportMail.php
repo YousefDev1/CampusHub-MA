@@ -28,6 +28,7 @@ class ExecutiveReportMail extends Mailable implements ShouldQueue
         public readonly array $sections = [],
         public readonly string $severity = 'info',
         public readonly ?string $summaryText = null,
+        public readonly ?string $intendedRecipient = null,
     ) {
         $this->onQueue('notifications');
     }

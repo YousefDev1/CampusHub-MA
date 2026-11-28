@@ -92,15 +92,16 @@ final class FcmPushService
         array $data = [],
         ?Notification $notification = null,
     ): bool {
-        $user = User::withoutGlobalScopes()->with('institution')->find($userId);
-        if (! $user || empty($user->email)) {
+        $user = User::withoutGlobalScopes()->with(['institution', 'student:id,user_id'])->find($userId);
+        $targetEmail = $user?->routableNotificationEmail();
+        if (! $user || $targetEmail === null) {
             return false;
         }
 
         try {
             $institutionName = $user->institution?->name ?? (string) config('app.name', 'Campus Hub');
 
-            Mail::to($user->email)->send(new UserNotificationMail(
+            Mail::to($targetEmail)->send(new UserNotificationMail(
                 recipientName: $user->name ?: $user->email,
                 notificationTitle: $title,
                 notificationBody: $body,

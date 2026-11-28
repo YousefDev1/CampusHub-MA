@@ -324,6 +324,53 @@ class ExecutiveCommandsTest extends TestCase
         $this->assertStringContainsString('Faculty of Engineering', $renderedHtml);
     }
 
+    public function test_non_student_override_routes_cron_reports_and_staff_emails_without_affecting_students(): void
+    {
+        Mail::fake();
+        config(['mail.non_student_override_to' => 'khaled.test10203040@gmail.com']);
+
+        $this->artisan('exec:president-morning-brief')->assertSuccessful();
+
+        Mail::assertQueued(ExecutiveReportMail::class, function (ExecutiveReportMail $mail): bool {
+            return $mail->hasTo('khaled.test10203040@gmail.com')
+                && ! $mail->hasTo($this->president->email)
+                && str_contains((string) $mail->intendedRecipient, $this->president->email);
+        });
+
+        $rendered = (new ExecutiveReportMail(
+            reportTitle: 'Daily Executive Morning Brief',
+            institutionName: 'Cairo University',
+            scopeLabel: 'Cairo University',
+            intendedRecipient: 'president <president@cu.edu.eg>',
+        ))->render();
+        $this->assertStringContainsString('Routed for: president &lt;president@cu.edu.eg&gt;', $rendered);
+
+        $pushService = app(\App\Modules\Communications\Application\Services\FcmPushService::class);
+        $pushService->notifyUser(
+            institutionId: $this->institution->id,
+            userId: $this->president->id,
+            type: 'system.alert',
+            title: 'Staff Alert',
+            body: 'Check admin action.',
+        );
+        $pushService->notifyUser(
+            institutionId: $this->institution->id,
+            userId: $this->student->user_id,
+            type: 'system.alert',
+            title: 'Student Alert',
+            body: 'Check student action.',
+        );
+
+        Mail::assertSent(\App\Mail\UserNotificationMail::class, function (\App\Mail\UserNotificationMail $mail): bool {
+            return $mail->notificationTitle === 'Staff Alert'
+                && $mail->hasTo('khaled.test10203040@gmail.com');
+        });
+        Mail::assertSent(\App\Mail\UserNotificationMail::class, function (\App\Mail\UserNotificationMail $mail): bool {
+            return $mail->notificationTitle === 'Student Alert'
+                && $mail->hasTo('student@cu.edu.eg');
+        });
+    }
+
     private function createUserWithRole(string $email, string $roleSlug, string $scopeType, int $scopeId): User
     {
         $user = User::create([

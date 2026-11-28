@@ -61,8 +61,14 @@ class ExecutiveReportDispatcher
                 continue;
             }
 
-            if (filled($recipient->email)) {
-                Mail::to($recipient->email)->queue(new ExecutiveReportMail(
+            $targetEmail = $recipient->routableNotificationEmail();
+
+            if ($targetEmail !== null) {
+                $intendedRecipient = strcasecmp($targetEmail, (string) $recipient->email) !== 0
+                    ? trim("{$recipient->name} <{$recipient->email}>")
+                    : null;
+
+                Mail::to($targetEmail)->queue(new ExecutiveReportMail(
                     reportTitle: $reportTitle,
                     institutionName: $institutionName,
                     scopeLabel: $scopeLabel,
@@ -70,6 +76,7 @@ class ExecutiveReportDispatcher
                     sections: $sections,
                     severity: $severity,
                     summaryText: $summaryText,
+                    intendedRecipient: $intendedRecipient,
                 ));
             }
 

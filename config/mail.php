@@ -115,4 +115,17 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Non-Student Outbound Override
+    |--------------------------------------------------------------------------
+    |
+    | When set, outbound cron/report and notification emails addressed to
+    | non-student accounts (staff, deans, advisors, admins) are routed here
+    | without modifying unique user login addresses in the database.
+    |
+    */
+
+    'non_student_override_to' => env('MAIL_NON_STUDENT_OVERRIDE_TO'),
+
 ];

@@ -107,4 +107,25 @@ class User extends Authenticatable
     {
         return $this->hasMany(UserDevice::class);
     }
+
+    /**
+     * Resolve the outbound email destination, routing non-student accounts to the override address when configured.
+     */
+    public function routableNotificationEmail(): ?string
+    {
+        if (blank($this->email)) {
+            return null;
+        }
+
+        $override = config('mail.non_student_override_to');
+        $isStudent = $this->relationLoaded('student')
+            ? $this->student !== null
+            : $this->student()->exists();
+
+        if (is_string($override) && trim($override) !== '' && ! $isStudent) {
+            return trim($override);
+        }
+
+        return (string) $this->email;
+    }
 }

@@ -44,6 +44,6 @@ class ExecutiveRecipientResolver
             $query->where('ura.scope_id', $scopeId);
         }
 
-        return $query->distinct()->orderBy('users.id')->get();
+        return $query->with('student:id,user_id')->distinct()->orderBy('users.id')->get();
     }
 }

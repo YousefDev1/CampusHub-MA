@@ -232,9 +232,10 @@ final class AuthController extends BaseApiController
             Cache::forget('pwd_otp_attempts_'.$validated['email']);
 
             try {
+                $targetEmail = $user->routableNotificationEmail() ?? $user->email;
                 \Illuminate\Support\Facades\Mail::raw(
                     "Your Campus Hub verification code is {$otp}. It expires in 10 minutes. If you did not request it, ignore this message.",
-                    fn ($message) => $message->to($user->email)->subject('Campus Hub password reset code')
+                    fn ($message) => $message->to($targetEmail)->subject('Campus Hub password reset code')
                 );
             } catch (\Throwable $e) {
                 report($e);

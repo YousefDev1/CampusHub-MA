@@ -85,6 +85,9 @@
                     <tr>
                         <td style="background-color:#f9fafb;padding:14px 24px;font-size:11px;color:#6b7280;border-top:1px solid #e5e7eb;">
                             Generated automatically by Campus Hub Executive Reporting &bull; {{ now()->toDateTimeString() }}
+                            @if(!empty($intendedRecipient))
+                                <br>Routed for: {{ $intendedRecipient }}
+                            @endif
                         </td>
                     </tr>
                 </table>
