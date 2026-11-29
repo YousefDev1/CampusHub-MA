@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -98,7 +99,7 @@ private fun AdminSimpleCrudContent(
     val bottomPadding = LocalBottomBarHeight.current + CampusSpacing.xl
 
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().statusBarsPadding(),
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
@@ -394,7 +395,7 @@ private fun InstructorSimpleCrudContent(
     var showAddGrade by remember { mutableStateOf(false) }
 
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().statusBarsPadding(),
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showAddGrade = true },
@@ -510,7 +511,7 @@ private fun StudentAffairsSimpleCrudContent(
     val bottomPadding = LocalBottomBarHeight.current + CampusSpacing.xl
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(
             start = CampusSpacing.md,
             end = CampusSpacing.md,
@@ -660,7 +661,7 @@ private fun AcademicAffairsSimpleCrudContent(
     val publishable = uiState.data.studentGradeRows.filter { it.status == GradeStatus.APPROVED || it.status == GradeStatus.PUBLISHED }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(
             start = CampusSpacing.md,
             end = CampusSpacing.md,
@@ -733,7 +734,7 @@ private fun DeptHeadSimpleCrudContent(
     val queue = uiState.data.studentGradeRows.filter { it.status == GradeStatus.SUBMITTED || it.status == GradeStatus.APPROVED }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(
             start = CampusSpacing.md,
             end = CampusSpacing.md,
@@ -805,7 +806,7 @@ private fun SupportSimpleCrudContent(
     var replyTicketId by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(
             start = CampusSpacing.md,
             end = CampusSpacing.md,

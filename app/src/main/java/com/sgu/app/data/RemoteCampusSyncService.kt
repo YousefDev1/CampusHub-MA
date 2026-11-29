@@ -1179,50 +1179,48 @@ class RemoteCampusSyncService(
 
     private suspend fun fetchServicesOrgRaw(
         gate: Semaphore,
+        isStudent: Boolean,
         isPrivileged: Boolean,
         isAdmin: Boolean,
         warnings: MutableList<String>,
     ): ServicesOrgRawBundle = coroutineScope {
         val usersD = if (isPrivileged) async { gate.withPermit { apiClient.getUsers(perPage = 100) } } else null
-        val rolesD = if (isPrivileged) async { gate.withPermit { apiClient.getRolesMatrix() } } else null
         val tktD = async { gate.withPermit { apiClient.getSupportTickets(perPage = 50) } }
         val cmpD = async { gate.withPermit { apiClient.getComplaints(perPage = 50) } }
-        val catD = async { gate.withPermit { apiClient.getServiceCatalogue() } }
+        val catD = if (isStudent) async { gate.withPermit { apiClient.getServiceCatalogue() } } else null
         val reqD = async { gate.withPermit { apiClient.getServiceRequests(perPage = 50) } }
-        val faqD = async { gate.withPermit { apiClient.getFaqs() } }
+        val faqD = if (isStudent) async { gate.withPermit { apiClient.getFaqs() } } else null
         val convD = async { gate.withPermit { apiClient.getConversations(perPage = 50) } }
-        val blkD = async { gate.withPermit { apiClient.getBlockedUsers() } }
-        val facD = async { gate.withPermit { apiClient.getFaculties(perPage = 50) } }
-        val depD = async { gate.withPermit { apiClient.getDepartments(perPage = 50) } }
-        val roomD = async { fetchAllPages(gate, maxPages = 3) { p -> apiClient.getRooms(page = p, perPage = 100) } }
-        val prgD = async { gate.withPermit { apiClient.getPrograms(perPage = 50) } }
-        val trmD = async { gate.withPermit { apiClient.getTerms(perPage = 50) } }
+        val blkD = if (isStudent) async { gate.withPermit { apiClient.getBlockedUsers() } } else null
+        val facD = if (isStudent || isAdmin) async { gate.withPermit { apiClient.getFaculties(perPage = 50) } } else null
+        val depD = if (isStudent || isAdmin) async { gate.withPermit { apiClient.getDepartments(perPage = 50) } } else null
+        val roomD = if (isStudent) async { fetchAllPages(gate, maxPages = 3) { p -> apiClient.getRooms(page = p, perPage = 100) } } else null
+        val prgD = if (isStudent) async { gate.withPermit { apiClient.getPrograms(perPage = 50) } } else null
+        val trmD = if (isStudent) async { gate.withPermit { apiClient.getTerms(perPage = 50) } } else null
         val devD = async { gate.withPermit { apiClient.getDevices() } }
         val sesD = async { gate.withPermit { apiClient.getSessions() } }
-        val audD = if (isAdmin) async { gate.withPermit { apiClient.getAuditLogs(perPage = 50) } } else null
         val anaD = if (isAdmin) async { gate.withPermit { apiClient.getAnalytics() } } else null
-        val setD = if (isPrivileged) async { gate.withPermit { apiClient.getSystemSettings() } } else null
 
         ServicesOrgRawBundle(
             users = usersD?.let { extractWarning("/users", it.await(), warnings)?.data }.orEmpty(),
-            rolesMatrix = rolesD?.let { extractWarning("/roles/matrix", it.await(), warnings) }.orEmpty(),
+            rolesMatrix = emptyList(),
             tickets = extractWarning("/support-tickets", tktD.await(), warnings)?.data.orEmpty(),
             complaints = extractWarning("/complaints", cmpD.await(), warnings)?.data.orEmpty(),
-            serviceCatalogue = extractWarning("/service-catalogue", catD.await(), warnings).orEmpty(),
+            serviceCatalogue = catD?.let { extractWarning("/service-catalogue", it.await(), warnings) }.orEmpty(),
             requests = extractWarning("/service-requests", reqD.await(), warnings)?.data.orEmpty(),
-            faqs = extractWarning("/faqs", faqD.await(), warnings).orEmpty(),
+            faqs = faqD?.let { extractWarning("/faqs", it.await(), warnings) }.orEmpty(),
             conversations = extractWarning("/conversations", convD.await(), warnings)?.data.orEmpty(),
-            blockedUsers = extractWarning("/me/blocks", blkD.await(), warnings).orEmpty(),
-            faculties = extractWarning("/faculties", facD.await(), warnings)?.data.orEmpty(),
-            departments = extractWarning("/departments", depD.await(), warnings)?.data.orEmpty(),
-            rooms = extractWarning("/rooms", roomD.await(), warnings)?.data.orEmpty(),
-            programs = extractWarning("/programs", prgD.await(), warnings)?.data.orEmpty(),
-            terms = extractWarning("/terms", trmD.await(), warnings)?.data.orEmpty(),
+            blockedUsers = blkD?.let { extractWarning("/me/blocks", it.await(), warnings) }.orEmpty(),
+            faculties = facD?.let { extractWarning("/faculties", it.await(), warnings)?.data }.orEmpty(),
+            departments = depD?.let { extractWarning("/departments", it.await(), warnings)?.data }.orEmpty(),
+            rooms = roomD?.let { extractWarning("/rooms", it.await(), warnings)?.data }.orEmpty(),
+            programs = prgD?.let { extractWarning("/programs", it.await(), warnings)?.data }.orEmpty(),
+            terms = trmD?.let { extractWarning("/terms", it.await(), warnings)?.data }.orEmpty(),
             devices = extractWarning("/devices", devD.await(), warnings).orEmpty(),
             authSessions = extractWarning("/auth/sessions", sesD.await(), warnings).orEmpty(),
-            auditLogs = audD?.let { extractWarning("/audit-logs", it.await(), warnings)?.data }.orEmpty(),
+            auditLogs = emptyList(),
             analytics = anaD?.let { extractWarning("/analytics", it.await(), warnings) },
-            settings = setD?.let { extractWarning("/system-settings", it.await(), warnings) }.orEmpty(),
+            settings = emptyList(),
         )
     }
 
@@ -1248,7 +1246,7 @@ class RemoteCampusSyncService(
         val acadDeferred = async { fetchAcademicRaw(hydrationGate, dashboardPath, warnings) }
         val isStudent = user.role == UserRole.STUDENT
         val commDeferred = async { fetchCommunityRaw(hydrationGate, isStudent, warnings) }
-        val svcDeferred = async { fetchServicesOrgRaw(hydrationGate, isPrivileged, isAdmin, warnings) }
+        val svcDeferred = async { fetchServicesOrgRaw(hydrationGate, isStudent, isPrivileged, isAdmin, warnings) }
 
         val acad = acadDeferred.await()
         val comm = commDeferred.await()

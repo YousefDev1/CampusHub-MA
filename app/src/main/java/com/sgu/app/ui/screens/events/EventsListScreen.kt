@@ -65,7 +65,6 @@ import com.sgu.app.ui.components.cards.CampusCard
 import com.sgu.app.ui.components.cards.CampusCardVariant
 import com.sgu.app.ui.components.cards.CampusFrostedCircleBadge
 import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.feedback.CampusPullToRefreshBox
 import com.sgu.app.ui.components.inputs.CampusSearchBar
 import com.sgu.app.ui.components.buttons.CampusSecondaryButton
 import com.sgu.app.ui.components.feedback.CampusTagChip
@@ -221,10 +220,7 @@ fun EventsListScreen(
                 }
 
                 else -> {
-                    CampusPullToRefreshBox(
-                        isRefreshing = uiState.isSyncing,
-                        onRefresh = { appState.refreshFromBackend() },
-                        modifier = Modifier.fillMaxSize()
+                    Box(modifier = Modifier.fillMaxSize()
                     ) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),

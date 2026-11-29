@@ -2,6 +2,7 @@ package com.sgu.app.ui.screens.support
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -70,7 +71,6 @@ import com.sgu.app.ui.components.cards.CampusCardVariant
 import com.sgu.app.ui.components.inputs.CampusDropdownField
 import com.sgu.app.ui.components.buttons.CampusOutlinedButton
 import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.feedback.CampusPullToRefreshBox
 import com.sgu.app.ui.components.inputs.CampusSearchBar
 import com.sgu.app.ui.components.feedback.CampusTagChip
 import com.sgu.app.ui.components.inputs.CampusTextField
@@ -225,10 +225,7 @@ fun SupportTicketsScreen(
                     modifier = Modifier.fillMaxSize()
                 )
                 else -> {
-                    CampusPullToRefreshBox(
-                        isRefreshing = uiState.isSyncing,
-                        onRefresh = { appState.refreshFromBackend() },
-                        modifier = Modifier.fillMaxSize()
+                    Box(modifier = Modifier.fillMaxSize()
                     ) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),

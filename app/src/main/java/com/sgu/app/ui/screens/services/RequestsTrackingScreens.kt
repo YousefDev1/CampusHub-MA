@@ -2,6 +2,7 @@ package com.sgu.app.ui.screens.services
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -67,7 +68,6 @@ import com.sgu.app.ui.components.feedback.CampusConfirmationDialog
 import com.sgu.app.ui.components.buttons.CampusDestructiveButton
 import com.sgu.app.ui.components.buttons.CampusOutlinedButton
 import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.feedback.CampusPullToRefreshBox
 import com.sgu.app.ui.components.inputs.CampusSearchBar
 import com.sgu.app.ui.components.buttons.CampusSecondaryButton
 import com.sgu.app.ui.components.feedback.CampusTagChip
@@ -246,10 +246,7 @@ fun MyRequestsScreen(
                 }
 
                 else -> {
-                    CampusPullToRefreshBox(
-                        isRefreshing = uiState.isSyncing,
-                        onRefresh = { appState.refreshFromBackend() },
-                        modifier = Modifier.fillMaxSize()
+                    Box(modifier = Modifier.fillMaxSize()
                     ) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),

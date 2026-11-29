@@ -59,7 +59,6 @@ import com.sgu.app.navigation.CampusRoute
 import com.sgu.app.state.CampusAppState
 import com.sgu.app.ui.components.cards.CampusCard
 import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.feedback.CampusPullToRefreshBox
 import com.sgu.app.ui.components.inputs.CampusSearchBar
 import com.sgu.app.ui.components.feedback.CampusTagChip
 import com.sgu.app.ui.components.navigation.CampusTopBar
@@ -224,10 +223,7 @@ fun ServiceCatalogScreen(
                 }
 
                 else -> {
-                    CampusPullToRefreshBox(
-                        isRefreshing = uiState.isSyncing,
-                        onRefresh = { appState.refreshFromBackend() },
-                        modifier = Modifier.fillMaxSize()
+                    Box(modifier = Modifier.fillMaxSize()
                     ) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),

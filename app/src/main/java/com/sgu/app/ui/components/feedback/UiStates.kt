@@ -43,6 +43,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -621,6 +626,8 @@ fun ErrorBanner(
     }
 }
 
+private val LocalPullToRefreshActive = compositionLocalOf { false }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CampusPullToRefreshBox(
@@ -629,12 +636,31 @@ fun CampusPullToRefreshBox(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    PullToRefreshBox(
-        isRefreshing = isRefreshing,
-        onRefresh = onRefresh,
-        modifier = modifier
-    ) {
-        content()
+    if (LocalPullToRefreshActive.current) {
+        Box(modifier = modifier) {
+            content()
+        }
+        return
+    }
+    val pullState = rememberPullToRefreshState()
+    CompositionLocalProvider(LocalPullToRefreshActive provides true) {
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            state = pullState,
+            modifier = modifier,
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = pullState,
+                    isRefreshing = isRefreshing,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                )
+            }
+        ) {
+            content()
+        }
     }
 }
 

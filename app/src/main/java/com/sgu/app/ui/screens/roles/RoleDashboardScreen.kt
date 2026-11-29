@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
@@ -81,19 +82,24 @@ fun RoleDashboardScreen(
     val bottomPadding = LocalBottomBarHeight.current + CampusSpacing.lg
 
     val kpis = when (role) {
-        UserRole.ADMIN -> listOf(
-            RoleKpiMetric("Users", "المستخدمون", data.users.size.toString(), Icons.Filled.ManageAccounts, primary),
-            RoleKpiMetric("Faculties", "الكليات", data.faculties.size.toString(), Icons.Filled.AccountBalance, semantic.info),
-            RoleKpiMetric("Courses", "المقررات", data.courses.size.toString(), Icons.Filled.School, semantic.success),
-            RoleKpiMetric(
-                "Open Requests",
-                "طلبات مفتوحة",
-                (data.adminRequests.count { it.status == RequestStatus.PENDING || it.status == RequestStatus.IN_REVIEW } +
-                    data.supportTickets.count { it.status == TicketStatus.OPEN || it.status == TicketStatus.IN_PROGRESS }).toString(),
-                Icons.AutoMirrored.Filled.Assignment,
-                semantic.warning
+        UserRole.ADMIN -> {
+            val stats = data.analyticsSummary
+            val totalUsers = stats?.totalUsers?.takeIf { it > 0 } ?: data.users.size
+            val totalCourses = stats?.totalCourses?.takeIf { it > 0 } ?: data.courses.size
+            val openTickets = stats?.openSupportTickets ?: data.supportTickets.count {
+                it.status == TicketStatus.OPEN || it.status == TicketStatus.IN_PROGRESS
+            }
+            val publishedNotices = stats?.announcementsPublished?.takeIf { it > 0 } ?: data.announcements.size
+            val totalEnrollments = stats?.totalEnrollments ?: data.enrollmentRecords.size
+            listOf(
+                RoleKpiMetric("Total Users", "إجمالي المستخدمين", totalUsers.toString(), Icons.Filled.ManageAccounts, primary),
+                RoleKpiMetric("Faculties", "الكليات", data.faculties.size.toString(), Icons.Filled.AccountBalance, semantic.info),
+                RoleKpiMetric("Courses", "المقررات", totalCourses.toString(), Icons.Filled.School, semantic.success),
+                RoleKpiMetric("Open Tickets", "تذاكر مفتوحة", openTickets.toString(), Icons.Filled.SupportAgent, semantic.warning),
+                RoleKpiMetric("Enrollments", "التسجيلات", totalEnrollments.toString(), Icons.Filled.FactCheck, primary),
+                RoleKpiMetric("Announcements", "الإعلانات", publishedNotices.toString(), Icons.Filled.Campaign, semantic.info)
             )
-        )
+        }
         UserRole.TEACHING_ASSISTANT -> listOf(
             RoleKpiMetric("Courses", "المقررات", data.courses.size.toString(), Icons.Filled.School, primary),
             RoleKpiMetric("Grade Records", "سجلات الدرجات", data.studentGradeRows.size.toString(), Icons.Filled.Grade, semantic.success),
@@ -194,7 +200,7 @@ fun RoleDashboardScreen(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(
             start = CampusSpacing.md,
             end = CampusSpacing.md,

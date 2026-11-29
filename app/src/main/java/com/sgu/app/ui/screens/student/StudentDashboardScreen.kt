@@ -74,7 +74,6 @@ import com.sgu.app.ui.components.cards.CampusCard
 import com.sgu.app.ui.components.cards.CampusCardVariant
 import com.sgu.app.ui.components.buttons.CampusOutlinedButton
 import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.feedback.CampusPullToRefreshBox
 import com.sgu.app.ui.components.feedback.CampusTagChip
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorStateView
@@ -134,10 +133,7 @@ fun StudentDashboardScreen(
             .take(2)
     }
 
-    CampusPullToRefreshBox(
-        isRefreshing = uiState.isSyncing,
-        onRefresh = { appState.refreshFromBackend() },
-        modifier = modifier
+    Box(modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
     ) {
