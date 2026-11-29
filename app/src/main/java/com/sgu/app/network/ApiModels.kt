@@ -18,8 +18,8 @@ data class NotificationDto(
     val read_at: String? = null,
     val is_read: Boolean? = null,
     val created_at: String? = null,
-    val data: JsonObject? = null,
-    val data_json: JsonObject? = null,
+    val data: JsonElement? = null,
+    val data_json: JsonElement? = null,
 ) {
     val effectiveId: String? get() = public_id ?: id
 }
@@ -720,7 +720,7 @@ data class ServiceRequestDto(
     val notes: String? = null,
     val staff_note: String? = null,
     val documents: List<JsonElement> = emptyList(),
-    val payload: JsonObject? = null,
+    val payload: JsonElement? = null,
     val submitted_at: String? = null,
     val created_at: String? = null,
     val updated_at: String? = null,
@@ -855,7 +855,7 @@ data class AuditLogDto(
     val actor_role: String? = null,
     val subject_type: String? = null,
     val subject_id: String? = null,
-    val metadata_json: JsonObject? = null,
+    val metadata_json: JsonElement? = null,
     val target: String? = null,
     val ip_address: String? = null,
     val severity: String? = null,
@@ -945,8 +945,8 @@ data class DeltaSyncResponseData(
     val server_time: String? = null,
     val entities: DeltaSyncEntitiesDto = DeltaSyncEntitiesDto(),
     val sync_timestamp: String? = null,
-    val changes: JsonObject? = null,
-    val deletions: JsonObject? = null,
+    val changes: JsonElement? = null,
+    val deletions: JsonElement? = null,
 ) {
     val effectiveSyncTimestamp: String?
         get() = server_time ?: sync_timestamp

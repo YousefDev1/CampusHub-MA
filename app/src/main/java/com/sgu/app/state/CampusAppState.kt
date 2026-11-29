@@ -1211,6 +1211,20 @@ class CampusAppState(
     fun toggleEventRsvp(eventId: String) = execToggleEventRsvp(eventId)
     fun checkInEvent(eventId: String, registrationOrQrCode: String? = null) = execCheckInEvent(eventId, registrationOrQrCode)
     fun submitEventFeedback(eventId: String, rating: Int, commentEn: String, commentAr: String, onComplete: (Boolean) -> Unit = {}) = execSubmitEventFeedback(eventId, rating, commentEn, commentAr, onComplete)
+    fun refreshCommunityFeed() {
+        val service = syncService ?: return
+        if (_uiState.value.isOffline) return
+        val usersById = _uiState.value.data.users.associateBy { it.id }
+        val savedIds = _uiState.value.data.savedPostIds
+        viewModelScope.launch {
+            val res = service.getCommunityPostsMapped(usersById, savedIds)
+            if (res is ApiResult.Success && res.data.isNotEmpty()) {
+                val snap = repository.update { data -> data.copy(socialPosts = res.data) }
+                _uiState.update { it.copy(data = snap) }
+            }
+        }
+    }
+
     fun refreshConversations(silent: Boolean = true) = execRefreshConversations(silent)
     fun subscribeConversationRealtime(conversationId: String) {
         val token = syncService?.currentAccessToken() ?: return

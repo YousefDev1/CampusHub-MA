@@ -50,6 +50,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -155,6 +156,12 @@ fun CommunityFeedScreen(
         bi("Projects", "المشاريع"),
         bi("Campus life", "الحياة الجامعية")
     )
+
+    LaunchedEffect(Unit) {
+        if (uiState.data.socialPosts.isEmpty() && !uiState.isOffline) {
+            appState.refreshCommunityFeed()
+        }
+    }
 
     val filteredPosts = remember(uiState.data.socialPosts, feedTopicIndex) {
         uiState.data.socialPosts.filter { post ->

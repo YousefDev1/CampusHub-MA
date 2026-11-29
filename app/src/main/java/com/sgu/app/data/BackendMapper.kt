@@ -1040,7 +1040,7 @@ object BackendMapper {
             ?: catalogue?.code?.takeIf { it.isNotBlank() }?.let { formatStatusLabel(it) }.orEmpty()
         val description = dto.notes?.takeIf { it.isNotBlank() }
             ?: dto.staff_note?.takeIf { it.isNotBlank() }
-            ?: MapperUtils.formatPayloadSummary(dto.payload)
+            ?: MapperUtils.formatPayloadSummary(dto.payload as? JsonObject)
         return AdminRequest(
             id = dto.effectiveId,
             titleEn = title,

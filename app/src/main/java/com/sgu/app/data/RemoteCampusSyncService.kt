@@ -129,7 +129,7 @@ class RemoteCampusSyncService(
             institutionName = meDto.institution?.name.orEmpty(),
             currentDeviceUuid = deviceId,
             currentDeviceName = deviceName,
-            privacySettingsJson = meDto.privacy_settings,
+            privacySettingsJson = meDto.privacy_settings as? JsonObject,
         )
         if (tokenStorage.getAccessToken().isNullOrBlank()) {
             return ApiResult.HttpError(
@@ -187,7 +187,7 @@ class RemoteCampusSyncService(
             institutionName = meDto.institution?.name.orEmpty(),
             currentDeviceUuid = currentDeviceUuid,
             currentDeviceName = null,
-            privacySettingsJson = meDto.privacy_settings,
+            privacySettingsJson = meDto.privacy_settings as? JsonObject,
         )
         if (tokenStorage.getAccessToken().isNullOrBlank()) {
             return ApiResult.HttpError(
@@ -214,7 +214,7 @@ class RemoteCampusSyncService(
                 current = currentSnapshot,
                 delta = deltaData.entities,
             )
-            applyDeltaDeletions(merged, deltaData.deletions)
+            applyDeltaDeletions(merged, deltaData.deletions as? JsonObject)
         }
     }
 
@@ -735,6 +735,13 @@ class RemoteCampusSyncService(
         return apiClient.getMediaDownloadUrlPost(mediaId).map { it.download_url }
     }
 
+    suspend fun getCommunityPostsMapped(
+        usersById: Map<String, User>,
+        savedPostIds: Set<String>,
+    ): ApiResult<List<SocialPost>> = apiClient.getCommunityPosts(perPage = 50).map { page ->
+        page.data.map { BackendMapper.mapCommunityPost(it, usersById, savedPostIds) }
+    }
+
     suspend fun getPersonalDetails(): ApiResult<StudentPersonalDetailsDto?> =
         apiClient.getPersonalDetails()
 
@@ -1172,9 +1179,10 @@ class RemoteCampusSyncService(
     private suspend fun fetchServicesOrgRaw(
         gate: Semaphore,
         isPrivileged: Boolean,
+        isAdmin: Boolean,
         warnings: MutableList<String>,
     ): ServicesOrgRawBundle = coroutineScope {
-        val usersD = async { gate.withPermit { apiClient.getUsers(perPage = 100) } }
+        val usersD = if (isPrivileged) async { gate.withPermit { apiClient.getUsers(perPage = 100) } } else null
         val rolesD = if (isPrivileged) async { gate.withPermit { apiClient.getRolesMatrix() } } else null
         val tktD = async { gate.withPermit { apiClient.getSupportTickets(perPage = 50) } }
         val cmpD = async { gate.withPermit { apiClient.getComplaints(perPage = 50) } }
@@ -1190,12 +1198,12 @@ class RemoteCampusSyncService(
         val trmD = async { gate.withPermit { apiClient.getTerms(perPage = 50) } }
         val devD = async { gate.withPermit { apiClient.getDevices() } }
         val sesD = async { gate.withPermit { apiClient.getSessions() } }
-        val audD = if (isPrivileged) async { gate.withPermit { apiClient.getAuditLogs(perPage = 50) } } else null
-        val anaD = if (isPrivileged) async { gate.withPermit { apiClient.getAnalytics() } } else null
+        val audD = if (isAdmin) async { gate.withPermit { apiClient.getAuditLogs(perPage = 50) } } else null
+        val anaD = if (isAdmin) async { gate.withPermit { apiClient.getAnalytics() } } else null
         val setD = if (isPrivileged) async { gate.withPermit { apiClient.getSystemSettings() } } else null
 
         ServicesOrgRawBundle(
-            users = extractWarning("/users", usersD.await(), warnings)?.data.orEmpty(),
+            users = usersD?.let { extractWarning("/users", it.await(), warnings)?.data }.orEmpty(),
             rolesMatrix = rolesD?.let { extractWarning("/roles/matrix", it.await(), warnings) }.orEmpty(),
             tickets = extractWarning("/support-tickets", tktD.await(), warnings)?.data.orEmpty(),
             complaints = extractWarning("/complaints", cmpD.await(), warnings)?.data.orEmpty(),
@@ -1231,13 +1239,14 @@ class RemoteCampusSyncService(
             user.role.isStaff -> "/staff/dashboard"
             else -> "/me/dashboard"
         }
-        val isPrivileged = user.role == UserRole.ADMIN || user.role.isStaff
+        val isAdmin = user.role == UserRole.ADMIN
+        val isPrivileged = isAdmin || user.role.isStaff
         val hydrationGate = Semaphore(permits = 4)
         val warnings = mutableListOf<String>()
 
         val acadDeferred = async { fetchAcademicRaw(hydrationGate, dashboardPath, warnings) }
         val commDeferred = async { fetchCommunityRaw(hydrationGate, warnings) }
-        val svcDeferred = async { fetchServicesOrgRaw(hydrationGate, isPrivileged, warnings) }
+        val svcDeferred = async { fetchServicesOrgRaw(hydrationGate, isPrivileged, isAdmin, warnings) }
 
         val acad = acadDeferred.await()
         val comm = commDeferred.await()
@@ -1515,7 +1524,7 @@ class RemoteCampusSyncService(
                 offeringsById = offeringsById,
                 currentUser = finalUser,
             )
-            applyDeltaDeletions(merged, acad.delta.deletions)
+            applyDeltaDeletions(merged, acad.delta.deletions as? JsonObject)
         } else {
             hydrated
         }
