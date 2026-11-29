@@ -12,6 +12,7 @@ import com.sgu.app.navigation.CampusRbac
 import com.sgu.app.navigation.CampusRoute
 import com.sgu.app.navigation.homeRouteForRole
 import com.sgu.app.network.ApiResult
+import com.sgu.app.notifications.SguServerUpdateBus
 import com.sgu.app.network.StudentPersonalDetailsDto
 import com.sgu.app.network.UpsertStudentPersonalDetailsRequest
 import com.sgu.app.network.PusherChatClient
@@ -44,6 +45,16 @@ class CampusAppState(
     internal val appPreferences: AppPreferencesStorage = InMemoryAppPreferences()
 ) : ViewModel() {
     private val pusherChatClient = PusherChatClient()
+
+    init {
+        viewModelScope.launch {
+            SguServerUpdateBus.updates.collect {
+                if (_uiState.value.isAuthenticated && !_uiState.value.isOffline && syncService != null) {
+                    syncDelta()
+                }
+            }
+        }
+    }
 
 
     internal val sessionDeviceId = "android-${UUID.randomUUID()}"
@@ -687,11 +698,16 @@ class CampusAppState(
                     } else {
                         hydration.user
                     }
-                    repository.update { hydration.snapshot }
+                    val mergedSnapshot = mergePreservingLoadedData(
+                        existing = repository.current(),
+                        incoming = hydration.snapshot,
+                        hasWarnings = hydration.syncWarnings.isNotEmpty()
+                    )
+                    repository.update { mergedSnapshot }
                     _uiState.update {
                         it.copy(
                             currentUser = userWithAvatar,
-                            data = hydration.snapshot,
+                            data = mergedSnapshot,
                             privacySettings = hydration.privacySettings,
                             notificationPreferences = hydration.notificationPreferences,
                             syncWarnings = hydration.syncWarnings,
@@ -1353,4 +1369,36 @@ class CampusAppState(
     fun adminToggleRolePermission(permissionId: String, field: String) = execAdminToggleRolePermission(permissionId, field)
     fun adminUpdateSystemSetting(key: String, value: String, isPublic: Boolean = false) = execAdminUpdateSystemSetting(key, value, isPublic)
     fun adminLogAudit(action: String, subjectType: String? = null, subjectId: String? = null) = execAdminLogAudit(action, subjectType, subjectId)
+
+    /**
+     * Prevents transient partial-refresh warnings from wiping out previously loaded data with empty lists.
+     */
+    private fun mergePreservingLoadedData(
+        existing: CampusDataSnapshot,
+        incoming: CampusDataSnapshot,
+        hasWarnings: Boolean,
+    ): CampusDataSnapshot {
+        if (!hasWarnings) return incoming
+        return incoming.copy(
+            users = incoming.users.ifEmpty { existing.users },
+            courses = incoming.courses.ifEmpty { existing.courses },
+            enrollmentRecords = incoming.enrollmentRecords.ifEmpty { existing.enrollmentRecords },
+            grades = incoming.grades.ifEmpty { existing.grades },
+            transcriptEntries = incoming.transcriptEntries.ifEmpty { existing.transcriptEntries },
+            announcements = incoming.announcements.ifEmpty { existing.announcements },
+            campusEvents = incoming.campusEvents.ifEmpty { existing.campusEvents },
+            libraryBooks = incoming.libraryBooks.ifEmpty { existing.libraryBooks },
+            socialPosts = incoming.socialPosts.ifEmpty { existing.socialPosts },
+            studentGroups = incoming.studentGroups.ifEmpty { existing.studentGroups },
+            universityClubs = incoming.universityClubs.ifEmpty { existing.universityClubs },
+            conversations = incoming.conversations.ifEmpty { existing.conversations },
+            notifications = incoming.notifications.ifEmpty { existing.notifications },
+            timetable = incoming.timetable.ifEmpty { existing.timetable },
+            exams = incoming.exams.ifEmpty { existing.exams },
+            attendanceRecords = incoming.attendanceRecords.ifEmpty { existing.attendanceRecords },
+            adminRequests = incoming.adminRequests.ifEmpty { existing.adminRequests },
+            supportTickets = incoming.supportTickets.ifEmpty { existing.supportTickets },
+            complaints = incoming.complaints.ifEmpty { existing.complaints },
+        )
+    }
 }

@@ -18,7 +18,10 @@ import com.google.firebase.messaging.RemoteMessage
 import com.sgu.app.MainActivity
 import com.sgu.app.R
 import com.sgu.app.navigation.CampusRoute
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import com.sgu.app.network.EncryptedTokenStorage
@@ -66,6 +69,8 @@ class SguFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(remoteMessage: RemoteMessage) {
         super.onMessageReceived(remoteMessage)
+        // Notify in-app state that the server pushed a real update (event-driven refresh, zero polling)
+        SguServerUpdateBus.notifyUpdate(remoteMessage.data["type"] ?: "push")
         val incomingConversationId = remoteMessage.data["conversation_id"]
             ?: remoteMessage.data["conversationId"]
             ?: remoteMessage.data["chat_id"]
@@ -271,5 +276,19 @@ object ActiveChatTracker {
         val incoming = conversationId?.trim()?.takeIf { it.isNotEmpty() } ?: return false
         val active = activeConversationId?.trim()?.takeIf { it.isNotEmpty() } ?: return false
         return incoming.equals(active, ignoreCase = true)
+    }
+}
+
+
+/**
+ * Lightweight event bus emitting whenever Firebase FCM delivers a real server-side update,
+ * allowing CampusAppState to run a selective delta sync without any periodic polling loops.
+ */
+object SguServerUpdateBus {
+    private val _updates = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val updates: SharedFlow<String> = _updates.asSharedFlow()
+
+    fun notifyUpdate(eventType: String) {
+        _updates.tryEmit(eventType)
     }
 }

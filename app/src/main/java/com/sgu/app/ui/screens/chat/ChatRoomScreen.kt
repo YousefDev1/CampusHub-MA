@@ -356,11 +356,9 @@ fun ChatRoomScreen(
         }
     }
 
-    LaunchedEffect(conversationId, uiState.isOffline) {
-        appState.loadConversationMessages(conversationId, silent = false)
-        while (!uiState.isOffline) {
-            delay(20_000L)
-            appState.loadConversationMessages(conversationId, silent = true)
+    LaunchedEffect(conversationId) {
+        if (!uiState.isOffline) {
+            appState.loadConversationMessages(conversationId, silent = false)
         }
     }
 
