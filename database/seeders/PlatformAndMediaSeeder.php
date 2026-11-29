@@ -15,10 +15,10 @@ class PlatformAndMediaSeeder extends Seeder
 {
     public function run(): void
     {
-        $cu = Institution::query()->where('code', 'CU')->firstOrFail();
+        $cu = Institution::query()->where('code', 'SGU')->firstOrFail();
         $anu = Institution::query()->where('code', 'ANU')->first();
-        $admin = User::query()->where('email', 'admin@cu.edu.eg')->firstOrFail();
-        $instructor = User::query()->where('email', 'instructor@cu.edu.eg')->firstOrFail();
+        $admin = User::query()->where('email', 'admin@sgu.edu.eg')->firstOrFail();
+        $instructor = User::query()->where('email', 'instructor@sgu.edu.eg')->firstOrFail();
         $student = User::query()
             ->where('email', 'youesfabuaysa.dev@gmail.com')
             ->orWhere('user_code', '260001')

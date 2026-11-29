@@ -39,7 +39,7 @@ class CampusEcosystemSeeder extends Seeder
     {
         $now = CarbonImmutable::now();
 
-        $cu = Institution::query()->where('code', 'CU')->firstOrFail();
+        $cu = Institution::query()->where('code', 'SGU')->firstOrFail();
         $anu = Institution::query()->where('code', 'ANU')->first();
 
         $users = User::query()
@@ -47,10 +47,10 @@ class CampusEcosystemSeeder extends Seeder
             ->get()
             ->keyBy('email');
 
-        $admin = $users->get('admin@cu.edu.eg');
-        $financeOfficer = $users->get('finance@cu.edu.eg') ?? $admin;
-        $instructor = $users->get('instructor@cu.edu.eg') ?? $admin;
-        $primaryUser = $users->get('youesfabuaysa.dev@gmail.com') ?? $users->firstWhere('user_code', '260001') ?? $users->get('student@cu.edu.eg');
+        $admin = $users->get('admin@sgu.edu.eg');
+        $financeOfficer = $users->get('finance@sgu.edu.eg') ?? $admin;
+        $instructor = $users->get('instructor@sgu.edu.eg') ?? $admin;
+        $primaryUser = $users->get('youesfabuaysa.dev@gmail.com') ?? $users->firstWhere('user_code', '260001') ?? $users->get('student@sgu.edu.eg');
 
         $studentsUsers = $users->filter(
             static fn (User $u): bool => $u->email === 'youesfabuaysa.dev@gmail.com'
@@ -315,7 +315,7 @@ class CampusEcosystemSeeder extends Seeder
             );
         }
 
-        // Seed 4 clear assessments for primary student (student@cu.edu.eg -> first Student profile)
+        // Seed 4 clear assessments for primary student (student@sgu.edu.eg -> first Student profile)
         $primaryProfile = $primaryUser
             ? $studentProfiles->firstWhere('user_id', $primaryUser->id)
             : $studentProfiles->first();

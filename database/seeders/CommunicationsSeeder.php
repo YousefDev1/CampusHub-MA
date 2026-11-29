@@ -36,7 +36,7 @@ class CommunicationsSeeder extends Seeder
     {
         $now = CarbonImmutable::now();
 
-        $cu = Institution::query()->where('code', 'CU')->firstOrFail();
+        $cu = Institution::query()->where('code', 'SGU')->firstOrFail();
         $anu = Institution::query()->where('code', 'ANU')->first();
 
         $users = User::query()
@@ -44,14 +44,14 @@ class CommunicationsSeeder extends Seeder
             ->get()
             ->keyBy('email');
 
-        $admin = $users->get('admin@cu.edu.eg');
-        $deanFcai = $users->get('fcai-dean@cu.edu.eg') ?? $admin;
-        $deanEng = $users->get('eng-dean@cu.edu.eg') ?? $admin;
-        $registrar = $users->get('registrar@cu.edu.eg') ?? $admin;
-        $instructor = $users->get('instructor@cu.edu.eg') ?? $admin;
-        $advisor = $users->get('advisor.hany@cu.edu.eg') ?? $admin;
-        $affairs = $users->get('affairs@cu.edu.eg') ?? $admin;
-        $primaryStudent = $users->get('youesfabuaysa.dev@gmail.com') ?? $users->firstWhere('user_code', '260001') ?? $users->get('student@cu.edu.eg');
+        $admin = $users->get('admin@sgu.edu.eg');
+        $deanFcai = $users->get('fci-dean@sgu.edu.eg') ?? $admin;
+        $deanEng = $users->get('dent-dean@sgu.edu.eg') ?? $admin;
+        $registrar = $users->get('registrar@sgu.edu.eg') ?? $admin;
+        $instructor = $users->get('instructor@sgu.edu.eg') ?? $admin;
+        $advisor = $users->get('advisor.hany@sgu.edu.eg') ?? $admin;
+        $affairs = $users->get('affairs@sgu.edu.eg') ?? $admin;
+        $primaryStudent = $users->get('youesfabuaysa.dev@gmail.com') ?? $users->firstWhere('user_code', '260001') ?? $users->get('student@sgu.edu.eg');
 
         $students = $users->filter(
             static fn (User $u): bool => $u->email === 'youesfabuaysa.dev@gmail.com'

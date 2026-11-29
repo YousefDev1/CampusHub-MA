@@ -53,7 +53,7 @@ class ComprehensiveSeedersTest extends TestCase
 
         $this->assertSame(13, $firstCounts['roles']);
         $this->assertGreaterThanOrEqual(30, $firstCounts['permissions']);
-        $this->assertSame(2, $firstCounts['institutions']);
+        $this->assertSame(1, $firstCounts['institutions']);
         $this->assertGreaterThanOrEqual(50, $firstCounts['users']);
         $this->assertSame(0, User::query()->whereNull('user_code')->count(), 'Every seeded user must have a non-null user_code.');
         $this->assertSame(
@@ -97,8 +97,11 @@ class ComprehensiveSeedersTest extends TestCase
         $this->seed(DatabaseSeeder::class);
         $this->assertSame(0, User::query()->whereNull('user_code')->count());
         $this->assertSame('260001', User::query()->where('email', 'youesfabuaysa.dev@gmail.com')->value('user_code'));
-        $this->assertSame('269002', User::query()->where('email', 'admin@cu.edu.eg')->value('user_code'));
-        $this->assertSame('269008', User::query()->where('email', 'instructor@cu.edu.eg')->value('user_code'));
+        $this->assertSame('269002', User::query()->where('email', 'admin@sgu.edu.eg')->value('user_code'));
+        $this->assertSame('269011', User::query()->where('email', 'instructor@sgu.edu.eg')->value('user_code'));
+        $this->assertSame(1, DB::table('institutions')->count());
+        $this->assertSame('SGU', DB::table('institutions')->value('code'));
+        $this->assertSame(500, DB::table('students')->count());
         $this->assertSame($firstCounts, $this->snapshotKeyCounts());
     }
 
@@ -112,12 +115,12 @@ class ComprehensiveSeedersTest extends TestCase
 
         // Inactive and suspended seeded accounts must not obtain tokens
         $this->postJson('/api/v1/auth/login', [
-            'user_code' => '260029',
+            'user_code' => '260050',
             'password' => 'Secret123!',
         ])->assertStatus(401);
 
         $this->postJson('/api/v1/auth/login', [
-            'user_code' => '260030',
+            'user_code' => '260049',
             'password' => 'Secret123!',
         ])->assertStatus(401);
 
@@ -219,17 +222,21 @@ class ComprehensiveSeedersTest extends TestCase
             ->all();
         $this->assertSame([], $rolesWithoutUsers);
 
-        // Tenant 2 (ANU) isolation: ANU student must never see CU announcements or CU courses
-        $anuLogin = $this->postJson('/api/v1/auth/login', [
-            'user_code' => '268003',
-            'password' => 'Secret123!',
-        ])->assertOk();
-        $anuHeaders = ['Authorization' => 'Bearer '.$anuLogin->json('data.access_token')];
+        // Single-university mode: only SGU exists
+        $this->assertSame(1, DB::table('institutions')->count());
+        $this->assertSame('SGU', DB::table('institutions')->value('code'));
+    }
 
-        $anuAnnouncements = $this->getJson('/api/v1/announcements', $anuHeaders)->assertOk()->json('data') ?? [];
-        $titles = collect($anuAnnouncements)->pluck('title')->all();
-        $this->assertContains('ANU Fall 2026 Convocation Welcome', $titles);
-        $this->assertNotContains('Fall 2026 Academic Calendar & Registration Deadlines', $titles);
+    public function test_sgu_massive_factories_seeder_generates_consistent_stress_data(): void
+    {
+        $this->seed(\Database\Seeders\DatabaseSeeder::class);
+        $this->seed(\Database\Seeders\SguMassiveFactoriesSeeder::class);
+
+        $this->assertSame(1, DB::table('institutions')->count());
+        $this->assertGreaterThanOrEqual(1500, DB::table('students')->count());
+        $this->assertGreaterThanOrEqual(100, DB::table('conversations')->count());
+        $this->assertGreaterThanOrEqual(1500, DB::table('messages')->count());
+        $this->assertGreaterThanOrEqual(1500, DB::table('notifications')->count());
     }
 
     /**

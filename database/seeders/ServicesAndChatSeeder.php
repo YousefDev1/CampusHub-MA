@@ -37,7 +37,7 @@ class ServicesAndChatSeeder extends Seeder
     {
         $now = CarbonImmutable::now();
 
-        $cu = Institution::query()->where('code', 'CU')->firstOrFail();
+        $cu = Institution::query()->where('code', 'SGU')->firstOrFail();
         $anu = Institution::query()->where('code', 'ANU')->first();
 
         $users = User::query()
@@ -45,14 +45,14 @@ class ServicesAndChatSeeder extends Seeder
             ->get()
             ->keyBy('email');
 
-        $admin = $users->get('admin@cu.edu.eg');
-        $registrar = $users->get('registrar@cu.edu.eg') ?? $admin;
-        $advisor = $users->get('advisor.hany@cu.edu.eg') ?? $admin;
-        $instructor = $users->get('instructor@cu.edu.eg') ?? $admin;
-        $ta1 = $users->get('ta.mostafa@cu.edu.eg') ?? $instructor;
-        $supportAgent = $users->get('support@cu.edu.eg') ?? $admin;
-        $affairs = $users->get('affairs@cu.edu.eg') ?? $admin;
-        $primaryStudent = $users->get('youesfabuaysa.dev@gmail.com') ?? $users->firstWhere('user_code', '260001') ?? $users->get('student@cu.edu.eg');
+        $admin = $users->get('admin@sgu.edu.eg');
+        $registrar = $users->get('registrar@sgu.edu.eg') ?? $admin;
+        $advisor = $users->get('advisor.hany@sgu.edu.eg') ?? $admin;
+        $instructor = $users->get('instructor@sgu.edu.eg') ?? $admin;
+        $ta1 = $users->get('staff21@sgu.edu.eg') ?? $instructor;
+        $supportAgent = $users->get('support@sgu.edu.eg') ?? $admin;
+        $affairs = $users->get('affairs@sgu.edu.eg') ?? $admin;
+        $primaryStudent = $users->get('youesfabuaysa.dev@gmail.com') ?? $users->firstWhere('user_code', '260001') ?? $users->get('student@sgu.edu.eg');
 
         $students = $users->filter(
             static fn (User $u): bool => $u->email === 'youesfabuaysa.dev@gmail.com'
@@ -332,7 +332,7 @@ class ServicesAndChatSeeder extends Seeder
             ['cat' => 'library', 'order' => 6, 'pub' => true, 'q' => 'How many books can I borrow simultaneously and for how long?', 'a' => 'Undergraduate students may borrow up to 5 physical titles for 14 days each, with up to two 7-day renewals if no reservation exists.'],
             ['cat' => 'services', 'order' => 7, 'pub' => true, 'q' => 'How long does an Official Academic Transcript take?', 'a' => 'Digital signed PDF transcripts are issued within 24–48 business hours after fee confirmation.'],
             ['cat' => 'it_support', 'order' => 8, 'pub' => true, 'q' => 'How do I enable Two-Factor Authentication (2FA)?', 'a' => 'Navigate to Settings -> Security -> Enable 2FA, scan the TOTP QR code with Google Authenticator or Authy, and confirm with a 6-digit OTP.'],
-            ['cat' => 'it_support', 'order' => 9, 'pub' => true, 'q' => 'How do I connect to eduroam campus Wi-Fi?', 'a' => 'Select eduroam, choose PEAP/MSCHAPv2, sign in with your full @cu.edu.eg email and password, and set domain to cu.edu.eg.'],
+            ['cat' => 'it_support', 'order' => 9, 'pub' => true, 'q' => 'How do I connect to eduroam campus Wi-Fi?', 'a' => 'Select eduroam, choose PEAP/MSCHAPv2, sign in with your full @sgu.edu.eg email and password, and set domain to sgu.edu.eg.'],
             ['cat' => 'graduation', 'order' => 10, 'pub' => true, 'q' => 'When can I submit my Graduation Clearance Form?', 'a' => 'Senior-standing students (Level 4+) may initiate clearance once final semester grades are published and library loans are returned.'],
             ['cat' => 'general', 'order' => 11, 'pub' => true, 'q' => 'How can I submit anonymous campus feedback?', 'a' => 'Open Services -> Complaints and toggle Submit Anonymously before choosing a category.'],
             ['cat' => 'general', 'order' => 12, 'pub' => false, 'q' => 'Draft: Summer 2027 Overseas Exchange Partner FAQ', 'a' => 'Internal draft awaiting International Office partner list confirmation.',],
