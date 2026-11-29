@@ -1,0 +1,43 @@
+name: Sync Backend to sgu-full-system
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: src-main
+
+      - name: Checkout sgu-full-system
+        uses: actions/checkout@v4
+        with:
+          ref: sgu-full-system
+          path: dst-full
+
+      - name: Override campus-hub-backend in sgu-full-system
+        run: |
+          mkdir -p dst-full/campus-hub-backend
+          rsync -a --delete --exclude='.git' src-main/ dst-full/campus-hub-backend/
+
+      - name: Commit and push if changed
+        working-directory: dst-full
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A campus-hub-backend
+          if git diff --cached --quiet; then
+            echo "No changes to sync."
+            exit 0
+          fi
+          git commit -m "chore(sync): update campus-hub-backend from main (${{ github.sha }})"
+          git push origin sgu-full-system
