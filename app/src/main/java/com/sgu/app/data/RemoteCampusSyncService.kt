@@ -1143,36 +1143,37 @@ class RemoteCampusSyncService(
 
     private suspend fun fetchCommunityRaw(
         gate: Semaphore,
+        isStudent: Boolean,
         warnings: MutableList<String>,
     ): CommunityRawBundle = coroutineScope {
-        val annD = async { gate.withPermit { apiClient.getAnnouncements(perPage = 50) } }
-        val evtD = async { gate.withPermit { apiClient.getEvents(perPage = 50) } }
-        val booksD = async { gate.withPermit { apiClient.getLibraryBooks(perPage = 50) } }
-        val resD = async { gate.withPermit { apiClient.getLibraryReservations(perPage = 50) } }
-        val histD = async { gate.withPermit { apiClient.getLibraryHistory(perPage = 50) } }
-        val postsD = async { gate.withPermit { apiClient.getCommunityPosts(perPage = 50) } }
-        val savedD = async { gate.withPermit { apiClient.getSavedPosts(perPage = 50) } }
-        val grpD = async { gate.withPermit { apiClient.getCommunityGroups(perPage = 50) } }
-        val clubD = async { gate.withPermit { apiClient.getCommunityClubs(perPage = 50) } }
-        val notifD = async { gate.withPermit { apiClient.getNotifications(perPage = 50) } }
-        val prefD = async { gate.withPermit { apiClient.getNotificationPreferences() } }
-        val finD = async { gate.withPermit { apiClient.getFinanceAssessments(perPage = 50) } }
-        val finTxD = async { gate.withPermit { apiClient.getFinanceTransactions(perPage = 50) } }
+        val annD = async { gate.withPermit { apiClient.getAnnouncements(perPage = if (isStudent) 50 else 20) } }
+        val notifD = async { gate.withPermit { apiClient.getNotifications(perPage = if (isStudent) 50 else 20) } }
+        val evtD = if (isStudent) async { gate.withPermit { apiClient.getEvents(perPage = 50) } } else null
+        val booksD = if (isStudent) async { gate.withPermit { apiClient.getLibraryBooks(perPage = 50) } } else null
+        val resD = if (isStudent) async { gate.withPermit { apiClient.getLibraryReservations(perPage = 50) } } else null
+        val histD = if (isStudent) async { gate.withPermit { apiClient.getLibraryHistory(perPage = 50) } } else null
+        val postsD = if (isStudent) async { gate.withPermit { apiClient.getCommunityPosts(perPage = 50) } } else null
+        val savedD = if (isStudent) async { gate.withPermit { apiClient.getSavedPosts(perPage = 50) } } else null
+        val grpD = if (isStudent) async { gate.withPermit { apiClient.getCommunityGroups(perPage = 50) } } else null
+        val clubD = if (isStudent) async { gate.withPermit { apiClient.getCommunityClubs(perPage = 50) } } else null
+        val prefD = if (isStudent) async { gate.withPermit { apiClient.getNotificationPreferences() } } else null
+        val finD = if (isStudent) async { gate.withPermit { apiClient.getFinanceAssessments(perPage = 50) } } else null
+        val finTxD = if (isStudent) async { gate.withPermit { apiClient.getFinanceTransactions(perPage = 50) } } else null
 
         CommunityRawBundle(
             announcements = extractWarning("/announcements", annD.await(), warnings)?.data.orEmpty(),
-            events = extractWarning("/events", evtD.await(), warnings)?.data.orEmpty(),
-            books = extractWarning("/library/books", booksD.await(), warnings)?.data.orEmpty(),
-            reservations = extractWarning("/library/reservations", resD.await(), warnings)?.data.orEmpty(),
-            loanHistory = extractWarning("/library/history", histD.await(), warnings)?.data.orEmpty(),
-            posts = extractWarning("/community/posts", postsD.await(), warnings)?.data.orEmpty(),
-            savedPosts = extractWarning("/community/saved", savedD.await(), warnings)?.data.orEmpty(),
-            groups = extractWarning("/community/groups", grpD.await(), warnings)?.data.orEmpty(),
-            clubs = extractWarning("/community/clubs", clubD.await(), warnings)?.data.orEmpty(),
+            events = evtD?.let { extractWarning("/events", it.await(), warnings)?.data }.orEmpty(),
+            books = booksD?.let { extractWarning("/library/books", it.await(), warnings)?.data }.orEmpty(),
+            reservations = resD?.let { extractWarning("/library/reservations", it.await(), warnings)?.data }.orEmpty(),
+            loanHistory = histD?.let { extractWarning("/library/history", it.await(), warnings)?.data }.orEmpty(),
+            posts = postsD?.let { extractWarning("/community/posts", it.await(), warnings)?.data }.orEmpty(),
+            savedPosts = savedD?.let { extractWarning("/community/saved", it.await(), warnings)?.data }.orEmpty(),
+            groups = grpD?.let { extractWarning("/community/groups", it.await(), warnings)?.data }.orEmpty(),
+            clubs = clubD?.let { extractWarning("/community/clubs", it.await(), warnings)?.data }.orEmpty(),
             notifications = extractWarning("/notifications", notifD.await(), warnings)?.data.orEmpty(),
-            notificationPrefs = extractWarning("/notifications/preferences", prefD.await(), warnings).orEmpty(),
-            finance = extractWarning("/finance/assessments", finD.await(), warnings)?.data.orEmpty(),
-            financeTx = extractWarning("/finance/transactions", finTxD.await(), warnings)?.data.orEmpty(),
+            notificationPrefs = prefD?.let { extractWarning("/notifications/preferences", it.await(), warnings) }.orEmpty(),
+            finance = finD?.let { extractWarning("/finance/assessments", it.await(), warnings)?.data }.orEmpty(),
+            financeTx = finTxD?.let { extractWarning("/finance/transactions", it.await(), warnings)?.data }.orEmpty(),
         )
     }
 
@@ -1245,7 +1246,8 @@ class RemoteCampusSyncService(
         val warnings = mutableListOf<String>()
 
         val acadDeferred = async { fetchAcademicRaw(hydrationGate, dashboardPath, warnings) }
-        val commDeferred = async { fetchCommunityRaw(hydrationGate, warnings) }
+        val isStudent = user.role == UserRole.STUDENT
+        val commDeferred = async { fetchCommunityRaw(hydrationGate, isStudent, warnings) }
         val svcDeferred = async { fetchServicesOrgRaw(hydrationGate, isPrivileged, isAdmin, warnings) }
 
         val acad = acadDeferred.await()

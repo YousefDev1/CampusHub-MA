@@ -157,11 +157,7 @@ fun CommunityFeedScreen(
         bi("Campus life", "الحياة الجامعية")
     )
 
-    LaunchedEffect(Unit) {
-        if (uiState.data.socialPosts.isEmpty() && !uiState.isOffline) {
-            appState.refreshCommunityFeed()
-        }
-    }
+
 
     val filteredPosts = remember(uiState.data.socialPosts, feedTopicIndex) {
         uiState.data.socialPosts.filter { post ->

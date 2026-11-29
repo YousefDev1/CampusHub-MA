@@ -46,15 +46,7 @@ class CampusAppState(
 ) : ViewModel() {
     private val pusherChatClient = PusherChatClient()
 
-    init {
-        viewModelScope.launch {
-            SguServerUpdateBus.updates.collect {
-                if (_uiState.value.isAuthenticated && !_uiState.value.isOffline && syncService != null) {
-                    syncDelta()
-                }
-            }
-        }
-    }
+
 
 
     internal val sessionDeviceId = "android-${UUID.randomUUID()}"
@@ -357,9 +349,7 @@ class CampusAppState(
                     isBannerError = false,
                 )
             }
-            if (_uiState.value.isAuthenticated && syncService != null) {
-                syncDelta()
-            }
+            // Manual pull-to-refresh only — no automatic background sync on reconnect
         }
     }
 

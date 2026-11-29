@@ -51,6 +51,7 @@ import com.sgu.app.state.CampusUiState
 import com.sgu.app.ui.components.navigation.CampusNavItem
 import com.sgu.app.ui.components.glass.GlassNavigationBar
 import com.sgu.app.ui.components.glass.GradientBackground
+import com.sgu.app.ui.components.feedback.CampusPullToRefreshBox
 import com.sgu.app.ui.components.feedback.LoadingStateView
 import com.sgu.app.ui.components.feedback.OfflineStateView
 import com.sgu.app.ui.components.feedback.PermissionDeniedView
@@ -412,11 +413,25 @@ fun SguApp(
                                         .statusBarsPadding()
                                 )
                             } else {
-                                SguRouteContent(
-                                    route = targetRoute,
-                                    uiState = uiState,
-                                    appState = appState
-                                )
+                                if (isPostLoginRoute && targetRoute !is CampusRoute.ChatRoom) {
+                                    CampusPullToRefreshBox(
+                                        isRefreshing = uiState.isSyncing,
+                                        onRefresh = { appState.refreshFromBackend() },
+                                        modifier = Modifier.fillMaxSize()
+                                    ) {
+                                        SguRouteContent(
+                                            route = targetRoute,
+                                            uiState = uiState,
+                                            appState = appState
+                                        )
+                                    }
+                                } else {
+                                    SguRouteContent(
+                                        route = targetRoute,
+                                        uiState = uiState,
+                                        appState = appState
+                                    )
+                                }
                             }
                             }
                         }

@@ -93,7 +93,7 @@ fun ChatListScreen(
     var selectedFilterIndex by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
-        appState.refreshConversations(silent = true)
+        // Manual pull-to-refresh only (via global CampusPullToRefreshBox)
     }
 
     val conversations = uiState.data.conversations
