@@ -14,7 +14,7 @@ A full-stack QA audit, API contract verification, static/lint analysis, security
 **Key Outcomes:**
 - **7 confirmed defects (`BUG-01` through `BUG-07`)** were discovered during Android Lint, security audit, and newly added regression tests — **all 7 have been fixed, regression-tested, and verified**.
 - **Android Lint Fatal/Error count dropped from 1 Fatal + 16 Errors -> 0 Fatal, 0 Errors** (71 non-blocking warnings remain).
-- **Android Automated Unit & Contract Tests:** **77 / 77 PASSED** (`0` failed, `0` skipped) across 6 test suites.
+- **Android Automated Unit & Contract Tests:** **82 / 82 PASSED** (`0` failed, `0` skipped) across 6 test suites.
 - **API Contract Parity:** **179 / 179** Android API client endpoints matched Laravel `routes/api.php` (190 routes total; remaining routes are server-side webhooks or compatibility aliases).
 - **Live Public Production API Probe:** **PASSED** (`GET /health`, `GET /health/ready`, `GET /platform/settings`, unauthenticated `401`, empty-body `422` validation envelope, valid TLS).
 - **Blocked Verifications (Transparently Reported):** Authenticated live mutations, Android Emulator/Device UI tests (`connectedCheck`), screenshot regression (Paparazzi/Roborazzi), Android Profiler/Macrobenchmark, and Laravel `php artisan test` are **BLOCKED** in this Cloud VM because neither an Android Emulator/ADB device, PHP runtime, nor dedicated staging test-account credentials are installed/provided.
@@ -25,7 +25,7 @@ A full-stack QA audit, API contract verification, static/lint analysis, security
 
 | Metric | Value | Status |
 |---|---|---|
-| Android JUnit + MockWebServer Tests | **77 executed** | **77 PASSED**, 0 FAILED, 0 SKIPPED |
+| Android JUnit + MockWebServer Tests | **82 executed** | **82 PASSED**, 0 FAILED, 0 SKIPPED |
 | Android Lint (`lintDebug`) | **0 Fatal, 0 Error**, 71 Warnings | **PASSED** (down from 1 Fatal + 16 Errors) |
 | Android Release Build (`assembleRelease` + R8 + v2/v3 sign) | `app-release.apk` (**7.0 MB**) | **PASSED** (`apksigner verify` OK) |
 | Live Public API Probe (`https://ro2ya-tech.com/api/v1`) | 5 non-destructive checks | **5 PASSED** |
@@ -33,7 +33,7 @@ A full-stack QA audit, API contract verification, static/lint analysis, security
 | Android Instrumented / Compose UI / Device Tests (`connectedCheck`) | Requires Emulator/Device (`adb`) | **BLOCKED** (no `adb`/emulator in VM) |
 | Screenshot Regression & Profiler / Macrobenchmark | Requires Emulator/Device | **BLOCKED** (no `adb`/emulator in VM) |
 | Laravel Backend PHPUnit Suite (`30` test files) | Requires PHP 8.3+ runtime | **BLOCKED** (`php` not installed in VM) |
-| Code Coverage Tool (JaCoCo / Kover) | Not configured in Gradle | **NOT TESTED** (tracked in `TEST_COVERAGE.md`) |
+| Actual Code Coverage (JaCoCo `createDebugUnitTestCoverageReport`) | **30.8% non-UI core** (`9.0%` total incl. 70 UI screens) | **MEASURED** (full breakdown in `TEST_COVERAGE.md`) |
 
 ---
 

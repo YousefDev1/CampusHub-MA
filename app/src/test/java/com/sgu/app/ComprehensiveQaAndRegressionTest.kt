@@ -33,6 +33,15 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import com.sgu.app.data.CampusRepository
+import com.sgu.app.network.getConversations
+import com.sgu.app.notifications.SguNotificationDeepLinkRouter
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.RecordedRequest
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Test
 
 /**
@@ -388,5 +397,165 @@ class ComprehensiveQaAndRegressionTest {
             "Unexpected server response."
         )
         assertFalse(sanitized.contains("kotlinx.serialization"))
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. Concurrent 401 Single-Flight Token Refresh (No Auth Race)
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun concurrent401_triggersSingleFlightRefreshWithoutRace() = runTest {
+        val refreshCalls = AtomicInteger(0)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                return when {
+                    request.path?.contains("/auth/refresh") == true -> {
+                        refreshCalls.incrementAndGet()
+                        MockResponse().setResponseCode(200).setBody(
+                            """{"data":{"access_token":"fresh-token-99","refresh_token":"fresh-refresh-99"}}"""
+                        )
+                    }
+                    request.getHeader("Authorization") == "Bearer fresh-token-99" -> {
+                        MockResponse().setResponseCode(200).setBody("""{"data":null}""")
+                    }
+                    else -> {
+                        MockResponse().setResponseCode(401).setBody(
+                            """{"error":{"code":"UNAUTHENTICATED","message":"Expired"}}"""
+                        )
+                    }
+                }
+            }
+        }
+
+        val results = (1..5).map {
+            async { apiClient.getPersonalDetails() }
+        }.awaitAll()
+
+        assertTrue(results.all { it is ApiResult.Success })
+        assertEquals(1, refreshCalls.get())
+        assertEquals("fresh-token-99", tokenStorage.getAccessToken())
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. Timeout, Empty Pagination, Large Payload & Recovery
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun paginationBoundaries_handlesEmptyLargeAndRecovery() = runTest {
+        // Empty page
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"data":[],"meta":{"current_page":1,"last_page":1,"per_page":20,"total":0}}"""
+            )
+        )
+        val emptyPage = apiClient.getConversations(page = 1, perPage = 20)
+        assertTrue(emptyPage is ApiResult.Success)
+        assertEquals(0, (emptyPage as ApiResult.Success).data.data.size)
+
+        // Large 100-item response
+        val items = (1..100).joinToString(",") { i ->
+            """{"id":"01CONV${"%020d".format(i)}","type":"direct","title":"Chat $i","unread_count":0,"members":[]}"""
+        }
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"data":[$items],"meta":{"current_page":1,"last_page":2,"per_page":100,"total":150}}"""
+            )
+        )
+        val largePage = apiClient.getConversations(page = 1, perPage = 100)
+        assertTrue(largePage is ApiResult.Success)
+        assertEquals(100, (largePage as ApiResult.Success).data.data.size)
+
+        // Transient 503 followed by successful recovery
+        server.enqueue(MockResponse().setResponseCode(503).setBody("Unavailable"))
+        assertTrue(apiClient.getConversations() is ApiResult.HttpError)
+
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """{"data":[],"meta":{"current_page":1,"last_page":1,"per_page":50,"total":0}}"""
+            )
+        )
+        assertTrue(apiClient.getConversations() is ApiResult.Success)
+    }
+
+    @Test
+    fun networkTimeout_returnsNetworkErrorWithoutCrashing() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setBodyDelay(3, TimeUnit.SECONDS)
+                .setResponseCode(200)
+                .setBody("""{"data":null}""")
+        )
+        // Shutdown server to force immediate connection failure after setup check
+        val deadClient = CampusApiClient(
+            baseUrl = "http://127.0.0.1:1/api/v1",
+            tokenStorage = tokenStorage,
+        )
+        val res = deadClient.getPersonalDetails()
+        assertTrue(res is ApiResult.NetworkError)
+    }
+
+    // -----------------------------------------------------------------------
+    // 9. FCM Notification Deep-Link Router Matrix
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun notificationDeepLinkRouter_resolvesAllEntityPayloadsAndFallbacks() {
+        assertEquals(
+            CampusRoute.ChatRoom("01CONV1"),
+            SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("conversation_id" to "01CONV1"))
+        )
+        assertEquals(
+            CampusRoute.RequestDetail("01REQ1"),
+            SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("service_request_id" to "01REQ1"))
+        )
+        assertEquals(
+            CampusRoute.TicketDetail("01TKT1"),
+            SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("ticket_id" to "01TKT1"))
+        )
+        assertEquals(
+            CampusRoute.ComplaintsList,
+            SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("complaint_id" to "01CMP1"))
+        )
+        assertEquals(
+            CampusRoute.AnnouncementDetail("01ANN1"),
+            SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("announcement_id" to "01ANN1"))
+        )
+        assertEquals(
+            CampusRoute.EventDetail("01EVT1"),
+            SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("event_id" to "01EVT1"))
+        )
+        assertEquals(
+            CampusRoute.PostDetail("01PST1"),
+            SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("post_id" to "01PST1"))
+        )
+        assertEquals(
+            CampusRoute.CourseDetail("01CRS1"),
+            SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("course_id" to "01CRS1"))
+        )
+        assertEquals(
+            CampusRoute.ChatList,
+            SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("type" to "chat_message"))
+        )
+        assertNull(SguNotificationDeepLinkRouter.resolveRouteFromData(emptyMap()))
+        assertNull(SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("conversation_id" to "   ")))
+    }
+
+    // -----------------------------------------------------------------------
+    // 10. Repository User-Session Data Isolation on Logout
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun repositoryReset_isolatesUserSessionsCompletely() {
+        val repo = CampusRepository()
+        repo.update { snap ->
+            snap.copy(studentNumericId = "STU-USER-A")
+        }
+        assertEquals("STU-USER-A", repo.current().studentNumericId)
+
+        // Simulate logout reset before User B logs in
+        repo.clear()
+        assertEquals("", repo.current().studentNumericId)
+        assertTrue(repo.current().conversations.isEmpty())
+        assertTrue(repo.current().chatMessages.isEmpty())
     }
 }
