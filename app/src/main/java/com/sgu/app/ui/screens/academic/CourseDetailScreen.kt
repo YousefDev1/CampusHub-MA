@@ -242,13 +242,7 @@ fun CourseDetailScreen(
                                             onQueryChange = { rosterQuery = it },
                                             placeholder = bi("Search students by name or ID...", "ابحث بالاسم أو الرقم الجامعي...")
                                         )
-                                        if (uiState.currentUser.role.canManageGrades) {
-                                            CampusOutlinedButton(
-                                                text = bi("Mark session attendance", "تسجيل حضور الجلسة"),
-                                                onClick = { appState.navigateTo(CampusRoute.MarkAttendance(course.id)) },
-                                                modifier = Modifier.fillMaxWidth()
-                                            )
-                                        }
+
                                     }
                                 }
                                 val filteredRoster = uiState.data.courseStudents.filter { student ->

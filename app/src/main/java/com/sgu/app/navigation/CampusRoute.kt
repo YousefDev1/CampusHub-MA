@@ -1,41 +1,25 @@
 package com.sgu.app.navigation
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Assignment
-import androidx.compose.material.icons.automirrored.outlined.Assignment
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.ChatBubble
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Grade
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.SupportAgent
-import androidx.compose.material.icons.filled.Work
-import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.Campaign
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.Grade
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.SupportAgent
-import androidx.compose.material.icons.outlined.WorkOutline
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.sgu.app.model.UserRole
 
 /**
- * Typed navigation contract covering Modules A–P of SGU.
+ * Typed navigation contract for SGU Mobile.
+ * Student keeps the complete campus system; non-student roles use lightweight
+ * KPI dashboards + simple CRUD management ([RoleManage]).
  */
 sealed interface CampusRoute {
 
@@ -60,7 +44,9 @@ sealed interface CampusRoute {
     data object StudentHome : CampusRoute
     data object InstructorHome : CampusRoute
     data object AdminHome : CampusRoute
+    data object AdminDashboard : CampusRoute
     data object StaffHome : CampusRoute
+    data object RoleManage : CampusRoute
     data object GlobalSearch : CampusRoute
     data object ServicesHub : CampusRoute
 
@@ -80,31 +66,24 @@ sealed interface CampusRoute {
     data object HelpAbout : CampusRoute
 
     // ------------------------------------------------------------------------
-    // Module D – Courses, Assignments & Attendance
+    // Module D – Student Courses, Assignments & Attendance
     // ------------------------------------------------------------------------
     data object CoursesList : CampusRoute
     data class CourseDetail(val courseId: String) : CampusRoute
     data class CourseMaterials(val courseId: String) : CampusRoute
     data class CourseAssignments(val courseId: String) : CampusRoute
     data class AssignmentDetail(val assignmentId: String) : CampusRoute
-    data class CourseRoster(val courseId: String) : CampusRoute
     data object CourseRegistration : CampusRoute
     data object AttendanceOverview : CampusRoute
-    data class MarkAttendance(val courseId: String) : CampusRoute
-    data class InstructorAssignmentsMaterials(val courseId: String? = null) : CampusRoute
 
     // ------------------------------------------------------------------------
-    // Module E – Grades, GPA & Approval Workflow
+    // Module E – Student Grades & GPA
     // ------------------------------------------------------------------------
     data object GradesOverview : CampusRoute
     data class CourseGradesDetail(val courseId: String) : CampusRoute
     data object TranscriptView : CampusRoute
     data object GpaCalculator : CampusRoute
     data object InstructorFeedbackList : CampusRoute
-    data object GradeManagement : CampusRoute
-    data class GradeEntry(val courseId: String) : CampusRoute
-    data object GradeApprovalQueue : CampusRoute
-    data object GradePublishing : CampusRoute
 
     // ------------------------------------------------------------------------
     // Module F – Timetable, Campus Directory & Exams
@@ -148,6 +127,7 @@ sealed interface CampusRoute {
     data class SubmitServiceRequest(val serviceId: String? = null) : CampusRoute
     data object MyRequests : CampusRoute
     data class RequestDetail(val requestId: String) : CampusRoute
+    data class StaffRequestReview(val requestId: String) : CampusRoute
     data object DepartmentDirectory : CampusRoute
 
     // ------------------------------------------------------------------------
@@ -183,30 +163,6 @@ sealed interface CampusRoute {
     // Module N – Notifications Center
     // ------------------------------------------------------------------------
     data object NotificationsCenter : CampusRoute
-
-    // ------------------------------------------------------------------------
-    // Module O – Staff Operational Desks
-    // ------------------------------------------------------------------------
-    data object StudentAffairsDashboard : CampusRoute
-    data object AcademicAffairsDashboard : CampusRoute
-    data object DeptHeadDashboard : CampusRoute
-    data object SupportAgentDashboard : CampusRoute
-    data class StaffRequestReview(val requestId: String) : CampusRoute
-
-    // ------------------------------------------------------------------------
-    // Module P – System Administration & Governance
-    // ------------------------------------------------------------------------
-    data object AdminDashboard : CampusRoute
-    data object UserManagement : CampusRoute
-    data class UserDetailAdmin(val userId: String) : CampusRoute
-    data object FacultyManagement : CampusRoute
-    data object DepartmentManagement : CampusRoute
-    data object CourseManagementAdmin : CampusRoute
-    data object EnrollmentManagement : CampusRoute
-    data object RolesPermissions : CampusRoute
-    data object SystemAnalytics : CampusRoute
-    data object AuditLogs : CampusRoute
-    data object SystemSettings : CampusRoute
 }
 
 /**
@@ -230,14 +186,15 @@ fun homeRouteForRole(role: UserRole): CampusRoute = when (role) {
     UserRole.STUDENT -> CampusRoute.StudentHome
     UserRole.TEACHING_ASSISTANT -> CampusRoute.InstructorHome
     UserRole.ADMIN -> CampusRoute.AdminDashboard
-    UserRole.STAFF_STUDENT_AFFAIRS -> CampusRoute.StudentAffairsDashboard
-    UserRole.STAFF_ACADEMIC_AFFAIRS -> CampusRoute.AcademicAffairsDashboard
-    UserRole.STAFF_DEPT_HEAD -> CampusRoute.DeptHeadDashboard
-    UserRole.STAFF_SUPPORT -> CampusRoute.SupportAgentDashboard
+    UserRole.STAFF_STUDENT_AFFAIRS,
+    UserRole.STAFF_ACADEMIC_AFFAIRS,
+    UserRole.STAFF_DEPT_HEAD,
+    UserRole.STAFF_SUPPORT -> CampusRoute.StaffHome
 }
 
 /**
- * Returns role-specific top-level bottom navigation tabs (5 items, Home always centered at index 2).
+ * Student gets the full 5-tab navigation bar; non-student roles get a clean
+ * 3-tab navigation bar (Manage CRUD, Home KPIs, Profile).
  */
 fun bottomNavTabsForRole(role: UserRole): List<CampusNavTab> = when (role) {
     UserRole.STUDENT -> listOf(
@@ -247,53 +204,12 @@ fun bottomNavTabsForRole(role: UserRole): List<CampusNavTab> = when (role) {
         CampusNavTab(CampusRoute.NotificationsCenter, "Notifications", "الإشعارات", Icons.Filled.Notifications, Icons.Outlined.Notifications, showBadge = true),
         CampusNavTab(CampusRoute.Profile, "Profile", "حسابي", Icons.Filled.Person, Icons.Outlined.Person)
     )
-    UserRole.TEACHING_ASSISTANT -> listOf(
-        CampusNavTab(CampusRoute.CoursesList, "Courses", "المقررات", Icons.Filled.School, Icons.Outlined.School),
-        CampusNavTab(CampusRoute.GradeManagement, "Grades", "الدرجات", Icons.Filled.Grade, Icons.Outlined.Grade),
-        CampusNavTab(CampusRoute.InstructorHome, "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
-        CampusNavTab(CampusRoute.ChatList, "Messages", "الرسائل", Icons.Filled.ChatBubble, Icons.Outlined.ChatBubbleOutline, showBadge = true),
-        CampusNavTab(CampusRoute.Profile, "Profile", "حسابي", Icons.Filled.Person, Icons.Outlined.Person)
-    )
-    UserRole.ADMIN -> listOf(
-        CampusNavTab(CampusRoute.UserManagement, "Users", "المستخدمون", Icons.Filled.ManageAccounts, Icons.Outlined.ManageAccounts),
-        CampusNavTab(CampusRoute.FacultyManagement, "Faculties", "الكليات", Icons.Filled.AccountBalance, Icons.Outlined.AccountBalance),
-        CampusNavTab(CampusRoute.AdminDashboard, "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
-        CampusNavTab(CampusRoute.AuditLogs, "Audit", "السجلات", Icons.Filled.History, Icons.Outlined.History),
-        CampusNavTab(CampusRoute.Profile, "Profile", "حسابي", Icons.Filled.Person, Icons.Outlined.Person)
-    )
-    UserRole.STAFF_STUDENT_AFFAIRS -> listOf(
-        CampusNavTab(CampusRoute.MyRequests, "Requests", "الطلبات", Icons.AutoMirrored.Filled.Assignment, Icons.AutoMirrored.Outlined.Assignment, showBadge = true),
-        CampusNavTab(CampusRoute.AnnouncementsFeed, "Notices", "الإعلانات", Icons.Filled.Campaign, Icons.Outlined.Campaign),
-        CampusNavTab(CampusRoute.StudentAffairsDashboard, "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
-        CampusNavTab(CampusRoute.ChatList, "Messages", "الرسائل", Icons.Filled.ChatBubble, Icons.Outlined.ChatBubbleOutline),
-        CampusNavTab(CampusRoute.Profile, "Profile", "حسابي", Icons.Filled.Person, Icons.Outlined.Person)
-    )
-    UserRole.STAFF_ACADEMIC_AFFAIRS -> listOf(
-        CampusNavTab(CampusRoute.GradePublishing, "Publish", "النشر", Icons.Filled.Grade, Icons.Outlined.Grade, showBadge = true),
-        CampusNavTab(CampusRoute.AnnouncementsFeed, "Notices", "الإعلانات", Icons.Filled.Campaign, Icons.Outlined.Campaign),
-        CampusNavTab(CampusRoute.AcademicAffairsDashboard, "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
-        CampusNavTab(CampusRoute.MyRequests, "Requests", "الطلبات", Icons.AutoMirrored.Filled.Assignment, Icons.AutoMirrored.Outlined.Assignment),
-        CampusNavTab(CampusRoute.Profile, "Profile", "حسابي", Icons.Filled.Person, Icons.Outlined.Person)
-    )
-    UserRole.STAFF_DEPT_HEAD -> listOf(
-        CampusNavTab(CampusRoute.GradeApprovalQueue, "Approvals", "الاعتماد", Icons.Filled.Grade, Icons.Outlined.Grade, showBadge = true),
-        CampusNavTab(CampusRoute.CoursesList, "Courses", "المقررات", Icons.Filled.School, Icons.Outlined.School),
-        CampusNavTab(CampusRoute.DeptHeadDashboard, "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
-        CampusNavTab(CampusRoute.AnnouncementsFeed, "Notices", "الإعلانات", Icons.Filled.Campaign, Icons.Outlined.Campaign),
-        CampusNavTab(CampusRoute.Profile, "Profile", "حسابي", Icons.Filled.Person, Icons.Outlined.Person)
-    )
-    UserRole.STAFF_SUPPORT -> listOf(
-        CampusNavTab(CampusRoute.SupportTickets, "Tickets", "التذاكر", Icons.AutoMirrored.Filled.Assignment, Icons.AutoMirrored.Outlined.Assignment, showBadge = true),
-        CampusNavTab(CampusRoute.AnnouncementsFeed, "Notices", "الإعلانات", Icons.Filled.Campaign, Icons.Outlined.Campaign),
-        CampusNavTab(CampusRoute.SupportAgentDashboard, "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
-        CampusNavTab(CampusRoute.ChatList, "Messages", "الرسائل", Icons.Filled.ChatBubble, Icons.Outlined.ChatBubbleOutline),
+    else -> listOf(
+        CampusNavTab(CampusRoute.RoleManage, "Manage", "الإدارة", Icons.Filled.Tune, Icons.Outlined.Tune),
+        CampusNavTab(homeRouteForRole(role), "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
         CampusNavTab(CampusRoute.Profile, "Profile", "حسابي", Icons.Filled.Person, Icons.Outlined.Person)
     )
 }
-
-/**
- * Strict Role-Based Access Control (RBAC) guard for every [CampusRoute].
- */
 
 /**
  * Fine-grained action-level RBAC permissions enforced by [CampusAppState.requirePermission]
@@ -334,17 +250,8 @@ object CampusRbac {
         CampusRoute.AcademicProfile, CampusRoute.PersonalDossier -> role == UserRole.STUDENT
         CampusRoute.InstructorHome -> role == UserRole.TEACHING_ASSISTANT || role == UserRole.STAFF_DEPT_HEAD || role == UserRole.ADMIN
         CampusRoute.StaffHome -> role.isStaff || role == UserRole.ADMIN
-        CampusRoute.AdminHome -> role == UserRole.ADMIN
-
-        // Instructor & Academic Management
-        is CampusRoute.CourseRoster,
-        is CampusRoute.MarkAttendance,
-        is CampusRoute.InstructorAssignmentsMaterials,
-        CampusRoute.GradeManagement,
-        is CampusRoute.GradeEntry -> role.canManageGrades
-
-        CampusRoute.GradeApprovalQueue -> role.canApproveGrades
-        CampusRoute.GradePublishing -> role.canPublishGrades
+        CampusRoute.AdminHome, CampusRoute.AdminDashboard -> role == UserRole.ADMIN
+        CampusRoute.RoleManage -> role != UserRole.STUDENT
 
         // Official Announcement Authoring
         is CampusRoute.CreateAnnouncement -> role.canPostOfficialAnnouncements
@@ -355,30 +262,12 @@ object CampusRbac {
                 role == UserRole.TEACHING_ASSISTANT ||
                 role == UserRole.ADMIN
 
-        // Staff Operational Dashboards (Module O)
-        CampusRoute.StudentAffairsDashboard -> role == UserRole.STAFF_STUDENT_AFFAIRS || role == UserRole.ADMIN
-        CampusRoute.AcademicAffairsDashboard -> role == UserRole.STAFF_ACADEMIC_AFFAIRS || role == UserRole.ADMIN
-        CampusRoute.DeptHeadDashboard -> role == UserRole.STAFF_DEPT_HEAD || role == UserRole.ADMIN
-        CampusRoute.SupportAgentDashboard -> role == UserRole.STAFF_SUPPORT || role == UserRole.ADMIN
+        // Staff Request Review
         is CampusRoute.StaffRequestReview -> role.isStaff || role == UserRole.ADMIN
 
-        // System Administration & Governance (Module P) – Admin ONLY
-        CampusRoute.AdminDashboard,
-        CampusRoute.UserManagement,
-        is CampusRoute.UserDetailAdmin,
-        CampusRoute.FacultyManagement,
-        CampusRoute.DepartmentManagement,
-        CampusRoute.CourseManagementAdmin,
-        CampusRoute.EnrollmentManagement,
-        CampusRoute.RolesPermissions,
-        CampusRoute.SystemAnalytics,
-        CampusRoute.AuditLogs,
-        CampusRoute.SystemSettings -> role == UserRole.ADMIN
-
-        // Shared Campus Screens (Modules B–N)
+        // Shared Campus Screens
         else -> true
     }
-
 
     fun canPerform(role: UserRole, permission: CampusPermission): Boolean = when (permission) {
         CampusPermission.MANAGE_GRADES -> role.canManageGrades

@@ -66,17 +66,6 @@ import com.sgu.app.ui.screens.academic.GpaCalculatorScreen
 import com.sgu.app.ui.screens.academic.GradesOverviewScreen
 import com.sgu.app.ui.screens.academic.InstructorFeedbackScreen
 import com.sgu.app.ui.screens.academic.TranscriptScreen
-import com.sgu.app.ui.screens.admin.AdminDashboardScreen
-import com.sgu.app.ui.screens.admin.AuditLogsScreen
-import com.sgu.app.ui.screens.admin.CourseManagementAdminScreen
-import com.sgu.app.ui.screens.admin.DepartmentManagementScreen
-import com.sgu.app.ui.screens.admin.EnrollmentManagementScreen
-import com.sgu.app.ui.screens.admin.FacultyManagementScreen
-import com.sgu.app.ui.screens.admin.RolesPermissionsScreen
-import com.sgu.app.ui.screens.admin.SystemAnalyticsScreen
-import com.sgu.app.ui.screens.admin.SystemSettingsScreen
-import com.sgu.app.ui.screens.admin.UserDetailAdminScreen
-import com.sgu.app.ui.screens.admin.UserManagementScreen
 import com.sgu.app.ui.screens.announcements.AnnouncementDetailScreen
 import com.sgu.app.ui.screens.announcements.AnnouncementsFeedScreen
 import com.sgu.app.ui.screens.announcements.CreateEditAnnouncementScreen
@@ -107,13 +96,6 @@ import com.sgu.app.ui.screens.events.EventDetailScreen
 import com.sgu.app.ui.screens.events.EventFeedbackScreen
 import com.sgu.app.ui.screens.events.EventTicketScreen
 import com.sgu.app.ui.screens.events.EventsListScreen
-import com.sgu.app.ui.screens.instructor.GradeApprovalQueueScreen
-import com.sgu.app.ui.screens.instructor.GradeEntryScreen
-import com.sgu.app.ui.screens.instructor.GradeManagementScreen
-import com.sgu.app.ui.screens.instructor.GradePublishingScreen
-import com.sgu.app.ui.screens.instructor.InstructorAssignmentsMaterialsScreen
-import com.sgu.app.ui.screens.instructor.InstructorHomeScreen
-import com.sgu.app.ui.screens.instructor.MarkAttendanceScreen
 import com.sgu.app.ui.screens.library.BookDetailScreen
 import com.sgu.app.ui.screens.library.LibraryCatalogScreen
 import com.sgu.app.ui.screens.library.MyBorrowedBooksScreen
@@ -135,12 +117,10 @@ import com.sgu.app.ui.screens.social.GroupDetailScreen
 import com.sgu.app.ui.screens.social.PostDetailScreen
 import com.sgu.app.ui.screens.social.StudentGroupsScreen
 import com.sgu.app.ui.screens.social.UniversityClubsScreen
-import com.sgu.app.ui.screens.staff.AcademicAffairsDashboardScreen
-import com.sgu.app.ui.screens.staff.DeptHeadDashboardScreen
-import com.sgu.app.ui.screens.staff.StudentAffairsDashboardScreen
-import com.sgu.app.ui.screens.staff.SupportAgentDashboardScreen
 import com.sgu.app.ui.screens.student.GlobalSearchScreen
 import com.sgu.app.ui.screens.student.ServicesHubScreen
+import com.sgu.app.ui.screens.roles.RoleCrudWorkspaceScreen
+import com.sgu.app.ui.screens.roles.RoleDashboardScreen
 import com.sgu.app.ui.screens.student.StudentDashboardScreen
 import com.sgu.app.ui.screens.support.CreateTicketScreen
 import com.sgu.app.ui.screens.support.FaqListScreen
@@ -167,7 +147,6 @@ import com.sgu.app.ui.theme.SkyIceBackground
 import com.sgu.app.ui.theme.bi
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import com.sgu.app.ui.screens.instructor.CourseRosterScreen as InstructorCourseRosterScreen
 
 private tailrec fun Context.findComponentActivity(): ComponentActivity? = when (this) {
     is ComponentActivity -> this
@@ -322,12 +301,7 @@ fun SguApp(
                 activeRoute == CampusRoute.InstructorHome ||
                 activeRoute == CampusRoute.AdminHome ||
                 activeRoute == CampusRoute.AdminDashboard ||
-                activeRoute == CampusRoute.StaffHome ||
-                activeRoute == CampusRoute.StudentAffairsDashboard ||
-                activeRoute == CampusRoute.AcademicAffairsDashboard ||
-                activeRoute == CampusRoute.DeptHeadDashboard ||
-                activeRoute == CampusRoute.SupportAgentDashboard ||
-                activeRoute == CampusRoute.SystemAnalytics -> GlassBackdropVariant.Dashboard
+                activeRoute == CampusRoute.StaffHome -> GlassBackdropVariant.Dashboard
             else -> GlassBackdropVariant.Default
         }
 
@@ -524,15 +498,6 @@ private fun badgeCountForTab(route: CampusRoute, uiState: CampusUiState): Int = 
     CampusRoute.SupportTickets -> uiState.data.supportTickets.count {
         it.status == TicketStatus.OPEN || it.status == TicketStatus.IN_PROGRESS
     }
-    CampusRoute.GradeManagement -> uiState.data.studentGradeRows.count {
-        it.status == GradeStatus.DRAFT
-    }
-    CampusRoute.GradeApprovalQueue -> uiState.data.studentGradeRows.count {
-        it.status == GradeStatus.SUBMITTED
-    }
-    CampusRoute.GradePublishing -> uiState.data.studentGradeRows.count {
-        it.status == GradeStatus.APPROVED
-    }
     else -> 0
 }
 
@@ -578,18 +543,15 @@ private fun SguRouteContent(
         // Module B – Role Home Dashboards & Global Entry Points
         // --------------------------------------------------------------------
         CampusRoute.StudentHome -> StudentDashboardScreen(uiState = uiState, appState = appState)
-        CampusRoute.InstructorHome -> InstructorHomeScreen(appState = appState, uiState = uiState)
+        CampusRoute.InstructorHome,
         CampusRoute.AdminHome,
-        CampusRoute.AdminDashboard -> AdminDashboardScreen(appState = appState, uiState = uiState)
-        CampusRoute.StaffHome -> when (role) {
-            UserRole.STAFF_STUDENT_AFFAIRS -> StudentAffairsDashboardScreen(appState = appState, uiState = uiState)
-            UserRole.STAFF_ACADEMIC_AFFAIRS -> AcademicAffairsDashboardScreen(appState = appState, uiState = uiState)
-            UserRole.STAFF_DEPT_HEAD -> DeptHeadDashboardScreen(appState = appState, uiState = uiState)
-            UserRole.STAFF_SUPPORT -> SupportAgentDashboardScreen(appState = appState, uiState = uiState)
-            UserRole.ADMIN -> AdminDashboardScreen(appState = appState, uiState = uiState)
-            UserRole.TEACHING_ASSISTANT -> InstructorHomeScreen(appState = appState, uiState = uiState)
-            UserRole.STUDENT -> StudentDashboardScreen(uiState = uiState, appState = appState)
+        CampusRoute.AdminDashboard,
+        CampusRoute.StaffHome -> if (role == UserRole.STUDENT) {
+            StudentDashboardScreen(uiState = uiState, appState = appState)
+        } else {
+            RoleDashboardScreen(appState = appState, uiState = uiState)
         }
+        CampusRoute.RoleManage -> RoleCrudWorkspaceScreen(appState = appState, uiState = uiState)
         CampusRoute.GlobalSearch -> GlobalSearchScreen(uiState = uiState, appState = appState)
         CampusRoute.ServicesHub -> ServicesHubScreen(uiState = uiState, appState = appState)
 
@@ -632,23 +594,8 @@ private fun SguRouteContent(
             uiState = uiState,
             appState = appState
         )
-        is CampusRoute.CourseRoster -> InstructorCourseRosterScreen(
-            courseId = route.courseId,
-            appState = appState,
-            uiState = uiState
-        )
         CampusRoute.CourseRegistration -> CourseRegistrationScreen(uiState = uiState, appState = appState)
         CampusRoute.AttendanceOverview -> AttendanceOverviewScreen(uiState = uiState, appState = appState)
-        is CampusRoute.MarkAttendance -> MarkAttendanceScreen(
-            courseId = route.courseId,
-            appState = appState,
-            uiState = uiState
-        )
-        is CampusRoute.InstructorAssignmentsMaterials -> InstructorAssignmentsMaterialsScreen(
-            appState = appState,
-            uiState = uiState,
-            courseId = route.courseId
-        )
 
         // --------------------------------------------------------------------
         // Module E – Grades, GPA & Approval Workflow
@@ -662,14 +609,6 @@ private fun SguRouteContent(
         CampusRoute.TranscriptView -> TranscriptScreen(uiState = uiState, appState = appState)
         CampusRoute.GpaCalculator -> GpaCalculatorScreen(uiState = uiState, appState = appState)
         CampusRoute.InstructorFeedbackList -> InstructorFeedbackScreen(uiState = uiState, appState = appState)
-        CampusRoute.GradeManagement -> GradeManagementScreen(appState = appState, uiState = uiState)
-        is CampusRoute.GradeEntry -> GradeEntryScreen(
-            courseId = route.courseId,
-            appState = appState,
-            uiState = uiState
-        )
-        CampusRoute.GradeApprovalQueue -> GradeApprovalQueueScreen(appState = appState, uiState = uiState)
-        CampusRoute.GradePublishing -> GradePublishingScreen(appState = appState, uiState = uiState)
 
         // --------------------------------------------------------------------
         // Module F – Timetable, Campus Directory & Exams
@@ -883,31 +822,10 @@ private fun SguRouteContent(
         // --------------------------------------------------------------------
         // Module O – Staff Operational Desks
         // --------------------------------------------------------------------
-        CampusRoute.StudentAffairsDashboard -> StudentAffairsDashboardScreen(appState = appState, uiState = uiState)
-        CampusRoute.AcademicAffairsDashboard -> AcademicAffairsDashboardScreen(appState = appState, uiState = uiState)
-        CampusRoute.DeptHeadDashboard -> DeptHeadDashboardScreen(appState = appState, uiState = uiState)
-        CampusRoute.SupportAgentDashboard -> SupportAgentDashboardScreen(appState = appState, uiState = uiState)
         is CampusRoute.StaffRequestReview -> StaffRequestReviewScreen(
             requestId = route.requestId,
             appState = appState
         )
 
-        // --------------------------------------------------------------------
-        // Module P – System Administration & Governance
-        // --------------------------------------------------------------------
-        CampusRoute.UserManagement -> UserManagementScreen(appState = appState, uiState = uiState)
-        is CampusRoute.UserDetailAdmin -> UserDetailAdminScreen(
-            userId = route.userId,
-            appState = appState,
-            uiState = uiState
-        )
-        CampusRoute.FacultyManagement -> FacultyManagementScreen(appState = appState, uiState = uiState)
-        CampusRoute.DepartmentManagement -> DepartmentManagementScreen(appState = appState, uiState = uiState)
-        CampusRoute.CourseManagementAdmin -> CourseManagementAdminScreen(appState = appState, uiState = uiState)
-        CampusRoute.EnrollmentManagement -> EnrollmentManagementScreen(appState = appState, uiState = uiState)
-        CampusRoute.RolesPermissions -> RolesPermissionsScreen(appState = appState, uiState = uiState)
-        CampusRoute.SystemAnalytics -> SystemAnalyticsScreen(appState = appState, uiState = uiState)
-        CampusRoute.AuditLogs -> AuditLogsScreen(appState = appState, uiState = uiState)
-        CampusRoute.SystemSettings -> SystemSettingsScreen(appState = appState, uiState = uiState)
     }
 }

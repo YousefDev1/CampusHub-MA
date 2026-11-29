@@ -125,7 +125,7 @@ enum class NotificationCategoryFilter(
  * Resolves a notification's [actionRoute] string to a typed [CampusRoute] destination.
  */
 fun resolveNotificationRoute(actionRoute: String?, role: UserRole): CampusRoute = when (actionRoute?.lowercase()) {
-    "grades" -> if (role == UserRole.STUDENT) CampusRoute.GradesOverview else CampusRoute.GradeManagement
+    "grades" -> if (role == UserRole.STUDENT) CampusRoute.GradesOverview else CampusRoute.RoleManage
     "requests", "services" -> CampusRoute.MyRequests
     "announcements" -> CampusRoute.AnnouncementsFeed
     "events" -> CampusRoute.EventsList

@@ -380,8 +380,8 @@ class ComprehensiveQaAndRegressionTest {
         assertFalse(CampusRbac.canAccessRoute(UserRole.STAFF_STUDENT_AFFAIRS, CampusRoute.PersonalDossier))
 
         assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.AdminHome))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.SystemSettings))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.RolesPermissions))
+        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.AdminDashboard))
+        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.RoleManage))
     }
 
     @Test

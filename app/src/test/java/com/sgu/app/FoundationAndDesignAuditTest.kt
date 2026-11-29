@@ -477,22 +477,17 @@ class FoundationAndDesignAuditTest {
     fun rbac_allSevenRoles_enforceStrictRouteAndNavIsolation() {
         val adminOnlyRoutes = listOf(
             CampusRoute.AdminDashboard,
-            CampusRoute.UserManagement,
-            CampusRoute.UserDetailAdmin("u-student-1"),
-            CampusRoute.FacultyManagement,
-            CampusRoute.DepartmentManagement,
-            CampusRoute.CourseManagementAdmin,
-            CampusRoute.EnrollmentManagement,
-            CampusRoute.RolesPermissions,
-            CampusRoute.SystemAnalytics,
-            CampusRoute.AuditLogs,
-            CampusRoute.SystemSettings
+            CampusRoute.AdminHome
         )
 
-        // Every role's bottom nav has <= 5 tabs, bilingual labels, and only authorized routes
+        // Every role's bottom nav has 3..5 tabs, bilingual labels, and only authorized routes
         UserRole.entries.forEach { role ->
             val tabs = bottomNavTabsForRole(role)
-            assertTrue("Role $role should have 3..5 bottom nav tabs", tabs.size in 3..5)
+            if (role == UserRole.STUDENT) {
+                assertEquals("Student must have 5 bottom nav tabs", 5, tabs.size)
+            } else {
+                assertEquals("Non-student role $role must have 3 lightweight bottom nav tabs", 3, tabs.size)
+            }
             tabs.forEach { tab ->
                 assertTrue("Role $role must be allowed to access own tab ${tab.route}", CampusRbac.canAccessRoute(role, tab.route))
                 assertTrue("Tab EN label blank for $role", tab.labelEn.isNotBlank())
@@ -505,7 +500,7 @@ class FoundationAndDesignAuditTest {
         val studentTabLabels = bottomNavTabsForRole(UserRole.STUDENT).map { it.labelEn }
         assertEquals(listOf("Academics", "Community", "Home", "Notifications", "Profile"), studentTabLabels)
 
-        // Non-admin roles are strictly blocked from all Admin routes
+        // Non-admin roles are strictly blocked from Admin routes
         UserRole.entries.filter { it != UserRole.ADMIN }.forEach { nonAdmin ->
             adminOnlyRoutes.forEach { route ->
                 assertFalse("$nonAdmin must NOT access $route", CampusRbac.canAccessRoute(nonAdmin, route))
@@ -517,48 +512,22 @@ class FoundationAndDesignAuditTest {
 
         // Student restrictions
         assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.InstructorHome))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.GradeManagement))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.GradeEntry("c-cs401")))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.GradeApprovalQueue))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.GradePublishing))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.MarkAttendance("c-cs401")))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.CourseRoster("c-cs401")))
+        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.StaffHome))
+        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.RoleManage))
         assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.CreateAnnouncement()))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.StudentAffairsDashboard))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.AcademicAffairsDashboard))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.DeptHeadDashboard))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.SupportAgentDashboard))
         assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.StaffRequestReview("REQ-1001")))
 
-        // Teaching Assistant permissions & boundaries
+        // Non-student roles can access RoleManage and their respective homes
         assertTrue(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.InstructorHome))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.GradeManagement))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.GradeEntry("c-cs401")))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.MarkAttendance("c-cs401")))
+        assertTrue(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.RoleManage))
         assertTrue(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.CreateAnnouncement()))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.GradeApprovalQueue))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.GradePublishing))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.DeptHeadDashboard))
-
-        // Department Head permissions & boundaries
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, CampusRoute.DeptHeadDashboard))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, CampusRoute.GradeApprovalQueue))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, CampusRoute.GradeManagement))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, CampusRoute.GradePublishing))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, CampusRoute.SupportAgentDashboard))
-
-        // Academic Affairs permissions & boundaries
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_ACADEMIC_AFFAIRS, CampusRoute.AcademicAffairsDashboard))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_ACADEMIC_AFFAIRS, CampusRoute.GradePublishing))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_ACADEMIC_AFFAIRS, CampusRoute.GradeApprovalQueue))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STAFF_ACADEMIC_AFFAIRS, CampusRoute.StudentAffairsDashboard))
-
-        // Student Affairs & Support boundaries
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_STUDENT_AFFAIRS, CampusRoute.StudentAffairsDashboard))
+        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, CampusRoute.StaffHome))
+        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, CampusRoute.RoleManage))
+        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_ACADEMIC_AFFAIRS, CampusRoute.StaffHome))
+        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_STUDENT_AFFAIRS, CampusRoute.StaffHome))
         assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_STUDENT_AFFAIRS, CampusRoute.StaffRequestReview("REQ-1")))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STAFF_STUDENT_AFFAIRS, CampusRoute.GradeManagement))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_SUPPORT, CampusRoute.SupportAgentDashboard))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STAFF_SUPPORT, CampusRoute.GradeManagement))
+        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_SUPPORT, CampusRoute.StaffHome))
+        assertTrue(CampusRbac.canAccessRoute(UserRole.ADMIN, CampusRoute.RoleManage))
     }
 
     @Test

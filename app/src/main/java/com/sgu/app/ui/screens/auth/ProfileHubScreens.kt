@@ -501,25 +501,25 @@ fun ProfileScreen(
                                     Icons.Outlined.Settings,
                                     bi("System Settings", "إعدادات النظام"),
                                     bi("Governance", "إدارة النظام"),
-                                    CampusRoute.SystemSettings
+                                    CampusRoute.RoleManage
                                 )
                                 UserRole.TEACHING_ASSISTANT -> RoleShortcutSpec(
                                     Icons.Outlined.Grading,
                                     bi("Gradebook", "إدارة الدرجات"),
                                     bi("Courses", "المقررات"),
-                                    CampusRoute.GradeManagement
+                                    CampusRoute.RoleManage
                                 )
                                 UserRole.STAFF_DEPT_HEAD -> RoleShortcutSpec(
                                     Icons.Outlined.FactCheck,
                                     bi("Approvals", "اعتماد الدرجات"),
                                     user.displayDepartment(uiState.isArabic),
-                                    CampusRoute.GradeApprovalQueue
+                                    CampusRoute.RoleManage
                                 )
                                 UserRole.STAFF_ACADEMIC_AFFAIRS -> RoleShortcutSpec(
                                     Icons.Outlined.Publish,
                                     bi("Grade Publishing", "نشر النتائج"),
                                     bi("Registrar", "التسجيل"),
-                                    CampusRoute.GradePublishing
+                                    CampusRoute.RoleManage
                                 )
                                 UserRole.STAFF_STUDENT_AFFAIRS -> RoleShortcutSpec(
                                     Icons.AutoMirrored.Outlined.Assignment,

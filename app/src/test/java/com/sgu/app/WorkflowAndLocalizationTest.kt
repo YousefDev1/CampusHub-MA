@@ -258,17 +258,21 @@ class WorkflowAndLocalizationTest {
 
         assertTrue(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.StudentHome))
         assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.AdminDashboard))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.GradeManagement))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.GradeManagement))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.GradePublishing))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, CampusRoute.GradeApprovalQueue))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_ACADEMIC_AFFAIRS, CampusRoute.GradePublishing))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.ADMIN, CampusRoute.SystemAnalytics))
+        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.RoleManage))
+        assertTrue(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.RoleManage))
+        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, CampusRoute.StaffHome))
+        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_ACADEMIC_AFFAIRS, CampusRoute.StaffHome))
+        assertTrue(CampusRbac.canAccessRoute(UserRole.ADMIN, CampusRoute.AdminDashboard))
 
         UserRole.entries.forEach { role ->
             val tabs = bottomNavTabsForRole(role)
-            assertEquals("Expected 5 tabs for $role", 5, tabs.size)
-            assertEquals("Home tab should sit at center index 2 for $role", homeRouteForRole(role), tabs[2].route)
+            if (role == UserRole.STUDENT) {
+                assertEquals("Expected 5 tabs for STUDENT", 5, tabs.size)
+                assertEquals("Home tab should sit at center index 2 for STUDENT", homeRouteForRole(role), tabs[2].route)
+            } else {
+                assertEquals("Expected 3 lightweight tabs for $role", 3, tabs.size)
+                assertEquals("Home tab should sit at center index 1 for $role", homeRouteForRole(role), tabs[1].route)
+            }
         }
 
         assertEquals("Courses", bi("Courses", "المقررات", isArabic = false))

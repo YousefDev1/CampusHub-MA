@@ -1356,7 +1356,6 @@ class CampusAppState(
     fun adminDeleteCourse(courseId: String) = execAdminDeleteCourse(courseId)
     fun adminCreateEnrollment(courseId: String, studentId: String, onResult: (EnrollmentRecord?) -> Unit = {}) = execAdminCreateEnrollment(courseId, studentId, onResult)
     fun adminRemoveEnrollment(enrollmentId: String) = execAdminRemoveEnrollment(enrollmentId)
-    fun adminToggleRolePermission(permissionId: String, field: String) = execAdminToggleRolePermission(permissionId, field)
     fun adminUpdateSystemSetting(key: String, value: String, isPublic: Boolean = false) = execAdminUpdateSystemSetting(key, value, isPublic)
     fun adminLogAudit(action: String, subjectType: String? = null, subjectId: String? = null) = execAdminLogAudit(action, subjectType, subjectId)
 

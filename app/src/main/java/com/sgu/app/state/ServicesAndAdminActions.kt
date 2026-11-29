@@ -687,15 +687,6 @@ internal fun CampusAppState.execAdminRemoveEnrollment(enrollmentId: String) {
     }
 }
 
-internal fun CampusAppState.execAdminToggleRolePermission(permissionId: String, field: String) {
-    if (!requirePermission(CampusPermission.ADMIN_GOVERNANCE)) return
-    setBanner(
-        en = "Role permission matrix is read-only from /roles/matrix; assign roles to users via User Management.",
-        ar = "مصفوفة الصلاحيات للعرض فقط من الخادم؛ يمكنك تعيين الأدوار عبر إدارة المستخدمين.",
-        isError = true
-    )
-}
-
 internal fun CampusAppState.execAdminUpdateSystemSetting(key: String, value: String, isPublic: Boolean) {
     if (_uiState.value.currentUser.role != UserRole.ADMIN) return
     val service = requireBackendService() ?: return

@@ -231,7 +231,7 @@ class AuthRbacResponsiveE2ETest {
         assertFalse(CampusRbac.canPerform(UserRole.STUDENT, CampusPermission.POST_OFFICIAL_ANNOUNCEMENTS))
         assertFalse(CampusRbac.canPerform(UserRole.STUDENT, CampusPermission.ADMIN_GOVERNANCE))
         assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.AdminDashboard))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.GradeApprovalQueue))
+        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.RoleManage))
 
         // Instructor / TA can manage grades, attendance, events, but NOT approve/publish/admin
         assertTrue(CampusRbac.canPerform(UserRole.TEACHING_ASSISTANT, CampusPermission.MANAGE_GRADES))
