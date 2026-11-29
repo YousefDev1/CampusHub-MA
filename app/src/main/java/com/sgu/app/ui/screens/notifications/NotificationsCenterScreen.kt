@@ -423,8 +423,8 @@ fun NotificationsCenterScreen(
                         if (uiState.notificationPreferences.quietHoursEnabled) {
                             InlineFeedbackBanner(
                                 message = bi(
-                                    "Quiet hours active (10:00 PM – 7:00 AM). Non-urgent alerts are muted.",
-                                    "ساعات الهدوء مفعّلة (١٠:٠٠ مساءً – ٧:٠٠ صباحاً). الإشعارات غير العاجلة صامتة."
+                                    "Quiet hours active. Non-urgent alerts are muted.",
+                                    "ساعات الهدوء مفعّلة. الإشعارات غير العاجلة صامتة."
                                 ),
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                             )

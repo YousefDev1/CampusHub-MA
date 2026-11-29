@@ -34,7 +34,7 @@ data class SyncHydrationResult(
  * Coordinates live authentication, initial parallel snapshot hydration, ETag delta sync,
  * and write-through mutations against [CampusApiClient] and [TokenStorage].
  *
- * Strictly zero fallback to static/fake SampleData.
+ * Strictly live backend responses only; zero static or dummy data.
  */
 class RemoteCampusSyncService(
     private val apiClient: CampusApiClient,

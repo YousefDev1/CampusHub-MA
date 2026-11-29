@@ -350,7 +350,7 @@ private fun ServiceHubGroupCard(
                             color = MaterialTheme.colorScheme.secondaryContainer
                         ) {
                             Text(
-                                text = destination.badgeCount.toString(),
+                                text = if (destination.badgeCount > 99) "99+" else destination.badgeCount.toString(),
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)

@@ -46,7 +46,7 @@ data class CampusUiState(
         get() = data.notifications.count { !it.isRead }
 
     val unreadMessagesCount: Int
-        get() = data.conversations.sumOf { it.unreadCount }
+        get() = data.conversations.sumOf { it.unreadCount.coerceAtLeast(0) }
 
     /**
      * Students only see PUBLISHED grades; academic staff / TAs / Admin see all grades.

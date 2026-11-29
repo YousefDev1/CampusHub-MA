@@ -1252,18 +1252,25 @@ class CampusAppState(
                 isRead = false,
             )
             viewModelScope.launch {
-                if (!isFromMe) {
-                    runCatching { syncService?.markConversationRead(conversationId, msgId) }
+                val isViewingThisChat = _uiState.value.currentRoute == CampusRoute.ChatRoom(mapped.conversationId)
+                if (!isFromMe && isViewingThisChat) {
+                    runCatching { syncService.markConversationRead(conversationId, msgId) }
                 }
                 val snap = repository.update { data ->
                     val alreadyExists = data.chatMessages.any { it.id == mapped.id }
                     val updatedMsgs = if (alreadyExists) data.chatMessages else data.chatMessages + mapped
                     val updatedConvs = data.conversations.map { conv ->
                         if (conv.id == mapped.conversationId) {
+                            val nextUnread = when {
+                                isFromMe || isViewingThisChat -> 0
+                                !alreadyExists -> conv.unreadCount.coerceAtLeast(0) + 1
+                                else -> conv.unreadCount.coerceAtLeast(0)
+                            }
                             conv.copy(
                                 lastMessageEn = text.ifBlank { conv.lastMessageEn },
                                 lastMessageAr = text.ifBlank { conv.lastMessageAr },
                                 timestamp = mapped.timestamp.ifBlank { conv.timestamp },
+                                unreadCount = nextUnread,
                             )
                         } else conv
                     }

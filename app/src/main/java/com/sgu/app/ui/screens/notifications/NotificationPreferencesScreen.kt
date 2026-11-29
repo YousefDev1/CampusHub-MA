@@ -214,8 +214,8 @@ fun NotificationPreferencesScreen(
                     CampusSwitchRow(
                         title = bi("Quiet hours", "ساعات الهدوء"),
                         subtitle = bi(
-                            "Pause non-urgent notifications between 10:00 PM and 7:00 AM.",
-                            "إيقاف الإشعارات غير العاجلة بين ١٠:٠٠ مساءً و ٧:٠٠ صباحاً."
+                            "Pause non-urgent notifications during quiet hours.",
+                            "إيقاف الإشعارات غير العاجلة أثناء ساعات الهدوء."
                         ),
                         icon = Icons.Default.Bedtime,
                         checked = prefs.quietHoursEnabled,
@@ -230,7 +230,7 @@ fun NotificationPreferencesScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = bi("Quiet window: 10:00 PM – 7:00 AM", "فترة الهدوء: ١٠:٠٠ م – ٧:٠٠ ص"),
+                                text = bi("Quiet hours enabled", "ساعات الهدوء مفعّلة"),
                                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                 color = MaterialTheme.colorScheme.secondary
                             )

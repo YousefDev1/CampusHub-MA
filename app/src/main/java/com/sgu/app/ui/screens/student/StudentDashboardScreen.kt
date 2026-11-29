@@ -816,7 +816,7 @@ private fun QuickAccessSection(
                                     color = MaterialTheme.colorScheme.error
                                 ) {
                                     Text(
-                                        text = item.badgeCount.toString(),
+                                        text = if (item.badgeCount > 99) "99+" else item.badgeCount.toString(),
                                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                         color = MaterialTheme.colorScheme.onError,
                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)

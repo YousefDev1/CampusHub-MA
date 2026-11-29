@@ -834,7 +834,7 @@ object BackendMapper {
             lastMessageEn = lastMessageText,
             lastMessageAr = lastMessageText,
             timestamp = formatTimestamp(dto.updated_at),
-            unreadCount = dto.unread_count,
+            unreadCount = dto.unread_count.coerceAtLeast(0),
             isOnline = false,
             avatarInitials = initialsFromName(name),
             isGroup = isGroup,
