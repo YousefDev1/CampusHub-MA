@@ -61,6 +61,10 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -645,19 +649,23 @@ private fun NotificationRichCard(
                                 color = style.containerColor
                             ) {
                                 Text(
-                                    text = bi(item.category, item.categoryAr),
+                                    text = formatNotificationCategoryLabel(item.category, item.categoryAr),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = style.contentColor,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                 )
                             }
-                            Text(
-                                text = "· ${item.timestamp}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                color = glass.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Text(
+                                    text = item.timestamp,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = glass.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                             if (isUnread) {
                                 Box(
                                     modifier = Modifier
@@ -705,7 +713,8 @@ private fun NotificationRichCard(
                     Text(
                         text = bi(item.titleEn, item.titleAr),
                         style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = if (isUnread) FontWeight.Bold else FontWeight.Medium
+                            fontWeight = if (isUnread) FontWeight.Bold else FontWeight.Medium,
+                            textDirection = TextDirection.Content
                         ),
                         color = if (isUnread) glass.textPrimary else glass.textPrimary.copy(alpha = 0.80f),
                         maxLines = 1,
@@ -847,5 +856,26 @@ fun NotificationDetailSheet(
                 }
             )
         }
+    }
+}
+
+
+@Composable
+private fun formatNotificationCategoryLabel(rawEn: String, rawAr: String): String {
+    val slug = rawEn.trim().lowercase()
+    return when {
+        slug.contains("event") -> bi("Event", "فعالية")
+        slug.contains("attendance") -> bi("Attendance", "الحضور")
+        slug.contains("library") -> bi("Library", "المكتبة")
+        slug.contains("service_request") || slug.contains("request") -> bi("Request", "طلب خدمة")
+        slug.contains("grade") -> bi("Grades", "الدرجات")
+        slug.contains("chat") || slug.contains("message") -> bi("Message", "رسالة")
+        slug.contains("announcement") -> bi("Announcement", "إعلان")
+        slug.contains("exam") -> bi("Exam", "امتحان")
+        slug.contains("ticket") || slug.contains("support") -> bi("Support", "الدعم")
+        slug.contains("complaint") -> bi("Complaint", "شكوى")
+        slug.contains("finance") || slug.contains("payment") -> bi("Finance", "المالية")
+        slug.contains(".") -> rawEn.substringAfterLast('.').replace('_', ' ').replaceFirstChar { it.uppercase() }
+        else -> bi(rawEn, rawAr)
     }
 }

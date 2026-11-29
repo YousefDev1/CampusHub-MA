@@ -242,7 +242,7 @@ fun CommunityFeedScreen(
             )
         },
         floatingActionButton = {
-            if (selectedTab == 0 && !uiState.isLoading) {
+            if (selectedTab == 0 && !uiState.isLoading && filteredPosts.isNotEmpty()) {
                 ExtendedFloatingActionButton(
                     onClick = onCreatePost,
                     modifier = Modifier.padding(bottom = LocalBottomBarHeight.current),
@@ -1433,40 +1433,47 @@ internal fun UniversityClubSummaryCard(
             overflow = TextOverflow.Ellipsis
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        val scheduleLabel = bi(club.meetingScheduleEn, club.meetingScheduleAr, isArabic).trim()
+        val locationLabel = bi(club.locationEn, club.locationAr, isArabic).trim()
+        val presidentLabel = bi(club.presidentEn, club.presidentAr, isArabic).trim()
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Schedule,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.size(15.dp)
-            )
-            Text(
-                text = bi(club.meetingScheduleEn, club.meetingScheduleAr, isArabic),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.secondary
-            )
+        if (scheduleLabel.isNotBlank()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Schedule,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(15.dp)
+                )
+                Text(
+                    text = scheduleLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
         }
-        Spacer(modifier = Modifier.height(4.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.LocationOn,
-                contentDescription = null,
-                tint = glass.textSecondary,
-                modifier = Modifier.size(15.dp)
-            )
-            Text(
-                text = bi(club.locationEn, club.locationAr, isArabic),
-                style = MaterialTheme.typography.labelSmall,
-                color = glass.textSecondary
-            )
+        if (locationLabel.isNotBlank()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LocationOn,
+                    contentDescription = null,
+                    tint = glass.textSecondary,
+                    modifier = Modifier.size(15.dp)
+                )
+                Text(
+                    text = locationLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = glass.textSecondary
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -1477,11 +1484,13 @@ internal fun UniversityClubSummaryCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = bi("President: ${club.presidentEn}", "الرئيس: ${club.presidentAr}", isArabic),
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                    color = glass.textPrimary
-                )
+                if (presidentLabel.isNotBlank()) {
+                    Text(
+                        text = bi("President: $presidentLabel", "الرئيس: $presidentLabel", isArabic),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                        color = glass.textPrimary
+                    )
+                }
                 Text(
                     text = bi("${club.membersCount} members", "${club.membersCount} عضو", isArabic),
                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),

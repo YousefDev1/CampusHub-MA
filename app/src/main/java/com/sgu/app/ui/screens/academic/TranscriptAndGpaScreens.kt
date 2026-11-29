@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sgu.app.data.CampusRepository
@@ -321,7 +322,8 @@ fun TranscriptScreen(
                                         text = entry.letterGrade,
                                         style = MaterialTheme.typography.titleMedium.copy(
                                             fontWeight = FontWeight.Bold,
-                                            fontFeatureSettings = "tnum"
+                                            fontFeatureSettings = "tnum",
+                                            textDirection = TextDirection.Ltr
                                         ),
                                         color = MaterialTheme.colorScheme.primary
                                     )

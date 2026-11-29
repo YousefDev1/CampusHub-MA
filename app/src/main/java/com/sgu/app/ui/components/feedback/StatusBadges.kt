@@ -149,7 +149,9 @@ fun StatusBadge(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = visuals.contentColor
+                    color = visuals.contentColor,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }

@@ -351,16 +351,20 @@ private fun AdminRequestCard(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val shortRef = if (request.id.length > 14) "#${request.id.takeLast(8)}" else request.id
             Text(
-                text = request.id,
+                text = shortRef,
                 style = MaterialTheme.typography.labelLarge.copy(
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum"
                 ),
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
             RequestStatusPill(status = request.status)
         }
@@ -375,13 +379,18 @@ private fun AdminRequestCard(
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        Text(
-            text = "${bi(request.assignedOfficeEn, request.assignedOfficeAr)} · ${bi(request.requesterNameEn, request.requesterNameAr)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        val officeText = bi(request.assignedOfficeEn, request.assignedOfficeAr).trim()
+        val requesterText = bi(request.requesterNameEn, request.requesterNameAr).trim()
+        val metaLine = listOf(officeText, requesterText).filter { it.isNotBlank() }.joinToString(" · ")
+        if (metaLine.isNotBlank()) {
+            Text(
+                text = metaLine,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
 
         if (request.status == RequestStatus.INFO_REQUESTED && !request.staffNoteEn.isNullOrBlank()) {
             Spacer(modifier = Modifier.height(8.dp))
@@ -406,8 +415,11 @@ private fun AdminRequestCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val stepsSuffix = if (request.timeline.isNotEmpty()) {
+                " · ${request.timeline.size} ${bi("steps", "خطوات")}"
+            } else ""
             Text(
-                text = "${bi("Updated", "تحديث")} ${request.updatedAt} · ${request.timeline.size} ${bi("steps", "خطوات")}",
+                text = "${bi("Updated", "تحديث")} ${request.updatedAt}$stepsSuffix",
                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

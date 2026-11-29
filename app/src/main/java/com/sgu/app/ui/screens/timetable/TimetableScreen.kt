@@ -35,6 +35,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -474,56 +477,63 @@ private fun DayScheduleCapsule(
                             modifier = Modifier.padding(vertical = 2.dp)
                         )
                     }
-                    Row(
+                    val typeStr = (if (isArabic) entry.typeAr else entry.typeEn).trim()
+                    val courseLabel = buildString {
+                        append(entry.courseCode.ifBlank { if (isArabic) entry.courseNameAr else entry.courseNameEn })
+                        if (typeStr.isNotBlank()) append(" · $typeStr")
+                    }
+                    val roomLabel = entry.room.trim().ifBlank { (if (isArabic) entry.buildingAr else entry.buildingEn).trim() }
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
                             .clickable { onSelectLecture(entry) }
-                            .padding(horizontal = 6.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        // Time
-                        Text(
-                            text = "${entry.startTime}–${entry.endTime}",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFeatureSettings = "tnum",
-                                fontSize = 11.5.sp
-                            ),
-                            color = secondaryColor,
-                            maxLines = 1,
-                            modifier = Modifier.weight(0.36f)
-                        )
-                        // Course Code + Type
-                        val typeStr = if (isArabic) entry.typeAr else entry.typeEn
-                        val courseLabel = buildString {
-                            append(entry.courseCode.ifBlank { if (isArabic) entry.courseNameAr else entry.courseNameEn })
-                            if (typeStr.isNotBlank()) append(" · $typeStr")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = courseLabel,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                ),
+                                color = primaryColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Text(
+                                    text = "${entry.startTime} - ${entry.endTime}",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFeatureSettings = "tnum",
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp
+                                    ),
+                                    color = secondaryColor,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
-                        Text(
-                            text = courseLabel,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.5.sp
-                            ),
-                            color = primaryColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(0.40f)
-                        )
-                        // Room
-                        Text(
-                            text = entry.room.ifBlank { if (isArabic) entry.buildingAr else entry.buildingEn },
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.5.sp
-                            ),
-                            color = primaryColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.weight(0.24f)
-                        )
+                        if (roomLabel.isNotBlank()) {
+                            Text(
+                                text = roomLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 11.5.sp
+                                ),
+                                color = secondaryColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
