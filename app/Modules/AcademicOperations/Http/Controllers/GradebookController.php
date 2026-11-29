@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\AcademicOperations\Http\Controllers;
 
+use App\Modules\Academic\Domain\Models\Enrollment;
+use App\Modules\AcademicOperations\Application\Services\GpaCalculatorService;
 use App\Modules\AcademicOperations\Application\Services\GradebookService;
+use App\Modules\AcademicOperations\Application\Services\TranscriptService;
 use App\Modules\AcademicOperations\Domain\Models\StudentCourseGrade;
 use App\Modules\AcademicOperations\Http\Requests\BatchGradesRequest;
 use App\Modules\AcademicOperations\Http\Requests\RecordGradeRequest;
@@ -12,6 +15,7 @@ use App\Modules\AcademicOperations\Http\Requests\StoreGradeAmendmentRequest;
 use App\Modules\AcademicOperations\Http\Requests\UpdateGradeRequest;
 use App\Modules\AcademicOperations\Http\Resources\GradeAmendmentResource;
 use App\Modules\AcademicOperations\Http\Resources\StudentCourseGradeResource;
+use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,6 +24,8 @@ class GradebookController extends BaseApiController
 {
     public function __construct(
         private readonly GradebookService $gradebookService,
+        private readonly GpaCalculatorService $gpaCalculatorService,
+        private readonly TranscriptService $transcriptService,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -28,8 +34,8 @@ class GradebookController extends BaseApiController
         $perPage = min(100, max(1, $request->integer('per_page', 15)));
 
         $query = StudentCourseGrade::query()
-            ->with('enrollment')
-            ->when($user?->institution_id, fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->with(['enrollment.courseOffering.course', 'enrollment.student'])
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->when($request->filled('course_offering_id'), function ($q) use ($request): void {
                 $val = (string) $request->query('course_offering_id');
                 $q->whereHas('enrollment', function ($eq) use ($val): void {
@@ -54,8 +60,8 @@ class GradebookController extends BaseApiController
             })
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()));
 
-        if ($user && $user->hasRole('student') && ! $user->hasRole('super_admin', 'university_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
-            $studentId = \App\Modules\Identity\Domain\Models\Student::query()->where('user_id', $user->id)->value('id');
+        if ($user && ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
+            $studentId = Student::query()->where('user_id', $user->id)->value('id');
             $query->whereHas('enrollment', fn ($eq) => $eq->where('student_id', $studentId ?? 0));
         }
 
@@ -67,9 +73,16 @@ class GradebookController extends BaseApiController
 
     public function recordGrade(RecordGradeRequest $request): JsonResponse
     {
+        $user = $request->user();
+        $validated = $request->validated();
+
+        $enrollment = Enrollment::query()
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->findOrFail($validated['enrollment_id']);
+
         $grade = $this->gradebookService->recordGrade(
-            $request->validated(),
-            $request->user()?->id,
+            $validated,
+            $user?->id,
         );
 
         return $this->created(new StudentCourseGradeResource($grade->loadMissing('enrollment')));
@@ -77,25 +90,31 @@ class GradebookController extends BaseApiController
 
     public function publish(Request $request, string $grade): JsonResponse
     {
+        $user = $request->user();
+
         $model = StudentCourseGrade::query()
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $grade)->orWhere('id', is_numeric($grade) ? (int) $grade : 0))
             ->firstOrFail();
 
-        $published = $this->gradebookService->publishGrade($model, $request->user()?->id);
+        $published = $this->gradebookService->publishGrade($model, $user?->id);
 
         return $this->success(new StudentCourseGradeResource($published->loadMissing('enrollment')));
     }
 
     public function requestAmendment(StoreGradeAmendmentRequest $request, string $grade): JsonResponse
     {
+        $user = $request->user();
+
         $model = StudentCourseGrade::query()
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $grade)->orWhere('id', is_numeric($grade) ? (int) $grade : 0))
             ->firstOrFail();
 
         $amendment = $this->gradebookService->requestAmendment(
             $model,
             $request->validated(),
-            $request->user()?->id,
+            $user?->id,
         );
 
         return $this->created(new GradeAmendmentResource($amendment));
@@ -103,8 +122,10 @@ class GradebookController extends BaseApiController
 
     public function update(UpdateGradeRequest $request, string $grade): JsonResponse
     {
+        $user = $request->user();
         $validated = $request->validated();
         $model = StudentCourseGrade::query()
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $grade)->orWhere('id', is_numeric($grade) ? (int) $grade : 0))
             ->firstOrFail();
 
@@ -127,14 +148,26 @@ class GradebookController extends BaseApiController
 
         $model->fill($payload)->save();
 
+        if (($payload['status'] ?? null) === 'published') {
+            $enrollment = $model->enrollment()->with('courseOffering')->first();
+            if ($enrollment?->student_id) {
+                $this->gpaCalculatorService->recalculateForStudent(
+                    (int) $enrollment->student_id,
+                    $enrollment->courseOffering?->term_id,
+                );
+            }
+        }
+
         return $this->success(new StudentCourseGradeResource($model->fresh(['enrollment'])));
     }
 
     public function batch(BatchGradesRequest $request): JsonResponse
     {
+        $user = $request->user();
         $validated = $request->validated();
         $status = $validated['status'] ?? 'published';
-        $query = StudentCourseGrade::query();
+        $query = StudentCourseGrade::query()
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id));
 
         if (! empty($validated['course_offering_id'])) {
             $offeringVal = $validated['course_offering_id'];
@@ -152,6 +185,10 @@ class GradebookController extends BaseApiController
             $query->where(fn ($q) => $q->whereIn('public_id', $ids)->orWhereIn('id', array_filter($ids, 'is_numeric')));
         }
 
+        $affectedGrades = $status === 'published'
+            ? (clone $query)->with('enrollment.courseOffering')->get()
+            : collect();
+
         $updatePayload = ['status' => $status];
         if ($status === 'published') {
             $updatePayload['published_at'] = now();
@@ -159,10 +196,55 @@ class GradebookController extends BaseApiController
 
         $count = $query->update($updatePayload);
 
+        if ($status === 'published' && $affectedGrades->isNotEmpty()) {
+            $seen = [];
+            foreach ($affectedGrades as $g) {
+                $sid = $g->enrollment?->student_id;
+                $tid = $g->enrollment?->courseOffering?->term_id;
+                if ($sid && ! isset($seen["{$sid}:{$tid}"])) {
+                    $seen["{$sid}:{$tid}"] = true;
+                    $this->gpaCalculatorService->recalculateForStudent((int) $sid, $tid);
+                }
+            }
+        }
+
         return $this->success([
             'updated_count' => $count,
             'status' => $status,
             'message' => "Batch grades updated to {$status} successfully.",
         ]);
+    }
+
+    public function myTranscript(Request $request): JsonResponse
+    {
+        $student = Student::query()
+            ->where('user_id', $request->user()->id)
+            ->first();
+
+        if (! $student) {
+            return $this->error('Student profile not found.', 404, 'STUDENT_NOT_FOUND');
+        }
+
+        return $this->success($this->transcriptService->generateForStudent($student));
+    }
+
+    public function studentTranscript(Request $request, string $studentId): JsonResponse
+    {
+        $user = $request->user();
+        $student = Student::query()
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->where(function ($q) use ($studentId): void {
+                $q->where('public_id', $studentId);
+                if (ctype_digit($studentId)) {
+                    $q->orWhere('id', (int) $studentId);
+                }
+            })
+            ->first();
+
+        if (! $student) {
+            return $this->error('Student not found.', 404, 'STUDENT_NOT_FOUND');
+        }
+
+        return $this->success($this->transcriptService->generateForStudent($student));
     }
 }

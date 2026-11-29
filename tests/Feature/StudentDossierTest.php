@@ -7,7 +7,10 @@ namespace Tests\Feature;
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Modules\Identity\Domain\Models\Student;
 use App\Modules\Identity\Domain\Models\StudentDocument;
+use App\Modules\Identity\Domain\Models\StudentPersonalDetail;
 use App\Modules\Identity\Domain\Models\User;
+use App\Shared\Http\Middleware\JwtAuthenticate;
+use App\Shared\Http\Middleware\RequireRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -46,29 +49,55 @@ final class StudentDossierTest extends TestCase
         return [$user, $student];
     }
 
-    public function test_student_can_upsert_and_read_encrypted_personal_details(): void
+    public function test_student_cannot_access_personal_details_and_staff_can_manage_encrypted_details(): void
     {
-        [$user, $student] = $this->createStudentUser();
+        [$studentUser, $student] = $this->createStudentUser();
 
-        $response = $this->withoutMiddleware(\App\Shared\Http\Middleware\JwtAuthenticate::class)
-            ->actingAs($user)
-            ->putJson('/api/v1/me/personal-details', [
-                'national_id' => '29901011234567',
-                'blood_type' => 'O+',
-                'military_status' => 'exempted',
-                'military_education_status' => 'passed',
-                'military_education_batch' => 'Batch-2026-01',
-                'military_education_grade' => 'Excellent',
-                'military_education_certificate_number' => 'ME-99881',
-                'emergency_contact_name' => 'Hassan Ali',
-                'emergency_contact_phone' => '+201000000000',
-            ]);
+        $payload = [
+            'national_id' => '29901011234567',
+            'blood_type' => 'O+',
+            'military_status' => 'exempted',
+            'military_education_status' => 'passed',
+            'military_education_batch' => 'Batch-2026-01',
+            'military_education_grade' => 'Excellent',
+            'military_education_certificate_number' => 'ME-99881',
+            'emergency_contact_name' => 'Hassan Ali',
+            'emergency_contact_phone' => '+201000000000',
+        ];
+
+        // Student must have zero access to personal details (read or write)
+        $this->withoutMiddleware(JwtAuthenticate::class)
+            ->actingAs($studentUser)
+            ->getJson("/api/v1/students/{$student->public_id}/personal-details")
+            ->assertForbidden();
+
+        $this->withoutMiddleware(JwtAuthenticate::class)
+            ->actingAs($studentUser)
+            ->putJson("/api/v1/students/{$student->public_id}/personal-details", $payload)
+            ->assertForbidden();
+
+        // Student Affairs staff can upsert and read encrypted personal details
+        $response = $this->withoutMiddleware([
+            JwtAuthenticate::class,
+            RequireRole::class,
+        ])
+            ->actingAs($studentUser)
+            ->putJson("/api/v1/students/{$student->public_id}/personal-details", $payload);
 
         $response->assertOk()
             ->assertJsonPath('data.national_id', '29901011234567')
             ->assertJsonPath('data.military_status', 'exempted')
             ->assertJsonPath('data.military_education_status', 'passed')
             ->assertJsonPath('data.military_education_certificate_number', 'ME-99881');
+
+        $this->withoutMiddleware([
+            JwtAuthenticate::class,
+            RequireRole::class,
+        ])
+            ->actingAs($studentUser)
+            ->getJson("/api/v1/students/{$student->public_id}/personal-details")
+            ->assertOk()
+            ->assertJsonPath('data.national_id', '29901011234567');
 
         $raw = DB::table('student_personal_details')
             ->where('student_id', $student->id)
@@ -84,7 +113,7 @@ final class StudentDossierTest extends TestCase
         [$studentUser, $student] = $this->createStudentUser();
 
         // Student has no access to documents
-        $this->withoutMiddleware(\App\Shared\Http\Middleware\JwtAuthenticate::class)
+        $this->withoutMiddleware(JwtAuthenticate::class)
             ->actingAs($studentUser)
             ->getJson("/api/v1/students/{$student->public_id}/documents")
             ->assertForbidden();
@@ -93,8 +122,8 @@ final class StudentDossierTest extends TestCase
         $file = UploadedFile::fake()->create('military_service.pdf', 250, 'application/pdf');
 
         $upload = $this->withoutMiddleware([
-            \App\Shared\Http\Middleware\JwtAuthenticate::class,
-            \App\Shared\Http\Middleware\RequireRole::class,
+            JwtAuthenticate::class,
+            RequireRole::class,
         ])
             ->actingAs($studentUser)
             ->post("/api/v1/students/{$student->public_id}/documents", [
@@ -112,8 +141,8 @@ final class StudentDossierTest extends TestCase
         Storage::disk($doc->disk)->assertExists($doc->file_path);
 
         $this->withoutMiddleware([
-            \App\Shared\Http\Middleware\JwtAuthenticate::class,
-            \App\Shared\Http\Middleware\RequireRole::class,
+            JwtAuthenticate::class,
+            RequireRole::class,
         ])
             ->actingAs($studentUser)
             ->getJson("/api/v1/students/{$student->public_id}/documents")
@@ -121,16 +150,16 @@ final class StudentDossierTest extends TestCase
             ->assertJsonCount(1, 'data');
 
         $this->withoutMiddleware([
-            \App\Shared\Http\Middleware\JwtAuthenticate::class,
-            \App\Shared\Http\Middleware\RequireRole::class,
+            JwtAuthenticate::class,
+            RequireRole::class,
         ])
             ->actingAs($studentUser)
             ->get("/api/v1/students/{$student->public_id}/documents/{$docId}/download")
             ->assertOk();
 
         $this->withoutMiddleware([
-            \App\Shared\Http\Middleware\JwtAuthenticate::class,
-            \App\Shared\Http\Middleware\RequireRole::class,
+            JwtAuthenticate::class,
+            RequireRole::class,
         ])
             ->actingAs($studentUser)
             ->deleteJson("/api/v1/students/{$student->public_id}/documents/{$docId}")
@@ -144,12 +173,12 @@ final class StudentDossierTest extends TestCase
     {
         [, $student] = $this->createStudentUser();
 
-        $detail = \App\Modules\Identity\Domain\Models\StudentPersonalDetail::factory()->create([
+        $detail = StudentPersonalDetail::factory()->create([
             'institution_id' => $student->institution_id,
             'student_id' => $student->id,
         ]);
 
-        $document = \App\Modules\Identity\Domain\Models\StudentDocument::factory()->create([
+        $document = StudentDocument::factory()->create([
             'institution_id' => $student->institution_id,
             'student_id' => $student->id,
         ]);

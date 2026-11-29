@@ -128,6 +128,7 @@ class CommunityController extends BaseApiController
             'institution_id' => $user->institution_id,
             'name' => $validated['name'],
             'slug' => $slug,
+            'type' => $validated['type'] ?? 'group',
             'is_private' => $validated['is_private'] ?? false,
         ]);
 
@@ -137,6 +138,29 @@ class CommunityController extends BaseApiController
         );
 
         return $this->created(new SocialGroupResource($group));
+    }
+
+    public function storeClub(StoreSocialGroupRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $validated = $request->validated();
+
+        $slug = Str::slug($validated['name']) . '-' . Str::lower(Str::random(6));
+
+        $club = SocialGroup::query()->create([
+            'institution_id' => $user->institution_id,
+            'name' => $validated['name'],
+            'slug' => $slug,
+            'type' => 'club',
+            'is_private' => $validated['is_private'] ?? false,
+        ]);
+
+        SocialGroupMember::query()->firstOrCreate(
+            ['social_group_id' => $club->id, 'user_id' => $user->id],
+            ['role' => 'owner']
+        );
+
+        return $this->created(new SocialGroupResource($club));
     }
 
     public function joinGroup(Request $request, string $group): JsonResponse
@@ -240,6 +264,7 @@ class CommunityController extends BaseApiController
 
         $clubs = SocialGroup::query()
             ->where('institution_id', $user->institution_id)
+            ->where('type', 'club')
             ->latest('id')
             ->paginate(20);
 
@@ -323,16 +348,16 @@ class CommunityController extends BaseApiController
     public function savedPosts(Request $request): JsonResponse
     {
         $user = $request->user();
-        $postIds = DB::table('social_post_saves')
-            ->where('user_id', $user->id)
-            ->pluck('social_post_id')
-            ->all();
 
         $paginator = SocialPost::query()
             ->with(['group', 'author.roles', 'reactions'])
             ->withCount(['reactions', 'comments'])
             ->where('institution_id', $user->institution_id)
-            ->whereIn('id', $postIds)
+            ->whereIn('id', function ($query) use ($user): void {
+                $query->select('social_post_id')
+                    ->from('social_post_saves')
+                    ->where('user_id', $user->id);
+            })
             ->latest('id')
             ->paginate(20);
 

@@ -12,6 +12,7 @@ use App\Modules\Academic\Domain\Models\Enrollment;
 use App\Modules\AcademicOperations\Domain\Models\AttendanceRecord;
 use App\Modules\AcademicOperations\Domain\Models\Submission;
 use App\Modules\AcademicOperations\Domain\Models\Assignment;
+use App\Modules\Identity\Application\Services\JwtTokenService;
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Modules\Identity\Domain\Models\Student;
 use App\Modules\Identity\Domain\Models\User;
@@ -23,11 +24,13 @@ use App\Modules\Organization\Domain\Models\Term;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Tests\Support\GrantsRoles;
 use Tests\TestCase;
 
 final class AcademicParityTest extends TestCase
 {
     use RefreshDatabase;
+    use GrantsRoles;
 
     private Institution $institution;
     private User $user;
@@ -105,7 +108,7 @@ final class AcademicParityTest extends TestCase
             'status' => 'active',
         ]);
 
-        $jwtService = app(\App\Modules\Identity\Application\Services\JwtTokenService::class);
+        $jwtService = app(JwtTokenService::class);
         $pair = $jwtService->issueTokenPair($this->user, null, '127.0.0.1', 'UnitTester');
         $this->token = $pair['access_token'];
     }
@@ -148,6 +151,7 @@ final class AcademicParityTest extends TestCase
 
     public function test_can_save_session_attendance_and_submit_excuse(): void
     {
+        $this->grantRole($this->user, 'instructor');
         $offering = CourseOffering::create([
             'public_id' => (string) Str::ulid(),
             'institution_id' => $this->institution->id,
@@ -210,6 +214,7 @@ final class AcademicParityTest extends TestCase
 
     public function test_can_grade_assignment_and_update_gradebook(): void
     {
+        $this->grantRole($this->user, 'instructor');
         $offering = CourseOffering::create([
             'public_id' => (string) Str::ulid(),
             'institution_id' => $this->institution->id,

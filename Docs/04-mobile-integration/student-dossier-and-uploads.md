@@ -1,11 +1,11 @@
 # Student Dossier & Media Uploads
 
-## 1. Personal Details (`/api/v1/me/personal-details`)
+## 1. Personal Details (`GET/PUT /api/v1/students/{studentId}/personal-details`)
 
-Students can view and update their personal dossier details (`jwt.auth` required):
+Student personal dossier details are **staff-only** (`jwt.auth` + `role:super_admin,university_admin,student_affairs_staff` required; students receive `403 FORBIDDEN`):
 
-- **Fetch personal details:** `GET /api/v1/me/personal-details`
-- **Create or update personal details:** `PUT /api/v1/me/personal-details`
+- **Fetch personal details:** `GET /api/v1/students/{studentId}/personal-details`
+- **Create or update personal details:** `PUT /api/v1/students/{studentId}/personal-details`
 
 ### Supported Fields (`StudentDossierController::upsertPersonalDetails`)
 
@@ -18,11 +18,11 @@ Students can view and update their personal dossier details (`jwt.auth` required
 | Prior Education | `previous_school` (`string|max:160`), `graduation_year` (`integer|1980..2100`), `high_school_score` (`numeric|0..100`), `scholarship_type` (`string|max:80`) |
 | **Military Education** | `military_status` (`string|max:40`), `military_education_status` (`not_started\|registered\|passed\|exempted`), `military_education_batch` (`string|max:64`), `military_education_grade` (`string|max:32`), `military_education_certificate_number` (`string|max:80`), `military_education_completed_at` (`date`) |
 
-All fields are `nullable` on `PUT /api/v1/me/personal-details`. If the authenticated user does not have a student profile, the endpoint returns `404`.
+All fields are `nullable` on `PUT /api/v1/students/{studentId}/personal-details`. If the target student does not exist in the current institution, the endpoint returns `404`.
 
 ## 2. Student Documents Archive (Staff-Only)
 
-> **Important:** The Student Digital Document Archive endpoints are **strictly staff-only** (`role:super_admin,university_admin,student_affairs`). Student accounts receive `403 FORBIDDEN` on these routes and must **not** expose them in the student mobile UI:
+> **Important:** The Student Digital Document Archive endpoints are **strictly staff-only** (`role:super_admin,university_admin,student_affairs_staff`). Student accounts receive `403 FORBIDDEN` on these routes and must **not** expose them in the student mobile UI:
 > - `GET /api/v1/students/{studentId}/documents`
 > - `POST /api/v1/students/{studentId}/documents` (`throttle:uploads`)
 > - `GET /api/v1/students/{studentId}/documents/{documentId}/download`

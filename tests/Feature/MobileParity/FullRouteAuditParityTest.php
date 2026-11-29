@@ -32,12 +32,13 @@ use App\Modules\ServicesSupport\Domain\Models\ServiceCatalogue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Tests\Support\GrantsRoles;
 use Tests\TestCase;
 
 class FullRouteAuditParityTest extends TestCase
 {
     use RefreshDatabase;
-    use \Tests\Support\GrantsRoles;
+    use GrantsRoles;
 
     private Institution $inst;
     private User $user;
@@ -76,6 +77,7 @@ class FullRouteAuditParityTest extends TestCase
 
     public function test_course_materials_media_and_search_work_end_to_end(): void
     {
+        $this->grantRole($this->user, 'instructor');
         // Media init + direct upload fallback + confirm + download-url
         $init = $this->withHeaders($this->auth())->postJson('/api/v1/media/upload-init', [
             'filename' => 'notes.pdf',

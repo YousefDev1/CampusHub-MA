@@ -86,8 +86,8 @@ All `BaseApiController` responses use a consistent JSON envelope:
 
 ## Endpoint Documentation Index
 
-1. [Identity & Dossier](./identity-and-dossier.md) — Auth, 2FA, sessions, users, roles, permissions, devices, institutions, `/me/personal-details`, staff-only `/students/{studentId}/documents`
-2. [Academic & Operations](./academic-and-operations.md) — Faculties, departments, programs, academic years, terms, rooms, courses, offerings, sections, enrollments, timetable, exams, assignments, attendance, gradebook
+1. [Identity & Dossier](./identity-and-dossier.md) — Auth, 2FA, sessions, users, roles, permissions, devices, institutions, staff-only `/students/{studentId}/personal-details` & `/students/{studentId}/documents`
+2. [Academic & Operations](./academic-and-operations.md) — Faculties, departments, programs, academic years, terms, rooms, courses, offerings, sections, enrollments, timetable, exams, assignments, attendance, gradebook, transcripts
 3. [Communications & Community](./communications-and-community.md) — Announcements, events, notifications, community posts/comments/groups/clubs, conversations & messaging, blocking & moderation, service requests, support tickets, complaints
-4. [Finance, Library & Support](./finance-library-and-support.md) — Assessments, transactions, payment intents, webhooks, refunds, library books/loans/reservations/history, FAQs
+4. [Finance, Library & Support](./finance-library-and-support.md) — Assessments, transactions, payment intents, webhooks, refunds, library books/loans/reservations/history, FAQs (including admin CRUD)
 5. [Platform & Search](./platform-and-search.md) — Health, platform/system settings, dashboards, observability (analytics, metrics, audit logs, outbox, security incidents), delta sync, global search, media uploads

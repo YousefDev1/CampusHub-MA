@@ -28,7 +28,12 @@ All paths are relative to `/api/v1`. Unless marked **Public**, all endpoints req
 
 ## FAQs
 
-| Method | Path | Auth | Description |
+FAQ management (`POST`, `PUT`, `DELETE`) requires `role:super_admin,university_admin,campus_admin,student_affairs_staff,support_agent`.
+
+| Method | Path | Auth / Role | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/faqs` | `jwt.auth` | List frequently asked questions |
+| `POST` | `/faqs` | `jwt.auth`, Admin / Student Affairs / Support Agent | Create an FAQ |
+| `PUT` | `/faqs/{faq}` | `jwt.auth`, Admin / Student Affairs / Support Agent | Update an FAQ |
+| `DELETE` | `/faqs/{faq}` | `jwt.auth`, Admin / Student Affairs / Support Agent | Delete an FAQ |
 | `POST` | `/faqs/{faq}/helpful` | `jwt.auth` | Mark an FAQ as helpful |

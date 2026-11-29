@@ -4,39 +4,38 @@ declare(strict_types=1);
 
 namespace App\Modules\Communications\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use App\Modules\Communications\Application\Services\AnnouncementService;
 use App\Modules\Communications\Domain\Models\Announcement;
 use App\Modules\Communications\Http\Requests\StoreAnnouncementRequest;
 use App\Modules\Communications\Http\Requests\UpdateAnnouncementRequest;
 use App\Modules\Communications\Http\Resources\AnnouncementResource;
+use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
-use Symfony\Component\HttpFoundation\Response;
 
-class AnnouncementController extends Controller
+class AnnouncementController extends BaseApiController
 {
     public function __construct(
         private readonly AnnouncementService $announcementService,
     ) {}
 
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
         $user = $request->user();
+        $perPage = min(100, max(1, $request->integer('per_page', 20)));
 
         $announcements = Announcement::query()
             ->where('institution_id', $user->institution_id)
             ->when($request->filled('priority'), fn ($q) => $q->where('priority', $request->string('priority')->toString()))
             ->orderByDesc('is_pinned')
             ->latest('id')
-            ->paginate(20);
+            ->paginate($perPage);
 
-        return AnnouncementResource::collection($announcements);
+        return $this->paginated($announcements, AnnouncementResource::class);
     }
 
-    public function show(Request $request, string $announcement): AnnouncementResource
+    public function show(Request $request, string $announcement): JsonResponse
     {
         $user = $request->user();
 
@@ -45,7 +44,7 @@ class AnnouncementController extends Controller
             ->where('public_id', $announcement)
             ->firstOrFail();
 
-        return new AnnouncementResource($model);
+        return $this->success(new AnnouncementResource($model));
     }
 
     public function store(StoreAnnouncementRequest $request): JsonResponse
@@ -58,12 +57,10 @@ class AnnouncementController extends Controller
             data: $request->validated(),
         );
 
-        return (new AnnouncementResource($announcement))
-            ->response()
-            ->setStatusCode(Response::HTTP_CREATED);
+        return $this->created(new AnnouncementResource($announcement));
     }
 
-    public function publish(Request $request, string $announcement): AnnouncementResource
+    public function publish(Request $request, string $announcement): JsonResponse
     {
         $user = $request->user();
 
@@ -74,7 +71,7 @@ class AnnouncementController extends Controller
 
         $published = $this->announcementService->publish($model);
 
-        return new AnnouncementResource($published);
+        return $this->success(new AnnouncementResource($published));
     }
 
     public function update(UpdateAnnouncementRequest $request, string $announcement): JsonResponse
@@ -89,7 +86,7 @@ class AnnouncementController extends Controller
 
         $model->fill($validated)->save();
 
-        return response()->json(['data' => new AnnouncementResource($model->fresh())]);
+        return $this->success(new AnnouncementResource($model->fresh()));
     }
 
     public function destroy(Request $request, string $announcement): JsonResponse
@@ -102,7 +99,7 @@ class AnnouncementController extends Controller
 
         $model->delete();
 
-        return response()->json(['data' => ['message' => 'Announcement deleted successfully.']]);
+        return $this->success(['message' => 'Announcement deleted successfully.']);
     }
 
     public function markRead(Request $request, string $announcement): JsonResponse
@@ -123,7 +120,7 @@ class AnnouncementController extends Controller
             ]
         );
 
-        return response()->json(['data' => ['message' => 'Announcement marked as read.']]);
+        return $this->success(['message' => 'Announcement marked as read.']);
     }
 
     public function togglePin(Request $request, string $announcement): JsonResponse
@@ -136,9 +133,9 @@ class AnnouncementController extends Controller
 
         $model->forceFill(['is_pinned' => ! $model->is_pinned])->save();
 
-        return response()->json(['data' => [
+        return $this->success([
             'is_pinned' => $model->is_pinned,
             'message' => $model->is_pinned ? 'Announcement pinned.' : 'Announcement unpinned.',
-        ]]);
+        ]);
     }
 }

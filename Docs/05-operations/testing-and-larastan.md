@@ -26,7 +26,7 @@ Or invoke PHPUnit directly:
   - `Phase0/` through `Phase8/` — Phase-by-phase feature tests (`HealthAndEnvelopeTest`, `JwtAuthAndRbacTest`, `ComprehensiveUserAndAuthSecurityTest`, `OrganizationStructureTest`, `EnrollmentAndWaitlistTest`, `GradebookAndOperationsTest`, `CommunicationsAndEventsTest`, `ChatSecurityAndIsolationTest`, `ComprehensiveChatTest`, `ServicesAndMessagingTest`, `HardeningAndDashboardsTest`, `Release3EcosystemTest`).
   - `E2E/FullUniversityLifecycleE2ETest.php` — End-to-end university lifecycle test.
   - `MobileParity/` — Mobile API parity tests (`AcademicParityTest`, `CommsAndLibraryParityTest`, `CommunityServicesAndAdminParityTest`, `FullRouteAuditParityTest`, `MobileReportFixesTest`, `ProfileAndAuthParityTest`).
-  - Core system tests: `ComprehensiveSeedersTest.php`, `EventSourcingTest.php`, `ExecutiveCommandsTest.php`, `OutboxReliabilityTest.php`, `ReadWriteDatabaseConfigTest.php`, `ScheduledCommandsTest.php`, `StudentDossierTest.php`, `SystemHardeningTest.php`.
+  - Core system tests: `AuditFixesVerificationTest.php`, `ComprehensiveSeedersTest.php`, `EventSourcingTest.php`, `ExecutiveCommandsTest.php`, `OutboxReliabilityTest.php`, `ReadWriteDatabaseConfigTest.php`, `ScheduledCommandsTest.php`, `StudentDossierTest.php`, `SystemHardeningTest.php`.
 - **`tests/Unit/`**
   - `ExampleTest.php`
 
@@ -37,6 +37,16 @@ php artisan test --filter=ScheduledCommandsTest
 php artisan test tests/Feature/Phase1
 php artisan test tests/Architecture/ControllerRulesTest.php
 ```
+
+### MySQL Reliability Suite (`phpunit.mysql.xml`)
+
+The default `phpunit.xml` runs against SQLite `:memory:` with `QUEUE_CONNECTION=sync` and `CACHE_STORE=array`. To verify database-backed queue and outbox reliability against MySQL (`campus_hub_test` on `127.0.0.1:3306` with `QUEUE_CONNECTION=database` and `DB_QUEUE_AFTER_COMMIT=true`), run:
+
+```bash
+./vendor/bin/phpunit -c phpunit.mysql.xml
+```
+
+This executes the `MySQL-Reliability` testsuite (`tests/Feature/OutboxReliabilityTest.php`).
 
 ---
 

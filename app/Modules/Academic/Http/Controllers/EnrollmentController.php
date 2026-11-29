@@ -8,6 +8,7 @@ use App\Modules\Academic\Application\Services\EnrollmentService;
 use App\Modules\Academic\Domain\Models\Enrollment;
 use App\Modules\Academic\Http\Requests\EnrollStudentRequest;
 use App\Modules\Academic\Http\Resources\EnrollmentResource;
+use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,8 +26,8 @@ final class EnrollmentController extends BaseApiController
         $perPage = min(100, max(1, $request->integer('per_page', 15)));
         $query = Enrollment::query()->where('institution_id', $user->institution_id);
 
-        if ($user->hasRole('student') && ! $user->hasRole('super_admin', 'university_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
-            $studentId = \App\Modules\Identity\Domain\Models\Student::query()
+        if (! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
+            $studentId = Student::query()
                 ->where('user_id', $user->id)
                 ->value('id');
             if ($studentId) {
@@ -50,8 +51,16 @@ final class EnrollmentController extends BaseApiController
     {
         $data = $request->validated();
         $user = $request->user();
-        if ($user && $user->institution_id && (int) $data['institution_id'] !== (int) $user->institution_id) {
+        if ($user && $user->institution_id && ! $user->hasRole('super_admin') && (int) $data['institution_id'] !== (int) $user->institution_id) {
             abort(403, 'Cross-institution enrollment denied.');
+        }
+
+        $isStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'academic_advisor');
+        if ($user && ! $isStaff) {
+            $ownStudentId = Student::query()->where('user_id', $user->id)->value('id');
+            if (! $ownStudentId || (int) $data['student_id'] !== (int) $ownStudentId) {
+                return $this->error('Students can only enroll themselves.', 403, 'FORBIDDEN');
+            }
         }
 
         $enrollment = $this->enrollmentService->enroll(
@@ -67,11 +76,21 @@ final class EnrollmentController extends BaseApiController
 
     public function destroy(Request $request, string $id): JsonResponse
     {
+        $user = $request->user();
         $enrollment = Enrollment::query()
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $id)->orWhere('id', is_numeric($id) ? (int) $id : 0))
             ->firstOrFail();
 
-        $this->enrollmentService->drop($enrollment, $request->user()?->id);
+        $isStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'academic_advisor');
+        if ($user && ! $isStaff) {
+            $ownStudentId = Student::query()->where('user_id', $user->id)->value('id');
+            if (! $ownStudentId || (int) $enrollment->student_id !== (int) $ownStudentId) {
+                return $this->error('Students can only drop their own enrollments.', 403, 'FORBIDDEN');
+            }
+        }
+
+        $this->enrollmentService->drop($enrollment, $user?->id);
 
         return $this->success(['message' => 'Enrollment dropped successfully.']);
     }

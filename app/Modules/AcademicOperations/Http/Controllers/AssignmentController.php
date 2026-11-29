@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\AcademicOperations\Http\Controllers;
 
+use App\Modules\Academic\Domain\Models\CourseOffering;
 use App\Modules\AcademicOperations\Domain\Models\Assignment;
 use App\Modules\AcademicOperations\Domain\Models\Submission;
 use App\Modules\AcademicOperations\Domain\Models\SubmissionAttachment;
@@ -12,6 +13,7 @@ use App\Modules\AcademicOperations\Http\Requests\StoreAssignmentRequest;
 use App\Modules\AcademicOperations\Http\Requests\SubmitAssignmentRequest;
 use App\Modules\AcademicOperations\Http\Resources\AssignmentResource;
 use App\Modules\AcademicOperations\Http\Resources\SubmissionResource;
+use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,8 +24,19 @@ class AssignmentController extends BaseApiController
 {
     public function index(Request $request): JsonResponse
     {
+        $user = $request->user();
+
         $query = Assignment::query()
-            ->when($request->filled('course_offering_id'), fn ($q) => $q->where('course_offering_id', $request->integer('course_offering_id')))
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->when($request->filled('course_offering_id'), function ($q) use ($request): void {
+                $val = (string) $request->query('course_offering_id');
+                if (is_numeric($val)) {
+                    $q->where('course_offering_id', (int) $val);
+                } else {
+                    $offeringId = CourseOffering::query()->where('public_id', $val)->value('id');
+                    $q->where('course_offering_id', $offeringId ?? 0);
+                }
+            })
             ->latest('id');
 
         return $this->paginated(
@@ -34,7 +47,10 @@ class AssignmentController extends BaseApiController
 
     public function show(Request $request, string $assignment): JsonResponse
     {
+        $user = $request->user();
+
         $model = Assignment::query()
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $assignment)->orWhere('id', is_numeric($assignment) ? (int) $assignment : 0))
             ->firstOrFail();
 
@@ -43,9 +59,14 @@ class AssignmentController extends BaseApiController
 
     public function store(StoreAssignmentRequest $request): JsonResponse
     {
+        $user = $request->user();
+        if (! $user?->institution_id) {
+            return $this->error('User is not scoped to an institution.', 403, 'INSTITUTION_REQUIRED');
+        }
+
         $validated = $request->validated();
         $data = Arr::only($validated, ['course_offering_id', 'title', 'max_score', 'due_at']);
-        $data['institution_id'] = $request->user()?->institution_id ?? 1;
+        $data['institution_id'] = $user->institution_id;
         $data['public_id'] = (string) Str::ulid();
 
         $assignment = Assignment::query()->create($data);
@@ -55,7 +76,10 @@ class AssignmentController extends BaseApiController
 
     public function submissions(Request $request, string $assignment): JsonResponse
     {
+        $user = $request->user();
+
         $assignmentModel = Assignment::query()
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $assignment)->orWhere('id', is_numeric($assignment) ? (int) $assignment : 0))
             ->firstOrFail();
 
@@ -70,11 +94,21 @@ class AssignmentController extends BaseApiController
 
     public function submit(SubmitAssignmentRequest $request, string $assignment): JsonResponse
     {
+        $user = $request->user();
         $assignmentModel = Assignment::query()
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $assignment)->orWhere('id', is_numeric($assignment) ? (int) $assignment : 0))
             ->firstOrFail();
 
         $validated = $request->validated();
+        $isStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'teaching_assistant');
+
+        if ($user && ! $isStaff) {
+            $ownStudentId = Student::query()->where('user_id', $user->id)->value('id');
+            if (! $ownStudentId || (int) $validated['student_id'] !== (int) $ownStudentId) {
+                return $this->error('Students can only submit assignments for themselves.', 403, 'FORBIDDEN');
+            }
+        }
 
         $submission = Submission::query()->updateOrCreate(
             [
@@ -100,8 +134,11 @@ class AssignmentController extends BaseApiController
 
     public function gradeSubmission(GradeSubmissionRequest $request, string $assignment, string $submission): JsonResponse
     {
+        $user = $request->user();
         $validated = $request->validated();
+
         $assignmentModel = Assignment::query()
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $assignment)->orWhere('id', is_numeric($assignment) ? (int) $assignment : 0))
             ->firstOrFail();
 
@@ -114,7 +151,7 @@ class AssignmentController extends BaseApiController
             'score' => $validated['score'],
             'status' => 'graded',
             'feedback' => $validated['feedback'] ?? null,
-            'graded_by' => $request->user()?->id,
+            'graded_by' => $user?->id,
             'graded_at' => now(),
         ])->save();
 

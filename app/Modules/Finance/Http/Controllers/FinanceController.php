@@ -16,6 +16,7 @@ use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Str;
 
 class FinanceController extends BaseApiController
@@ -23,18 +24,29 @@ class FinanceController extends BaseApiController
     public function assessments(Request $request): JsonResponse
     {
         $user = $request->user();
-        $studentId = Student::query()->where('user_id', $user->id)->value('id');
+        $isFinanceStaff = $user->hasRole('super_admin', 'university_admin', 'finance_officer');
 
-        $paginator = StudentFeeAssessment::query()
-            ->where('institution_id', $user->institution_id)
-            ->where(function ($q) use ($user, $studentId): void {
-                $q->where('student_id', $user->id);
-                if ($studentId) {
-                    $q->orWhere('student_id', $studentId);
-                }
-            })
-            ->latest('id')
-            ->paginate(20);
+        $query = StudentFeeAssessment::query()
+            ->when($user->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id));
+
+        if ($isFinanceStaff) {
+            if ($request->filled('student_id')) {
+                $raw = (string) $request->query('student_id');
+                $targetId = is_numeric($raw)
+                    ? (int) $raw
+                    : (int) (Student::query()->where('public_id', $raw)->value('id') ?? 0);
+                $query->where('student_id', $targetId);
+            }
+        } else {
+            $studentId = Student::query()->where('user_id', $user->id)->value('id');
+            if ($studentId) {
+                $query->where('student_id', $studentId);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
+        }
+
+        $paginator = $query->latest('id')->paginate(20);
 
         return $this->paginated($paginator, StudentFeeAssessmentResource::class);
     }
@@ -42,26 +54,35 @@ class FinanceController extends BaseApiController
     public function transactions(Request $request): JsonResponse
     {
         $user = $request->user();
+        $isFinanceStaff = $user->hasRole('super_admin', 'university_admin', 'finance_officer');
 
         $paginator = PaymentTransaction::query()
-            ->where('institution_id', $user->institution_id)
-            ->whereHas('paymentIntent', fn ($q) => $q->where('user_id', $user->id))
+            ->when($user->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->when(! $isFinanceStaff, fn ($q) => $q->whereHas('paymentIntent', fn ($iq) => $iq->where('user_id', $user->id)))
             ->latest('id')
             ->paginate(20);
 
-        return $this->paginated($paginator, \Illuminate\Http\Resources\Json\JsonResource::class);
+        return $this->paginated($paginator, JsonResource::class);
     }
 
     public function createIntent(CreatePaymentIntentRequest $request): JsonResponse
     {
         $user = $request->user();
         $data = $request->validated();
+        $isFinanceStaff = $user->hasRole('super_admin', 'university_admin', 'finance_officer');
 
         $rawAssessment = $data['assessment_id'];
         $assessment = StudentFeeAssessment::query()
             ->where('institution_id', $user->institution_id)
             ->where(fn ($q) => $q->where('public_id', (string) $rawAssessment)->orWhere('id', is_numeric($rawAssessment) ? (int) $rawAssessment : 0))
             ->firstOrFail();
+
+        if (! $isFinanceStaff) {
+            $ownStudentId = Student::query()->where('user_id', $user->id)->value('id');
+            if (! $ownStudentId || (int) $assessment->student_id !== (int) $ownStudentId) {
+                return $this->error('You can only initiate payment for your own fee assessments.', 403, 'FORBIDDEN');
+            }
+        }
 
         $intent = app(PaymentService::class)->createPaymentIntent(
             institutionId: (int) $user->institution_id,
@@ -78,11 +99,13 @@ class FinanceController extends BaseApiController
     {
         $user = $request->user();
         $data = $request->validated();
+        $isFinanceStaff = $user->hasRole('super_admin', 'university_admin', 'finance_officer');
 
         $transaction = null;
         if (! empty($data['payment_transaction_id'])) {
             $rawTx = $data['payment_transaction_id'];
             $transaction = PaymentTransaction::query()
+                ->with('paymentIntent')
                 ->where('institution_id', $user->institution_id)
                 ->where(fn ($q) => $q->where('public_id', (string) $rawTx)->orWhere('id', is_numeric($rawTx) ? (int) $rawTx : 0))
                 ->first();
@@ -97,6 +120,7 @@ class FinanceController extends BaseApiController
 
             if ($intent) {
                 $transaction = PaymentTransaction::query()
+                    ->with('paymentIntent')
                     ->where('payment_intent_id', $intent->id)
                     ->latest('id')
                     ->first();
@@ -105,6 +129,10 @@ class FinanceController extends BaseApiController
 
         if (! $transaction) {
             return $this->error('Payment transaction not found for refund.', 404, 'TRANSACTION_NOT_FOUND');
+        }
+
+        if (! $isFinanceStaff && (int) $transaction->paymentIntent?->user_id !== (int) $user->id) {
+            return $this->error('You can only request a refund for your own transactions.', 403, 'FORBIDDEN');
         }
 
         $amount = (string) ($data['amount']

@@ -51,3 +51,11 @@ Appended to the `api` middleware group in `bootstrap/app.php`, setting:
 - `auth`: 10 requests/minute per IP + lowercase email, plus 60 requests/minute per IP.
 - `otp`: 5 requests/minute per IP + lowercase email, plus 30 requests/hour per IP.
 - `uploads`: 30 requests/minute per authenticated user ID or IP.
+
+## CORS (`config/cors.php`)
+
+- **Paths**: `api/*`, `v1/*`, `sanctum/csrf-cookie`
+- **Allowed Methods**: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`
+- **Allowed Origins**: Configured via `CORS_ALLOWED_ORIGINS` (defaults to `*`)
+- **Exposed Headers**: `X-Request-Id`, `Idempotency-Key`
+- **Max Age / Credentials**: `max_age` is `3600`s; `supports_credentials` is controlled by `CORS_SUPPORTS_CREDENTIALS` (defaults to `false`).

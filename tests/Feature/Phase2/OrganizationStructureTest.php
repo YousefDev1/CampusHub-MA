@@ -8,12 +8,13 @@ use App\Modules\Identity\Application\Services\JwtTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use phpseclib4\Crypt\RSA;
+use Tests\Support\GrantsRoles;
 use Tests\TestCase;
 
 class OrganizationStructureTest extends TestCase
 {
     use RefreshDatabase;
-    use \Tests\Support\GrantsRoles;
+    use GrantsRoles;
 
     private string $accessToken;
 

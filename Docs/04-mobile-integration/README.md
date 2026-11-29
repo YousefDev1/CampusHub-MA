@@ -40,4 +40,4 @@ X-Request-Id: <UUID-v4-or-26-char-ULID>
 1. [auth-jwt-and-refresh.md](./auth-jwt-and-refresh.md) — Login, 2FA flow, token refresh interceptor, logout, and session management.
 2. [pagination-idempotency-errors.md](./pagination-idempotency-errors.md) — Pagination, `Idempotency-Key`, and `401`/`403`/`422`/`429` error handling.
 3. [realtime-pusher-and-fcm.md](./realtime-pusher-and-fcm.md) — Pusher WebSocket channels, FCM device registration, and notification handling.
-4. [student-dossier-and-uploads.md](./student-dossier-and-uploads.md) — Personal details (`/me/personal-details`), military education fields, media upload flow, and staff-only document archive note.
+4. [student-dossier-and-uploads.md](./student-dossier-and-uploads.md) — Staff-only personal details (`/students/{studentId}/personal-details`), military education fields, media upload flow, and staff-only document archive note.

@@ -18,6 +18,7 @@ class SocialGroupResource extends BaseResource
             'id' => $this->public_id,
             'name' => $this->name,
             'slug' => $this->slug,
+            'type' => $this->type ?? 'group',
             'is_private' => (bool) $this->is_private,
             'created_at' => $this->formatTimestamp($this->created_at),
         ];

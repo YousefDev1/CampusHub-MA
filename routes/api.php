@@ -91,11 +91,10 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/auth/logout-all', [AuthController::class, 'logoutAll']);
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::get('/me/academic-profile', [AuthController::class, 'academicProfile']);
-    Route::get('/me/personal-details', [StudentDossierController::class, 'showPersonalDetails']);
-    Route::put('/me/personal-details', [StudentDossierController::class, 'upsertPersonalDetails']);
-
-    // Student Affairs / Admin-only Digital Document Archive (no student access)
-    Route::middleware('role:super_admin,university_admin,student_affairs')->group(function (): void {
+    // Student Affairs / Admin-only Digital Document Archive & Personal Details (no student access)
+    Route::middleware('role:super_admin,university_admin,student_affairs_staff')->group(function (): void {
+        Route::get('/students/{studentId}/personal-details', [StudentDossierController::class, 'showPersonalDetails']);
+        Route::put('/students/{studentId}/personal-details', [StudentDossierController::class, 'upsertPersonalDetails']);
         Route::get('/students/{studentId}/documents', [StudentDossierController::class, 'listDocuments']);
         Route::post('/students/{studentId}/documents', [StudentDossierController::class, 'uploadDocument'])->middleware('throttle:uploads');
         Route::get('/students/{studentId}/documents/{documentId}/download', [StudentDossierController::class, 'downloadDocument']);
@@ -150,9 +149,13 @@ Route::middleware(['jwt.auth'])->group(function (): void {
         Route::apiResource('courses', CourseController::class)->only(['store', 'destroy']);
     });
     Route::get('/courses/{course}/materials', [CourseController::class, 'materials']);
-    Route::post('/courses/{course}/materials', [CourseController::class, 'storeMaterial']);
     Route::get('/courses/{course}/materials/{material}/download', [CourseController::class, 'downloadMaterial']);
-    Route::delete('/courses/{course}/materials/{material}', [CourseController::class, 'destroyMaterial']);
+    Route::get('/offerings/{course}/materials', [CourseController::class, 'materials']);
+    Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor,teaching_assistant')->group(function (): void {
+        Route::post('/courses/{course}/materials', [CourseController::class, 'storeMaterial']);
+        Route::delete('/courses/{course}/materials/{material}', [CourseController::class, 'destroyMaterial']);
+        Route::post('/offerings/{course}/materials', [CourseController::class, 'storeMaterial']);
+    });
 
     Route::apiResource('offerings', OfferingController::class)->only(['index', 'show']);
     Route::get('/offerings/{offering}/roster', [OfferingController::class, 'roster']);
@@ -160,8 +163,6 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar')->group(function (): void {
         Route::apiResource('offerings', OfferingController::class)->only(['store']);
     });
-    Route::get('/offerings/{course}/materials', [CourseController::class, 'materials']);
-    Route::post('/offerings/{course}/materials', [CourseController::class, 'storeMaterial']);
 
     Route::get('/enrollments', [EnrollmentController::class, 'index']);
     Route::post('/enrollments', [EnrollmentController::class, 'store'])->middleware('idempotency');
@@ -173,36 +174,50 @@ Route::middleware(['jwt.auth'])->group(function (): void {
 
     // Phase 4: Academic Operations
     Route::get('/grades', [GradebookController::class, 'index']);
-    Route::post('/grades', [GradebookController::class, 'recordGrade']);
-    Route::post('/grades/batch', [GradebookController::class, 'batch']);
-    Route::put('/grades/{grade}', [GradebookController::class, 'update']);
-    Route::post('/grades/{grade}/publish', [GradebookController::class, 'publish']);
-    Route::post('/grades/{grade}/amendments', [GradebookController::class, 'requestAmendment']);
+    Route::get('/me/transcript', [GradebookController::class, 'myTranscript']);
+    Route::get('/students/{studentId}/transcript', [GradebookController::class, 'studentTranscript'])
+        ->middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,academic_advisor,student_affairs_staff');
+    Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor,teaching_assistant')->group(function (): void {
+        Route::post('/grades', [GradebookController::class, 'recordGrade']);
+        Route::post('/grades/batch', [GradebookController::class, 'batch']);
+        Route::put('/grades/{grade}', [GradebookController::class, 'update']);
+        Route::post('/grades/{grade}/amendments', [GradebookController::class, 'requestAmendment']);
+    });
+    Route::post('/grades/{grade}/publish', [GradebookController::class, 'publish'])
+        ->middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor');
 
     Route::get('/assignments', [AssignmentController::class, 'index']);
-    Route::post('/assignments', [AssignmentController::class, 'store']);
     Route::get('/assignments/{assignment}', [AssignmentController::class, 'show']);
-    Route::get('/assignments/{assignment}/submissions', [AssignmentController::class, 'submissions']);
     Route::post('/assignments/{assignment}/submit', [AssignmentController::class, 'submit']);
-    Route::post('/assignments/{assignment}/submissions/{submission}/grade', [AssignmentController::class, 'gradeSubmission']);
+    Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor,teaching_assistant')->group(function (): void {
+        Route::post('/assignments', [AssignmentController::class, 'store']);
+        Route::get('/assignments/{assignment}/submissions', [AssignmentController::class, 'submissions']);
+        Route::post('/assignments/{assignment}/submissions/{submission}/grade', [AssignmentController::class, 'gradeSubmission']);
+    });
 
     Route::get('/attendance', [AttendanceController::class, 'index']);
-    Route::post('/attendance', [AttendanceController::class, 'record']);
-    Route::post('/attendance/sessions', [AttendanceController::class, 'saveSession']);
     Route::get('/attendance/excuses', [AttendanceController::class, 'excuses']);
     Route::post('/attendance/excuses', [AttendanceController::class, 'submitExcuse']);
-    Route::post('/attendance/excuses/{excuse}/approve', [AttendanceController::class, 'approveExcuse']);
-    Route::post('/attendance/excuses/{excuse}/reject', [AttendanceController::class, 'rejectExcuse']);
+    Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor,teaching_assistant')->group(function (): void {
+        Route::post('/attendance', [AttendanceController::class, 'record']);
+        Route::post('/attendance/sessions', [AttendanceController::class, 'saveSession']);
+    });
+    Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor')->group(function (): void {
+        Route::post('/attendance/excuses/{excuse}/approve', [AttendanceController::class, 'approveExcuse']);
+        Route::post('/attendance/excuses/{excuse}/reject', [AttendanceController::class, 'rejectExcuse']);
+    });
 
     // Phase 5: Communications
     Route::get('/announcements', [AnnouncementController::class, 'index']);
-    Route::post('/announcements', [AnnouncementController::class, 'store']);
     Route::get('/announcements/{announcement}', [AnnouncementController::class, 'show']);
-    Route::put('/announcements/{announcement}', [AnnouncementController::class, 'update']);
-    Route::delete('/announcements/{announcement}', [AnnouncementController::class, 'destroy']);
-    Route::post('/announcements/{announcement}/publish', [AnnouncementController::class, 'publish']);
     Route::post('/announcements/{announcement}/read', [AnnouncementController::class, 'markRead']);
-    Route::post('/announcements/{announcement}/pin', [AnnouncementController::class, 'togglePin']);
+    Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor,student_affairs_staff')->group(function (): void {
+        Route::post('/announcements', [AnnouncementController::class, 'store']);
+        Route::put('/announcements/{announcement}', [AnnouncementController::class, 'update']);
+        Route::delete('/announcements/{announcement}', [AnnouncementController::class, 'destroy']);
+        Route::post('/announcements/{announcement}/publish', [AnnouncementController::class, 'publish']);
+        Route::post('/announcements/{announcement}/pin', [AnnouncementController::class, 'togglePin']);
+    });
 
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
@@ -214,13 +229,15 @@ Route::middleware(['jwt.auth'])->group(function (): void {
 
     Route::get('/me/events', [EventController::class, 'myEvents']);
     Route::get('/events', [EventController::class, 'index']);
-    Route::post('/events', [EventController::class, 'store']);
     Route::get('/events/{event}', [EventController::class, 'show']);
     Route::post('/events/{event}/register', [EventController::class, 'register']);
     Route::delete('/events/{event}/register', [EventController::class, 'cancelRegistration']);
     Route::post('/events/{event}/check-in', [EventController::class, 'checkIn']);
     Route::post('/events/{event}/feedback', [EventController::class, 'feedback']);
-    Route::get('/events/{event}/attendees', [EventController::class, 'attendees']);
+    Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,student_affairs_staff')->group(function (): void {
+        Route::post('/events', [EventController::class, 'store']);
+        Route::get('/events/{event}/attendees', [EventController::class, 'attendees']);
+    });
 
     // Phase 6: Services & Support
     Route::get('/service-catalogue', [ServiceRequestController::class, 'catalogue']);
@@ -242,16 +259,23 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::get('/complaints', [ComplaintController::class, 'index']);
     Route::post('/complaints', [ComplaintController::class, 'store']);
     Route::get('/complaints/{complaint}', [ComplaintController::class, 'show']);
-    Route::patch('/complaints/{complaint}/status', [ComplaintController::class, 'updateStatus']);
+    Route::patch('/complaints/{complaint}/status', [ComplaintController::class, 'updateStatus'])
+        ->middleware('role:super_admin,university_admin,student_affairs_staff');
 
     Route::get('/support-tickets', [SupportTicketController::class, 'index']);
     Route::post('/support-tickets', [SupportTicketController::class, 'store']);
     Route::get('/support-tickets/{ticket}', [SupportTicketController::class, 'show']);
-    Route::patch('/support-tickets/{ticket}/status', [SupportTicketController::class, 'updateStatus']);
+    Route::patch('/support-tickets/{ticket}/status', [SupportTicketController::class, 'updateStatus'])
+        ->middleware('role:super_admin,university_admin,support_agent');
     Route::post('/support-tickets/{ticket}/reply', [SupportTicketController::class, 'reply']);
     Route::post('/support-tickets/{ticket}/rate', [SupportTicketController::class, 'rate']);
     Route::get('/faqs', [FaqController::class, 'index']);
     Route::post('/faqs/{faq}/helpful', [FaqController::class, 'helpful']);
+    Route::middleware('role:super_admin,university_admin,campus_admin,student_affairs_staff,support_agent')->group(function (): void {
+        Route::post('/faqs', [FaqController::class, 'store']);
+        Route::put('/faqs/{faq}', [FaqController::class, 'update']);
+        Route::delete('/faqs/{faq}', [FaqController::class, 'destroy']);
+    });
 
     // Phase 6 & Master Spec 11.15: Chat & Conversations (DO NOT ALTER)
     Broadcast::routes(['middleware' => ['jwt.auth']]);
@@ -280,7 +304,7 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::get('/instructor/dashboard', [DashboardController::class, 'instructor'])
         ->middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor,teaching_assistant,academic_advisor');
     Route::get('/staff/dashboard', [DashboardController::class, 'staff'])
-        ->middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,student_affairs_staff,support_agent,finance_officer,academic_advisor,staff,advisor');
+        ->middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,student_affairs_staff,support_agent,finance_officer,academic_advisor');
     Route::get('/admin/dashboard', [DashboardController::class, 'admin'])
         ->middleware('role:super_admin,university_admin,campus_admin');
 
@@ -317,6 +341,7 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::get('/community/groups/{group}/posts', [CommunityController::class, 'groupPosts']);
     Route::post('/community/groups/{group}/posts', [CommunityController::class, 'storeGroupPost']);
     Route::get('/community/clubs', [CommunityController::class, 'clubs']);
+    Route::post('/community/clubs', [CommunityController::class, 'storeClub']);
 
     Route::get('/library/books', [LibraryController::class, 'books']);
     Route::get('/library/books/{book}', [LibraryController::class, 'showBook']);

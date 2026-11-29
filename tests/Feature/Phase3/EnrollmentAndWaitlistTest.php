@@ -15,11 +15,13 @@ use App\Modules\Organization\Domain\Models\Term;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use phpseclib4\Crypt\RSA;
+use Tests\Support\GrantsRoles;
 use Tests\TestCase;
 
 class EnrollmentAndWaitlistTest extends TestCase
 {
     use RefreshDatabase;
+    use GrantsRoles;
 
     private string $accessToken;
 
@@ -56,6 +58,7 @@ class EnrollmentAndWaitlistTest extends TestCase
             'password' => Hash::make('Secret123!'),
             'status' => 'active',
         ]);
+        $this->grantRole($admin, 'registrar');
         $this->accessToken = app(JwtTokenService::class)->issueTokenPair($admin, null, '127.0.0.1', 'PHPUnit')['access_token'];
 
         $faculty = Faculty::create(['institution_id' => $inst->id, 'name' => 'FCAI', 'code' => 'FCAI']);

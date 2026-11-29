@@ -16,12 +16,13 @@ use App\Modules\ServicesSupport\Domain\Models\ServiceCatalogue;
 use App\Modules\ServicesSupport\Domain\Models\ServiceRequest;
 use App\Modules\ServicesSupport\Domain\Models\SupportTicket;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\GrantsRoles;
 use Tests\TestCase;
 
 class CommunityServicesAndAdminParityTest extends TestCase
 {
     use RefreshDatabase;
-    use \Tests\Support\GrantsRoles;
+    use GrantsRoles;
 
     private User $user;
     private Institution $institution;

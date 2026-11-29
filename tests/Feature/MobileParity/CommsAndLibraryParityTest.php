@@ -7,6 +7,7 @@ namespace Tests\Feature\MobileParity;
 use App\Modules\Communications\Domain\Models\Announcement;
 use App\Modules\Communications\Domain\Models\Event;
 use App\Modules\Communications\Domain\Models\Notification;
+use App\Modules\Identity\Application\Services\JwtTokenService;
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Modules\Identity\Domain\Models\User;
 use App\Modules\Library\Domain\Models\Book;
@@ -15,11 +16,13 @@ use App\Modules\Library\Domain\Models\BookLoan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Tests\Support\GrantsRoles;
 use Tests\TestCase;
 
 final class CommsAndLibraryParityTest extends TestCase
 {
     use RefreshDatabase;
+    use GrantsRoles;
 
     private Institution $institution;
     private User $user;
@@ -43,13 +46,14 @@ final class CommsAndLibraryParityTest extends TestCase
             'status' => 'active',
         ]);
 
-        $jwtService = app(\App\Modules\Identity\Application\Services\JwtTokenService::class);
+        $jwtService = app(JwtTokenService::class);
         $pair = $jwtService->issueTokenPair($this->user, null, '127.0.0.1', 'UnitTester');
         $this->token = $pair['access_token'];
     }
 
     public function test_can_read_and_pin_announcements(): void
     {
+        $this->grantRole($this->user, 'student_affairs_staff');
         $announcement = Announcement::create([
             'public_id' => (string) Str::ulid(),
             'institution_id' => $this->institution->id,

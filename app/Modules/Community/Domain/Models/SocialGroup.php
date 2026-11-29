@@ -21,6 +21,7 @@ class SocialGroup extends Model
         'institution_id',
         'name',
         'slug',
+        'type',
         'is_private',
     ];
 

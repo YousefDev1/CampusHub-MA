@@ -18,11 +18,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class StudentDossierController extends BaseApiController
 {
-    public function showPersonalDetails(Request $request): JsonResponse
+    public function showPersonalDetails(Request $request, string $studentId): JsonResponse
     {
-        $student = $this->resolveStudent($request);
+        $student = $this->resolveTargetStudent($request, $studentId);
         if (! $student) {
-            return $this->error('Student profile not found.', 404);
+            return $this->error('Student not found.', 404);
         }
 
         $details = StudentPersonalDetail::query()
@@ -32,11 +32,11 @@ final class StudentDossierController extends BaseApiController
         return $this->success($details);
     }
 
-    public function upsertPersonalDetails(UpsertStudentPersonalDetailsRequest $request): JsonResponse
+    public function upsertPersonalDetails(UpsertStudentPersonalDetailsRequest $request, string $studentId): JsonResponse
     {
-        $student = $this->resolveStudent($request);
+        $student = $this->resolveTargetStudent($request, $studentId);
         if (! $student) {
-            return $this->error('Student profile not found.', 404);
+            return $this->error('Student not found.', 404);
         }
 
         $validated = $request->validated();
@@ -154,16 +154,6 @@ final class StudentDossierController extends BaseApiController
         $document->delete();
 
         return $this->success(['deleted' => true]);
-    }
-
-    private function resolveStudent(Request $request): ?Student
-    {
-        $user = $request->user();
-        if (! $user) {
-            return null;
-        }
-
-        return Student::query()->where('user_id', $user->id)->first();
     }
 
     private function resolveTargetStudent(Request $request, string $studentId): ?Student

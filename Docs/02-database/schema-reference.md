@@ -753,6 +753,7 @@ Complete table-by-table reference generated from `database/migrations/` (116 tab
 ### `assignments`
 
 - **Created in:** `2026_05_01_000010_create_assignments_table.php`
+- **Altered in:** `2026_11_29_000007_add_audit_fixes_columns_and_indexes.php`
 
 | Statement / Definition |
 | --- |
@@ -764,6 +765,7 @@ Complete table-by-table reference generated from `database/migrations/` (116 tab
 | `$table->decimal('max_score', 6, 2)` |
 | `$table->timestamp('due_at')->nullable()` |
 | `$table->timestamps()` |
+| `$table->index(['institution_id', 'course_offering_id'], 'idx_assignments_inst_offering')` |
 
 ### `assignment_attachments`
 
@@ -844,7 +846,7 @@ Complete table-by-table reference generated from `database/migrations/` (116 tab
 ### `announcements`
 
 - **Created in:** `2026_06_01_000001_create_announcements_table.php`
-- **Altered in:** `2026_09_01_000002_add_is_pinned_to_announcements_table.php`, `2026_11_28_000001_add_composite_performance_indexes.php`
+- **Altered in:** `2026_09_01_000002_add_is_pinned_to_announcements_table.php`, `2026_11_28_000001_add_composite_performance_indexes.php`, `2026_11_29_000007_add_audit_fixes_columns_and_indexes.php`
 
 | Statement / Definition |
 | --- |
@@ -861,6 +863,7 @@ Complete table-by-table reference generated from `database/migrations/` (116 tab
 | `if (! Schema::hasColumn('announcements', 'is_pinned')) { $table->boolean('is_pinned')->default(false)->after('status')` |
 | `if (Schema::hasColumn('announcements', 'is_pinned')) { $table->dropColumn('is_pinned')` |
 | `$table->index(['institution_id', 'status', 'published_at'], 'idx_announcements_inst_status_published')` |
+| `$table->index(['institution_id', 'is_pinned', 'id'], 'idx_announcements_inst_pinned_id')` |
 
 ### `announcement_audiences`
 
@@ -1345,6 +1348,7 @@ Complete table-by-table reference generated from `database/migrations/` (116 tab
 ### `social_groups`
 
 - **Created in:** `2026_08_01_000001_create_social_groups_table.php`
+- **Altered in:** `2026_11_29_000007_add_audit_fixes_columns_and_indexes.php`
 
 | Statement / Definition |
 | --- |
@@ -1353,9 +1357,11 @@ Complete table-by-table reference generated from `database/migrations/` (116 tab
 | `$table->foreignId('institution_id')->constrained('institutions')->restrictOnDelete()` |
 | `$table->string('name')` |
 | `$table->string('slug')` |
+| `$table->string('type', 24)->default('group')->after('slug')` |
 | `$table->boolean('is_private')->default(false)` |
 | `$table->timestamps()` |
 | `$table->unique(['institution_id', 'slug'])` |
+| `$table->index(['institution_id', 'type'], 'idx_social_groups_inst_type')` |
 
 ### `social_group_members`
 

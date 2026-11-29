@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\E2E;
 
+use App\Modules\Academic\Domain\Models\Course;
+use App\Modules\Academic\Domain\Models\CourseOffering;
+use App\Modules\Academic\Domain\Models\Enrollment;
 use App\Modules\AcademicOperations\Domain\Models\GradingScheme;
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Modules\Identity\Domain\Models\Student;
@@ -11,17 +14,19 @@ use App\Modules\Organization\Domain\Models\Department;
 use App\Modules\Organization\Domain\Models\Faculty;
 use App\Modules\Organization\Domain\Models\Term;
 use App\Modules\ServicesSupport\Domain\Models\Conversation;
+use App\Modules\ServicesSupport\Domain\Models\ConversationMember;
 use App\Modules\ServicesSupport\Domain\Models\ServiceCatalogue;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use phpseclib4\Crypt\RSA;
+use Tests\Support\GrantsRoles;
 use Tests\TestCase;
 
 class FullUniversityLifecycleE2ETest extends TestCase
 {
     use RefreshDatabase;
-    use \Tests\Support\GrantsRoles;
+    use GrantsRoles;
 
     protected function setUp(): void
     {
@@ -95,7 +100,7 @@ class FullUniversityLifecycleE2ETest extends TestCase
                 'credits' => '3.00',
             ])->assertStatus(201);
 
-        $courseId = \App\Modules\Academic\Domain\Models\Course::where('public_id', $courseRes->json('data.id'))->value('id');
+        $courseId = Course::where('public_id', $courseRes->json('data.id'))->value('id');
 
         $offeringRes = $this->withHeader('Authorization', "Bearer {$adminToken}")
             ->postJson('/api/v1/offerings', [
@@ -105,7 +110,7 @@ class FullUniversityLifecycleE2ETest extends TestCase
                 'capacity' => 50,
             ])->assertStatus(201);
 
-        $offeringId = \App\Modules\Academic\Domain\Models\CourseOffering::where('public_id', $offeringRes->json('data.id'))->value('id');
+        $offeringId = CourseOffering::where('public_id', $offeringRes->json('data.id'))->value('id');
 
         // 4. Student Enrollment (Idempotent + FOR UPDATE + Outbox)
         $enrollRes = $this->withHeaders([
@@ -117,7 +122,7 @@ class FullUniversityLifecycleE2ETest extends TestCase
             'course_offering_id' => $offeringId,
         ])->assertStatus(201)->assertJsonPath('data.status', 'enrolled');
 
-        $enrollmentId = \App\Modules\Academic\Domain\Models\Enrollment::where('public_id', $enrollRes->json('data.id'))->value('id');
+        $enrollmentId = Enrollment::where('public_id', $enrollRes->json('data.id'))->value('id');
 
         // 5. Gradebook Record & Publish
         $scheme = GradingScheme::create(['institution_id' => $inst->id, 'name' => '4.0', 'scale_json' => ['A' => 90]]);
@@ -146,7 +151,7 @@ class FullUniversityLifecycleE2ETest extends TestCase
             ])->assertStatus(201);
 
         $conv = Conversation::create(['institution_id' => $inst->id, 'type' => 'direct', 'title' => 'Support']);
-        \App\Modules\ServicesSupport\Domain\Models\ConversationMember::create([
+        ConversationMember::create([
             'conversation_id' => $conv->id,
             'user_id' => $studentUser->id,
             'role' => 'member',

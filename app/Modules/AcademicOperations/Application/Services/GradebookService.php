@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\AcademicOperations\Application\Services;
 
+use App\Modules\Academic\Domain\Models\Enrollment;
 use App\Modules\AcademicOperations\Domain\Models\GradeAmendment;
 use App\Modules\AcademicOperations\Domain\Models\GradeStatusHistory;
+use App\Modules\AcademicOperations\Domain\Models\GradingScheme;
 use App\Modules\AcademicOperations\Domain\Models\StudentCourseGrade;
 use App\Shared\Outbox\OutboxPublisher;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +18,7 @@ class GradebookService
 {
     public function __construct(
         private readonly OutboxPublisher $outboxPublisher,
+        private readonly ?GpaCalculatorService $gpaCalculator = null,
     ) {}
 
     /**
@@ -69,11 +72,11 @@ class GradebookService
             }
 
             if ($grade === null) {
-                $enrollment = \App\Modules\Academic\Domain\Models\Enrollment::query()
+                $enrollment = Enrollment::query()
                     ->findOrFail($data['enrollment_id']);
 
                 $schemeId = $data['grading_scheme_id']
-                    ?? \App\Modules\AcademicOperations\Domain\Models\GradingScheme::query()
+                    ?? GradingScheme::query()
                         ->where('institution_id', $enrollment->institution_id)
                         ->orderByDesc('is_default')
                         ->value('id');
@@ -155,7 +158,7 @@ class GradebookService
                 'reason' => 'Grade published',
             ]);
 
-            $enrollment = $grade->enrollment()->withoutGlobalScopes()->first();
+            $enrollment = $grade->enrollment()->with('courseOffering')->withoutGlobalScopes()->first();
 
             $this->outboxPublisher->record(
                 aggregateType: 'student_course_grade',
@@ -172,6 +175,11 @@ class GradebookService
                     'published_by' => $actorId,
                 ],
             );
+
+            if ($enrollment?->student_id) {
+                ($this->gpaCalculator ?? app(GpaCalculatorService::class))
+                    ->recalculateForStudent((int) $enrollment->student_id, $enrollment->courseOffering?->term_id);
+            }
 
             return $grade->refresh();
         });

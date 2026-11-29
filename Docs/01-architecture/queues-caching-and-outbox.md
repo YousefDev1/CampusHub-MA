@@ -2,7 +2,7 @@
 
 ## Database Queue & Cron Scheduling
 
-Campus Hub Backend uses a single server cron entry (`php artisan schedule:run` every minute) defined in `routes/console.php` to drive both scheduled tasks and queue processing:
+Campus Hub Backend defaults to the `database` queue connection (`config/queue.php`: `after_commit = true`, `retry_after = 90`s; a `rabbitmq` connection is also configured). A single server cron entry (`php artisan schedule:run` every minute) defined in `routes/console.php` drives both scheduled tasks and queue processing:
 
 - **Queue Worker**: `queue:work --queue=default,notifications,outbox --stop-when-empty --max-time=50 --tries=3` runs every minute with `withoutOverlapping(2)`.
 - **Outbox Relay**: `outbox:relay` runs every minute with `withoutOverlapping()`.

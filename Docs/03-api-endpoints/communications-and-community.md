@@ -4,16 +4,18 @@ All paths are relative to `/api/v1` and require `jwt.auth`.
 
 ## Announcements
 
-| Method | Path | Description |
-| :--- | :--- | :--- |
-| `GET` | `/announcements` | List announcements |
-| `POST` | `/announcements` | Create an announcement |
-| `GET` | `/announcements/{announcement}` | Show announcement details |
-| `PUT` | `/announcements/{announcement}` | Update an announcement |
-| `DELETE` | `/announcements/{announcement}` | Delete an announcement |
-| `POST` | `/announcements/{announcement}/publish` | Publish a draft announcement |
-| `POST` | `/announcements/{announcement}/read` | Mark announcement as read |
-| `POST` | `/announcements/{announcement}/pin` | Toggle pin status on an announcement |
+Management endpoints (`POST`, `PUT`, `DELETE`, `publish`, `pin`) require `role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor,student_affairs_staff`.
+
+| Method | Path | Role Restriction | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/announcements` | — | List announcements |
+| `POST` | `/announcements` | Admin / Dept Head / Registrar / Instructor / Student Affairs | Create an announcement |
+| `GET` | `/announcements/{announcement}` | — | Show announcement details |
+| `PUT` | `/announcements/{announcement}` | Admin / Dept Head / Registrar / Instructor / Student Affairs | Update an announcement |
+| `DELETE` | `/announcements/{announcement}` | Admin / Dept Head / Registrar / Instructor / Student Affairs | Delete an announcement |
+| `POST` | `/announcements/{announcement}/publish` | Admin / Dept Head / Registrar / Instructor / Student Affairs | Publish a draft announcement |
+| `POST` | `/announcements/{announcement}/read` | — | Mark announcement as read |
+| `POST` | `/announcements/{announcement}/pin` | Admin / Dept Head / Registrar / Instructor / Student Affairs | Toggle pin status on an announcement |
 
 ## Notifications
 
@@ -29,17 +31,19 @@ All paths are relative to `/api/v1` and require `jwt.auth`.
 
 ## Events
 
-| Method | Path | Description |
-| :--- | :--- | :--- |
-| `GET` | `/me/events` | List events the authenticated user is registered for |
-| `GET` | `/events` | List campus events |
-| `POST` | `/events` | Create an event |
-| `GET` | `/events/{event}` | Show event details |
-| `POST` | `/events/{event}/register` | Register for an event |
-| `DELETE` | `/events/{event}/register` | Cancel event registration |
-| `POST` | `/events/{event}/check-in` | Check in to an event |
-| `POST` | `/events/{event}/feedback` | Submit event feedback |
-| `GET` | `/events/{event}/attendees` | List event attendees |
+Event creation and attendee listing require `role:super_admin,university_admin,campus_admin,faculty_admin,student_affairs_staff`.
+
+| Method | Path | Role Restriction | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/me/events` | — | List events the authenticated user is registered for |
+| `GET` | `/events` | — | List campus events |
+| `POST` | `/events` | Admin / Student Affairs | Create an event |
+| `GET` | `/events/{event}` | — | Show event details |
+| `POST` | `/events/{event}/register` | — | Register for an event |
+| `DELETE` | `/events/{event}/register` | — | Cancel event registration |
+| `POST` | `/events/{event}/check-in` | — | Check in to an event |
+| `POST` | `/events/{event}/feedback` | — | Submit event feedback |
+| `GET` | `/events/{event}/attendees` | Admin / Student Affairs | List event attendees |
 
 ## Community (Posts, Comments, Groups & Clubs)
 
@@ -54,13 +58,14 @@ All paths are relative to `/api/v1` and require `jwt.auth`.
 | `GET` | `/community/saved` | List saved posts for the authenticated user |
 | `GET` | `/community/posts/{post}/comments` | List comments on a post |
 | `POST` | `/community/posts/{post}/comments` | Add a comment to a post |
-| `GET` | `/community/groups` | List community groups |
-| `POST` | `/community/groups` | Create a community group |
+| `GET` | `/community/groups` | List community groups (filtered by `type=group`) |
+| `POST` | `/community/groups` | Create a community group (`type=group` or `club`) |
 | `POST` | `/community/groups/{group}/join` | Join a group |
 | `POST` | `/community/groups/{group}/leave` | Leave a group |
 | `GET` | `/community/groups/{group}/posts` | List posts in a group |
 | `POST` | `/community/groups/{group}/posts` | Create a post in a group |
-| `GET` | `/community/clubs` | List campus clubs |
+| `GET` | `/community/clubs` | List campus clubs (filtered by `type=club`) |
+| `POST` | `/community/clubs` | Create a campus club (`type=club`) |
 
 ## Conversations & Messaging
 
@@ -106,10 +111,10 @@ Broadcasting auth is mounted via `Broadcast::routes(['middleware' => ['jwt.auth'
 | `GET` | `/complaints` | List complaints |
 | `POST` | `/complaints` | Submit a complaint |
 | `GET` | `/complaints/{complaint}` | Show complaint details |
-| `PATCH` | `/complaints/{complaint}/status` | Update complaint status |
+| `PATCH` | `/complaints/{complaint}/status` | Update complaint status (`role:super_admin,university_admin,student_affairs_staff`) |
 | `GET` | `/support-tickets` | List support tickets |
 | `POST` | `/support-tickets` | Create a support ticket |
 | `GET` | `/support-tickets/{ticket}` | Show support ticket details |
-| `PATCH` | `/support-tickets/{ticket}/status` | Update support ticket status |
+| `PATCH` | `/support-tickets/{ticket}/status` | Update support ticket status (`role:super_admin,university_admin,support_agent`) |
 | `POST` | `/support-tickets/{ticket}/reply` | Reply to a support ticket |
 | `POST` | `/support-tickets/{ticket}/rate` | Rate support ticket resolution |

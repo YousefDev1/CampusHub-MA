@@ -51,8 +51,22 @@ class AttendanceController extends BaseApiController
 
     public function record(RecordAttendanceRequest $request): JsonResponse
     {
+        $user = $request->user();
+        $institutionId = $user?->institution_id;
+        if (! $institutionId) {
+            return $this->error('User is not scoped to an institution.', 403, 'INSTITUTION_REQUIRED');
+        }
+
         $data = $request->validated();
-        $institutionId = $request->user()?->institution_id ?? 1;
+
+        $sessionExists = ClassSession::query()
+            ->where('institution_id', $institutionId)
+            ->whereKey($data['class_session_id'])
+            ->exists();
+
+        if (! $sessionExists) {
+            return $this->error('Class session not found in your institution.', 404, 'SESSION_NOT_FOUND');
+        }
 
         $record = AttendanceRecord::query()->firstOrNew([
             'class_session_id' => $data['class_session_id'],
@@ -72,13 +86,19 @@ class AttendanceController extends BaseApiController
 
     public function saveSession(SaveAttendanceSessionRequest $request): JsonResponse
     {
+        $user = $request->user();
+        $institutionId = $user?->institution_id;
+        if (! $institutionId) {
+            return $this->error('User is not scoped to an institution.', 403, 'INSTITUTION_REQUIRED');
+        }
+
         $validated = $request->validated();
-        $institutionId = $request->user()?->institution_id ?? 1;
 
         $rawSession = $validated['class_session_id'];
-        $sessionId = is_numeric($rawSession)
-            ? (int) $rawSession
-            : ClassSession::query()->where('public_id', (string) $rawSession)->value('id');
+        $sessionId = ClassSession::query()
+            ->where('institution_id', $institutionId)
+            ->where(fn ($q) => is_numeric($rawSession) ? $q->where('id', (int) $rawSession) : $q->where('public_id', (string) $rawSession))
+            ->value('id');
 
         if (! $sessionId) {
             return $this->error('Class session not found.', 404, 'SESSION_NOT_FOUND');
@@ -87,9 +107,10 @@ class AttendanceController extends BaseApiController
         $created = [];
         foreach ($validated['records'] as $item) {
             $rawStudent = $item['student_id'];
-            $studentId = is_numeric($rawStudent)
-                ? (int) $rawStudent
-                : Student::query()->where('public_id', (string) $rawStudent)->value('id');
+            $studentId = Student::query()
+                ->where('institution_id', $institutionId)
+                ->where(fn ($q) => is_numeric($rawStudent) ? $q->where('id', (int) $rawStudent) : $q->where('public_id', (string) $rawStudent))
+                ->value('id');
 
             if (! $studentId) {
                 continue;
@@ -123,7 +144,11 @@ class AttendanceController extends BaseApiController
         $studentId = Student::query()->where('user_id', $user->id)->value('id');
 
         $query = AttendanceExcuseRequest::query()
-            ->when($studentId && ! $user->hasRole('super_admin', 'university_admin', 'department_head', 'instructor'), fn ($q) => $q->where('student_id', $studentId))
+            ->when($user?->institution_id, fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->when(
+                ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor'),
+                fn ($q) => $q->where('student_id', $studentId ?? 0)
+            )
             ->latest('id')
             ->paginate(max(1, min($request->integer('per_page', 15), 100)));
 
@@ -141,19 +166,32 @@ class AttendanceController extends BaseApiController
     {
         $validated = $request->validated();
         $user = $request->user();
-        $institutionId = $user?->institution_id ?? 1;
+        $institutionId = $user?->institution_id;
+        if (! $institutionId) {
+            return $this->error('User is not scoped to an institution.', 403, 'INSTITUTION_REQUIRED');
+        }
 
         $rawRec = $validated['attendance_record_id'];
         $record = AttendanceRecord::query()
+            ->where('institution_id', $institutionId)
             ->where(fn ($q) => $q->where('public_id', (string) $rawRec)->orWhere('id', is_numeric($rawRec) ? (int) $rawRec : 0))
             ->firstOrFail();
 
+        $isStaff = $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor');
+        if (! $isStaff) {
+            $ownStudentId = Student::query()->where('user_id', $user->id)->value('id');
+            if (! $ownStudentId || (int) $record->student_id !== (int) $ownStudentId) {
+                return $this->error('You can only submit excuses for your own attendance records.', 403, 'FORBIDDEN');
+            }
+        }
+
         $studentId = $record->student_id;
-        if (! empty($validated['student_id'])) {
+        if ($isStaff && ! empty($validated['student_id'])) {
             $rawStu = $validated['student_id'];
-            $resolvedStu = is_numeric($rawStu)
-                ? Student::query()->where('id', (int) $rawStu)->value('id')
-                : Student::query()->where('public_id', (string) $rawStu)->value('id');
+            $resolvedStu = Student::query()
+                ->where('institution_id', $institutionId)
+                ->where(fn ($q) => is_numeric($rawStu) ? $q->where('id', (int) $rawStu) : $q->where('public_id', (string) $rawStu))
+                ->value('id');
             if (! $resolvedStu) {
                 return $this->error('Student not found.', 404, 'STUDENT_NOT_FOUND');
             }
@@ -182,13 +220,15 @@ class AttendanceController extends BaseApiController
 
     public function approveExcuse(Request $request, string $excuse): JsonResponse
     {
+        $user = $request->user();
         $model = AttendanceExcuseRequest::query()
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $excuse)->orWhere('id', is_numeric($excuse) ? (int) $excuse : 0))
             ->firstOrFail();
 
         $model->forceFill([
             'status' => 'approved',
-            'reviewed_by' => $request->user()?->id,
+            'reviewed_by' => $user?->id,
         ])->save();
 
         AttendanceRecord::query()
@@ -203,13 +243,15 @@ class AttendanceController extends BaseApiController
 
     public function rejectExcuse(Request $request, string $excuse): JsonResponse
     {
+        $user = $request->user();
         $model = AttendanceExcuseRequest::query()
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $excuse)->orWhere('id', is_numeric($excuse) ? (int) $excuse : 0))
             ->firstOrFail();
 
         $model->forceFill([
             'status' => 'rejected',
-            'reviewed_by' => $request->user()?->id,
+            'reviewed_by' => $user?->id,
         ])->save();
 
         return $this->success([

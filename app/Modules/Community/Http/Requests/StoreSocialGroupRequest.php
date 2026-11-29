@@ -12,6 +12,7 @@ final class StoreSocialGroupRequest extends BaseFormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
+            'type' => ['sometimes', 'string', 'in:group,club'],
             'is_private' => ['nullable', 'boolean'],
         ];
     }

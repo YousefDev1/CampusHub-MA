@@ -34,20 +34,20 @@ All paths are relative to `/api/v1`. Unless marked **Public**, all endpoints req
 | `POST` | `/auth/2fa/verify` | `jwt.auth` | Verify TOTP code and enable 2FA |
 | `POST` | `/auth/2fa/disable` | `jwt.auth` | Disable 2FA for the authenticated user |
 
-## Student Academic Profile & Personal Dossier
+## Student Academic Profile
 
 | Method | Path | Auth | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/me/academic-profile` | `jwt.auth` | Get the authenticated student's academic profile |
-| `GET` | `/me/personal-details` | `jwt.auth` | Get the authenticated student's personal details |
-| `PUT` | `/me/personal-details` | `jwt.auth` | Create or update the authenticated student's personal details |
 
-## Staff-Only Student Document Archive
+## Staff-Only Student Personal Dossier & Document Archive
 
-Restricted to `role:super_admin,university_admin,student_affairs` (no student access).
+Restricted to `role:super_admin,university_admin,student_affairs_staff` (no student access).
 
 | Method | Path | Middleware | Description |
 | :--- | :--- | :--- | :--- |
+| `GET` | `/students/{studentId}/personal-details` | `jwt.auth`, `role:...` | Get a student's personal dossier details |
+| `PUT` | `/students/{studentId}/personal-details` | `jwt.auth`, `role:...` | Create or update a student's personal dossier details |
 | `GET` | `/students/{studentId}/documents` | `jwt.auth`, `role:...` | List archived documents for a student |
 | `POST` | `/students/{studentId}/documents` | `jwt.auth`, `role:...`, `throttle:uploads` | Upload a document to a student's archive |
 | `GET` | `/students/{studentId}/documents/{documentId}/download` | `jwt.auth`, `role:...` | Download an archived student document |

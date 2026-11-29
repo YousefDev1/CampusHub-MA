@@ -82,10 +82,39 @@ final class EnrollmentService
                 return;
             }
 
+            $promoted = null;
             if ($lockedEnrollment->status === 'enrolled') {
                 $offering = CourseOffering::whereKey($lockedEnrollment->course_offering_id)->lockForUpdate()->first();
                 if ($offering && $offering->enrolled_count > 0) {
                     $offering->decrement('enrolled_count');
+                }
+
+                if ($offering && $offering->enrolled_count < $offering->capacity) {
+                    $nextWaitlisted = Enrollment::query()
+                        ->where('course_offering_id', $offering->id)
+                        ->where('status', 'waitlisted')
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($nextWaitlisted) {
+                        $nextWaitlisted->forceFill([
+                            'status' => 'enrolled',
+                            'enrolled_at' => now(),
+                        ])->save();
+
+                        $offering->increment('enrolled_count');
+
+                        EnrollmentStatusHistory::query()->create([
+                            'enrollment_id' => $nextWaitlisted->id,
+                            'from_status' => 'waitlisted',
+                            'to_status' => 'enrolled',
+                            'changed_by' => $actorId,
+                            'reason' => 'Automatically promoted from waitlist after seat opened',
+                        ]);
+
+                        $promoted = $nextWaitlisted;
+                    }
                 }
             }
 
@@ -110,6 +139,24 @@ final class EnrollmentService
                     'institution_id' => $enrollment->institution_id,
                 ],
             );
+
+            if ($promoted !== null) {
+                $this->outboxPublisher->record(
+                    aggregateType: 'enrollment',
+                    aggregateId: (string) $promoted->public_id,
+                    eventType: 'enrollment.confirmed',
+                    payload: [
+                        'enrollment_id' => $promoted->id,
+                        'public_id' => $promoted->public_id,
+                        'institution_id' => $promoted->institution_id,
+                        'student_id' => $promoted->student_id,
+                        'course_offering_id' => $promoted->course_offering_id,
+                        'course_section_id' => $promoted->course_section_id,
+                        'status' => 'enrolled',
+                        'promoted_from_waitlist' => true,
+                    ],
+                );
+            }
         });
     }
 }

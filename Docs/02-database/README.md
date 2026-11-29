@@ -1,6 +1,6 @@
 # Database Architecture & Conventions
 
-The Campus Hub backend uses a relational database managed via Laravel migrations (`database/migrations/`), comprising **116 tables** across 122 migration files.
+The Campus Hub backend uses a relational database managed via Laravel migrations (`database/migrations/`), comprising **116 tables** across 123 migration files.
 
 For the full table-by-table column, constraint, and index listing, see [schema-reference.md](schema-reference.md). For entity-relationship diagrams, see [erd.md](erd.md).
 
@@ -38,6 +38,14 @@ In addition to single-column foreign key indexes (including those backfilled in 
 | `audit_logs` | `idx_audit_logs_actor_created` | `actor_id`, `created_at` |
 | `outbox_events` | `idx_outbox_events_relay` | `published_at`, `failed_at`, `created_at` |
 
+Additional schema updates and composite indexes added in `2026_11_29_000007_add_audit_fixes_columns_and_indexes.php`:
+
+| Table | Change / Index Name | Details |
+| --- | --- | --- |
+| `social_groups` | `type` column + `idx_social_groups_inst_type` | `string('type', 24)->default('group')`, index on `institution_id`, `type` |
+| `announcements` | `idx_announcements_inst_pinned_id` | `institution_id`, `is_pinned`, `id` |
+| `assignments` | `idx_assignments_inst_offering` | `institution_id`, `course_offering_id` |
+
 ## 4. Retention & Lifecycle
 
 - **Idempotency & Auth Tokens:**
@@ -49,3 +57,19 @@ In addition to single-column foreign key indexes (including those backfilled in 
   - `domain_events`, `processed_events`, `event_deliveries`: Provide immutable event history, consumer idempotency, and per-handler delivery tracking.
 - **Audit & History Tables:**
   - `audit_logs`, `login_audits`, `enrollment_status_history`, `schedule_change_history`, `grade_status_history`, `request_status_history`, and `security_incidents` are append-only records retained for compliance and traceability.
+
+## 5. Seeders
+
+Database seeders live in `database/seeders/` and are orchestrated in strict foreign-key dependency order:
+
+- **`DatabaseSeeder`:** Main entrypoint that runs the 7 core module seeders below and records a `system.seeded` event via `EventRecorder`.
+- **`DemoDatabaseSeeder`:** Backward-compatible entrypoint that runs the same 7 core module seeders while preserving landmark demo credentials and codes (`admin@cu.edu.eg`, `instructor@cu.edu.eg`, `student@cu.edu.eg`, `CS101`, `FALL26`, `TUITION_FALL26`, etc.).
+- **Core Module Seeders (run in order):**
+  1. `RolesAndPermissionsSeeder` — Roles, permissions, and role-permission mappings.
+  2. `OrganizationAndIdentitySeeder` — Institutions, campuses, faculties, departments, programs, academic years/terms, users, profiles, students, employees, and role assignments.
+  3. `PlatformAndMediaSeeder` — Platform settings, media files, and baseline platform records.
+  4. `AcademicAndOperationsSeeder` — Courses, offerings, sections, enrollments, schedules, grading schemes, grades, assignments, and attendance.
+  5. `CommunicationsSeeder` — Announcements, notifications, and campus events.
+  6. `ServicesAndChatSeeder` — Service catalogue, service requests, support tickets, complaints, and chat conversations/messages.
+  7. `CampusEcosystemSeeder` — Community social groups/posts, library books/loans, and finance fee assessments/payments.
+- **`SguMassiveFactoriesSeeder`:** Standalone stress-test seeder for Al-Saleheya Al-Gadida University (`SGU`) using Eloquent Factories (40 extra staff users, 1,000 extra students, plus social, communications, support, and chat records) while preserving landmark seeders and FK integrity.

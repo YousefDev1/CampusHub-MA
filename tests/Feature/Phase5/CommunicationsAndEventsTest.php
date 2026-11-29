@@ -8,11 +8,13 @@ use App\Modules\Identity\Domain\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use phpseclib4\Crypt\RSA;
+use Tests\Support\GrantsRoles;
 use Tests\TestCase;
 
 class CommunicationsAndEventsTest extends TestCase
 {
     use RefreshDatabase;
+    use GrantsRoles;
 
     private string $token1;
 
@@ -39,7 +41,9 @@ class CommunicationsAndEventsTest extends TestCase
         $this->institutionId = $inst->id;
 
         $u1 = User::create(['institution_id' => $inst->id, 'name' => 'U1', 'email' => 'u1@cu.edu.eg', 'password' => Hash::make('Secret123!'), 'status' => 'active']);
+        $this->grantRole($u1, 'university_admin');
         $u2 = User::create(['institution_id' => $inst->id, 'name' => 'U2', 'email' => 'u2@cu.edu.eg', 'password' => Hash::make('Secret123!'), 'status' => 'active']);
+        $this->grantRole($u2, 'student');
 
         $jwt = app(JwtTokenService::class);
         $this->token1 = $jwt->issueTokenPair($u1, null, '127.0.0.1', 'PHPUnit')['access_token'];

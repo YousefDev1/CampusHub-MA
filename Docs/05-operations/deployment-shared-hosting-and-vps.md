@@ -95,3 +95,12 @@ php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 ```
+
+---
+
+## 4. CI/CD Pipeline (`.github/workflows/ci-cd.yml`)
+
+The repository includes a GitHub Actions workflow in `.github/workflows/ci-cd.yml`:
+
+- **`ci` (`Test & Architecture Gate`)** — Runs on `push` and `pull_request` to `main`, `master`, and `backend` using PHP `8.4`, installs Composer dependencies, copies `.env.example` to `.env`, generates an app key, and executes `php artisan test`.
+- **`deploy` (`Deploy to Production`)** — Runs after `ci` on `push` to `main` or `master` (gated to actor `kha640`). It syncs backend files via `rsync` (excluding `tests/`, `Docs/`, `.env*`, `node_modules/`, `mobile/`, etc.) and runs `composer install --no-dev`, `php artisan migrate --force`, `config:cache`, `route:cache`, `view:cache`, and `queue:restart` over SSH.

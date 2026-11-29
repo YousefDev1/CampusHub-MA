@@ -16,19 +16,17 @@ use App\Modules\Communications\Http\Resources\EventRegistrationResource;
 use App\Modules\Communications\Http\Resources\EventResource;
 use App\Modules\Identity\Domain\Models\Student;
 use App\Modules\Identity\Domain\Models\User;
+use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Support\Facades\DB;
-use Symfony\Component\HttpFoundation\Response;
 
-class EventController extends Controller
+class EventController extends BaseApiController
 {
     public function __construct(
         private readonly EventRegistrationService $eventRegistrationService,
     ) {}
 
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
         $user = $request->user();
         $perPage = min(100, max(1, $request->integer('per_page', 20)));
@@ -39,10 +37,10 @@ class EventController extends Controller
             ->orderBy('starts_at')
             ->paginate($perPage);
 
-        return EventResource::collection($events);
+        return $this->paginated($events, EventResource::class);
     }
 
-    public function myEvents(Request $request): AnonymousResourceCollection
+    public function myEvents(Request $request): JsonResponse
     {
         $user = $request->user();
         $perPage = min(100, max(1, $request->integer('per_page', 20)));
@@ -54,10 +52,10 @@ class EventController extends Controller
             ->orderBy('starts_at')
             ->paginate($perPage);
 
-        return EventResource::collection($events);
+        return $this->paginated($events, EventResource::class);
     }
 
-    public function show(Request $request, string $event): EventResource
+    public function show(Request $request, string $event): JsonResponse
     {
         $user = $request->user();
 
@@ -67,7 +65,7 @@ class EventController extends Controller
             ->with(['registrations' => fn ($q) => $q->where('user_id', $user->id)])
             ->firstOrFail();
 
-        return new EventResource($model);
+        return $this->success(new EventResource($model));
     }
 
     public function store(StoreEventRequest $request): JsonResponse
@@ -82,9 +80,7 @@ class EventController extends Controller
             'registered_count' => 0,
         ]);
 
-        return (new EventResource($event))
-            ->response()
-            ->setStatusCode(Response::HTTP_CREATED);
+        return $this->created(new EventResource($event));
     }
 
     public function register(Request $request, string $event): JsonResponse
@@ -102,9 +98,7 @@ class EventController extends Controller
             userId: (int) $user->id,
         );
 
-        return (new EventRegistrationResource($result))
-            ->response()
-            ->setStatusCode(Response::HTTP_CREATED);
+        return $this->created(new EventRegistrationResource($result));
     }
 
     public function cancelRegistration(Request $request, string $event): JsonResponse
@@ -125,12 +119,10 @@ class EventController extends Controller
             $model->decrement('registered_count');
         }
 
-        return response()->json([
-            'data' => [
-                'event_id' => $model->public_id,
-                'cancelled' => $deleted > 0,
-                'message' => 'Event registration cancelled.',
-            ],
+        return $this->success([
+            'event_id' => $model->public_id,
+            'cancelled' => $deleted > 0,
+            'message' => 'Event registration cancelled.',
         ]);
     }
 
@@ -213,15 +205,38 @@ class EventController extends Controller
 
         $now = now();
         if ($registration) {
+            if ((int) $registration->user_id !== (int) $user->id
+                && ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'student_affairs_staff')) {
+                return $this->error('Only authorized staff can check in another attendee.', 403, 'FORBIDDEN');
+            }
+
             $registration->forceFill([
                 'status' => 'attended',
                 'checked_in_at' => $now,
             ])->save();
         } elseif (! $hasTargetParam || ! empty($validated['student_id']) || ! empty($validated['user_id'])) {
+            $targetUserId = $user->id;
+            if (! empty($validated['user_id'])) {
+                $rawUid = $validated['user_id'];
+                $targetUserId = is_numeric($rawUid)
+                    ? (int) $rawUid
+                    : (int) (User::query()->where('public_id', (string) $rawUid)->value('id') ?? 0);
+            } elseif (! empty($validated['student_id'])) {
+                $rawStu = $validated['student_id'];
+                $targetUserId = is_numeric($rawStu)
+                    ? (int) (Student::query()->where('id', (int) $rawStu)->value('user_id') ?? 0)
+                    : (int) (Student::query()->where('public_id', (string) $rawStu)->value('user_id') ?? 0);
+            }
+
+            if ($targetUserId !== (int) $user->id
+                && ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'student_affairs_staff')) {
+                return $this->error('Only authorized staff can check in another attendee.', 403, 'FORBIDDEN');
+            }
+
             $registration = EventRegistration::query()->updateOrCreate(
                 [
                     'event_id' => $model->id,
-                    'user_id' => $user->id,
+                    'user_id' => $targetUserId ?: $user->id,
                 ],
                 [
                     'institution_id' => $user->institution_id,
@@ -233,17 +248,15 @@ class EventController extends Controller
 
         $registration?->loadMissing('user');
 
-        return response()->json([
-            'data' => [
-                'event_id' => $model->public_id,
-                'registration_id' => $registration?->public_id,
-                'attendee_name' => $registration?->user?->name,
-                'attendee_email' => $registration?->user?->email,
-                'status' => 'attended',
-                'is_checked_in' => true,
-                'checked_in_at' => $now->toIso8601ZuluString(),
-                'message' => 'Attendee check-in recorded successfully.',
-            ],
+        return $this->success([
+            'event_id' => $model->public_id,
+            'registration_id' => $registration?->public_id,
+            'attendee_name' => $registration?->user?->name,
+            'attendee_email' => $registration?->user?->email,
+            'status' => 'attended',
+            'is_checked_in' => true,
+            'checked_in_at' => $now->toIso8601ZuluString(),
+            'message' => 'Attendee check-in recorded successfully.',
         ]);
     }
 
@@ -269,14 +282,12 @@ class EventController extends Controller
             ]
         );
 
-        return response()->json([
-            'data' => [
-                'id' => $fb->public_id,
-                'event_id' => $model->public_id,
-                'rating' => $fb->rating,
-                'comment' => $fb->comment,
-                'message' => 'Feedback submitted successfully.',
-            ],
+        return $this->success([
+            'id' => $fb->public_id,
+            'event_id' => $model->public_id,
+            'rating' => $fb->rating,
+            'comment' => $fb->comment,
+            'message' => 'Feedback submitted successfully.',
         ]);
     }
 
@@ -312,15 +323,12 @@ class EventController extends Controller
             'created_at' => $reg->created_at?->toIso8601ZuluString(),
         ])->values();
 
-        return response()->json([
-            'data' => $items,
-            'meta' => [
-                'pagination' => [
-                    'current_page' => $attendees->currentPage(),
-                    'per_page' => $attendees->perPage(),
-                    'total' => $attendees->total(),
-                    'last_page' => $attendees->lastPage(),
-                ],
+        return $this->success($items, 200, [
+            'pagination' => [
+                'current_page' => $attendees->currentPage(),
+                'per_page' => $attendees->perPage(),
+                'total' => $attendees->total(),
+                'last_page' => $attendees->lastPage(),
             ],
         ]);
     }

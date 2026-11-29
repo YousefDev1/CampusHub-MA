@@ -6,7 +6,23 @@ List endpoints return paginated collections with standard pagination query param
 - `page` (integer, 1-indexed)
 - `per_page` (integer, page size)
 
-Paginated responses include `data` (array of items) along with pagination metadata (`meta` / `links` depending on the endpoint's resource collection).
+Paginated responses from `BaseApiController::paginated()` return `data` (array of items) along with `meta.pagination`:
+
+```json
+{
+  "data": [...],
+  "meta": {
+    "request_id": "01J...",
+    "timestamp": "2026-11-29T05:00:00Z",
+    "pagination": {
+      "current_page": 1,
+      "per_page": 15,
+      "total": 42,
+      "last_page": 3
+    }
+  }
+}
+```
 
 ## 2. Idempotency (`Idempotency-Key`)
 
@@ -17,8 +33,8 @@ Idempotency-Key: <UUID-v4-or-ULID>
 ```
 
 - Generate a fresh UUID v4 or ULID per logical user action (e.g., tapping "Confirm Enrollment" or "Pay").
-- If the network times out or the request is retried, **reuse the same `Idempotency-Key`** so the backend replays the original response instead of creating duplicate enrollments or payment intents.
-- Never reuse an `Idempotency-Key` across different payloads or different user actions.
+- If the network times out or the request is retried, **reuse the same `Idempotency-Key`** so the backend replays the original response instead of creating duplicate enrollments or payment intents (keys are scoped per user/institution and cached for 24 hours for responses with status `< 400`).
+- Never reuse an `Idempotency-Key` across different payloads, methods, or paths — doing so returns **`409 Conflict`** with `error.code = "IDEMPOTENCY_CONFLICT"`.
 
 ## 3. Standard Error Envelope
 

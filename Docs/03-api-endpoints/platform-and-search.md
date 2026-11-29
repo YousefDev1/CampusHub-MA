@@ -19,7 +19,7 @@ All paths are relative to `/api/v1`. Unless marked **Public**, all endpoints req
 | :--- | :--- | :--- | :--- |
 | `GET` | `/me/dashboard` | Any authenticated user | Personal/student dashboard summary |
 | `GET` | `/instructor/dashboard` | `super_admin`, `university_admin`, `campus_admin`, `faculty_admin`, `department_head`, `registrar`, `instructor`, `teaching_assistant`, `academic_advisor` | Instructor dashboard summary |
-| `GET` | `/staff/dashboard` | `super_admin`, `university_admin`, `campus_admin`, `faculty_admin`, `department_head`, `registrar`, `student_affairs_staff`, `support_agent`, `finance_officer`, `academic_advisor`, `staff`, `advisor` | Staff dashboard summary |
+| `GET` | `/staff/dashboard` | `super_admin`, `university_admin`, `campus_admin`, `faculty_admin`, `department_head`, `registrar`, `student_affairs_staff`, `support_agent`, `finance_officer`, `academic_advisor` | Staff dashboard summary |
 | `GET` | `/admin/dashboard` | `super_admin`, `university_admin`, `campus_admin` | Admin dashboard summary |
 
 ## Observability & Administration
