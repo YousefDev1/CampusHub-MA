@@ -7,6 +7,9 @@ namespace App\Modules\Identity\Http\Controllers;
 use App\Modules\Identity\Domain\Models\Student;
 use App\Modules\Identity\Domain\Models\StudentDocument;
 use App\Modules\Identity\Domain\Models\StudentPersonalDetail;
+use App\Modules\Identity\Http\Requests\UpdateStudentDocumentStatusRequest;
+use App\Modules\Identity\Http\Requests\UploadStudentDocumentRequest;
+use App\Modules\Identity\Http\Requests\UpsertStudentPersonalDetailsRequest;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,40 +32,14 @@ final class StudentDossierController extends BaseApiController
         return $this->success($details);
     }
 
-    public function upsertPersonalDetails(Request $request): JsonResponse
+    public function upsertPersonalDetails(UpsertStudentPersonalDetailsRequest $request): JsonResponse
     {
         $student = $this->resolveStudent($request);
         if (! $student) {
             return $this->error('Student profile not found.', 404);
         }
 
-        $validated = $request->validate([
-            'national_id' => ['nullable', 'string', 'max:50'],
-            'passport_number' => ['nullable', 'string', 'max:50'],
-            'date_of_birth' => ['nullable', 'date'],
-            'gender' => ['nullable', 'string', 'in:male,female'],
-            'nationality' => ['nullable', 'string', 'max:80'],
-            'governorate' => ['nullable', 'string', 'max:80'],
-            'city' => ['nullable', 'string', 'max:80'],
-            'address' => ['nullable', 'string', 'max:500'],
-            'housing_type' => ['nullable', 'string', 'in:campus_dorm,off_campus,family'],
-            'emergency_contact_name' => ['nullable', 'string', 'max:120'],
-            'emergency_contact_relation' => ['nullable', 'string', 'max:60'],
-            'emergency_contact_phone' => ['nullable', 'string', 'max:40'],
-            'blood_type' => ['nullable', 'string', 'max:10'],
-            'medical_notes' => ['nullable', 'string', 'max:1000'],
-            'accessibility_needs' => ['nullable', 'string', 'max:500'],
-            'previous_school' => ['nullable', 'string', 'max:160'],
-            'graduation_year' => ['nullable', 'integer', 'min:1980', 'max:2100'],
-            'high_school_score' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'scholarship_type' => ['nullable', 'string', 'max:80'],
-            'military_status' => ['nullable', 'string', 'max:40'],
-            'military_education_status' => ['nullable', 'string', 'in:not_started,registered,passed,exempted'],
-            'military_education_batch' => ['nullable', 'string', 'max:64'],
-            'military_education_grade' => ['nullable', 'string', 'max:32'],
-            'military_education_certificate_number' => ['nullable', 'string', 'max:80'],
-            'military_education_completed_at' => ['nullable', 'date'],
-        ]);
+        $validated = $request->validated();
 
         $details = StudentPersonalDetail::query()->updateOrCreate(
             ['student_id' => $student->id],
@@ -87,19 +64,14 @@ final class StudentDossierController extends BaseApiController
         return $this->success($documents);
     }
 
-    public function uploadDocument(Request $request, string $studentId): JsonResponse
+    public function uploadDocument(UploadStudentDocumentRequest $request, string $studentId): JsonResponse
     {
         $student = $this->resolveTargetStudent($request, $studentId);
         if (! $student) {
             return $this->error('Student not found.', 404);
         }
 
-        $validated = $request->validate([
-            'document_type' => ['required', 'string', 'in:national_id,military_service,military_education,birth_certificate,high_school_certificate,other'],
-            'title' => ['required', 'string', 'max:160'],
-            'expires_at' => ['nullable', 'date'],
-            'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
-        ]);
+        $validated = $request->validated();
 
         $file = $request->file('file');
         $disk = (string) config('filesystems.default', 'local');
@@ -139,7 +111,7 @@ final class StudentDossierController extends BaseApiController
         return Storage::disk($document->disk)->download($document->file_path, basename($document->file_path));
     }
 
-    public function updateDocumentStatus(Request $request, string $studentId, string $documentId): JsonResponse
+    public function updateDocumentStatus(UpdateStudentDocumentStatusRequest $request, string $studentId, string $documentId): JsonResponse
     {
         $student = $this->resolveTargetStudent($request, $studentId);
         if (! $student) {
@@ -151,10 +123,7 @@ final class StudentDossierController extends BaseApiController
             return $this->error('Document not found.', 404);
         }
 
-        $validated = $request->validate([
-            'status' => ['required', 'string', 'in:pending,verified,rejected'],
-            'rejection_reason' => ['nullable', 'string', 'max:500'],
-        ]);
+        $validated = $request->validated();
 
         $document->update([
             'status' => $validated['status'],
