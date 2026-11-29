@@ -14,14 +14,18 @@ class SocialCommentFactory extends Factory
 {
     protected $model = SocialComment::class;
 
+    protected static int $seq = 1;
+
     /**
      * @return array<string, mixed>
      */
     public function definition(): array
     {
+        $n = static::$seq++;
+
         return [
-            'body' => fake()->sentence(10),
-            'created_at' => now()->subHours(fake()->numberBetween(1, 300)),
+            'body' => "Helpful update #{$n}, thanks for sharing with the SGU group!",
+            'created_at' => now()->subHours(($n * 2) % 300),
         ];
     }
 }

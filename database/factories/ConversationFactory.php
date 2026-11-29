@@ -14,22 +14,27 @@ class ConversationFactory extends Factory
 {
     protected $model = Conversation::class;
 
+    protected static int $seq = 1;
+
     /**
      * @return array<string, mixed>
      */
     public function definition(): array
     {
+        $n = static::$seq++;
+        $titles = [
+            'SGU Study Group',
+            'Graduation Project Team',
+            'Lab Section Discussion',
+            'Academic Advising Channel',
+            'Exam Prep Squad',
+        ];
+
         return [
             'institution_id' => 1,
             'type' => 'group',
-            'title' => fake()->randomElement([
-                'SGU Study Group',
-                'Graduation Project Team',
-                'Lab Section Discussion',
-                'Academic Advising Channel',
-                'Exam Prep Squad',
-            ]) . ' #' . fake()->numberBetween(1, 999),
-            'last_message_at' => now()->subMinutes(fake()->numberBetween(1, 5000)),
+            'title' => $titles[$n % count($titles)]." #{$n}",
+            'last_message_at' => now()->subMinutes(($n * 17) % 5000),
         ];
     }
 }

@@ -18,20 +18,22 @@ class UserFactory extends Factory
 
     protected static ?string $password;
 
+    protected static int $seq = 500000;
+
     /**
      * @return array<string, mixed>
      */
     public function definition(): array
     {
-        $seq = fake()->unique()->numberBetween(500000, 899999);
+        $seq = static::$seq++;
 
         return [
             'institution_id' => 1,
             'user_code' => (string) $seq,
-            'name' => fake()->name(),
-            'name_ar' => 'طالب الصالحية ' . $seq,
+            'name' => "SGU Member {$seq}",
+            'name_ar' => "عضو الصالحية {$seq}",
             'email' => "user{$seq}@sgu.edu.eg",
-            'phone' => '+2010' . str_pad((string) $seq, 8, '0', STR_PAD_LEFT),
+            'phone' => '+2010'.str_pad((string) $seq, 8, '0', STR_PAD_LEFT),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('Secret123!'),
             'status' => 'active',

@@ -14,16 +14,20 @@ class SocialPostFactory extends Factory
 {
     protected $model = SocialPost::class;
 
+    protected static int $seq = 1;
+
     /**
      * @return array<string, mixed>
      */
     public function definition(): array
     {
+        $n = static::$seq++;
+
         return [
             'institution_id' => 1,
-            'body' => fake()->paragraph(2),
+            'body' => "SGU Student Community Post #{$n}: Sharing study notes, campus updates, and upcoming project milestones.",
             'status' => 'published',
-            'created_at' => now()->subHours(fake()->numberBetween(1, 720)),
+            'created_at' => now()->subHours(($n * 3) % 720),
         ];
     }
 }

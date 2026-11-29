@@ -14,18 +14,23 @@ class AnnouncementFactory extends Factory
 {
     protected $model = Announcement::class;
 
+    protected static int $seq = 1;
+
     /**
      * @return array<string, mixed>
      */
     public function definition(): array
     {
+        $n = static::$seq++;
+        $priorities = ['normal', 'normal', 'high', 'urgent'];
+
         return [
             'institution_id' => 1,
-            'title' => fake()->sentence(6),
-            'body' => fake()->paragraphs(2, true),
-            'priority' => fake()->randomElement(['normal', 'normal', 'high', 'urgent']),
+            'title' => "SGU Campus Announcement #{$n}",
+            'body' => "Official academic and administrative update #{$n} for Al-Saleheya Al-Gadida University (SGU).",
+            'priority' => $priorities[$n % count($priorities)],
             'status' => 'published',
-            'published_at' => now()->subDays(fake()->numberBetween(1, 30)),
+            'published_at' => now()->subDays(($n % 30) + 1),
         ];
     }
 }

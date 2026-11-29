@@ -14,18 +14,24 @@ class ComplaintFactory extends Factory
 {
     protected $model = Complaint::class;
 
+    protected static int $seq = 1;
+
     /**
      * @return array<string, mixed>
      */
     public function definition(): array
     {
+        $n = static::$seq++;
+        $categories = ['facilities', 'academic', 'financial', 'it_support'];
+        $statuses = ['open', 'under_review', 'resolved'];
+
         return [
             'institution_id' => 1,
-            'is_anonymous' => fake()->boolean(25),
-            'category' => fake()->randomElement(['facilities', 'academic', 'financial', 'it_support']),
-            'subject' => fake()->sentence(5),
-            'description' => fake()->paragraph(2),
-            'status' => fake()->randomElement(['open', 'under_review', 'resolved']),
+            'is_anonymous' => $n % 4 === 0,
+            'category' => $categories[$n % count($categories)],
+            'subject' => "SGU Campus Feedback #{$n}",
+            'description' => "Student complaint or facility feedback #{$n} submitted for review.",
+            'status' => $statuses[$n % count($statuses)],
         ];
     }
 }
