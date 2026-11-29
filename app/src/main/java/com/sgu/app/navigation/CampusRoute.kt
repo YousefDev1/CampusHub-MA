@@ -70,6 +70,7 @@ sealed interface CampusRoute {
     data object Profile : CampusRoute
     data object EditProfile : CampusRoute
     data object AcademicProfile : CampusRoute
+    data object PersonalDossier : CampusRoute
     data object AccountSettings : CampusRoute
     data object NotificationSettings : CampusRoute
     data object PrivacySettings : CampusRoute
@@ -330,7 +331,7 @@ object CampusRbac {
 
         // Role-specific Home screens
         CampusRoute.StudentHome -> role == UserRole.STUDENT || role == UserRole.ADMIN
-        CampusRoute.AcademicProfile -> role == UserRole.STUDENT
+        CampusRoute.AcademicProfile, CampusRoute.PersonalDossier -> role == UserRole.STUDENT
         CampusRoute.InstructorHome -> role == UserRole.TEACHING_ASSISTANT || role == UserRole.STAFF_DEPT_HEAD || role == UserRole.ADMIN
         CampusRoute.StaffHome -> role.isStaff || role == UserRole.ADMIN
         CampusRoute.AdminHome -> role == UserRole.ADMIN

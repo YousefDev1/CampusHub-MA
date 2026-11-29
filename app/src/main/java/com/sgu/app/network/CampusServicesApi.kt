@@ -1,6 +1,7 @@
 package com.sgu.app.network
 
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
@@ -962,4 +963,95 @@ suspend fun CampusApiClient.getDepartmentContacts(): ApiResult<List<DepartmentDt
     method = "GET",
     path = "/departments/contacts",
     deserializer = ApiResponse.serializer(ListSerializer(DepartmentDto.serializer())),
+).map { it.data }
+
+
+// -----------------------------------------------------------------------
+// Student Personal Dossier, Staff Documents, Role Dashboards & Admin Ops
+// -----------------------------------------------------------------------
+
+suspend fun CampusApiClient.getPersonalDetails(): ApiResult<StudentPersonalDetailsDto?> = executeJson(
+    method = "GET",
+    path = "/me/personal-details",
+    deserializer = ApiResponse.serializer(StudentPersonalDetailsDto.serializer().nullable),
+).map { it.data }
+
+suspend fun CampusApiClient.upsertPersonalDetails(
+    request: UpsertStudentPersonalDetailsRequest,
+): ApiResult<StudentPersonalDetailsDto?> = executeJson(
+    method = "PUT",
+    path = "/me/personal-details",
+    jsonBody = json.encodeToString(UpsertStudentPersonalDetailsRequest.serializer(), request),
+    deserializer = ApiResponse.serializer(StudentPersonalDetailsDto.serializer().nullable),
+).map { it.data }
+
+suspend fun CampusApiClient.getStudentDocuments(studentId: String): ApiResult<List<StudentDocumentDto>> = executeJson(
+    method = "GET",
+    path = "/students/$studentId/documents",
+    deserializer = ApiResponse.serializer(kotlinx.serialization.builtins.ListSerializer(StudentDocumentDto.serializer())),
+).map { it.data }
+
+suspend fun CampusApiClient.updateStudentDocumentStatus(
+    studentId: String,
+    documentId: String,
+    request: UpdateStudentDocumentStatusRequest,
+): ApiResult<StudentDocumentDto> = executeJson(
+    method = "PATCH",
+    path = "/students/$studentId/documents/$documentId/status",
+    jsonBody = json.encodeToString(UpdateStudentDocumentStatusRequest.serializer(), request),
+    deserializer = ApiResponse.serializer(StudentDocumentDto.serializer()),
+).map { it.data }
+
+suspend fun CampusApiClient.deleteStudentDocument(studentId: String, documentId: String): ApiResult<Unit> = executeUnit(
+    method = "DELETE",
+    path = "/students/$studentId/documents/$documentId",
+)
+
+suspend fun CampusApiClient.getMediaDownloadUrlPost(mediaId: String): ApiResult<MediaDownloadUrlDto> = executeJson(
+    method = "POST",
+    path = "/media/$mediaId/download-url",
+    jsonBody = "{}",
+    deserializer = ApiResponse.serializer(MediaDownloadUrlDto.serializer()),
+).map { it.data }
+
+suspend fun CampusApiClient.getInstructorDashboard(): ApiResult<JsonObject> = executeJson(
+    method = "GET",
+    path = "/instructor/dashboard",
+    deserializer = ApiResponse.serializer(JsonObject.serializer()),
+).map { it.data }
+
+suspend fun CampusApiClient.getStaffDashboard(): ApiResult<JsonObject> = executeJson(
+    method = "GET",
+    path = "/staff/dashboard",
+    deserializer = ApiResponse.serializer(JsonObject.serializer()),
+).map { it.data }
+
+suspend fun CampusApiClient.getAdminDashboard(): ApiResult<JsonObject> = executeJson(
+    method = "GET",
+    path = "/admin/dashboard",
+    deserializer = ApiResponse.serializer(JsonObject.serializer()),
+).map { it.data }
+
+suspend fun CampusApiClient.getSystemMetrics(): ApiResult<JsonObject> = executeJson(
+    method = "GET",
+    path = "/metrics",
+    deserializer = ApiResponse.serializer(JsonObject.serializer()),
+).map { it.data }
+
+suspend fun CampusApiClient.getDeadLetterOutboxEvents(): ApiResult<List<OutboxDeadLetterDto>> = executeJson(
+    method = "GET",
+    path = "/outbox-events/dead-letter",
+    deserializer = ApiResponse.serializer(kotlinx.serialization.builtins.ListSerializer(OutboxDeadLetterDto.serializer())),
+).map { it.data }
+
+suspend fun CampusApiClient.replayOutboxEvent(eventId: String): ApiResult<Unit> = executeUnit(
+    method = "POST",
+    path = "/outbox-events/$eventId/replay",
+    jsonBody = "{}",
+)
+
+suspend fun CampusApiClient.getSecurityIncidents(): ApiResult<List<SecurityIncidentDto>> = executeJson(
+    method = "GET",
+    path = "/security/incidents",
+    deserializer = ApiResponse.serializer(kotlinx.serialization.builtins.ListSerializer(SecurityIncidentDto.serializer())),
 ).map { it.data }

@@ -729,8 +729,19 @@ class RemoteCampusSyncService(
         )
     }
 
-    suspend fun getMediaDownloadUrl(mediaId: String): ApiResult<String> =
-        apiClient.getMediaDownloadUrl(mediaId).map { it.download_url }
+    suspend fun getMediaDownloadUrl(mediaId: String): ApiResult<String> {
+        val getRes = apiClient.getMediaDownloadUrl(mediaId).map { it.download_url }
+        if (getRes is ApiResult.Success && getRes.data.isNotBlank()) return getRes
+        return apiClient.getMediaDownloadUrlPost(mediaId).map { it.download_url }
+    }
+
+    suspend fun getPersonalDetails(): ApiResult<StudentPersonalDetailsDto?> =
+        apiClient.getPersonalDetails()
+
+    suspend fun upsertPersonalDetails(
+        request: UpsertStudentPersonalDetailsRequest,
+    ): ApiResult<StudentPersonalDetailsDto?> =
+        apiClient.upsertPersonalDetails(request)
 
     suspend fun getConversations(
         currentUser: User? = null,

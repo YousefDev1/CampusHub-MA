@@ -1,0 +1,54 @@
+name: Sync Mobile to sgu-full-system
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync-mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout SGU-Mobile main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: src-mobile
+
+      - name: Checkout kha640/Mobile-Project (sgu-full-system branch ONLY)
+        uses: actions/checkout@v4
+        with:
+          repository: kha640/Mobile-Project
+          ref: sgu-full-system
+          token: ${{ secrets.FULL_SYSTEM_SYNC_TOKEN }}
+          path: dst-full
+
+      - name: Sync mobile/ folder ONLY in sgu-full-system
+        run: |
+          mkdir -p dst-full/mobile
+          rsync -a --delete \
+            --exclude='.git' \
+            --exclude='.gradle' \
+            --exclude='.idea' \
+            --exclude='build' \
+            --exclude='app/build' \
+            --exclude='local.properties' \
+            src-mobile/ dst-full/mobile/
+
+      - name: Commit and push mobile/ to sgu-full-system
+        working-directory: dst-full
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A mobile
+          if git diff --cached --quiet; then
+            echo "No mobile changes to sync."
+            exit 0
+          fi
+          SHORT_SHA="${GITHUB_SHA::7}"
+          git commit -m "chore(sync): update mobile from SGU-Mobile main (${SHORT_SHA})"
+          git push origin sgu-full-system

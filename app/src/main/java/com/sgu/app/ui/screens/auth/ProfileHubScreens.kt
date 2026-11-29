@@ -425,6 +425,33 @@ fun ProfileScreen(
                                         )
                                     }
                                 }
+                                if (user.role == UserRole.STUDENT) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Surface(
+                                        onClick = { onNavigate(CampusRoute.PersonalDossier) },
+                                        shape = GlassShapes.pill,
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                        modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.School,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = bi("Personal Dossier & Military Education", "ملفي الشخصي والتربية العسكرية"),
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
 

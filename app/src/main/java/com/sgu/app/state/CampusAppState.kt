@@ -12,6 +12,8 @@ import com.sgu.app.navigation.CampusRbac
 import com.sgu.app.navigation.CampusRoute
 import com.sgu.app.navigation.homeRouteForRole
 import com.sgu.app.network.ApiResult
+import com.sgu.app.network.StudentPersonalDetailsDto
+import com.sgu.app.network.UpsertStudentPersonalDetailsRequest
 import com.sgu.app.network.PusherChatClient
 import com.sgu.app.network.AppPreferencesStorage
 import com.sgu.app.network.InMemoryAppPreferences
@@ -1104,6 +1106,29 @@ class CampusAppState(
     // ========================================================================
     // Media Upload Helper (Cloudflare R2 Presigned URL & Local Storage Fallback)
     // ========================================================================
+
+    fun loadPersonalDetails(onResult: (ApiResult<StudentPersonalDetailsDto?>) -> Unit) {
+        val service = requireBackendService() ?: run {
+            onResult(ApiResult.NetworkError(IllegalStateException("Backend connection is not configured.")))
+            return
+        }
+        viewModelScope.launch {
+            onResult(service.getPersonalDetails())
+        }
+    }
+
+    fun savePersonalDetails(
+        request: UpsertStudentPersonalDetailsRequest,
+        onResult: (ApiResult<StudentPersonalDetailsDto?>) -> Unit,
+    ) {
+        val service = requireBackendService() ?: run {
+            onResult(ApiResult.NetworkError(IllegalStateException("Backend connection is not configured.")))
+            return
+        }
+        viewModelScope.launch {
+            onResult(service.upsertPersonalDetails(request))
+        }
+    }
 
     fun resolveMediaUrl(mediaId: String, onResult: (String?) -> Unit) {
         val service = syncService ?: run { onResult(null); return }

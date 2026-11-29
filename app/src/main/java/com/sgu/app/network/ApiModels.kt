@@ -996,3 +996,111 @@ data class DeleteNotificationResponseDto(
     val deleted: Boolean = true,
     val id: String? = null,
 )
+
+
+// ---------------------------------------------------------------------------
+// Student Personal Dossier, Staff Document Archive & Observability (2026-11-29)
+// ---------------------------------------------------------------------------
+
+@Serializable
+data class StudentPersonalDetailsDto(
+    val id: FlexibleId? = null,
+    val student_id: FlexibleId? = null,
+    val national_id: String? = null,
+    val passport_number: String? = null,
+    val date_of_birth: String? = null,
+    val gender: String? = null,
+    val nationality: String? = null,
+    val governorate: String? = null,
+    val city: String? = null,
+    val address: String? = null,
+    val housing_type: String? = null,
+    val emergency_contact_name: String? = null,
+    val emergency_contact_relation: String? = null,
+    val emergency_contact_phone: String? = null,
+    val blood_type: String? = null,
+    val medical_notes: String? = null,
+    val accessibility_needs: String? = null,
+    val previous_school: String? = null,
+    val graduation_year: Int? = null,
+    val high_school_score: FlexibleDouble? = null,
+    val scholarship_type: String? = null,
+    val military_status: String? = null,
+    val military_education_status: String? = null,
+    val military_education_batch: String? = null,
+    val military_education_grade: String? = null,
+    val military_education_certificate_number: String? = null,
+    val military_education_completed_at: String? = null,
+)
+
+@Serializable
+data class UpsertStudentPersonalDetailsRequest(
+    val national_id: String? = null,
+    val passport_number: String? = null,
+    val date_of_birth: String? = null,
+    val gender: String? = null,
+    val nationality: String? = null,
+    val governorate: String? = null,
+    val city: String? = null,
+    val address: String? = null,
+    val housing_type: String? = null,
+    val emergency_contact_name: String? = null,
+    val emergency_contact_relation: String? = null,
+    val emergency_contact_phone: String? = null,
+    val blood_type: String? = null,
+    val medical_notes: String? = null,
+    val accessibility_needs: String? = null,
+    val previous_school: String? = null,
+    val graduation_year: Int? = null,
+    val high_school_score: Double? = null,
+    val scholarship_type: String? = null,
+    val military_status: String? = null,
+    val military_education_status: String? = null,
+    val military_education_batch: String? = null,
+    val military_education_grade: String? = null,
+    val military_education_certificate_number: String? = null,
+    val military_education_completed_at: String? = null,
+)
+
+@Serializable
+data class StudentDocumentDto(
+    val id: FlexibleId? = null,
+    val public_id: String? = null,
+    val student_id: FlexibleId? = null,
+    val document_type: String = "",
+    val title: String = "",
+    val mime_type: String? = null,
+    val file_size: Long? = null,
+    val status: String = "pending",
+    val verified_at: String? = null,
+    val expires_at: String? = null,
+    val created_at: String? = null,
+)
+
+@Serializable
+data class UpdateStudentDocumentStatusRequest(
+    val status: String,
+    val notes: String? = null,
+)
+
+@Serializable
+data class OutboxDeadLetterDto(
+    val id: FlexibleId? = null,
+    val event_type: String = "",
+    val aggregate_type: String? = null,
+    val aggregate_id: FlexibleId? = null,
+    val attempts: Int = 0,
+    val last_error: String? = null,
+    val created_at: String? = null,
+)
+
+@Serializable
+data class SecurityIncidentDto(
+    val id: FlexibleId? = null,
+    val type: String = "",
+    val severity: String = "medium",
+    val summary: String? = null,
+    val ip_address: String? = null,
+    val status: String = "open",
+    val created_at: String? = null,
+)

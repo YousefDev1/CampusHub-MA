@@ -80,6 +80,7 @@ import com.sgu.app.ui.screens.announcements.AnnouncementDetailScreen
 import com.sgu.app.ui.screens.announcements.AnnouncementsFeedScreen
 import com.sgu.app.ui.screens.announcements.CreateEditAnnouncementScreen
 import com.sgu.app.ui.screens.auth.AcademicProfileScreen
+import com.sgu.app.ui.screens.auth.PersonalDossierScreen
 import com.sgu.app.ui.screens.auth.AccountPendingScreen
 import com.sgu.app.ui.screens.auth.AccountSettingsScreen
 import com.sgu.app.ui.screens.auth.ActiveSessionsScreen
@@ -309,6 +310,7 @@ fun SguApp(
             activeRoute == CampusRoute.Profile ||
                 activeRoute == CampusRoute.EditProfile ||
                 activeRoute == CampusRoute.AcademicProfile ||
+                activeRoute == CampusRoute.PersonalDossier ||
                 activeRoute == CampusRoute.AccountSettings ||
                 activeRoute == CampusRoute.SecuritySettings ||
                 activeRoute == CampusRoute.LanguageAppearance ||
@@ -582,6 +584,7 @@ private fun SguRouteContent(
         CampusRoute.Profile -> ProfileScreen(appState = appState)
         CampusRoute.EditProfile -> EditProfileScreen(appState = appState)
         CampusRoute.AcademicProfile -> AcademicProfileScreen(appState = appState)
+        CampusRoute.PersonalDossier -> PersonalDossierScreen(appState = appState)
         CampusRoute.AccountSettings -> AccountSettingsScreen(appState = appState)
         CampusRoute.NotificationSettings -> NotificationPreferencesScreen(appState = appState)
         CampusRoute.PrivacySettings -> PrivacySettingsScreen(appState = appState)
