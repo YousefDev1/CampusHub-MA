@@ -21,6 +21,7 @@ class Notification extends Model
 
     protected $fillable = [
         'public_id',
+        'operation_key',
         'institution_id',
         'user_id',
         'type',

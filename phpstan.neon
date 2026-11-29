@@ -1,0 +1,12 @@
+parameters:
+    paths:
+        - app/
+        - routes/
+
+    level: 5
+
+    ignoreErrors:
+        - '#PHPDoc tag @var#'
+
+    excludePaths:
+        - vendor/

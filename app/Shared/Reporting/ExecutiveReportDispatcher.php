@@ -44,20 +44,46 @@ class ExecutiveReportDispatcher
 
         $notificationType = "exec.report.{$reportKey}";
         $scopeKey = ($scopeType ?? 'institution').':'.($scopeId ?? $institutionId);
-        $dedupeCutoff = now()->subMinutes(max(1, $dedupeMinutes));
+        $windowSeconds = max(60, $dedupeMinutes * 60);
+        $windowBucket = (int) floor(now()->timestamp / $windowSeconds);
         $dispatched = 0;
 
+        $recipientKeys = [];
         foreach ($recipients as $recipient) {
-            $alreadySent = Notification::query()
-                ->withoutGlobalScope('institution')
-                ->where('institution_id', $institutionId)
-                ->where('user_id', $recipient->id)
-                ->where('type', $notificationType)
-                ->where('data_json->scope_key', $scopeKey)
-                ->where('created_at', '>=', $dedupeCutoff)
-                ->exists();
+            $recipientKeys[$recipient->id] = hash('sha256', "exec.report|{$reportKey}|{$scopeKey}|{$recipient->id}|{$windowBucket}");
+        }
 
-            if ($alreadySent) {
+        $existingKeys = Notification::query()
+            ->whereIn('operation_key', array_values($recipientKeys))
+            ->pluck('operation_key')
+            ->flip();
+
+        foreach ($recipients as $recipient) {
+            $operationKey = $recipientKeys[$recipient->id];
+
+            if ($existingKeys->has($operationKey)) {
+                continue;
+            }
+
+            $notification = Notification::query()->firstOrCreate(
+                ['operation_key' => $operationKey],
+                [
+                    'institution_id' => $institutionId,
+                    'user_id' => $recipient->id,
+                    'type' => $notificationType,
+                    'title' => "{$reportTitle} ({$scopeLabel})",
+                    'body' => $summaryText ?? $this->buildSummaryFromMetrics($metrics),
+                    'data_json' => [
+                        'report_key' => $reportKey,
+                        'scope_key' => $scopeKey,
+                        'severity' => $severity,
+                        'metrics' => $metrics,
+                    ],
+                    'created_at' => now(),
+                ],
+            );
+
+            if (! $notification->wasRecentlyCreated) {
                 continue;
             }
 
@@ -79,20 +105,6 @@ class ExecutiveReportDispatcher
                     intendedRecipient: $intendedRecipient,
                 ));
             }
-
-            Notification::query()->create([
-                'institution_id' => $institutionId,
-                'user_id' => $recipient->id,
-                'type' => $notificationType,
-                'title' => "{$reportTitle} ({$scopeLabel})",
-                'body' => $summaryText ?? $this->buildSummaryFromMetrics($metrics),
-                'data_json' => [
-                    'report_key' => $reportKey,
-                    'scope_key' => $scopeKey,
-                    'severity' => $severity,
-                    'metrics' => $metrics,
-                ],
-            ]);
 
             $dispatched++;
         }

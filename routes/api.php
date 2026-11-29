@@ -20,6 +20,7 @@ use App\Modules\Identity\Http\Controllers\AuthController;
 use App\Modules\Identity\Http\Controllers\DeviceController;
 use App\Modules\Identity\Http\Controllers\InstitutionController;
 use App\Modules\Identity\Http\Controllers\RoleController;
+use App\Modules\Identity\Http\Controllers\StudentDossierController;
 use App\Modules\Identity\Http\Controllers\UserController;
 use App\Modules\Library\Http\Controllers\LibraryController;
 use App\Modules\Organization\Http\Controllers\AcademicYearController;
@@ -90,6 +91,17 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/auth/logout-all', [AuthController::class, 'logoutAll']);
     Route::get('/auth/me', [AuthController::class, 'me']);
     Route::get('/me/academic-profile', [AuthController::class, 'academicProfile']);
+    Route::get('/me/personal-details', [StudentDossierController::class, 'showPersonalDetails']);
+    Route::put('/me/personal-details', [StudentDossierController::class, 'upsertPersonalDetails']);
+
+    // Student Affairs / Admin-only Digital Document Archive (no student access)
+    Route::middleware('role:super_admin,university_admin,student_affairs')->group(function (): void {
+        Route::get('/students/{studentId}/documents', [StudentDossierController::class, 'listDocuments']);
+        Route::post('/students/{studentId}/documents', [StudentDossierController::class, 'uploadDocument'])->middleware('throttle:uploads');
+        Route::get('/students/{studentId}/documents/{documentId}/download', [StudentDossierController::class, 'downloadDocument']);
+        Route::patch('/students/{studentId}/documents/{documentId}/status', [StudentDossierController::class, 'updateDocumentStatus']);
+        Route::delete('/students/{studentId}/documents/{documentId}', [StudentDossierController::class, 'deleteDocument']);
+    });
     Route::patch('/auth/me', [AuthController::class, 'updateProfile']);
     Route::post('/auth/change-password', [AuthController::class, 'changePassword']);
     Route::get('/auth/sessions', [AuthController::class, 'sessions']);
@@ -103,7 +115,8 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/auth/export-data', [AuthController::class, 'exportData']);
     Route::post('/auth/deactivate', [AuthController::class, 'deactivate']);
 
-    Route::apiResource('institutions', InstitutionController::class)->only(['index', 'store', 'show']);
+    Route::apiResource('institutions', InstitutionController::class)->only(['index', 'show']);
+    Route::post('/institutions', [InstitutionController::class, 'store'])->middleware('role:super_admin');
     Route::apiResource('users', UserController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
     Route::post('/users/{user}/roles', [UserController::class, 'assignRole']);
     Route::get('/roles', [RoleController::class, 'index']);
@@ -264,9 +277,12 @@ Route::middleware(['jwt.auth'])->group(function (): void {
 
     // Phase 7: Hardening, Observability, Sync & Dashboards
     Route::get('/me/dashboard', [DashboardController::class, 'me']);
-    Route::get('/instructor/dashboard', [DashboardController::class, 'instructor']);
-    Route::get('/staff/dashboard', [DashboardController::class, 'staff']);
-    Route::get('/admin/dashboard', [DashboardController::class, 'admin']);
+    Route::get('/instructor/dashboard', [DashboardController::class, 'instructor'])
+        ->middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor,teaching_assistant,academic_advisor');
+    Route::get('/staff/dashboard', [DashboardController::class, 'staff'])
+        ->middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,student_affairs_staff,support_agent,finance_officer,academic_advisor,staff,advisor');
+    Route::get('/admin/dashboard', [DashboardController::class, 'admin'])
+        ->middleware('role:super_admin,university_admin,campus_admin');
 
     Route::get('/sync/delta', [SyncController::class, 'delta']);
 
@@ -279,11 +295,11 @@ Route::middleware(['jwt.auth'])->group(function (): void {
         Route::put('/platform/settings/{key}', [PlatformSettingController::class, 'update']);
         Route::get('/metrics', [ObservabilityController::class, 'metrics']);
         Route::get('/audit-logs', [ObservabilityController::class, 'auditLogs']);
+        Route::post('/audit-logs', [ObservabilityController::class, 'storeAuditLog'])->middleware('throttle:uploads');
         Route::get('/outbox-events/dead-letter', [ObservabilityController::class, 'deadLetterOutbox']);
         Route::post('/outbox-events/{eventId}/replay', [ObservabilityController::class, 'replayOutbox']);
         Route::get('/security/incidents', [ObservabilityController::class, 'securityIncidents']);
     });
-    Route::post('/audit-logs', [ObservabilityController::class, 'storeAuditLog'])->middleware('throttle:uploads');
     // Phase 8: Community, Library & Finance
     Route::get('/community/posts', [CommunityController::class, 'index']);
     Route::post('/community/posts', [CommunityController::class, 'store']);

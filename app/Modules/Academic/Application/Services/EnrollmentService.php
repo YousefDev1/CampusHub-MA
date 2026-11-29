@@ -77,15 +77,20 @@ final class EnrollmentService
     public function drop(Enrollment $enrollment, ?int $actorId = null): void
     {
         DB::transaction(function () use ($enrollment, $actorId): void {
-            if ($enrollment->status === 'enrolled') {
-                $offering = CourseOffering::whereKey($enrollment->course_offering_id)->lockForUpdate()->first();
+            $lockedEnrollment = Enrollment::whereKey($enrollment->id)->lockForUpdate()->first();
+            if (! $lockedEnrollment || $lockedEnrollment->status === 'dropped') {
+                return;
+            }
+
+            if ($lockedEnrollment->status === 'enrolled') {
+                $offering = CourseOffering::whereKey($lockedEnrollment->course_offering_id)->lockForUpdate()->first();
                 if ($offering && $offering->enrolled_count > 0) {
                     $offering->decrement('enrolled_count');
                 }
             }
 
-            $fromStatus = $enrollment->status;
-            $enrollment->forceFill(['status' => 'dropped'])->save();
+            $fromStatus = $lockedEnrollment->status;
+            $lockedEnrollment->forceFill(['status' => 'dropped'])->save();
 
             EnrollmentStatusHistory::query()->create([
                 'enrollment_id' => $enrollment->id,

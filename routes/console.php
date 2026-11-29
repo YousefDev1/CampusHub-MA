@@ -42,6 +42,10 @@ Schedule::command('idempotency:prune')
     ->everyTwoHours()
     ->withoutOverlapping();
 
+Schedule::command('system:prune-logs --days=180')
+    ->weeklyOn(0, '03:00')
+    ->withoutOverlapping();
+
 // 3. Library Operations
 Schedule::command('library:check-overdue-loans')
     ->dailyAt('08:00')

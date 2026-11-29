@@ -156,18 +156,32 @@ class ConversationService
             ->limit(min(100, max(1, $limit)))
             ->get();
 
-        foreach ($conversations as $conv) {
-            $member = $conv->members->firstWhere('user_id', $actor->id);
-            $lastReadId = $member?->last_read_message_id ?? 0;
+        if ($conversations->isNotEmpty()) {
+            $lastReadByConv = [];
+            foreach ($conversations as $conv) {
+                $member = $conv->members->firstWhere('user_id', $actor->id);
+                $lastReadByConv[$conv->id] = $member?->last_read_message_id ?? 0;
+            }
 
-            $unreadCount = Message::query()
-                ->where('conversation_id', $conv->id)
-                ->where('id', '>', $lastReadId)
+            $unreadCounts = Message::query()
+                ->select('conversation_id', DB::raw('COUNT(*) as aggregate'))
+                ->whereIn('conversation_id', array_keys($lastReadByConv))
                 ->where('sender_id', '!=', $actor->id)
                 ->whereNull('deleted_at')
-                ->count();
+                ->where(function ($q) use ($lastReadByConv): void {
+                    foreach ($lastReadByConv as $convId => $lastReadId) {
+                        $q->orWhere(function ($sub) use ($convId, $lastReadId): void {
+                            $sub->where('conversation_id', $convId)
+                                ->where('id', '>', $lastReadId);
+                        });
+                    }
+                })
+                ->groupBy('conversation_id')
+                ->pluck('aggregate', 'conversation_id');
 
-            $conv->setAttribute('unread_count', $unreadCount);
+            foreach ($conversations as $conv) {
+                $conv->setAttribute('unread_count', (int) ($unreadCounts[$conv->id] ?? 0));
+            }
         }
 
         return $conversations;

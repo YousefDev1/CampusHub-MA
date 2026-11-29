@@ -20,8 +20,10 @@ final class ApiExceptionHandler
 {
     public static function render(Throwable $e, Request $request): ?JsonResponse
     {
+        $apiPrefix = trim((string) env('API_PREFIX', 'v1'), '/');
         $isApiRoute = $request->is('api/*')
             || $request->is('v1/*')
+            || ($apiPrefix !== '' && $request->is($apiPrefix . '/*'))
             || in_array('api', $request->route()?->gatherMiddleware() ?? [], true);
 
         if (! $request->expectsJson() && ! $isApiRoute) {

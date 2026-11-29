@@ -39,19 +39,39 @@ final class FcmPushService
         string $body,
         array $data = [],
         bool $persistNotification = true,
+        ?string $operationKey = null,
     ): ?Notification {
         $notification = null;
 
         if ($persistNotification) {
-            $notification = Notification::query()->create([
-                'institution_id' => $institutionId,
-                'user_id' => $userId,
-                'type' => $type,
-                'title' => $title,
-                'body' => $body,
-                'data_json' => $data,
-                'created_at' => now(),
-            ]);
+            if ($operationKey !== null) {
+                $notification = Notification::query()->firstOrCreate(
+                    ['operation_key' => $operationKey],
+                    [
+                        'institution_id' => $institutionId,
+                        'user_id' => $userId,
+                        'type' => $type,
+                        'title' => $title,
+                        'body' => $body,
+                        'data_json' => $data,
+                        'created_at' => now(),
+                    ],
+                );
+
+                if (! $notification->wasRecentlyCreated) {
+                    return $notification;
+                }
+            } else {
+                $notification = Notification::query()->create([
+                    'institution_id' => $institutionId,
+                    'user_id' => $userId,
+                    'type' => $type,
+                    'title' => $title,
+                    'body' => $body,
+                    'data_json' => $data,
+                    'created_at' => now(),
+                ]);
+            }
         }
 
         if ($this->isChannelEnabled($userId, 'push', $type)) {

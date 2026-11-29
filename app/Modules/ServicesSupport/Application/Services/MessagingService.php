@@ -160,18 +160,24 @@ class MessagingService
                     ->pluck('user_id');
 
                 $preview = $message->body ?: 'Sent an attachment';
-                foreach ($recipientIds as $recipientId) {
-                    $this->fcmPushService->sendToUserDevices(
-                        userId: (int) $recipientId,
-                        title: $senderUser->name,
-                        body: mb_strimwidth((string) $preview, 0, 120, '...'),
-                        data: [
-                            'type' => 'chat_message',
-                            'conversation_id' => $conversation->public_id,
-                            'message_id' => $message->public_id,
-                        ],
-                    );
-                }
+                DB::afterCommit(function () use ($recipientIds, $senderUser, $preview, $conversation, $message): void {
+                    try {
+                        foreach ($recipientIds as $recipientId) {
+                            $this->fcmPushService->sendToUserDevices(
+                                userId: (int) $recipientId,
+                                title: $senderUser->name,
+                                body: mb_strimwidth((string) $preview, 0, 120, '...'),
+                                data: [
+                                    'type' => 'chat_message',
+                                    'conversation_id' => $conversation->public_id,
+                                    'message_id' => $message->public_id,
+                                ],
+                            );
+                        }
+                    } catch (\Throwable) {
+                        // Push failure should not affect message delivery
+                    }
+                });
             } catch (\Throwable) {
                 // Push failure should not roll back message delivery
             }

@@ -20,24 +20,45 @@ class PublishOutboxEventsJob implements ShouldQueue
     use Queueable;
     use SerializesModels;
 
+    public int $tries = 3;
+
+    public int $timeout = 60;
+
     public function __construct(
         public readonly int $batchSize = 100,
         public readonly int $maxAttempts = 5,
     ) {}
 
+    public function failed(Throwable $exception): void
+    {
+        \Illuminate\Support\Facades\Log::error('PublishOutboxEventsJob failed', [
+            'error' => $exception->getMessage(),
+        ]);
+    }
+
     public function handle(): void
     {
-        DB::transaction(function (): void {
-            $events = OutboxEvent::query()
-                ->whereNull('published_at')
-                ->whereNull('failed_at')
-                ->where('available_at', '<=', now())
-                ->orderBy('id')
-                ->limit($this->batchSize)
-                ->lockForUpdate()
-                ->get();
+        $eventIds = OutboxEvent::query()
+            ->whereNull('published_at')
+            ->whereNull('failed_at')
+            ->where('available_at', '<=', now())
+            ->orderBy('id')
+            ->limit($this->batchSize)
+            ->pluck('id');
 
-            foreach ($events as $event) {
+        foreach ($eventIds as $eventId) {
+            DB::transaction(function () use ($eventId): void {
+                $event = OutboxEvent::query()
+                    ->whereKey($eventId)
+                    ->whereNull('published_at')
+                    ->whereNull('failed_at')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($event === null) {
+                    return;
+                }
+
                 try {
                     event($event->event_type, [$event->payload]);
 
@@ -46,14 +67,17 @@ class PublishOutboxEventsJob implements ShouldQueue
                     ]);
                 } catch (Throwable $e) {
                     $attempts = $event->attempts + 1;
+                    $exhausted = $attempts >= $this->maxAttempts;
+                    $backoffSeconds = min(300, (int) (2 ** $attempts) * 5);
 
                     $event->update([
                         'attempts' => $attempts,
                         'last_error' => $e->getMessage(),
-                        'failed_at' => $attempts >= $this->maxAttempts ? now() : null,
+                        'failed_at' => $exhausted ? now() : null,
+                        'available_at' => $exhausted ? $event->available_at : now()->addSeconds($backoffSeconds),
                     ]);
                 }
-            }
-        });
+            });
+        }
     }
 }

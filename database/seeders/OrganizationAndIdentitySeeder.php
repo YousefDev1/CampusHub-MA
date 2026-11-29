@@ -429,5 +429,49 @@ class OrganizationAndIdentitySeeder extends Seeder
                 ]
             );
         }
+
+        // 12. Sample Student Personal Details & Document (Dossier)
+        $firstStudent = \App\Modules\Identity\Domain\Models\Student::query()
+            ->where('institution_id', $sgu->id)
+            ->first();
+
+        if ($firstStudent) {
+            \App\Modules\Identity\Domain\Models\StudentPersonalDetail::query()->updateOrCreate(
+                ['student_id' => $firstStudent->id],
+                [
+                    'institution_id' => $sgu->id,
+                    'national_id' => '30305121200451',
+                    'gender' => 'male',
+                    'nationality' => 'Egyptian',
+                    'governorate' => 'Sharqia',
+                    'city' => '10th of Ramadan',
+                    'housing_type' => 'campus_dorm',
+                    'emergency_contact_name' => 'Hassan Mahmoud',
+                    'emergency_contact_relation' => 'Father',
+                    'emergency_contact_phone' => '+201001234567',
+                    'blood_type' => 'O+',
+                    'military_status' => 'postponed',
+                    'military_education_status' => 'passed',
+                    'military_education_batch' => 'SGU-2026-01',
+                    'military_education_grade' => 'Excellent',
+                    'military_education_certificate_number' => 'ME-SGU-001',
+                ]
+            );
+
+            \App\Modules\Identity\Domain\Models\StudentDocument::query()->updateOrCreate(
+                ['student_id' => $firstStudent->id, 'document_type' => 'military_education'],
+                [
+                    'institution_id' => $sgu->id,
+                    'title' => 'Military Education Completion Certificate',
+                    'disk' => 'local',
+                    'file_path' => "student-documents/{$sgu->id}/{$firstStudent->id}/military-education-seed.pdf",
+                    'mime_type' => 'application/pdf',
+                    'file_size' => 102400,
+                    'status' => 'verified',
+                    'verified_by' => $primaryUserId,
+                    'verified_at' => now(),
+                ]
+            );
+        }
     }
 }

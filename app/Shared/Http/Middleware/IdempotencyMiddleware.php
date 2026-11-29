@@ -28,45 +28,51 @@ final class IdempotencyMiddleware
             return $next($request);
         }
 
-        $keyHash = hash('sha256', $key);
+        $user = $request->user();
+        $scope = ($user?->institution_id ?? '0') . '|' . ($user?->id ?? 'anon');
+        $keyHash = hash('sha256', $scope . '|' . $key);
         $fingerprint = hash('sha256', $request->method() . '|' . $request->path() . '|' . $request->getContent());
 
-        $existing = DB::table('idempotency_keys')->where('key_hash', $keyHash)->first();
+        return \Illuminate\Support\Facades\Cache::lock('idempotency:' . $keyHash, 10)->block(5, function () use ($request, $next, $keyHash, $fingerprint): Response {
+            $existing = DB::table('idempotency_keys')->useWritePdo()->where('key_hash', $keyHash)->first();
 
-        if ($existing !== null) {
-            if ($existing->request_fingerprint !== $fingerprint) {
-                return response()->json([
-                    'error' => [
-                        'code' => 'IDEMPOTENCY_CONFLICT',
-                        'message' => 'Idempotency-Key was already used with a different request payload.',
-                        'details' => null,
-                        'request_id' => $request->attributes->get('request_id'),
-                    ],
-                ], 409);
+            if ($existing !== null) {
+                if ($existing->request_fingerprint !== $fingerprint) {
+                    return response()->json([
+                        'error' => [
+                            'code' => 'IDEMPOTENCY_CONFLICT',
+                            'message' => 'Idempotency-Key was already used with a different request payload.',
+                            'details' => null,
+                            'request_id' => $request->attributes->get('request_id'),
+                        ],
+                    ], 409);
+                }
+
+                if ($existing->response_status !== null) {
+                    $decoded = json_decode((string) $existing->response_body, true);
+
+                    return response()->json($decoded, (int) $existing->response_status);
+                }
             }
 
-            if ($existing->response_status !== null) {
-                $decoded = json_decode((string) $existing->response_body, true);
+            /** @var Response $response */
+            $response = $next($request);
 
-                return response()->json($decoded, (int) $existing->response_status);
+            if ($response->getStatusCode() < 400) {
+                DB::table('idempotency_keys')->updateOrInsert(
+                    ['key_hash' => $keyHash],
+                    [
+                        'request_fingerprint' => $fingerprint,
+                        'response_status' => $response->getStatusCode(),
+                        'response_body' => $response->getContent(),
+                        'expires_at' => now()->addHours(24),
+                        'updated_at' => now(),
+                        'created_at' => $existing->created_at ?? now(),
+                    ]
+                );
             }
-        }
 
-        /** @var Response $response */
-        $response = $next($request);
-
-        DB::table('idempotency_keys')->updateOrInsert(
-            ['key_hash' => $keyHash],
-            [
-                'request_fingerprint' => $fingerprint,
-                'response_status' => $response->getStatusCode(),
-                'response_body' => $response->getContent(),
-                'expires_at' => now()->addHours(24),
-                'updated_at' => now(),
-                'created_at' => $existing->created_at ?? now(),
-            ]
-        );
-
-        return $response;
+            return $response;
+        });
     }
 }

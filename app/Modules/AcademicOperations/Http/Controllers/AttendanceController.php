@@ -125,7 +125,7 @@ class AttendanceController extends BaseApiController
         $query = AttendanceExcuseRequest::query()
             ->when($studentId && ! $user->hasRole('super_admin', 'university_admin', 'department_head', 'instructor'), fn ($q) => $q->where('student_id', $studentId))
             ->latest('id')
-            ->paginate($request->integer('per_page', 15));
+            ->paginate(max(1, min($request->integer('per_page', 15), 100)));
 
         return $this->success($query->items(), 200, [
             'pagination' => [

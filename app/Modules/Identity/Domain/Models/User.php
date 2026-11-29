@@ -10,6 +10,7 @@ use App\Shared\Domain\Traits\HasActiveScope;
 use App\Shared\Domain\Traits\HasPublicId;
 use App\Shared\Domain\Traits\HasRoleScope;
 use App\Shared\Domain\Traits\ScopedToInstitution;
+use App\Shared\EventSourcing\RecordsDomainEvents;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,6 +26,7 @@ class User extends Authenticatable
     use HasPublicId;
     use HasRoleScope;
     use Notifiable;
+    use RecordsDomainEvents;
     use ScopedToInstitution;
 
     protected $fillable = [

@@ -1,0 +1,115 @@
+# Communications & Community Endpoints
+
+All paths are relative to `/api/v1` and require `jwt.auth`.
+
+## Announcements
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/announcements` | List announcements |
+| `POST` | `/announcements` | Create an announcement |
+| `GET` | `/announcements/{announcement}` | Show announcement details |
+| `PUT` | `/announcements/{announcement}` | Update an announcement |
+| `DELETE` | `/announcements/{announcement}` | Delete an announcement |
+| `POST` | `/announcements/{announcement}/publish` | Publish a draft announcement |
+| `POST` | `/announcements/{announcement}/read` | Mark announcement as read |
+| `POST` | `/announcements/{announcement}/pin` | Toggle pin status on an announcement |
+
+## Notifications
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/notifications` | List notifications for the authenticated user |
+| `GET` | `/notifications/unread-count` | Get unread notification count |
+| `POST` | `/notifications/read-all` | Mark all notifications as read |
+| `POST` | `/notifications/{notification}/read` | Mark a single notification as read |
+| `DELETE` | `/notifications/{notification}` | Delete a notification |
+| `GET` | `/notifications/preferences` | Get notification channel preferences |
+| `PUT` | `/notifications/preferences` | Update notification channel preferences |
+
+## Events
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/me/events` | List events the authenticated user is registered for |
+| `GET` | `/events` | List campus events |
+| `POST` | `/events` | Create an event |
+| `GET` | `/events/{event}` | Show event details |
+| `POST` | `/events/{event}/register` | Register for an event |
+| `DELETE` | `/events/{event}/register` | Cancel event registration |
+| `POST` | `/events/{event}/check-in` | Check in to an event |
+| `POST` | `/events/{event}/feedback` | Submit event feedback |
+| `GET` | `/events/{event}/attendees` | List event attendees |
+
+## Community (Posts, Comments, Groups & Clubs)
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/community/posts` | List community feed posts |
+| `POST` | `/community/posts` | Create a community post |
+| `GET` | `/community/posts/{post}` | Show a community post |
+| `DELETE` | `/community/posts/{post}` | Delete a community post |
+| `POST` | `/community/posts/{post}/like` | Toggle like on a post |
+| `POST` | `/community/posts/{post}/save` | Toggle save/bookmark on a post |
+| `GET` | `/community/saved` | List saved posts for the authenticated user |
+| `GET` | `/community/posts/{post}/comments` | List comments on a post |
+| `POST` | `/community/posts/{post}/comments` | Add a comment to a post |
+| `GET` | `/community/groups` | List community groups |
+| `POST` | `/community/groups` | Create a community group |
+| `POST` | `/community/groups/{group}/join` | Join a group |
+| `POST` | `/community/groups/{group}/leave` | Leave a group |
+| `GET` | `/community/groups/{group}/posts` | List posts in a group |
+| `POST` | `/community/groups/{group}/posts` | Create a post in a group |
+| `GET` | `/community/clubs` | List campus clubs |
+
+## Conversations & Messaging
+
+Broadcasting auth is mounted via `Broadcast::routes(['middleware' => ['jwt.auth']])`.
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/conversations` | List conversations for the authenticated user |
+| `POST` | `/conversations` | Create a new conversation |
+| `GET` | `/conversations/{conversation}` | Show conversation details |
+| `POST` | `/conversations/{conversation}/read` | Mark conversation as read |
+| `POST` | `/conversations/{conversation}/members` | Add a member to a conversation |
+| `DELETE` | `/conversations/{conversation}/members/{user}` | Remove a member from a conversation |
+| `GET` | `/conversations/{conversation}/messages` | List messages in a conversation |
+| `POST` | `/conversations/{conversation}/messages` | Send a message in a conversation |
+| `PATCH` | `/messages/{message}` | Edit a message |
+| `DELETE` | `/messages/{message}` | Delete a message |
+| `POST` | `/messages/{message}/reactions` | Add a reaction to a message |
+| `DELETE` | `/messages/{message}/reactions/{reactionCode}` | Remove a reaction from a message |
+
+## User Blocking & Content Moderation
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/me/blocks` | List users blocked by the authenticated user |
+| `POST` | `/users/{user}/block` | Block a user |
+| `DELETE` | `/users/{user}/block` | Unblock a user |
+| `POST` | `/content-reports` | Report inappropriate content |
+
+## Service Requests, Support Tickets & Complaints
+
+> **Note:** `/requests/*` routes are mobile compatibility aliases for `/service-requests/*`.
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `GET` | `/service-catalogue` | List available campus services |
+| `GET` | `/service-requests` (or `/requests`) | List service requests |
+| `POST` | `/service-requests` (or `/requests`) | Submit a service request |
+| `GET` | `/service-requests/{serviceRequest}` (or `/requests/{serviceRequest}`) | Show service request details |
+| `PUT`/`PATCH` | `/service-requests/{serviceRequest}` (or `/requests/{serviceRequest}`) | Update a service request |
+| `PATCH` | `/service-requests/{serviceRequest}/status` (or `/requests/{serviceRequest}/status`) | Update service request status |
+| `POST` | `/service-requests/{serviceRequest}/documents` (or `/requests/{serviceRequest}/documents`) | Upload supporting document for a service request |
+| `GET` | `/complaints` | List complaints |
+| `POST` | `/complaints` | Submit a complaint |
+| `GET` | `/complaints/{complaint}` | Show complaint details |
+| `PATCH` | `/complaints/{complaint}/status` | Update complaint status |
+| `GET` | `/support-tickets` | List support tickets |
+| `POST` | `/support-tickets` | Create a support ticket |
+| `GET` | `/support-tickets/{ticket}` | Show support ticket details |
+| `PATCH` | `/support-tickets/{ticket}/status` | Update support ticket status |
+| `POST` | `/support-tickets/{ticket}/reply` | Reply to a support ticket |
+| `POST` | `/support-tickets/{ticket}/rate` | Rate support ticket resolution |

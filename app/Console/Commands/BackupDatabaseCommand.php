@@ -45,13 +45,37 @@ class BackupDatabaseCommand extends Command
                 default => throw new \RuntimeException("Unsupported backup driver: {$connection['driver']}"),
             };
 
-            $compressed = gzencode($rawDump, 9);
-
-            if ($compressed === false) {
-                throw new \RuntimeException('Failed to gzip-compress database backup.');
+            $tempGzPath = tempnam(sys_get_temp_dir(), 'campus-hub-backup-');
+            if ($tempGzPath === false) {
+                throw new \RuntimeException('Failed to create temporary backup file.');
             }
 
-            Storage::disk($diskName)->put($filename, $compressed);
+            try {
+                $gz = gzopen($tempGzPath, 'wb9');
+                if ($gz === false) {
+                    throw new \RuntimeException('Failed to open temporary gzip stream.');
+                }
+
+                try {
+                    gzwrite($gz, $rawDump);
+                } finally {
+                    gzclose($gz);
+                    unset($rawDump);
+                }
+
+                $readStream = fopen($tempGzPath, 'rb');
+                if ($readStream === false) {
+                    throw new \RuntimeException('Failed to open compressed backup stream for upload.');
+                }
+
+                try {
+                    Storage::disk($diskName)->writeStream($filename, $readStream);
+                } finally {
+                    fclose($readStream);
+                }
+            } finally {
+                @unlink($tempGzPath);
+            }
 
             $keepDays = max(1, (int) $this->option('keep-days'));
             $pruned = $this->pruneOldBackups($diskName, $keepDays);

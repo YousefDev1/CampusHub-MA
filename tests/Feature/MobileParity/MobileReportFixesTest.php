@@ -603,7 +603,7 @@ final class MobileReportFixesTest extends TestCase
                 'status' => 'approved',
             ])->assertStatus(200);
 
-        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\UserNotificationMail::class, function ($mail): bool {
+        \Illuminate\Support\Facades\Mail::assertQueued(\App\Mail\UserNotificationMail::class, function ($mail): bool {
             return $mail->hasTo('student@cu.edu.eg')
                 && $mail->notificationType === 'service_request_status';
         });

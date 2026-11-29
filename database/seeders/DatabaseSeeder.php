@@ -26,5 +26,12 @@ class DatabaseSeeder extends Seeder
             ServicesAndChatSeeder::class,
             CampusEcosystemSeeder::class,
         ]);
+
+        app(\App\Shared\EventSourcing\EventRecorder::class)->record(
+            streamName: 'system',
+            streamId: 'database',
+            eventType: 'system.seeded',
+            message: 'DatabaseSeeder completed seeding all Campus Hub modules',
+        );
     }
 }

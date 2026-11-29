@@ -34,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prependToGroup('api', RequestIdMiddleware::class);
         $middleware->appendToGroup('api', \App\Shared\Http\Middleware\SecurityHeadersMiddleware::class);
+        $middleware->appendToGroup('api', \App\Shared\Http\Middleware\DomainEventAuditMiddleware::class);
         $middleware->throttleApi();
         $middleware->alias([
             'role' => \App\Shared\Http\Middleware\RequireRole::class,

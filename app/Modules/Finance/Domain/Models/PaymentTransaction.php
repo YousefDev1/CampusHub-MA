@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Shared\Domain\Traits\HasPublicId;
 use App\Shared\Domain\Traits\ScopedToInstitution;
+use App\Shared\EventSourcing\RecordsDomainEvents;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,6 +18,7 @@ class PaymentTransaction extends Model
 {
     use SoftDeletes;
     use HasPublicId;
+    use RecordsDomainEvents;
     use ScopedToInstitution;
 
     public $timestamps = false;

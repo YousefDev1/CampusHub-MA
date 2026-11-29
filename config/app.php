@@ -15,6 +15,10 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    'single_institution_mode' => (bool) env('SINGLE_INSTITUTION_MODE', true),
+    'default_institution_code' => env('DEFAULT_INSTITUTION_CODE', 'SGU'),
+    'default_institution_id' => env('DEFAULT_INSTITUTION_ID') !== null ? (int) env('DEFAULT_INSTITUTION_ID') : null,
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

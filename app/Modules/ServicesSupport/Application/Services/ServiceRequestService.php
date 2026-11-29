@@ -37,19 +37,35 @@ class ServiceRequestService
             ]);
 
             if (! empty($data['media_ids']) && is_array($data['media_ids'])) {
+                $numericIds = [];
+                $publicIds = [];
                 foreach ($data['media_ids'] as $rawMedia) {
-                    $mediaId = is_numeric($rawMedia)
-                        ? (int) $rawMedia
-                        : MediaFile::withoutGlobalScope('institution')
-                            ->where('public_id', (string) $rawMedia)
-                            ->value('id');
-
-                    if ($mediaId) {
-                        ServiceRequestDocument::query()->firstOrCreate([
-                            'service_request_id' => $serviceRequest->id,
-                            'media_file_id' => $mediaId,
-                        ]);
+                    if (is_numeric($rawMedia)) {
+                        $numericIds[] = (int) $rawMedia;
+                    } else {
+                        $publicIds[] = (string) $rawMedia;
                     }
+                }
+
+                $resolvedIds = $numericIds;
+                if ($publicIds !== []) {
+                    $resolvedIds = array_merge(
+                        $resolvedIds,
+                        MediaFile::withoutGlobalScope('institution')
+                            ->whereIn('public_id', $publicIds)
+                            ->pluck('id')
+                            ->map(static fn ($id): int => (int) $id)
+                            ->all(),
+                    );
+                }
+
+                $rows = array_map(static fn (int $mediaId): array => [
+                    'service_request_id' => $serviceRequest->id,
+                    'media_file_id' => $mediaId,
+                ], array_values(array_unique(array_filter($resolvedIds))));
+
+                if ($rows !== []) {
+                    ServiceRequestDocument::query()->insertOrIgnore($rows);
                 }
             }
 

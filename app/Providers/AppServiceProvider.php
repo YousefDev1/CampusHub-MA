@@ -25,6 +25,11 @@ class AppServiceProvider extends ServiceProvider
     {
         Model::preventLazyLoading(! app()->isProduction());
 
+        // Ensure tenant context never leaks across requests in long-lived workers (Octane/Swoole/FrankenPHP).
+        app()->terminating(function (): void {
+            app(\App\Shared\Domain\Context\InstitutionContext::class)->clear();
+        });
+
         // Global API limiter: per authenticated user, otherwise per IP.
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(300)
             ->by($request->user()?->getAuthIdentifier() ?: $request->ip()));

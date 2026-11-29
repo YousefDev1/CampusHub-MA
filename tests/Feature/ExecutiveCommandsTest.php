@@ -361,11 +361,11 @@ class ExecutiveCommandsTest extends TestCase
             body: 'Check student action.',
         );
 
-        Mail::assertSent(\App\Mail\UserNotificationMail::class, function (\App\Mail\UserNotificationMail $mail): bool {
+        Mail::assertQueued(\App\Mail\UserNotificationMail::class, function (\App\Mail\UserNotificationMail $mail): bool {
             return $mail->notificationTitle === 'Staff Alert'
                 && $mail->hasTo('khaled.test10203040@gmail.com');
         });
-        Mail::assertSent(\App\Mail\UserNotificationMail::class, function (\App\Mail\UserNotificationMail $mail): bool {
+        Mail::assertQueued(\App\Mail\UserNotificationMail::class, function (\App\Mail\UserNotificationMail $mail): bool {
             return $mail->notificationTitle === 'Student Alert'
                 && $mail->hasTo('student@cu.edu.eg');
         });

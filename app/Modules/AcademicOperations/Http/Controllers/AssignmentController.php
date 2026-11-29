@@ -27,7 +27,7 @@ class AssignmentController extends BaseApiController
             ->latest('id');
 
         return $this->paginated(
-            $query->paginate($request->integer('per_page', 15)),
+            $query->paginate(max(1, min($request->integer('per_page', 15), 100))),
             AssignmentResource::class,
         );
     }
@@ -63,7 +63,7 @@ class AssignmentController extends BaseApiController
             ->with('assignment')
             ->where('assignment_id', $assignmentModel->id)
             ->latest('id')
-            ->paginate($request->integer('per_page', 20));
+            ->paginate(max(1, min($request->integer('per_page', 20), 100)));
 
         return $this->paginated($paginator, SubmissionResource::class);
     }

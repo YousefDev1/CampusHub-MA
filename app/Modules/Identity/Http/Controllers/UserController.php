@@ -25,8 +25,12 @@ final class UserController extends BaseApiController
 
     public function index(Request $request): JsonResponse
     {
+        if (! $this->canManageUsers($request->user())) {
+            abort(403, 'Insufficient permissions to list users.');
+        }
+
         $institutionId = $request->user()->institution_id;
-        $perPage = (int) $request->input('per_page', 15);
+        $perPage = max(1, min((int) $request->input('per_page', 15), 100));
         $users = $this->userService->listUsers($institutionId, $perPage);
 
         return $this->paginated($users, UserResource::class);
@@ -49,6 +53,7 @@ final class UserController extends BaseApiController
     public function show(Request $request, User $user): JsonResponse
     {
         $actor = $request->user();
+        $this->ensureSameInstitution($actor, $user);
         if ((int) $actor->id !== (int) $user->id && ! $this->canManageUsers($actor)) {
             abort(403, 'Insufficient permissions.');
         }
@@ -58,7 +63,9 @@ final class UserController extends BaseApiController
 
     public function assignRole(AssignRoleRequest $request, User $user): JsonResponse
     {
-        if (! $this->canManageRoles($request->user())) {
+        $actor = $request->user();
+        $this->ensureSameInstitution($actor, $user);
+        if (! $this->canManageRoles($actor)) {
             abort(403, 'Insufficient permissions to assign roles.');
         }
 
@@ -70,6 +77,7 @@ final class UserController extends BaseApiController
     public function update(UpdateUserRequest $request, User $user): JsonResponse
     {
         $actor = $request->user();
+        $this->ensureSameInstitution($actor, $user);
         $isSelf = (int) $actor->id === (int) $user->id;
         if (! $isSelf && ! $this->canManageUsers($actor)) {
             abort(403, 'Insufficient permissions to update users.');
@@ -90,9 +98,11 @@ final class UserController extends BaseApiController
         return $this->success(UserResource::make($user->fresh(['institution', 'roles', 'profile'])));
     }
 
-    public function destroy(User $user): JsonResponse
+    public function destroy(Request $request, User $user): JsonResponse
     {
-        if (! $this->canManageUsers(request()->user())) {
+        $actor = $request->user();
+        $this->ensureSameInstitution($actor, $user);
+        if (! $this->canManageUsers($actor)) {
             abort(403, 'Insufficient permissions to delete users.');
         }
 
@@ -104,6 +114,13 @@ final class UserController extends BaseApiController
         $this->jwtTokenService->revokeAllUserTokens($user, 'admin_deleted');
 
         return $this->success(['message' => 'User deleted successfully.']);
+    }
+
+    private function ensureSameInstitution(User $actor, User $target): void
+    {
+        if (! $actor->hasRole('super_admin') && (int) $actor->institution_id !== (int) $target->institution_id) {
+            abort(403, 'Cross-institution access is forbidden.');
+        }
     }
 
     private function canManageUsers(User $user): bool

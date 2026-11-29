@@ -37,7 +37,9 @@ class ComprehensiveSeedersTest extends TestCase
     private const FRAMEWORK_RUNTIME_TABLES = [
         'cache',
         'cache_locks',
+        'event_deliveries',
         'failed_jobs',
+        'processed_events',
         'job_batches',
         'jobs',
         'migrations',
