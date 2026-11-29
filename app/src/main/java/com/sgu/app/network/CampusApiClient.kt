@@ -1,5 +1,7 @@
 package com.sgu.app.network
 
+import com.sgu.app.BuildConfig
+
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -96,7 +98,7 @@ class CampusApiClient(
         .addInterceptor(
             HttpLoggingInterceptor().apply {
                 redactHeader("Authorization")
-                level = HttpLoggingInterceptor.Level.BASIC
+                level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
             }
         )
         .build()

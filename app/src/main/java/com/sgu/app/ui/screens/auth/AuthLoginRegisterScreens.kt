@@ -286,10 +286,11 @@ fun WelcomeLoginScreen(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent
-        ) { _ ->
+        ) { innerPadding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .padding(bottom = innerPadding.calculateBottomPadding())
                     .imePadding()
                     .verticalScroll(rememberScrollState())
             ) {

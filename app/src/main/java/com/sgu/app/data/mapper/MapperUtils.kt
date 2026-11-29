@@ -1,13 +1,13 @@
 package com.sgu.app.data.mapper
 
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 
 /**
@@ -91,25 +91,28 @@ object MapperUtils {
      */
     fun computeDurationMinutes(startsAt: String?, endsAt: String?): Int {
         if (startsAt.isNullOrBlank() || endsAt.isNullOrBlank()) return 0
-        val startInstant = parseInstantOrNull(startsAt)
-        val endInstant = parseInstantOrNull(endsAt)
-        if (startInstant != null && endInstant != null) {
-            return Duration.between(startInstant, endInstant).toMinutes().toInt().coerceAtLeast(0)
-        }
-        val startLdt = parseLocalDateTimeOrNull(startsAt)
-        val endLdt = parseLocalDateTimeOrNull(endsAt)
-        if (startLdt != null && endLdt != null) {
-            return Duration.between(startLdt, endLdt).toMinutes().toInt().coerceAtLeast(0)
-        }
-        return 0
+        val startMs = parseEpochMillisOrNull(startsAt) ?: return 0
+        val endMs = parseEpochMillisOrNull(endsAt) ?: return 0
+        return ((endMs - startMs) / 60_000L).toInt().coerceAtLeast(0)
     }
 
-    private fun parseInstantOrNull(raw: String): Instant? =
-        runCatching { Instant.parse(raw.trim()) }.getOrNull()
-
-    private fun parseLocalDateTimeOrNull(raw: String): LocalDateTime? {
-        val cleaned = raw.trim().replace(" ", "T").substringBefore(".").removeSuffix("Z").substringBefore("+")
-        return runCatching { LocalDateTime.parse(cleaned, DateTimeFormatter.ISO_LOCAL_DATE_TIME) }.getOrNull()
+    private fun parseEpochMillisOrNull(raw: String): Long? {
+        val cleaned = raw.trim()
+            .replace(" ", "T")
+            .substringBefore(".")
+            .removeSuffix("Z")
+            .substringBefore("+")
+        val patterns = listOf("yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm")
+        for (pattern in patterns) {
+            val parsed = runCatching {
+                SimpleDateFormat(pattern, Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                    isLenient = false
+                }.parse(cleaned)?.time
+            }.getOrNull()
+            if (parsed != null) return parsed
+        }
+        return null
     }
 
     fun extractJsonLabel(element: JsonElement?, vararg keys: String): String? {

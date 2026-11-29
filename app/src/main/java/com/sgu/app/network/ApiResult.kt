@@ -67,9 +67,17 @@ sealed interface ApiResult<out T> {
         /**
          * Strips any accidental hostname or URL leakage from error strings shown in the UI.
          */
+        private val INTERNAL_EXCEPTION_REGEX = Regex(
+            """(kotlinx\.serialization|java\.(lang|io|net|security)\.|okhttp3\.|Exception:|JSON input:|Unexpected JSON token)""",
+            RegexOption.IGNORE_CASE,
+        )
+
         fun sanitizeUserMessage(raw: String, fallback: String): String {
             val cleaned = raw.trim()
-            if (cleaned.isBlank() || HOST_OR_URL_REGEX.containsMatchIn(cleaned)) {
+            if (cleaned.isBlank() ||
+                HOST_OR_URL_REGEX.containsMatchIn(cleaned) ||
+                INTERNAL_EXCEPTION_REGEX.containsMatchIn(cleaned)
+            ) {
                 return fallback
             }
             return cleaned

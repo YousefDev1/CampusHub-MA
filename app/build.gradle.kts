@@ -12,8 +12,8 @@ android {
     applicationId = "com.sgu.app"
     minSdk = 24
     targetSdk = 36
-    versionCode = 35
-    versionName = "1.0.0-beta.35"
+    versionCode = 36
+    versionName = "1.0.0-beta.36"
     buildConfigField("boolean", "IS_BETA", "true")
     buildConfigField("String", "APP_CHANNEL", "\"beta\"")
     buildConfigField("String", "API_BASE_URL", "\"https://ro2ya-tech.com/api/v1\"")
@@ -64,6 +64,7 @@ dependencies {
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.activity.compose)
+  implementation("androidx.fragment:fragment-ktx:1.8.6")
   implementation(libs.kotlinx.coroutines.android)
 
   implementation(libs.androidx.lifecycle.runtime.compose)
