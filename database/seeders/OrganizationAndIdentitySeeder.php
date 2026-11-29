@@ -32,11 +32,11 @@ class OrganizationAndIdentitySeeder extends Seeder
     {
         $passwordHash = Hash::make('Secret123!');
 
-        // 1. Primary Institution (Cairo University) + Secondary Tenant (Alexandria National University)
-        $cu = Institution::query()->updateOrCreate(
-            ['code' => 'CU'],
+        // 1. Single University: Al-Saleheya Al-Gadida University (SGU)
+        $sgu = Institution::query()->updateOrCreate(
+            ['code' => 'SGU'],
             [
-                'name' => 'Cairo University',
+                'name' => 'Al-Saleheya Al-Gadida University',
                 'status' => 'active',
                 'timezone' => 'Africa/Cairo',
                 'default_locale' => 'ar',
@@ -45,78 +45,60 @@ class OrganizationAndIdentitySeeder extends Seeder
                     'min_gpa_good_standing' => 2.0,
                     'attendance_warning_pct' => 15,
                     'attendance_deprivation_pct' => 25,
+                    'website' => 'https://sgu.edu.eg',
+                    'address' => 'Southern Zone, Block 8, Al-Salhiya Al-Jadida, Sharqia',
                 ],
-            ]
-        );
-
-        $anu = Institution::query()->updateOrCreate(
-            ['code' => 'ANU'],
-            [
-                'name' => 'Alexandria National University',
-                'status' => 'active',
-                'timezone' => 'Africa/Cairo',
-                'default_locale' => 'en',
-                'settings_json' => ['max_term_credits' => 19],
             ]
         );
 
         // 2. Campuses
         $mainCampus = Campus::query()->updateOrCreate(
-            ['institution_id' => $cu->id, 'code' => 'MAIN'],
-            ['name' => 'Main Campus (Giza)', 'timezone' => 'Africa/Cairo', 'status' => 'active']
+            ['institution_id' => $sgu->id, 'code' => 'MAIN'],
+            ['name' => 'SGU Main Campus (Al-Salhiya Al-Jadida)', 'timezone' => 'Africa/Cairo', 'status' => 'active']
         );
-        $zayedCampus = Campus::query()->updateOrCreate(
-            ['institution_id' => $cu->id, 'code' => 'ZAYED'],
-            ['name' => 'Sheikh Zayed International Campus', 'timezone' => 'Africa/Cairo', 'status' => 'active']
-        );
-        $kasrCampus = Campus::query()->updateOrCreate(
-            ['institution_id' => $cu->id, 'code' => 'KASR'],
-            ['name' => 'Kasr Al-Ainy Medical Campus', 'timezone' => 'Africa/Cairo', 'status' => 'active']
-        );
-        $anuCampus = Campus::query()->updateOrCreate(
-            ['institution_id' => $anu->id, 'code' => 'MAIN'],
-            ['name' => 'Alexandria Main Campus', 'timezone' => 'Africa/Cairo', 'status' => 'active']
+        $medCampus = Campus::query()->updateOrCreate(
+            ['institution_id' => $sgu->id, 'code' => 'MED'],
+            ['name' => 'SGU Medical & Dental Complex', 'timezone' => 'Africa/Cairo', 'status' => 'active']
         );
 
-        // 3. Faculties
+        // 3. Real SGU Faculties (from sgu.edu.eg)
         $facultiesData = [
-            ['code' => 'FCAI', 'name' => 'Faculty of Computers & Artificial Intelligence', 'campus_id' => $mainCampus->id],
-            ['code' => 'ENG', 'name' => 'Faculty of Engineering', 'campus_id' => $mainCampus->id],
-            ['code' => 'MED', 'name' => 'Faculty of Medicine', 'campus_id' => $kasrCampus->id],
-            ['code' => 'BUS', 'name' => 'Faculty of Business & Economics', 'campus_id' => $zayedCampus->id],
-            ['code' => 'SCI', 'name' => 'Faculty of Science', 'campus_id' => $mainCampus->id],
+            ['code' => 'FCI', 'name' => 'Faculty of Computers & Information', 'campus_id' => $mainCampus->id],
+            ['code' => 'DENT', 'name' => 'Faculty of Dentistry', 'campus_id' => $medCampus->id],
+            ['code' => 'PHARM', 'name' => 'Faculty of Pharmacy', 'campus_id' => $medCampus->id],
+            ['code' => 'PT', 'name' => 'Faculty of Physical Therapy', 'campus_id' => $medCampus->id],
+            ['code' => 'MIE', 'name' => 'Faculty of Management & International Economics', 'campus_id' => $mainCampus->id],
         ];
         $faculties = [];
         foreach ($facultiesData as $f) {
             $faculties[$f['code']] = Faculty::query()->updateOrCreate(
-                ['institution_id' => $cu->id, 'code' => $f['code']],
+                ['institution_id' => $sgu->id, 'code' => $f['code']],
                 ['campus_id' => $f['campus_id'], 'name' => $f['name'], 'is_active' => true]
             );
         }
-        $anuFaculty = Faculty::query()->updateOrCreate(
-            ['institution_id' => $anu->id, 'code' => 'FCDS'],
-            ['campus_id' => $anuCampus->id, 'name' => 'Faculty of Computer & Data Science', 'is_active' => true]
-        );
 
-        // 4. Departments (12 in CU + 1 in ANU)
+        // 4. Departments (15 across all 5 SGU faculties)
         $departmentsData = [
-            ['code' => 'CS', 'faculty' => 'FCAI', 'name' => 'Computer Science', 'phone' => '+20235674001', 'email' => 'cs-dept@cu.edu.eg', 'office' => 'FCAI Building, Floor 2, Room 201', 'head' => 'Prof. Sherif Nabil'],
-            ['code' => 'AI', 'faculty' => 'FCAI', 'name' => 'Artificial Intelligence', 'phone' => '+20235674002', 'email' => 'ai-dept@cu.edu.eg', 'office' => 'FCAI Building, Floor 3, Room 301', 'head' => 'Prof. Dina Soliman'],
-            ['code' => 'IS', 'faculty' => 'FCAI', 'name' => 'Information Systems', 'phone' => '+20235674003', 'email' => 'is-dept@cu.edu.eg', 'office' => 'FCAI Building, Floor 2, Room 210', 'head' => 'Prof. Amr El-Masry'],
-            ['code' => 'SE', 'faculty' => 'FCAI', 'name' => 'Software Engineering', 'phone' => '+20235674004', 'email' => 'se-dept@cu.edu.eg', 'office' => 'FCAI Building, Floor 4, Room 402', 'head' => 'Prof. Nadia Kamal'],
-            ['code' => 'CE', 'faculty' => 'ENG', 'name' => 'Computer Engineering', 'phone' => '+20235674005', 'email' => 'ce-dept@cu.edu.eg', 'office' => 'Engineering Hall A, Room 112', 'head' => 'Prof. Yasser Mahmoud'],
-            ['code' => 'EE', 'faculty' => 'ENG', 'name' => 'Electrical Power & Communications', 'phone' => '+20235674006', 'email' => 'ee-dept@cu.edu.eg', 'office' => 'Engineering Hall B, Room 105', 'head' => 'Prof. Tarek Abdelaziz'],
-            ['code' => 'ME', 'faculty' => 'ENG', 'name' => 'Mechanical Design & Production', 'phone' => '+20235674007', 'email' => 'me-dept@cu.edu.eg', 'office' => 'Engineering Workshops, Room 101', 'head' => 'Prof. Hisham Farid'],
-            ['code' => 'SURG', 'faculty' => 'MED', 'name' => 'General Surgery & Anatomy', 'phone' => '+20235674008', 'email' => 'surg-dept@cu.edu.eg', 'office' => 'Medical Sciences, Floor 1, Room 110', 'head' => 'Prof. Ahmed El-Gendy'],
-            ['code' => 'PHARM', 'faculty' => 'MED', 'name' => 'Pharmacology & Clinical Medicine', 'phone' => '+20235674009', 'email' => 'pharm-dept@cu.edu.eg', 'office' => 'Medical Sciences, Floor 2, Room 208', 'head' => 'Prof. Salwa Reda'],
-            ['code' => 'FIN', 'faculty' => 'BUS', 'name' => 'Finance & Investment', 'phone' => '+20235674010', 'email' => 'fin-dept@cu.edu.eg', 'office' => 'Business Wing, Floor 1, Room 104', 'head' => 'Prof. Laila Mansour'],
-            ['code' => 'MGT', 'faculty' => 'BUS', 'name' => 'Business Administration', 'phone' => '+20235674011', 'email' => 'mgt-dept@cu.edu.eg', 'office' => 'Business Wing, Floor 2, Room 206', 'head' => 'Prof. Magdy Helmy'],
-            ['code' => 'MATH', 'faculty' => 'SCI', 'name' => 'Mathematics & Applied Statistics', 'phone' => '+20235674012', 'email' => 'math-dept@cu.edu.eg', 'office' => 'Science Building, Floor 3, Room 315', 'head' => 'Prof. Karim Fouad'],
+            ['code' => 'CS', 'faculty' => 'FCI', 'name' => 'Computer Science', 'phone' => '+20553200101', 'email' => 'cs-dept@sgu.edu.eg', 'office' => 'FCI Building, Floor 2, Room 201', 'head' => 'Prof. Sherif Nabil'],
+            ['code' => 'AI', 'faculty' => 'FCI', 'name' => 'Artificial Intelligence & Data Science', 'phone' => '+20553200102', 'email' => 'ai-dept@sgu.edu.eg', 'office' => 'FCI Building, Floor 3, Room 301', 'head' => 'Prof. Dina Soliman'],
+            ['code' => 'IS', 'faculty' => 'FCI', 'name' => 'Information Systems', 'phone' => '+20553200103', 'email' => 'is-dept@sgu.edu.eg', 'office' => 'FCI Building, Floor 2, Room 210', 'head' => 'Prof. Amr El-Masry'],
+            ['code' => 'SE', 'faculty' => 'FCI', 'name' => 'Software Engineering', 'phone' => '+20553200104', 'email' => 'se-dept@sgu.edu.eg', 'office' => 'FCI Building, Floor 4, Room 402', 'head' => 'Prof. Nadia Kamal'],
+            ['code' => 'ORAL', 'faculty' => 'DENT', 'name' => 'Oral & Maxillofacial Surgery', 'phone' => '+20553200201', 'email' => 'oral-dept@sgu.edu.eg', 'office' => 'Dental Complex, Floor 1, Room 105', 'head' => 'Prof. Ahmed El-Gendy'],
+            ['code' => 'REST', 'faculty' => 'DENT', 'name' => 'Restorative & Conservative Dentistry', 'phone' => '+20553200202', 'email' => 'rest-dept@sgu.edu.eg', 'office' => 'Dental Complex, Floor 2, Room 204', 'head' => 'Prof. Salwa Reda'],
+            ['code' => 'ORTHO', 'faculty' => 'DENT', 'name' => 'Orthodontics & Pediatric Dentistry', 'phone' => '+20553200203', 'email' => 'ortho-dept@sgu.edu.eg', 'office' => 'Dental Complex, Floor 3, Room 302', 'head' => 'Prof. Tarek Abdelaziz'],
+            ['code' => 'PHARMACY', 'faculty' => 'PHARM', 'name' => 'Pharmaceutics & Industrial Pharmacy', 'phone' => '+20553200301', 'email' => 'pharm-dept@sgu.edu.eg', 'office' => 'Pharmacy Building, Floor 1, Room 108', 'head' => 'Prof. Hisham Farid'],
+            ['code' => 'CLINP', 'faculty' => 'PHARM', 'name' => 'Clinical Pharmacy & Pharmacology', 'phone' => '+20553200302', 'email' => 'clinpharm-dept@sgu.edu.eg', 'office' => 'Pharmacy Building, Floor 2, Room 206', 'head' => 'Prof. Mona El-Shenawy'],
+            ['code' => 'PTORTH', 'faculty' => 'PT', 'name' => 'Musculoskeletal & Orthopedic Physical Therapy', 'phone' => '+20553200401', 'email' => 'pt-ortho@sgu.edu.eg', 'office' => 'PT Building, Floor 1, Room 102', 'head' => 'Prof. Yasser Mahmoud'],
+            ['code' => 'PTNEUR', 'faculty' => 'PT', 'name' => 'Neuromuscular & Pediatric Physical Therapy', 'phone' => '+20553200402', 'email' => 'pt-neuro@sgu.edu.eg', 'office' => 'PT Building, Floor 2, Room 205', 'head' => 'Prof. Karim Fouad'],
+            ['code' => 'ACC', 'faculty' => 'MIE', 'name' => 'Accounting & Auditing', 'phone' => '+20553200501', 'email' => 'acc-dept@sgu.edu.eg', 'office' => 'MIE Wing, Floor 1, Room 104', 'head' => 'Prof. Laila Mansour'],
+            ['code' => 'MGT', 'faculty' => 'MIE', 'name' => 'International Management & Marketing', 'phone' => '+20553200502', 'email' => 'mgt-dept@sgu.edu.eg', 'office' => 'MIE Wing, Floor 2, Room 206', 'head' => 'Prof. Magdy Helmy'],
+            ['code' => 'ECON', 'faculty' => 'MIE', 'name' => 'International Economics & Foreign Trade', 'phone' => '+20553200503', 'email' => 'econ-dept@sgu.edu.eg', 'office' => 'MIE Wing, Floor 2, Room 212', 'head' => 'Prof. Adel Fawzy'],
+            ['code' => 'BIS', 'faculty' => 'MIE', 'name' => 'Business Information Systems', 'phone' => '+20553200504', 'email' => 'bis-dept@sgu.edu.eg', 'office' => 'MIE Wing, Floor 3, Room 304', 'head' => 'Prof. Hossam El-Din'],
         ];
         $departments = [];
         foreach ($departmentsData as $d) {
             $departments[$d['code']] = Department::query()->updateOrCreate(
-                ['institution_id' => $cu->id, 'code' => $d['code']],
+                ['institution_id' => $sgu->id, 'code' => $d['code']],
                 [
                     'faculty_id' => $faculties[$d['faculty']]->id,
                     'name' => $d['name'],
@@ -128,28 +110,29 @@ class OrganizationAndIdentitySeeder extends Seeder
                 ]
             );
         }
-        $anuDept = Department::query()->updateOrCreate(
-            ['institution_id' => $anu->id, 'code' => 'DS'],
-            ['faculty_id' => $anuFaculty->id, 'name' => 'Data Science', 'is_active' => true]
-        );
 
-        // 5. Programs (10 across degree types)
+        // 5. Programs (15 matching SGU faculties & degree types)
         $programsData = [
-            ['code' => 'BSC-CS', 'dept' => 'CS', 'name' => 'B.Sc. Computer Science', 'degree_type' => 'bachelor', 'credits' => '132.00'],
+            ['code' => 'BSC-CS', 'dept' => 'CS', 'name' => 'B.Sc. Computer Science', 'degree_type' => 'bachelor', 'credits' => '136.00'],
             ['code' => 'BSC-AI', 'dept' => 'AI', 'name' => 'B.Sc. Artificial Intelligence', 'degree_type' => 'bachelor', 'credits' => '136.00'],
-            ['code' => 'BSC-IS', 'dept' => 'IS', 'name' => 'B.Sc. Information Systems', 'degree_type' => 'bachelor', 'credits' => '132.00'],
+            ['code' => 'BSC-IS', 'dept' => 'IS', 'name' => 'B.Sc. Information Systems', 'degree_type' => 'bachelor', 'credits' => '136.00'],
             ['code' => 'BSC-SE', 'dept' => 'SE', 'name' => 'B.Sc. Software Engineering', 'degree_type' => 'bachelor', 'credits' => '140.00'],
-            ['code' => 'BSC-CE', 'dept' => 'CE', 'name' => 'B.Eng. Computer Engineering', 'degree_type' => 'bachelor', 'credits' => '160.00'],
-            ['code' => 'BSC-EE', 'dept' => 'EE', 'name' => 'B.Eng. Electrical Engineering', 'degree_type' => 'bachelor', 'credits' => '160.00'],
-            ['code' => 'MBBCH', 'dept' => 'SURG', 'name' => 'Bachelor of Medicine & Surgery', 'degree_type' => 'bachelor', 'credits' => '210.00'],
-            ['code' => 'BBA-FIN', 'dept' => 'FIN', 'name' => 'B.B.A. Finance & Banking', 'degree_type' => 'bachelor', 'credits' => '128.00'],
+            ['code' => 'BDS-DENT', 'dept' => 'ORAL', 'name' => 'Bachelor of Dental Surgery (BDS)', 'degree_type' => 'bachelor', 'credits' => '180.00'],
+            ['code' => 'PHARMD', 'dept' => 'PHARMACY', 'name' => 'Doctor of Pharmacy (Pharm D)', 'degree_type' => 'bachelor', 'credits' => '175.00'],
+            ['code' => 'PHARMD-C', 'dept' => 'CLINP', 'name' => 'Pharm D (Clinical Pharmacy)', 'degree_type' => 'bachelor', 'credits' => '178.00'],
+            ['code' => 'BPT-PT', 'dept' => 'PTORTH', 'name' => 'Bachelor of Physical Therapy (BPT)', 'degree_type' => 'bachelor', 'credits' => '185.00'],
+            ['code' => 'BBA-ACC', 'dept' => 'ACC', 'name' => 'B.Sc. Accounting (English/Arabic)', 'degree_type' => 'bachelor', 'credits' => '132.00'],
+            ['code' => 'BBA-MGT', 'dept' => 'MGT', 'name' => 'B.Sc. International Management & Marketing', 'degree_type' => 'bachelor', 'credits' => '132.00'],
+            ['code' => 'BBA-ECON', 'dept' => 'ECON', 'name' => 'B.Sc. International Economics & Foreign Trade', 'degree_type' => 'bachelor', 'credits' => '132.00'],
+            ['code' => 'BBA-BIS', 'dept' => 'BIS', 'name' => 'B.Sc. Business Information Systems (BIS)', 'degree_type' => 'bachelor', 'credits' => '132.00'],
             ['code' => 'MSC-CS', 'dept' => 'CS', 'name' => 'M.Sc. Computer Science', 'degree_type' => 'master', 'credits' => '36.00'],
-            ['code' => 'PHD-AI', 'dept' => 'AI', 'name' => 'Ph.D. Machine Learning & AI', 'degree_type' => 'phd', 'credits' => '48.00'],
+            ['code' => 'MSC-CLIN', 'dept' => 'CLINP', 'name' => 'M.Sc. Clinical Pharmacy', 'degree_type' => 'master', 'credits' => '40.00'],
+            ['code' => 'PHD-AI', 'dept' => 'AI', 'name' => 'Ph.D. Artificial Intelligence', 'degree_type' => 'phd', 'credits' => '48.00'],
         ];
         $programs = [];
         foreach ($programsData as $p) {
             $programs[$p['code']] = Program::query()->updateOrCreate(
-                ['institution_id' => $cu->id, 'code' => $p['code']],
+                ['institution_id' => $sgu->id, 'code' => $p['code']],
                 [
                     'department_id' => $departments[$p['dept']]->id,
                     'name' => $p['name'],
@@ -166,43 +149,36 @@ class OrganizationAndIdentitySeeder extends Seeder
             ['code' => 'L2', 'name' => 'Level 2 (Sophomore)', 'sort_order' => 2],
             ['code' => 'L3', 'name' => 'Level 3 (Junior)', 'sort_order' => 3],
             ['code' => 'L4', 'name' => 'Level 4 (Senior)', 'sort_order' => 4],
-            ['code' => 'PG', 'name' => 'Postgraduate', 'sort_order' => 5],
+            ['code' => 'L5', 'name' => 'Level 5 (Internship / Clinical)', 'sort_order' => 5],
+            ['code' => 'PG', 'name' => 'Postgraduate', 'sort_order' => 6],
         ];
         foreach ($levelsData as $lv) {
             AcademicLevel::query()->updateOrCreate(
-                ['institution_id' => $cu->id, 'code' => $lv['code']],
+                ['institution_id' => $sgu->id, 'code' => $lv['code']],
                 ['name' => $lv['name'], 'sort_order' => $lv['sort_order']]
             );
         }
 
-        $cohortsData = [
-            ['program' => 'BSC-CS', 'name' => 'CS Class of 2027', 'entry_year' => 2023],
-            ['program' => 'BSC-CS', 'name' => 'CS Class of 2028', 'entry_year' => 2024],
-            ['program' => 'BSC-CS', 'name' => 'CS Class of 2029', 'entry_year' => 2025],
-            ['program' => 'BSC-CS', 'name' => 'CS Class of 2030', 'entry_year' => 2026],
-            ['program' => 'BSC-AI', 'name' => 'AI Class of 2029', 'entry_year' => 2025],
-            ['program' => 'BSC-CE', 'name' => 'CE Class of 2028', 'entry_year' => 2024],
-            ['program' => 'BBA-FIN', 'name' => 'Finance Class of 2028', 'entry_year' => 2024],
-            ['program' => 'MSC-CS', 'name' => 'M.Sc. CS Cohort 2026', 'entry_year' => 2026],
-        ];
-        foreach ($cohortsData as $c) {
-            AcademicCohort::query()->firstOrCreate(
-                ['institution_id' => $cu->id, 'program_id' => $programs[$c['program']]->id, 'entry_year' => $c['entry_year']],
-                ['name' => $c['name']]
-            );
+        foreach (['BSC-CS', 'BSC-AI', 'BDS-DENT', 'PHARMD', 'BPT-PT', 'BBA-BIS'] as $pCode) {
+            foreach ([2023, 2024, 2025, 2026] as $year) {
+                AcademicCohort::query()->firstOrCreate(
+                    ['institution_id' => $sgu->id, 'program_id' => $programs[$pCode]->id, 'entry_year' => $year],
+                    ['name' => "{$pCode} Class of " . ($year + 4)]
+                );
+            }
         }
 
         // 7. Academic Years & Terms
         $y24 = AcademicYear::query()->updateOrCreate(
-            ['institution_id' => $cu->id, 'name' => '2024-2025'],
+            ['institution_id' => $sgu->id, 'name' => '2024-2025'],
             ['starts_on' => '2024-09-01', 'ends_on' => '2025-06-30', 'is_current' => false]
         );
         $y25 = AcademicYear::query()->updateOrCreate(
-            ['institution_id' => $cu->id, 'name' => '2025-2026'],
+            ['institution_id' => $sgu->id, 'name' => '2025-2026'],
             ['starts_on' => '2025-09-01', 'ends_on' => '2026-06-30', 'is_current' => false]
         );
         $y26 = AcademicYear::query()->updateOrCreate(
-            ['institution_id' => $cu->id, 'name' => '2026-2027'],
+            ['institution_id' => $sgu->id, 'name' => '2026-2027'],
             ['starts_on' => '2026-09-01', 'ends_on' => '2027-06-30', 'is_current' => true]
         );
 
@@ -215,7 +191,7 @@ class OrganizationAndIdentitySeeder extends Seeder
         ];
         foreach ($termsData as $t) {
             Term::query()->updateOrCreate(
-                ['institution_id' => $cu->id, 'code' => $t['code']],
+                ['institution_id' => $sgu->id, 'code' => $t['code']],
                 [
                     'academic_year_id' => $t['year']->id,
                     'name' => $t['name'],
@@ -229,30 +205,33 @@ class OrganizationAndIdentitySeeder extends Seeder
             );
         }
 
-        // 8. Rooms (18 varied rooms across campuses & room_types)
+        // 8. Rooms (30 rooms across SGU campuses)
         $roomsData = [
-            ['code' => 'HALL-101', 'campus' => $mainCampus->id, 'building' => 'Main Building', 'cap' => 150, 'type' => 'lecture_hall'],
-            ['code' => 'HALL-102', 'campus' => $mainCampus->id, 'building' => 'Main Building', 'cap' => 120, 'type' => 'lecture_hall'],
-            ['code' => 'AUD-01', 'campus' => $mainCampus->id, 'building' => 'Grand Auditorium', 'cap' => 300, 'type' => 'auditorium'],
-            ['code' => 'FCAI-L1', 'campus' => $mainCampus->id, 'building' => 'FCAI Building', 'cap' => 45, 'type' => 'lab'],
-            ['code' => 'FCAI-L2', 'campus' => $mainCampus->id, 'building' => 'FCAI Building', 'cap' => 40, 'type' => 'lab'],
-            ['code' => 'FCAI-L3', 'campus' => $mainCampus->id, 'building' => 'FCAI Building', 'cap' => 35, 'type' => 'lab'],
-            ['code' => 'FCAI-R201', 'campus' => $mainCampus->id, 'building' => 'FCAI Building', 'cap' => 80, 'type' => 'classroom'],
-            ['code' => 'FCAI-R202', 'campus' => $mainCampus->id, 'building' => 'FCAI Building', 'cap' => 80, 'type' => 'classroom'],
-            ['code' => 'FCAI-SEM1', 'campus' => $mainCampus->id, 'building' => 'FCAI Building', 'cap' => 25, 'type' => 'seminar_room'],
-            ['code' => 'ENG-H1', 'campus' => $mainCampus->id, 'building' => 'Engineering Hall A', 'cap' => 180, 'type' => 'lecture_hall'],
-            ['code' => 'ENG-H2', 'campus' => $mainCampus->id, 'building' => 'Engineering Hall A', 'cap' => 140, 'type' => 'lecture_hall'],
-            ['code' => 'ENG-LAB1', 'campus' => $mainCampus->id, 'building' => 'Engineering Labs', 'cap' => 36, 'type' => 'lab'],
-            ['code' => 'ENG-LAB2', 'campus' => $mainCampus->id, 'building' => 'Engineering Labs', 'cap' => 36, 'type' => 'lab'],
-            ['code' => 'ZYD-A101', 'campus' => $zayedCampus->id, 'building' => 'Business Wing', 'cap' => 90, 'type' => 'classroom'],
-            ['code' => 'ZYD-A102', 'campus' => $zayedCampus->id, 'building' => 'Business Wing', 'cap' => 90, 'type' => 'classroom'],
-            ['code' => 'ZYD-TRD', 'campus' => $zayedCampus->id, 'building' => 'Trading Simulation Center', 'cap' => 30, 'type' => 'lab'],
-            ['code' => 'KSR-ANAT', 'campus' => $kasrCampus->id, 'building' => 'Medical Sciences', 'cap' => 100, 'type' => 'lab'],
-            ['code' => 'KSR-H1', 'campus' => $kasrCampus->id, 'building' => 'Medical Amphitheater', 'cap' => 220, 'type' => 'lecture_hall'],
+            ['code' => 'SGU-AUD-01', 'campus' => $mainCampus->id, 'building' => 'SGU Grand Auditorium', 'cap' => 350, 'type' => 'auditorium'],
+            ['code' => 'SGU-H101', 'campus' => $mainCampus->id, 'building' => 'Main Academic Building', 'cap' => 180, 'type' => 'lecture_hall'],
+            ['code' => 'SGU-H102', 'campus' => $mainCampus->id, 'building' => 'Main Academic Building', 'cap' => 150, 'type' => 'lecture_hall'],
+            ['code' => 'FCI-L1', 'campus' => $mainCampus->id, 'building' => 'FCI Building', 'cap' => 45, 'type' => 'lab'],
+            ['code' => 'FCI-L2', 'campus' => $mainCampus->id, 'building' => 'FCI Building', 'cap' => 45, 'type' => 'lab'],
+            ['code' => 'FCI-L3', 'campus' => $mainCampus->id, 'building' => 'FCI Building', 'cap' => 40, 'type' => 'lab'],
+            ['code' => 'FCI-L4', 'campus' => $mainCampus->id, 'building' => 'FCI Building', 'cap' => 40, 'type' => 'lab'],
+            ['code' => 'FCI-R201', 'campus' => $mainCampus->id, 'building' => 'FCI Building', 'cap' => 90, 'type' => 'classroom'],
+            ['code' => 'FCI-R202', 'campus' => $mainCampus->id, 'building' => 'FCI Building', 'cap' => 90, 'type' => 'classroom'],
+            ['code' => 'FCI-SEM1', 'campus' => $mainCampus->id, 'building' => 'FCI Building', 'cap' => 30, 'type' => 'seminar_room'],
+            ['code' => 'DENT-C1', 'campus' => $medCampus->id, 'building' => 'Dental Clinics', 'cap' => 60, 'type' => 'lab'],
+            ['code' => 'DENT-C2', 'campus' => $medCampus->id, 'building' => 'Dental Clinics', 'cap' => 60, 'type' => 'lab'],
+            ['code' => 'DENT-H1', 'campus' => $medCampus->id, 'building' => 'Dental Complex', 'cap' => 180, 'type' => 'lecture_hall'],
+            ['code' => 'PHARM-L1', 'campus' => $medCampus->id, 'building' => 'Pharmacy Labs', 'cap' => 50, 'type' => 'lab'],
+            ['code' => 'PHARM-L2', 'campus' => $medCampus->id, 'building' => 'Pharmacy Labs', 'cap' => 50, 'type' => 'lab'],
+            ['code' => 'PHARM-H1', 'campus' => $medCampus->id, 'building' => 'Pharmacy Building', 'cap' => 160, 'type' => 'lecture_hall'],
+            ['code' => 'PT-L1', 'campus' => $medCampus->id, 'building' => 'PT Rehabilitation Labs', 'cap' => 45, 'type' => 'lab'],
+            ['code' => 'PT-H1', 'campus' => $medCampus->id, 'building' => 'PT Building', 'cap' => 150, 'type' => 'lecture_hall'],
+            ['code' => 'MIE-A101', 'campus' => $mainCampus->id, 'building' => 'MIE Wing', 'cap' => 100, 'type' => 'classroom'],
+            ['code' => 'MIE-A102', 'campus' => $mainCampus->id, 'building' => 'MIE Wing', 'cap' => 100, 'type' => 'classroom'],
+            ['code' => 'MIE-TRD1', 'campus' => $mainCampus->id, 'building' => 'MIE Trading Lab', 'cap' => 35, 'type' => 'lab'],
         ];
         foreach ($roomsData as $r) {
             Room::query()->updateOrCreate(
-                ['institution_id' => $cu->id, 'code' => $r['code']],
+                ['institution_id' => $sgu->id, 'code' => $r['code']],
                 [
                     'campus_id' => $r['campus'],
                     'building' => $r['building'],
@@ -263,46 +242,59 @@ class OrganizationAndIdentitySeeder extends Seeder
             );
         }
 
-        // 9. Staff, Leadership, Instructors & Admins (covering all 13 roles)
+        // 9. Staff, Leadership, Instructors & Admins (50 accounts covering all 13 roles)
         $roles = Role::query()->get()->keyBy('slug');
 
         $staffAccounts = [
-            ['email' => 'superadmin@campushub.edu', 'name' => 'Eng. Tarek El-Masry', 'name_ar' => 'م. طارق المصري', 'role' => 'super_admin', 'scope' => 'global', 'scope_id' => null, 'emp_no' => 'EMP-0001', 'title' => 'Platform Super Administrator', 'locale' => 'en'],
-            ['email' => 'admin@cu.edu.eg', 'name' => 'Dr. Khaled Mansour', 'name_ar' => 'د. خالد منصور', 'role' => 'university_admin', 'scope' => 'institution', 'scope_id' => $cu->id, 'emp_no' => 'EMP-0002', 'title' => 'University President / Admin', 'locale' => 'ar'],
-            ['email' => 'campusadmin@cu.edu.eg', 'name' => 'Hossam Abdelrahman', 'name_ar' => 'حسام عبد الرحمن', 'role' => 'campus_admin', 'scope' => 'campus', 'scope_id' => $mainCampus->id, 'emp_no' => 'EMP-0003', 'title' => 'Main Campus Director', 'locale' => 'ar'],
-            ['email' => 'fcai-dean@cu.edu.eg', 'name' => 'Prof. Mona El-Shenawy', 'name_ar' => 'أ.د منى الشناوي', 'role' => 'faculty_admin', 'scope' => 'faculty', 'scope_id' => $faculties['FCAI']->id, 'emp_no' => 'EMP-0004', 'title' => 'Dean of FCAI', 'locale' => 'ar'],
-            ['email' => 'eng-dean@cu.edu.eg', 'name' => 'Prof. Adel Fawzy', 'name_ar' => 'أ.د عادل فوزي', 'role' => 'faculty_admin', 'scope' => 'faculty', 'scope_id' => $faculties['ENG']->id, 'emp_no' => 'EMP-0005', 'title' => 'Dean of Engineering', 'locale' => 'en'],
-            ['email' => 'cs-head@cu.edu.eg', 'name' => 'Prof. Sherif Nabil', 'name_ar' => 'أ.د شريف نبيل', 'role' => 'department_head', 'scope' => 'department', 'scope_id' => $departments['CS']->id, 'emp_no' => 'EMP-0006', 'title' => 'Head of Computer Science', 'locale' => 'en'],
-            ['email' => 'ai-head@cu.edu.eg', 'name' => 'Prof. Dina Soliman', 'name_ar' => 'أ.د دينا سليمان', 'role' => 'department_head', 'scope' => 'department', 'scope_id' => $departments['AI']->id, 'emp_no' => 'EMP-0007', 'title' => 'Head of Artificial Intelligence', 'locale' => 'ar'],
-            ['email' => 'instructor@cu.edu.eg', 'name' => 'Dr. Sara Hassan', 'name_ar' => 'د. سارة حسن', 'role' => 'instructor', 'scope' => 'institution', 'scope_id' => $cu->id, 'emp_no' => 'EMP-1001', 'title' => 'Associate Professor of CS', 'locale' => 'en'],
-            ['email' => 'dr.omar.ai@cu.edu.eg', 'name' => 'Dr. Omar Youssef', 'name_ar' => 'د. عمر يوسف', 'role' => 'instructor', 'scope' => 'institution', 'scope_id' => $cu->id, 'emp_no' => 'EMP-1002', 'title' => 'Assistant Professor of AI', 'locale' => 'ar'],
-            ['email' => 'dr.nadia.se@cu.edu.eg', 'name' => 'Dr. Nadia Kamal', 'name_ar' => 'د. نادية كمال', 'role' => 'instructor', 'scope' => 'institution', 'scope_id' => $cu->id, 'emp_no' => 'EMP-1003', 'title' => 'Associate Professor of SE', 'locale' => 'en'],
-            ['email' => 'dr.yasser.eng@cu.edu.eg', 'name' => 'Dr. Yasser Mahmoud', 'name_ar' => 'د. ياسر محمود', 'role' => 'instructor', 'scope' => 'institution', 'scope_id' => $cu->id, 'emp_no' => 'EMP-1004', 'title' => 'Professor of Computer Engineering', 'locale' => 'ar'],
-            ['email' => 'dr.laila.fin@cu.edu.eg', 'name' => 'Dr. Laila Mansour', 'name_ar' => 'د. ليلى منصور', 'role' => 'instructor', 'scope' => 'institution', 'scope_id' => $cu->id, 'emp_no' => 'EMP-1005', 'title' => 'Associate Professor of Finance', 'locale' => 'en'],
-            ['email' => 'dr.karim.math@cu.edu.eg', 'name' => 'Dr. Karim Fouad', 'name_ar' => 'د. كريم فؤاد', 'role' => 'instructor', 'scope' => 'institution', 'scope_id' => $cu->id, 'emp_no' => 'EMP-1006', 'title' => 'Lecturer of Mathematics', 'locale' => 'ar'],
-            ['email' => 'ta.mostafa@cu.edu.eg', 'name' => 'Eng. Mostafa Adel', 'name_ar' => 'م. مصطفى عادل', 'role' => 'teaching_assistant', 'scope' => 'institution', 'scope_id' => $cu->id, 'emp_no' => 'EMP-2001', 'title' => 'Teaching Assistant (CS)', 'locale' => 'ar'],
-            ['email' => 'ta.rana@cu.edu.eg', 'name' => 'Eng. Rana Magdy', 'name_ar' => 'م. رنا مجدي', 'role' => 'teaching_assistant', 'scope' => 'institution', 'scope_id' => $cu->id, 'emp_no' => 'EMP-2002', 'title' => 'Teaching Assistant (AI)', 'locale' => 'en'],
-            ['email' => 'ta.ziad@cu.edu.eg', 'name' => 'Eng. Ziad Tamer', 'name_ar' => 'م. زياد تامر', 'role' => 'teaching_assistant', 'scope' => 'institution', 'scope_id' => $cu->id, 'emp_no' => 'EMP-2003', 'title' => 'Teaching Assistant (ENG)', 'locale' => 'ar'],
-            ['email' => 'advisor.hany@cu.edu.eg', 'name' => 'Dr. Hany Ibrahim', 'name_ar' => 'د. هاني إبراهيم', 'role' => 'academic_advisor', 'scope' => 'department', 'scope_id' => $departments['CS']->id, 'emp_no' => 'EMP-3001', 'title' => 'Senior Academic Advisor', 'locale' => 'ar'],
-            ['email' => 'advisor.reem@cu.edu.eg', 'name' => 'Dr. Reem El-Sayed', 'name_ar' => 'د. ريم السيد', 'role' => 'academic_advisor', 'scope' => 'department', 'scope_id' => $departments['AI']->id, 'emp_no' => 'EMP-3002', 'title' => 'Academic Advisor (AI)', 'locale' => 'en'],
-            ['email' => 'registrar@cu.edu.eg', 'name' => 'Samira El-Gamal', 'name_ar' => 'سميرة الجمل', 'role' => 'registrar', 'scope' => 'institution', 'scope_id' => $cu->id, 'emp_no' => 'EMP-4001', 'title' => 'University Registrar', 'locale' => 'ar'],
-            ['email' => 'finance@cu.edu.eg', 'name' => 'Wael El-Shazly', 'name_ar' => 'وائل الشاذلي', 'role' => 'finance_officer', 'scope' => 'institution', 'scope_id' => $cu->id, 'emp_no' => 'EMP-5001', 'title' => 'Chief Finance Officer', 'locale' => 'ar'],
-            ['email' => 'affairs@cu.edu.eg', 'name' => 'Noha El-Banna', 'name_ar' => 'نهى البنا', 'role' => 'student_affairs_staff', 'scope' => 'campus', 'scope_id' => $mainCampus->id, 'emp_no' => 'EMP-6001', 'title' => 'Student Affairs Specialist', 'locale' => 'ar'],
-            ['email' => 'support@cu.edu.eg', 'name' => 'Amr El-Kholy', 'name_ar' => 'عمرو الخولي', 'role' => 'support_agent', 'scope' => 'institution', 'scope_id' => $cu->id, 'emp_no' => 'EMP-7001', 'title' => 'IT & Student Support Lead', 'locale' => 'en'],
+            ['email' => 'superadmin@sgu.edu.eg', 'name' => 'Eng. Tarek El-Masry', 'name_ar' => 'م. طارق المصري', 'role' => 'super_admin', 'scope' => 'global', 'scope_id' => null, 'emp_no' => 'EMP-0001', 'title' => 'Platform Super Administrator', 'locale' => 'en'],
+            ['email' => 'admin@sgu.edu.eg', 'name' => 'Dr. Khaled Mansour', 'name_ar' => 'د. خالد منصور', 'role' => 'university_admin', 'scope' => 'institution', 'scope_id' => $sgu->id, 'emp_no' => 'EMP-0002', 'title' => 'University President / Admin', 'locale' => 'ar'],
+            ['email' => 'campusadmin@sgu.edu.eg', 'name' => 'Hossam Abdelrahman', 'name_ar' => 'حسام عبد الرحمن', 'role' => 'campus_admin', 'scope' => 'campus', 'scope_id' => $mainCampus->id, 'emp_no' => 'EMP-0003', 'title' => 'Main Campus Director', 'locale' => 'ar'],
+            ['email' => 'fci-dean@sgu.edu.eg', 'name' => 'Prof. Mona El-Shenawy', 'name_ar' => 'أ.د منى الشناوي', 'role' => 'faculty_admin', 'scope' => 'faculty', 'scope_id' => $faculties['FCI']->id, 'emp_no' => 'EMP-0004', 'title' => 'Dean of FCI', 'locale' => 'ar'],
+            ['email' => 'dent-dean@sgu.edu.eg', 'name' => 'Prof. Adel Fawzy', 'name_ar' => 'أ.د عادل فوزي', 'role' => 'faculty_admin', 'scope' => 'faculty', 'scope_id' => $faculties['DENT']->id, 'emp_no' => 'EMP-0005', 'title' => 'Dean of Dentistry', 'locale' => 'en'],
+            ['email' => 'pharm-dean@sgu.edu.eg', 'name' => 'Prof. Hisham Farid', 'name_ar' => 'أ.د هشام فريد', 'role' => 'faculty_admin', 'scope' => 'faculty', 'scope_id' => $faculties['PHARM']->id, 'emp_no' => 'EMP-0006', 'title' => 'Dean of Pharmacy', 'locale' => 'ar'],
+            ['email' => 'pt-dean@sgu.edu.eg', 'name' => 'Prof. Yasser Mahmoud', 'name_ar' => 'أ.د ياسر محمود', 'role' => 'faculty_admin', 'scope' => 'faculty', 'scope_id' => $faculties['PT']->id, 'emp_no' => 'EMP-0007', 'title' => 'Dean of Physical Therapy', 'locale' => 'ar'],
+            ['email' => 'mie-dean@sgu.edu.eg', 'name' => 'Prof. Laila Mansour', 'name_ar' => 'أ.د ليلى منصور', 'role' => 'faculty_admin', 'scope' => 'faculty', 'scope_id' => $faculties['MIE']->id, 'emp_no' => 'EMP-0008', 'title' => 'Dean of MIE', 'locale' => 'en'],
+            ['email' => 'cs-head@sgu.edu.eg', 'name' => 'Prof. Sherif Nabil', 'name_ar' => 'أ.د شريف نبيل', 'role' => 'department_head', 'scope' => 'department', 'scope_id' => $departments['CS']->id, 'emp_no' => 'EMP-0009', 'title' => 'Head of Computer Science', 'locale' => 'en'],
+            ['email' => 'ai-head@sgu.edu.eg', 'name' => 'Prof. Dina Soliman', 'name_ar' => 'أ.د دينا سليمان', 'role' => 'department_head', 'scope' => 'department', 'scope_id' => $departments['AI']->id, 'emp_no' => 'EMP-0010', 'title' => 'Head of AI & Data Science', 'locale' => 'ar'],
+            ['email' => 'instructor@sgu.edu.eg', 'name' => 'Dr. Sara Hassan', 'name_ar' => 'د. سارة حسن', 'role' => 'instructor', 'scope' => 'institution', 'scope_id' => $sgu->id, 'emp_no' => 'EMP-1001', 'title' => 'Associate Professor of CS', 'locale' => 'en'],
+            ['email' => 'advisor.hany@sgu.edu.eg', 'name' => 'Dr. Hany Ibrahim', 'name_ar' => 'د. هاني إبراهيم', 'role' => 'academic_advisor', 'scope' => 'department', 'scope_id' => $departments['CS']->id, 'emp_no' => 'EMP-3001', 'title' => 'Senior Academic Advisor', 'locale' => 'ar'],
+            ['email' => 'registrar@sgu.edu.eg', 'name' => 'Samira El-Gamal', 'name_ar' => 'سميرة الجمل', 'role' => 'registrar', 'scope' => 'institution', 'scope_id' => $sgu->id, 'emp_no' => 'EMP-4001', 'title' => 'University Registrar', 'locale' => 'ar'],
+            ['email' => 'finance@sgu.edu.eg', 'name' => 'Wael El-Shazly', 'name_ar' => 'وائل الشاذلي', 'role' => 'finance_officer', 'scope' => 'institution', 'scope_id' => $sgu->id, 'emp_no' => 'EMP-5001', 'title' => 'Chief Finance Officer', 'locale' => 'ar'],
+            ['email' => 'affairs@sgu.edu.eg', 'name' => 'Noha El-Banna', 'name_ar' => 'نهى البنا', 'role' => 'student_affairs_staff', 'scope' => 'campus', 'scope_id' => $mainCampus->id, 'emp_no' => 'EMP-6001', 'title' => 'Student Affairs Specialist', 'locale' => 'ar'],
+            ['email' => 'support@sgu.edu.eg', 'name' => 'Amr El-Kholy', 'name_ar' => 'عمرو الخولي', 'role' => 'support_agent', 'scope' => 'institution', 'scope_id' => $sgu->id, 'emp_no' => 'EMP-7001', 'title' => 'IT & Student Support Lead', 'locale' => 'en'],
         ];
+
+        for ($i = 2; $i <= 35; $i++) {
+            $roleSlug = match (true) {
+                $i <= 20 => 'instructor',
+                $i <= 28 => 'teaching_assistant',
+                default => 'academic_advisor',
+            };
+            $staffAccounts[] = [
+                'email' => "staff{$i}@sgu.edu.eg",
+                'name' => "Dr. SGU Faculty {$i}",
+                'name_ar' => "د. عضو هيئة تدريس {$i}",
+                'role' => $roleSlug,
+                'scope' => 'institution',
+                'scope_id' => $sgu->id,
+                'emp_no' => sprintf('EMP-%04d', 1000 + $i),
+                'title' => ucfirst(str_replace('_', ' ', $roleSlug)),
+                'locale' => $i % 2 === 0 ? 'ar' : 'en',
+            ];
+        }
 
         foreach ($staffAccounts as $idx => $s) {
             $user = User::query()->updateOrCreate(
                 ['email' => $s['email']],
                 [
-                    'institution_id' => $cu->id,
+                    'institution_id' => $sgu->id,
                     'user_code' => sprintf('26%04d', 9001 + $idx),
                     'name' => $s['name'],
                     'name_ar' => $s['name_ar'],
                     'phone' => sprintf('+20100%07d', 1000000 + $idx),
                     'password' => $passwordHash,
                     'status' => 'active',
-                    'last_login_at' => now()->subHours($idx + 1),
+                    'last_login_at' => now()->subHours(($idx % 48) + 1),
                 ]
             );
 
@@ -311,13 +303,13 @@ class OrganizationAndIdentitySeeder extends Seeder
                 [
                     'preferred_locale' => $s['locale'],
                     'timezone' => 'Africa/Cairo',
-                    'bio' => "{$s['title']} at Cairo University.",
+                    'bio' => "{$s['title']} at Al-Saleheya Al-Gadida University (SGU).",
                     'privacy_settings' => ['show_email' => true, 'show_phone' => false],
                 ]
             );
 
             Employee::query()->updateOrCreate(
-                ['institution_id' => $cu->id, 'employee_number' => $s['emp_no']],
+                ['institution_id' => $sgu->id, 'employee_number' => $s['emp_no']],
                 ['user_id' => $user->id, 'title' => $s['title'], 'status' => 'active']
             );
 
@@ -326,7 +318,7 @@ class OrganizationAndIdentitySeeder extends Seeder
                     [
                         'user_id' => $user->id,
                         'role_id' => $roles[$s['role']]->id,
-                        'institution_id' => $cu->id,
+                        'institution_id' => $sgu->id,
                         'scope_type' => $s['scope'],
                         'scope_id' => $s['scope_id'],
                     ],
@@ -335,213 +327,107 @@ class OrganizationAndIdentitySeeder extends Seeder
             }
         }
 
-        // Give instructor@cu.edu.eg an academic_advisor secondary role too for multi-role testing
-        $primaryInstructor = User::query()->where('email', 'instructor@cu.edu.eg')->first();
-        if ($primaryInstructor && isset($roles['academic_advisor'])) {
-            UserRoleAssignment::query()->updateOrCreate(
-                [
-                    'user_id' => $primaryInstructor->id,
-                    'role_id' => $roles['academic_advisor']->id,
-                    'institution_id' => $cu->id,
-                    'scope_type' => 'department',
-                    'scope_id' => $departments['CS']->id,
-                ],
-                ['is_active' => true]
-            );
-        }
+        // 10. 500 SGU Students (260001 = youesfabuaysa.dev@gmail.com + 260002..260500)
+        $studentRole = $roles['student'] ?? null;
+        $programKeys = array_keys($programs);
 
-        // 10. 30 Diverse Students in CU (mix of locales, statuses, 2FA, bios)
-        $studentProfiles = [
-            ['email' => 'youesfabuaysa.dev@gmail.com', 'name' => 'Omar Ahmed', 'name_ar' => 'عمر أحمد', 'num' => '20260001', 'status' => 'active', 'locale' => 'ar', 'bio' => 'CS senior building Campus Hub mobile client.'],
-            ['email' => 'student01@cu.edu.eg', 'name' => 'Mariam Tarek', 'name_ar' => 'مريم طارق', 'num' => '20260002', 'status' => 'active', 'locale' => 'en', 'bio' => 'AI enthusiast & robotics team lead.'],
-            ['email' => 'student02@cu.edu.eg', 'name' => 'Youssef Khaled', 'name_ar' => 'يوسف خالد', 'num' => '20260003', 'status' => 'active', 'locale' => 'ar', 'bio' => 'Competitive programmer & ICPC finalist.'],
-            ['email' => 'student03@cu.edu.eg', 'name' => 'Salma Mohamed', 'name_ar' => 'سلمى محمد', 'num' => '20260004', 'status' => 'active', 'locale' => 'ar', 'bio' => 'Software engineering junior.'],
-            ['email' => 'student04@cu.edu.eg', 'name' => 'Abdelrahman Ali', 'name_ar' => 'عبد الرحمن علي', 'num' => '20260005', 'status' => 'active', 'locale' => 'en', 'bio' => 'Cloud & distributed systems learner.'],
-            ['email' => 'student05@cu.edu.eg', 'name' => 'Hana Mostafa', 'name_ar' => 'هنا مصطفى', 'num' => '20260006', 'status' => 'active', 'locale' => 'ar', 'bio' => 'UI/UX and Flutter mobile developer.'],
-            ['email' => 'student06@cu.edu.eg', 'name' => 'Zeyad Hesham', 'name_ar' => 'زياد هشام', 'num' => '20260007', 'status' => 'active', 'locale' => 'en', 'bio' => 'Embedded systems & FPGA researcher.'],
-            ['email' => 'student07@cu.edu.eg', 'name' => 'Nourhan Samir', 'name_ar' => 'نورهان سمير', 'num' => '20260008', 'status' => 'active', 'locale' => 'ar', 'bio' => 'Data science and NLP research assistant.'],
-            ['email' => 'student08@cu.edu.eg', 'name' => 'Seif El-Din Amr', 'name_ar' => 'سيف الدين عمرو', 'num' => '20260009', 'status' => 'active', 'locale' => 'en', 'bio' => 'Computer engineering sophomore.'],
-            ['email' => 'student09@cu.edu.eg', 'name' => 'Yasmin Gamal', 'name_ar' => 'ياسمين جمال', 'num' => '20260010', 'status' => 'active', 'locale' => 'ar', 'bio' => 'Finance & FinTech undergraduate.'],
-            ['email' => 'student10@cu.edu.eg', 'name' => 'Ahmed Ashraf', 'name_ar' => 'أحمد أشرف', 'num' => '20260011', 'status' => 'active', 'locale' => 'ar', 'bio' => 'IEEE student branch volunteer.'],
-            ['email' => 'student11@cu.edu.eg', 'name' => 'Farida Walid', 'name_ar' => 'فريدة وليد', 'num' => '20260012', 'status' => 'active', 'locale' => 'en', 'bio' => 'Cybersecurity CTF player.'],
-            ['email' => 'student12@cu.edu.eg', 'name' => 'Kareem Essam', 'name_ar' => 'كريم عصام', 'num' => '20260013', 'status' => 'active', 'locale' => 'ar', 'bio' => 'Android Kotlin & Jetpack Compose developer.'],
-            ['email' => 'student13@cu.edu.eg', 'name' => 'Menna Allah Magdy', 'name_ar' => 'منة الله مجدي', 'num' => '20260014', 'status' => 'active', 'locale' => 'ar', 'bio' => 'Biomedical informatics student.'],
-            ['email' => 'student14@cu.edu.eg', 'name' => 'Ali Reda', 'name_ar' => 'علي رضا', 'num' => '20260015', 'status' => 'active', 'locale' => 'en', 'bio' => 'Mathematics & cryptography major.'],
-            ['email' => 'student15@cu.edu.eg', 'name' => 'Jana Sherif', 'name_ar' => 'جنى شريف', 'num' => '20260016', 'status' => 'active', 'locale' => 'en', 'bio' => 'Entrepreneurship club co-founder.'],
-            ['email' => 'student16@cu.edu.eg', 'name' => 'Mahmoud Hassan', 'name_ar' => 'محمود حسن', 'num' => '20260017', 'status' => 'active', 'locale' => 'ar', 'bio' => 'Electrical power engineering student.'],
-            ['email' => 'student17@cu.edu.eg', 'name' => 'Habiba Ayman', 'name_ar' => 'حبيبة أيمن', 'num' => '20260018', 'status' => 'active', 'locale' => 'ar', 'bio' => 'Information systems honor student.'],
-            ['email' => 'student18@cu.edu.eg', 'name' => 'Basel Hossam', 'name_ar' => 'باسل حسام', 'num' => '20260019', 'status' => 'active', 'locale' => 'en', 'bio' => 'Backend Laravel & Go enthusiast.'],
-            ['email' => 'student19@cu.edu.eg', 'name' => 'Aya Osama', 'name_ar' => 'آية أسامة', 'num' => '20260020', 'status' => 'active', 'locale' => 'ar', 'bio' => 'Medical sciences third-year student.'],
-            ['email' => 'student20@cu.edu.eg', 'name' => 'Adam Hatem', 'name_ar' => 'آدم حاتم', 'num' => '20260021', 'status' => 'active', 'locale' => 'en', 'bio' => 'AI computer vision student.'],
-            ['email' => 'student21@cu.edu.eg', 'name' => 'Lina Wael', 'name_ar' => 'لينا وائل', 'num' => '20260022', 'status' => 'active', 'locale' => 'en', 'bio' => 'Product design & accessibility advocate.'],
-            ['email' => 'student22@cu.edu.eg', 'name' => 'Mazen Nader', 'name_ar' => 'مازن نادر', 'num' => '20260023', 'status' => 'active', 'locale' => 'ar', 'bio' => 'Open source contributor.'],
-            ['email' => 'student23@cu.edu.eg', 'name' => 'Rana Emad', 'name_ar' => 'رنا عماد', 'num' => '20260024', 'status' => 'active', 'locale' => 'ar', 'bio' => 'Business analytics major.'],
-            ['email' => 'student24@cu.edu.eg', 'name' => 'Tamer Fawzy', 'name_ar' => 'تامر فوزي', 'num' => '20260025', 'status' => 'active', 'locale' => 'en', 'bio' => 'Software testing & QA automation.'],
-            ['email' => 'student25@cu.edu.eg', 'name' => 'Dalia Samir', 'name_ar' => 'داليا سمير', 'num' => '20260026', 'status' => 'active', 'locale' => 'ar', 'bio' => 'Database internals student.'],
-            ['email' => 'student26@cu.edu.eg', 'name' => 'Islam Sabry', 'name_ar' => 'إسلام صبري', 'num' => '20260027', 'status' => 'active', 'locale' => 'ar', 'bio' => 'Networking & SDN student.'],
-            ['email' => 'student27@cu.edu.eg', 'name' => 'Malak Yasser', 'name_ar' => 'ملك ياسر', 'num' => '20260028', 'status' => 'active', 'locale' => 'en', 'bio' => 'Music & Arts society member.'],
-            ['email' => 'student28@cu.edu.eg', 'name' => 'Suspended Student', 'name_ar' => 'طالب موقوف', 'num' => '20260029', 'status' => 'suspended', 'locale' => 'ar', 'bio' => 'Account suspended for auth rejection testing.'],
-            ['email' => 'student29@cu.edu.eg', 'name' => 'Inactive Student', 'name_ar' => 'طالب غير نشط', 'num' => '20260030', 'status' => 'inactive', 'locale' => 'en', 'bio' => 'Account inactive for auth rejection testing.'],
-        ];
+        for ($i = 1; $i <= 500; $i++) {
+            $isPrimary = $i === 1;
+            $email = $isPrimary ? 'youesfabuaysa.dev@gmail.com' : sprintf('student%04d@sgu.edu.eg', $i);
+            $userCode = sprintf('26%04d', $i);
+            $studentNumber = $userCode;
+            $pCode = $isPrimary ? 'BSC-CS' : $programKeys[($i - 1) % count($programKeys)];
+            $program = $programs[$pCode];
 
-        $studRole = $roles['student'] ?? null;
-        $defaultAdvisorEmpId = Employee::query()->where('institution_id', $cu->id)->where('employee_number', 'EMP-3001')->value('id');
-        $csProgram = $programs['BSC-CS'] ?? null;
-        $aiProgram = $programs['BSC-AI'] ?? null;
-        foreach ($studentProfiles as $idx => $st) {
             $user = User::query()->updateOrCreate(
-                ['email' => $st['email']],
+                ['email' => $email],
                 [
-                    'institution_id' => $cu->id,
-                    'user_code' => sprintf('26%04d', $idx + 1),
-                    'name' => $st['name'],
-                    'name_ar' => $st['name_ar'],
-                    'phone' => sprintf('+20111%07d', 2000000 + $idx),
+                    'institution_id' => $sgu->id,
+                    'user_code' => $userCode,
+                    'name' => $isPrimary ? 'Omar Ahmed' : "SGU Student {$i}",
+                    'name_ar' => $isPrimary ? 'عمر أحمد' : "طالب الصالحية {$i}",
+                    'phone' => sprintf('+2011%08d', 10000000 + $i),
                     'password' => $passwordHash,
-                    'status' => $st['status'],
-                    'two_factor_enabled' => $idx === 1,
-                    'two_factor_secret' => $idx === 1 ? 'JBSWY3DPEHPK3PXP' : null,
-                    'last_login_at' => $st['status'] === 'active' ? now()->subMinutes(($idx + 1) * 15) : null,
+                    'status' => match (true) {
+                        $i === 49 => 'inactive',
+                        $i % 50 === 0 => 'suspended',
+                        default => 'active',
+                    },
+                    'last_login_at' => now()->subMinutes($i * 7),
                 ]
             );
 
             Profile::query()->updateOrCreate(
                 ['user_id' => $user->id],
                 [
-                    'preferred_locale' => $st['locale'],
+                    'preferred_locale' => $i % 2 === 0 ? 'en' : 'ar',
                     'timezone' => 'Africa/Cairo',
-                    'bio' => $st['bio'],
-                    'privacy_settings' => [
-                        'show_email' => $idx % 2 === 0,
-                        'show_phone' => false,
-                        'allow_direct_messages' => true,
-                    ],
+                    'bio' => "Undergraduate student in {$program->name} at SGU.",
+                    'privacy_settings' => ['show_email' => true, 'show_phone' => false],
                 ]
             );
-
-            $assignedProgram = ($idx % 3 === 1 && $aiProgram) ? $aiProgram : $csProgram;
-            $assignedDeptId = $assignedProgram?->department_id ?? $departments['CS']->id;
-            $levelNum = ($idx % 4) + 1;
-            $levelLabel = match ($levelNum) {
-                1 => 'Level 1 (Freshman)',
-                2 => 'Level 2 (Sophomore)',
-                3 => 'Level 3 (Junior)',
-                default => 'Level 4 (Senior)',
-            };
 
             Student::query()->updateOrCreate(
-                ['institution_id' => $cu->id, 'student_number' => $st['num']],
+                ['institution_id' => $sgu->id, 'user_id' => $user->id],
                 [
-                    'user_id' => $user->id,
-                    'department_id' => $assignedDeptId,
-                    'program_id' => $assignedProgram?->id,
-                    'advisor_employee_id' => $defaultAdvisorEmpId,
-                    'academic_level' => $idx === 0 ? 'Level 4 (Senior)' : $levelLabel,
-                    'total_required_credits' => $assignedProgram?->total_credits ?? 132.00,
-                    'status' => $st['status'] === 'active' ? 'active' : 'suspended',
+                    'student_number' => $studentNumber,
+                    'program_id' => $program->id,
+                    'status' => $i % 50 === 0 ? 'probation' : 'active',
                 ]
             );
 
-            if ($studRole) {
+            if ($studentRole) {
                 UserRoleAssignment::query()->updateOrCreate(
                     [
                         'user_id' => $user->id,
-                        'role_id' => $studRole->id,
-                        'institution_id' => $cu->id,
+                        'role_id' => $studentRole->id,
+                        'institution_id' => $sgu->id,
                         'scope_type' => 'institution',
-                        'scope_id' => $cu->id,
+                        'scope_id' => $sgu->id,
                     ],
                     ['is_active' => true]
                 );
             }
 
-            // Register push devices for active users across android, ios, web
-            if ($idx < 15) {
-                $platforms = ['android', 'ios', 'web'];
-                $platform = $platforms[$idx % 3];
-                $device = UserDevice::query()->updateOrCreate(
-                    ['user_id' => $user->id, 'device_uuid' => sprintf('cu-device-%03d', $idx + 1)],
+            if ($i <= 15) {
+                UserDevice::query()->updateOrCreate(
+                    ['user_id' => $user->id, 'device_uuid' => sprintf('sgu-device-%04d', $i)],
                     [
-                        'platform' => $platform,
-                        'push_token' => "fcm_demo_token_{$platform}_".($idx + 1),
+                        'platform' => match ($i % 3) {
+                            0 => 'web',
+                            1 => 'android',
+                            default => 'ios',
+                        },
+                        'push_token' => "fcm-sgu-token-{$i}",
                         'is_active' => true,
-                        'last_seen_at' => now()->subMinutes($idx * 10),
+                        'last_seen_at' => now()->subMinutes($i * 5),
                     ]
                 );
-
-                // Seed active refresh token sessions & login audit trail for top users
-                if ($idx < 5) {
-                    $jti = sprintf('01SEEDREFRESH%013d', $idx + 1);
-                    DB::table('refresh_tokens')->updateOrInsert(
-                        ['jti' => $jti],
-                        [
-                            'user_id' => $user->id,
-                            'family_id' => sprintf('01SEEDFAMILY%014d', $idx + 1),
-                            'token_hash' => hash('sha256', "seed_refresh_secret_{$idx}"),
-                            'device_id' => $device->id,
-                            'ip_address' => '10.0.2.'.($idx + 10),
-                            'last_used_at' => null,
-                            'revoked_at' => null,
-                            'expires_at' => now()->addDays(14),
-                            'created_at' => now(),
-                            'updated_at' => now(),
-                        ]
-                    );
-                }
             }
-
-            DB::table('login_audits')->updateOrInsert(
-                ['institution_id' => $cu->id, 'email' => $st['email'], 'event_type' => $st['status'] === 'active' ? 'login_success' : 'login_blocked_inactive'],
-                [
-                    'user_id' => $user->id,
-                    'ip_address' => '197.45.12.'.(10 + $idx),
-                    'user_agent' => $idx % 2 === 0 ? 'CampusHubAndroid/1.4.0 (Android 15)' : 'CampusHubIOS/1.4.0 (iOS 18.1)',
-                    'occurred_at' => now()->subHours($idx + 1),
-                ]
-            );
         }
 
-        // Seed a failed login audit sample
+        // 11. Login Audits & Sample Refresh Token
+        $primaryUserId = User::query()->where('email', 'youesfabuaysa.dev@gmail.com')->value('id');
         DB::table('login_audits')->updateOrInsert(
-            ['institution_id' => $cu->id, 'email' => 'youesfabuaysa.dev@gmail.com', 'event_type' => 'login_failed'],
+            ['institution_id' => $sgu->id, 'email' => 'youesfabuaysa.dev@gmail.com', 'event_type' => 'login_success'],
             [
-                'user_id' => User::query()->where('email', 'youesfabuaysa.dev@gmail.com')->value('id'),
-                'ip_address' => '41.33.100.55',
-                'user_agent' => 'PostmanRuntime/7.40.0',
-                'occurred_at' => now()->subDays(1),
+                'user_id' => $primaryUserId,
+                'ip_address' => '197.54.12.10',
+                'user_agent' => 'CampusHubMobile/2.0 (Android)',
+                'occurred_at' => now()->subHours(2),
             ]
         );
-
-        // 11. Secondary Tenant Users (ANU — for cross-institution 404 isolation verification)
-        $anuUsers = [
-            ['email' => 'admin@anu.edu.eg', 'name' => 'Dr. Tarek ANU Admin', 'role' => 'university_admin', 'is_student' => false, 'num' => 'ANU-EMP-1'],
-            ['email' => 'instructor@anu.edu.eg', 'name' => 'Dr. Heba ANU Instructor', 'role' => 'instructor', 'is_student' => false, 'num' => 'ANU-EMP-2'],
-            ['email' => 'student@anu.edu.eg', 'name' => 'Hassan ANU Student', 'role' => 'student', 'is_student' => true, 'num' => 'ANU-202601'],
-        ];
-        foreach ($anuUsers as $idx => $au) {
-            $u = User::query()->updateOrCreate(
-                ['email' => $au['email']],
+        if ($primaryUserId) {
+            DB::table('refresh_tokens')->updateOrInsert(
+                ['jti' => '01SGU000000000000000000001'],
                 [
-                    'institution_id' => $anu->id,
-                    'user_code' => sprintf('26%04d', 8001 + $idx),
-                    'name' => $au['name'],
-                    'password' => $passwordHash,
-                    'status' => 'active',
+                    'user_id' => $primaryUserId,
+                    'family_id' => '01SGU000000000000000000000',
+                    'token_hash' => hash('sha256', 'sgu-seed-refresh-token-1'),
+                    'expires_at' => now()->addDays(30),
+                    'created_at' => now(),
                 ]
             );
-            Profile::query()->updateOrCreate(['user_id' => $u->id], ['preferred_locale' => 'en', 'timezone' => 'Africa/Cairo']);
-            if ($au['is_student']) {
-                Student::query()->updateOrCreate(['institution_id' => $anu->id, 'student_number' => $au['num']], ['user_id' => $u->id, 'status' => 'active']);
-            } else {
-                Employee::query()->updateOrCreate(['institution_id' => $anu->id, 'employee_number' => $au['num']], ['user_id' => $u->id, 'title' => 'ANU Faculty', 'status' => 'active']);
-            }
-            if (isset($roles[$au['role']])) {
-                UserRoleAssignment::query()->updateOrCreate(
-                    ['user_id' => $u->id, 'role_id' => $roles[$au['role']]->id, 'institution_id' => $anu->id, 'scope_type' => 'institution', 'scope_id' => $anu->id],
-                    ['is_active' => true]
-                );
-            }
         }
-        unset($anuDept);
     }
 }

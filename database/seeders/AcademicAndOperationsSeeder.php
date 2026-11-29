@@ -47,7 +47,7 @@ class AcademicAndOperationsSeeder extends Seeder
 {
     public function run(): void
     {
-        $cu = Institution::query()->where('code', 'CU')->firstOrFail();
+        $cu = Institution::query()->where('code', 'SGU')->firstOrFail();
         $depts = Department::query()->where('institution_id', $cu->id)->get()->keyBy('code');
         $programs = Program::query()->where('institution_id', $cu->id)->get()->keyBy('code');
         $levels = AcademicLevel::query()->where('institution_id', $cu->id)->get()->keyBy('code');
@@ -55,8 +55,8 @@ class AcademicAndOperationsSeeder extends Seeder
         $rooms = Room::query()->where('institution_id', $cu->id)->get()->keyBy('code');
         $employees = Employee::query()->where('institution_id', $cu->id)->get()->keyBy('employee_number');
         $students = Student::query()->where('institution_id', $cu->id)->orderBy('id')->get();
-        $adminUser = User::query()->where('email', 'admin@cu.edu.eg')->firstOrFail();
-        $csHead = User::query()->where('email', 'cs-head@cu.edu.eg')->first();
+        $adminUser = User::query()->where('email', 'admin@sgu.edu.eg')->firstOrFail();
+        $csHead = User::query()->where('email', 'cs-head@sgu.edu.eg')->first();
         $mediaFiles = MediaFile::withoutGlobalScope('institution')->where('institution_id', $cu->id)->get()->keyBy('public_id');
 
         // 1. 20 Courses across departments
@@ -73,14 +73,14 @@ class AcademicAndOperationsSeeder extends Seeder
             ['code' => 'IS315', 'dept' => 'IS', 'title' => 'Enterprise Architecture & Cloud', 'credits' => '3.00'],
             ['code' => 'SE310', 'dept' => 'SE', 'title' => 'Software Engineering & Testing', 'credits' => '3.00'],
             ['code' => 'SE405', 'dept' => 'SE', 'title' => 'Mobile Application Engineering', 'credits' => '3.00'],
-            ['code' => 'CE101', 'dept' => 'CE', 'title' => 'Digital Logic Design', 'credits' => '3.00'],
-            ['code' => 'CE220', 'dept' => 'CE', 'title' => 'Computer Architecture', 'credits' => '3.00'],
-            ['code' => 'EE201', 'dept' => 'EE', 'title' => 'Signals & Linear Systems', 'credits' => '3.00'],
-            ['code' => 'FIN101', 'dept' => 'FIN', 'title' => 'Principles of Corporate Finance', 'credits' => '3.00'],
-            ['code' => 'FIN305', 'dept' => 'FIN', 'title' => 'Financial Markets & FinTech', 'credits' => '3.00'],
+            ['code' => 'CE101', 'dept' => 'CS', 'title' => 'Digital Logic Design', 'credits' => '3.00'],
+            ['code' => 'CE220', 'dept' => 'CS', 'title' => 'Computer Architecture', 'credits' => '3.00'],
+            ['code' => 'EE201', 'dept' => 'AI', 'title' => 'Signals & Linear Systems', 'credits' => '3.00'],
+            ['code' => 'FIN101', 'dept' => 'ACC', 'title' => 'Principles of Corporate Finance', 'credits' => '3.00'],
+            ['code' => 'FIN305', 'dept' => 'ACC', 'title' => 'Financial Markets & FinTech', 'credits' => '3.00'],
             ['code' => 'MGT201', 'dept' => 'MGT', 'title' => 'Organizational Behavior & Leadership', 'credits' => '2.00'],
-            ['code' => 'MATH101', 'dept' => 'MATH', 'title' => 'Calculus I & Linear Algebra', 'credits' => '3.00'],
-            ['code' => 'MATH201', 'dept' => 'MATH', 'title' => 'Probability & Statistics', 'credits' => '3.00'],
+            ['code' => 'MATH101', 'dept' => 'BIS', 'title' => 'Calculus I & Linear Algebra', 'credits' => '3.00'],
+            ['code' => 'MATH201', 'dept' => 'BIS', 'title' => 'Probability & Statistics', 'credits' => '3.00'],
         ];
 
         $courses = [];
@@ -118,7 +118,7 @@ class AcademicAndOperationsSeeder extends Seeder
             ['BSC-CS', 'CS301', 'L3', true], ['BSC-CS', 'CS305', 'L3', true], ['BSC-CS', 'SE310', 'L3', true],
             ['BSC-CS', 'SE405', 'L4', false], ['BSC-CS', 'CS499', 'L4', true],
             ['BSC-AI', 'AI101', 'L1', true], ['BSC-AI', 'AI302', 'L3', true],
-            ['BSC-CE', 'CE101', 'L1', true], ['BSC-CE', 'CE220', 'L2', true],
+            ['BSC-SE', 'CE101', 'L1', true], ['BSC-SE', 'CE220', 'L2', true],
         ];
         foreach ($curriculum as [$prog, $cCode, $lvl, $mand]) {
             ProgramCurriculumCourse::query()->firstOrCreate(
@@ -170,22 +170,22 @@ class AcademicAndOperationsSeeder extends Seeder
         $spring26 = $terms['SPRING26'];
 
         $fallOfferingsSpec = [
-            ['code' => 'CS101', 'cap' => 60, 'status' => 'open', 'emp' => 'EMP-1001', 'ta' => 'EMP-2001', 'room' => 'HALL-101', 'day' => 0, 'start' => '09:00:00', 'end' => '10:30:00'],
-            ['code' => 'CS201', 'cap' => 50, 'status' => 'open', 'emp' => 'EMP-1001', 'ta' => 'EMP-2001', 'room' => 'HALL-102', 'day' => 1, 'start' => '10:30:00', 'end' => '12:00:00'],
-            ['code' => 'CS202', 'cap' => 50, 'status' => 'open', 'emp' => 'EMP-1003', 'ta' => 'EMP-2001', 'room' => 'FCAI-R201', 'day' => 2, 'start' => '09:00:00', 'end' => '10:30:00'],
-            ['code' => 'CS301', 'cap' => 45, 'status' => 'open', 'emp' => 'EMP-1001', 'ta' => 'EMP-2001', 'room' => 'FCAI-R202', 'day' => 3, 'start' => '12:00:00', 'end' => '13:30:00'],
-            ['code' => 'CS305', 'cap' => 40, 'status' => 'open', 'emp' => 'EMP-1004', 'ta' => 'EMP-2003', 'room' => 'FCAI-L1', 'day' => 4, 'start' => '10:00:00', 'end' => '11:30:00'],
-            ['code' => 'CS499', 'cap' => 3, 'status' => 'open', 'emp' => 'EMP-1001', 'ta' => 'EMP-2001', 'room' => 'FCAI-SEM1', 'day' => 2, 'start' => '14:00:00', 'end' => '16:00:00'], // Capacity 3 -> allows waitlist testing!
-            ['code' => 'AI101', 'cap' => 60, 'status' => 'open', 'emp' => 'EMP-1002', 'ta' => 'EMP-2002', 'room' => 'AUD-01', 'day' => 0, 'start' => '11:00:00', 'end' => '12:30:00'],
-            ['code' => 'AI302', 'cap' => 40, 'status' => 'open', 'emp' => 'EMP-1002', 'ta' => 'EMP-2002', 'room' => 'FCAI-L2', 'day' => 1, 'start' => '13:00:00', 'end' => '14:30:00'],
-            ['code' => 'IS210', 'cap' => 55, 'status' => 'open', 'emp' => 'EMP-1003', 'ta' => 'EMP-2001', 'room' => 'FCAI-R201', 'day' => 3, 'start' => '09:30:00', 'end' => '11:00:00'],
-            ['code' => 'SE310', 'cap' => 45, 'status' => 'open', 'emp' => 'EMP-1003', 'ta' => 'EMP-2002', 'room' => 'FCAI-L3', 'day' => 4, 'start' => '12:00:00', 'end' => '13:30:00'],
-            ['code' => 'SE405', 'cap' => 40, 'status' => 'open', 'emp' => 'EMP-1003', 'ta' => 'EMP-2002', 'room' => 'FCAI-L1', 'day' => 1, 'start' => '15:00:00', 'end' => '16:30:00'],
-            ['code' => 'CE101', 'cap' => 80, 'status' => 'open', 'emp' => 'EMP-1004', 'ta' => 'EMP-2003', 'room' => 'ENG-H1', 'day' => 0, 'start' => '13:00:00', 'end' => '14:30:00'],
-            ['code' => 'CE220', 'cap' => 70, 'status' => 'open', 'emp' => 'EMP-1004', 'ta' => 'EMP-2003', 'room' => 'ENG-H2', 'day' => 2, 'start' => '11:00:00', 'end' => '12:30:00'],
-            ['code' => 'FIN101', 'cap' => 90, 'status' => 'open', 'emp' => 'EMP-1005', 'ta' => null, 'room' => 'ZYD-A101', 'day' => 1, 'start' => '09:00:00', 'end' => '10:30:00'],
-            ['code' => 'FIN305', 'cap' => 45, 'status' => 'open', 'emp' => 'EMP-1005', 'ta' => null, 'room' => 'ZYD-TRD', 'day' => 3, 'start' => '13:00:00', 'end' => '14:30:00'],
-            ['code' => 'MATH101', 'cap' => 120, 'status' => 'open', 'emp' => 'EMP-1006', 'ta' => null, 'room' => 'HALL-101', 'day' => 4, 'start' => '08:30:00', 'end' => '10:00:00'],
+            ['code' => 'CS101', 'cap' => 60, 'status' => 'open', 'emp' => 'EMP-1001', 'ta' => 'EMP-2001', 'room' => 'SGU-H101', 'day' => 0, 'start' => '09:00:00', 'end' => '10:30:00'],
+            ['code' => 'CS201', 'cap' => 50, 'status' => 'open', 'emp' => 'EMP-1001', 'ta' => 'EMP-2001', 'room' => 'SGU-H102', 'day' => 1, 'start' => '10:30:00', 'end' => '12:00:00'],
+            ['code' => 'CS202', 'cap' => 50, 'status' => 'open', 'emp' => 'EMP-1003', 'ta' => 'EMP-2001', 'room' => 'FCI-R201', 'day' => 2, 'start' => '09:00:00', 'end' => '10:30:00'],
+            ['code' => 'CS301', 'cap' => 45, 'status' => 'open', 'emp' => 'EMP-1001', 'ta' => 'EMP-2001', 'room' => 'FCI-R202', 'day' => 3, 'start' => '12:00:00', 'end' => '13:30:00'],
+            ['code' => 'CS305', 'cap' => 40, 'status' => 'open', 'emp' => 'EMP-1004', 'ta' => 'EMP-2003', 'room' => 'FCI-L1', 'day' => 4, 'start' => '10:00:00', 'end' => '11:30:00'],
+            ['code' => 'CS499', 'cap' => 3, 'status' => 'open', 'emp' => 'EMP-1001', 'ta' => 'EMP-2001', 'room' => 'FCI-SEM1', 'day' => 2, 'start' => '14:00:00', 'end' => '16:00:00'], // Capacity 3 -> allows waitlist testing!
+            ['code' => 'AI101', 'cap' => 60, 'status' => 'open', 'emp' => 'EMP-1002', 'ta' => 'EMP-2002', 'room' => 'SGU-AUD-01', 'day' => 0, 'start' => '11:00:00', 'end' => '12:30:00'],
+            ['code' => 'AI302', 'cap' => 40, 'status' => 'open', 'emp' => 'EMP-1002', 'ta' => 'EMP-2002', 'room' => 'FCI-L2', 'day' => 1, 'start' => '13:00:00', 'end' => '14:30:00'],
+            ['code' => 'IS210', 'cap' => 55, 'status' => 'open', 'emp' => 'EMP-1003', 'ta' => 'EMP-2001', 'room' => 'FCI-R201', 'day' => 3, 'start' => '09:30:00', 'end' => '11:00:00'],
+            ['code' => 'SE310', 'cap' => 45, 'status' => 'open', 'emp' => 'EMP-1003', 'ta' => 'EMP-2002', 'room' => 'FCI-L3', 'day' => 4, 'start' => '12:00:00', 'end' => '13:30:00'],
+            ['code' => 'SE405', 'cap' => 40, 'status' => 'open', 'emp' => 'EMP-1003', 'ta' => 'EMP-2002', 'room' => 'FCI-L1', 'day' => 1, 'start' => '15:00:00', 'end' => '16:30:00'],
+            ['code' => 'CE101', 'cap' => 80, 'status' => 'open', 'emp' => 'EMP-1004', 'ta' => 'EMP-2003', 'room' => 'DENT-H1', 'day' => 0, 'start' => '13:00:00', 'end' => '14:30:00'],
+            ['code' => 'CE220', 'cap' => 70, 'status' => 'open', 'emp' => 'EMP-1004', 'ta' => 'EMP-2003', 'room' => 'PHARM-H1', 'day' => 2, 'start' => '11:00:00', 'end' => '12:30:00'],
+            ['code' => 'FIN101', 'cap' => 90, 'status' => 'open', 'emp' => 'EMP-1005', 'ta' => null, 'room' => 'MIE-A101', 'day' => 1, 'start' => '09:00:00', 'end' => '10:30:00'],
+            ['code' => 'FIN305', 'cap' => 45, 'status' => 'open', 'emp' => 'EMP-1005', 'ta' => null, 'room' => 'MIE-TRD1', 'day' => 3, 'start' => '13:00:00', 'end' => '14:30:00'],
+            ['code' => 'MATH101', 'cap' => 120, 'status' => 'open', 'emp' => 'EMP-1006', 'ta' => null, 'room' => 'SGU-H101', 'day' => 4, 'start' => '08:30:00', 'end' => '10:00:00'],
         ];
 
         $springOfferingsSpec = [
@@ -233,7 +233,7 @@ class AcademicAndOperationsSeeder extends Seeder
             $labDay = ($spec['day'] + 2) % 6;
             $session2 = ClassSession::query()->firstOrCreate(
                 ['institution_id' => $cu->id, 'course_section_id' => $sec2->id, 'day_of_week' => $labDay, 'starts_at' => '14:00:00'],
-                ['room_id' => $rooms['FCAI-L1']->id, 'instructor_employee_id' => $instEmp->id, 'ends_at' => '15:30:00']
+                ['room_id' => $rooms['FCI-L1']->id, 'instructor_employee_id' => $instEmp->id, 'ends_at' => '15:30:00']
             );
             $fallSessions[$spec['code']] = [$session1, $session2];
 
@@ -259,7 +259,7 @@ class AcademicAndOperationsSeeder extends Seeder
             ExamSession::query()->firstOrCreate(
                 ['institution_id' => $cu->id, 'course_offering_id' => $offering->id, 'exam_type' => 'final'],
                 [
-                    'room_id' => $rooms['AUD-01']->id,
+                    'room_id' => $rooms['SGU-AUD-01']->id,
                     'starts_at' => now()->addDays(40 + $idx)->setTime(9, 0),
                     'ends_at' => now()->addDays(40 + $idx)->setTime(12, 0),
                 ]
@@ -288,10 +288,10 @@ class AcademicAndOperationsSeeder extends Seeder
         }
 
         // 5. Enrollments (Past Completed + Current Active + Waitlisted + Dropped)
-        $primaryStudent = $students->firstWhere('student_number', '20260001') ?? $students->first();
+        $primaryStudent = $students->firstWhere('student_number', '260001') ?? $students->firstWhere('student_number', '20260001') ?? $students->first();
         $activeStudents = $students->take(20)->values();
 
-        // Enroll primary student (student@cu.edu.eg) in 5 Fall courses + 2 Spring completed courses
+        // Enroll primary student (student@sgu.edu.eg) in 5 Fall courses + 2 Spring completed courses
         $primaryFallCodes = ['CS101', 'CS201', 'IS210', 'SE405', 'AI101'];
         foreach ($primaryFallCodes as $cCode) {
             $off = $fallOfferings[$cCode];
@@ -476,7 +476,7 @@ class AcademicAndOperationsSeeder extends Seeder
         // 6. Assignments, Attachments & Submissions across Offerings
         $assignSpecMedia = $mediaFiles->get('01SEEDMEDIA000000000000006')?->id;
         $subAttachMedia = $mediaFiles->get('01SEEDMEDIA000000000000007')?->id;
-        $instructorUser = User::query()->where('email', 'instructor@cu.edu.eg')->firstOrFail();
+        $instructorUser = User::query()->where('email', 'instructor@sgu.edu.eg')->firstOrFail();
 
         foreach ($fallOfferings as $cCode => $off) {
             $a1 = Assignment::query()->firstOrCreate(
