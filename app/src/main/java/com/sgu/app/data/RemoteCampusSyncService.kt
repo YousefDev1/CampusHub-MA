@@ -1803,4 +1803,62 @@ class RemoteCampusSyncService(
             devices.map { BackendMapper.mapDeviceToSession(it, currentDeviceUuid) }
         }
 
+
+    data class StudentHomeSummary(
+        val updatedUser: User?,
+        val timetable: List<TimetableEntry>,
+        val conversations: List<ChatConversation>,
+        val notifications: List<NotificationItem>,
+    )
+
+    suspend fun fetchStudentHomeSummary(
+        currentUser: User,
+        usersById: Map<String, User>,
+    ): ApiResult<StudentHomeSummary> = coroutineScope {
+        val meD = async { apiClient.me() }
+        val ttD = async { apiClient.getClassSessions(page = 1, perPage = 100) }
+        val convD = async { apiClient.getConversations(page = 1, perPage = 50) }
+        val notifD = async { apiClient.getNotifications(page = 1, perPage = 50) }
+
+        val meRes = meD.await()
+        val ttRes = ttD.await()
+        val convRes = convD.await()
+        val notifRes = notifD.await()
+
+        val anySuccess = meRes is ApiResult.Success || ttRes is ApiResult.Success ||
+            convRes is ApiResult.Success || notifRes is ApiResult.Success
+        if (!anySuccess) {
+            return@coroutineScope when {
+                meRes is ApiResult.HttpError -> meRes
+                meRes is ApiResult.NetworkError -> meRes
+                else -> ApiResult.NetworkError(IllegalStateException("Unable to refresh student home"))
+            }
+        }
+
+        val mappedUser = (meRes as? ApiResult.Success)?.data?.let { dto ->
+            BackendMapper.mapUser(
+                dto = dto,
+                totalRequiredCredits = currentUser.totalRequiredCredits,
+                institutionNumericId = currentUser.institutionNumericId,
+                studentNumericId = currentUser.studentNumericId
+            ).copy(avatarUrl = currentUser.avatarUrl, avatarLocalPath = currentUser.avatarLocalPath)
+        }
+        val timetable = (ttRes as? ApiResult.Success)?.data?.data?.map { BackendMapper.mapTimetableEntry(it) }.orEmpty()
+        val conversations = (convRes as? ApiResult.Success)?.data?.data?.map {
+            BackendMapper.mapConversation(it, usersById, currentUser.id)
+        }.orEmpty()
+        val notifications = (notifRes as? ApiResult.Success)?.data?.data?.map {
+            BackendMapper.mapNotification(it)
+        }.orEmpty()
+
+        ApiResult.Success(
+            StudentHomeSummary(
+                updatedUser = mappedUser,
+                timetable = timetable,
+                conversations = conversations,
+                notifications = notifications
+            )
+        )
+    }
+
 }

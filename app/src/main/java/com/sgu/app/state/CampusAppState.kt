@@ -736,6 +736,40 @@ class CampusAppState(
         service.clearCache()
 
         when (route) {
+            CampusRoute.StudentHome -> {
+                viewModelScope.launch {
+                    _uiState.update { it.copy(isSyncing = true) }
+                    val user = _uiState.value.currentUser
+                    val usersById = _uiState.value.data.users.associateBy { it.id }
+                    when (val res = service.fetchStudentHomeSummary(user, usersById)) {
+                        is ApiResult.Success -> {
+                            val summary = res.data
+                            val nextUser = summary.updatedUser ?: user
+                            val snap = repository.update { data ->
+                                data.copy(
+                                    timetable = summary.timetable.ifEmpty { data.timetable },
+                                    conversations = summary.conversations.ifEmpty { data.conversations },
+                                    notifications = summary.notifications.ifEmpty { data.notifications }
+                                )
+                            }
+                            persistCachedUser(nextUser)
+                            persistCachedSnapshot(snap)
+                            _uiState.update {
+                                it.copy(
+                                    currentUser = nextUser,
+                                    data = snap,
+                                    isSyncing = false,
+                                    isOffline = false
+                                )
+                            }
+                        }
+                        else -> {
+                            _uiState.update { it.copy(isSyncing = false) }
+                            handleBackendFailure(res)
+                        }
+                    }
+                }
+            }
             CampusRoute.AdminDashboard,
             CampusRoute.AdminHome -> {
                 viewModelScope.launch {

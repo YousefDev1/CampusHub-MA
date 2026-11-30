@@ -378,10 +378,14 @@ fun SguApp(
                                 uiState.isOffline &&
                                 uiState.data.courses.isEmpty() &&
                                 uiState.data.announcements.isEmpty() &&
-                                uiState.data.campusEvents.isEmpty()
+                                uiState.data.campusEvents.isEmpty() &&
+                                uiState.data.analyticsSummary == null &&
+                                uiState.data.users.isEmpty() &&
+                                uiState.data.adminRequests.isEmpty() &&
+                                uiState.data.supportTickets.isEmpty()
                             ) {
                                 OfflineStateView(
-                                    onRetry = { appState.refreshFromBackend() },
+                                    onRetry = { appState.refreshCurrentScreen() },
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .statusBarsPadding()

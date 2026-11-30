@@ -182,7 +182,7 @@ fun StudentDashboardScreen(
                                 )
                                 CampusOutlinedButton(
                                     text = bi("Reconnect now", "إعادة الاتصال"),
-                                    onClick = { appState.refreshFromBackend() },
+                                    onClick = { appState.refreshCurrentScreen() },
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -205,16 +205,35 @@ fun StudentDashboardScreen(
                         )
                     }
 
-                    // 2. Signature Hero Card — GPA & Credit Hours Progress
+                    // 2. Signature Hero Card — GPA & Credit Hours Progress (Skeleton while initial loading)
                     item(key = "gpa_credits_hero") {
-                        AcademicOverviewHeroCard(
-                            gpa = user.gpa,
-                            completedCredits = user.completedCredits,
-                            totalRequiredCredits = user.totalRequiredCredits,
-                            semesterLabel = uiState.data.currentTermLabel,
-                            onGradesClick = { appState.navigateTo(CampusRoute.GradesOverview) },
-                            onTranscriptClick = { appState.navigateTo(CampusRoute.TranscriptView) }
-                        )
+                        val isHeroInitialLoading = (uiState.isLoading || uiState.isSyncing) &&
+                            user.gpa == null &&
+                            user.completedCredits == 0 &&
+                            uiState.data.timetable.isEmpty()
+                        if (isHeroInitialLoading) {
+                            GlassCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                intensity = GlassIntensity.Regular,
+                                shape = GlassShapes.card
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    SkeletonBox(modifier = Modifier.fillMaxWidth(0.45f), height = 16.dp)
+                                    SkeletonBox(modifier = Modifier.fillMaxWidth(0.6f), height = 34.dp)
+                                    SkeletonBox(modifier = Modifier.fillMaxWidth(), height = 10.dp)
+                                    SkeletonBox(modifier = Modifier.fillMaxWidth(0.75f), height = 14.dp)
+                                }
+                            }
+                        } else {
+                            AcademicOverviewHeroCard(
+                                gpa = user.gpa,
+                                completedCredits = user.completedCredits,
+                                totalRequiredCredits = user.totalRequiredCredits,
+                                semesterLabel = uiState.data.currentTermLabel,
+                                onGradesClick = { appState.navigateTo(CampusRoute.GradesOverview) },
+                                onTranscriptClick = { appState.navigateTo(CampusRoute.TranscriptView) }
+                            )
+                        }
                     }
 
                     // 3. Essential Quick Access (single clean row)
