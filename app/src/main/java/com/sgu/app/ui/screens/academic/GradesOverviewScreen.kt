@@ -362,37 +362,7 @@ fun GradesOverviewScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(CampusSpacing.sm))
 
-                        Surface(
-                            onClick = { appState.navigateTo(CampusRoute.InstructorFeedbackList) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 48.dp),
-                            shape = GlassShapes.control,
-                            color = Color(0x4708142E),
-                            shadowElevation = 0.dp,
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.48f))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Comment,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.size(8.dp))
-                                Text(
-                                    text = bi("Instructor feedback", "ملاحظات المحاضرين"),
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                    color = Color.White
-                                )
-                            }
-                        }
                     }
                 }
 
@@ -918,11 +888,7 @@ fun CourseGradesDetailScreen(
                                 onClick = { appState.navigateTo(CampusRoute.CourseDetail(courseId)) },
                                 modifier = Modifier.weight(1f)
                             )
-                            CampusPrimaryButton(
-                                text = bi("All feedback", "كل الملاحظات"),
-                                onClick = { appState.navigateTo(CampusRoute.InstructorFeedbackList) },
-                                modifier = Modifier.weight(1f)
-                            )
+
                         }
                     }
                 }

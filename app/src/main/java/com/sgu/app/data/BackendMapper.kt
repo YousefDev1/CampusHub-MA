@@ -514,19 +514,26 @@ object BackendMapper {
             ?: dto.course_offering_id?.let { coursesById[it] }
         val examType = dto.exam_type?.takeIf { it.isNotBlank() }.orEmpty()
         val matchedRoom = dto.room_id?.let { roomsById[it] }
-        val hall = extractJsonLabel(dto.room, "code", "room_code", "name", "title")
+        val hall = dto.room_code?.takeIf { it.isNotBlank() }
+            ?: extractJsonLabel(dto.room, "code", "room_code", "name", "title")
             ?: matchedRoom?.code.orEmpty()
-        val building = extractJsonLabel(dto.room, "building", "building_name")
+        val building = dto.building?.takeIf { it.isNotBlank() }
+            ?: extractJsonLabel(dto.room, "building", "building_name")
             ?: matchedRoom?.building.orEmpty()
-        val resolvedId = dto.public_id ?: dto.id ?: fallbackId("exam", dto.title ?: examType, dto.starts_at)
+        val resolvedTitle = dto.course_title?.takeIf { it.isNotBlank() }
+            ?: dto.title?.takeIf { it.isNotBlank() }
+            ?: course?.title.orEmpty()
+        val resolvedCode = dto.course_code?.takeIf { it.isNotBlank() }
+            ?: course?.code?.takeIf { it.isNotBlank() }.orEmpty()
+        val resolvedId = dto.public_id ?: dto.id ?: fallbackId("exam", resolvedTitle.ifBlank { examType }, dto.starts_at)
         val duration = MapperUtils.computeDurationMinutes(dto.starts_at, dto.ends_at)
 
         return ExamItem(
             id = resolvedId,
-            courseId = course?.effectiveId ?: dto.course_offering_id.orEmpty(),
-            courseCode = course?.code?.takeIf { it.isNotBlank() }.orEmpty(),
-            courseNameEn = dto.title?.takeIf { it.isNotBlank() } ?: course?.title.orEmpty(),
-            courseNameAr = dto.title?.takeIf { it.isNotBlank() } ?: course?.title.orEmpty(),
+            courseId = course?.effectiveId ?: dto.course_offering_public_id ?: dto.course_offering_id.orEmpty(),
+            courseCode = resolvedCode,
+            courseNameEn = resolvedTitle,
+            courseNameAr = resolvedTitle,
             examTypeEn = formatStatusLabel(examType),
             examTypeAr = formatStatusLabel(examType),
             date = extractDate(dto.starts_at),

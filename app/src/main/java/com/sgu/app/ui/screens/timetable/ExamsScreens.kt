@@ -149,42 +149,55 @@ fun ExamsScheduleScreen(
                             intensity = GlassIntensity.Hero,
                             accentGlow = CyanAccent
                         ) {
+                            val nextTag = if (nextExam.courseCode.isNotBlank()) {
+                                bi("Next exam · ${nextExam.courseCode}", "الامتحان القادم · ${nextExam.courseCode}")
+                            } else {
+                                bi("Next exam", "الامتحان القادم")
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                CampusTagChip(text = bi("Next exam · ${nextExam.courseCode}", "الامتحان القادم · ${nextExam.courseCode}"))
-                                Surface(
-                                    shape = GlassShapes.pill,
-                                    color = MaterialTheme.colorScheme.primaryContainer
-                                ) {
-                                    Text(
-                                        text = bi("Seat ${nextExam.seatNumber}", "مقعد ${nextExam.seatNumber}"),
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
+                                CampusTagChip(text = nextTag)
+                                if (nextExam.seatNumber.isNotBlank()) {
+                                    Surface(
+                                        shape = GlassShapes.pill,
+                                        color = MaterialTheme.colorScheme.primaryContainer
+                                    ) {
+                                        Text(
+                                            text = bi("Seat ${nextExam.seatNumber}", "مقعد ${nextExam.seatNumber}"),
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
                                 }
                             }
-                            Spacer(modifier = Modifier.height(CampusSpacing.sm))
-                            Text(
-                                text = if (isArabic) nextExam.courseNameAr else nextExam.courseNameEn,
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = glass.textPrimary
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = bi(
-                                    "${nextExam.date} · ${nextExam.time} · ${nextExam.hall}",
-                                    "${nextExam.date} · ${nextExam.time} · ${nextExam.hall}"
-                                ),
-                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                color = glass.textSecondary
-                            )
+                            val nextCourseName = (if (isArabic) nextExam.courseNameAr else nextExam.courseNameEn).trim()
+                            if (nextCourseName.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                                Text(
+                                    text = nextCourseName,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = glass.textPrimary
+                                )
+                            }
+                            val nextMeta = listOf(nextExam.date, nextExam.time, nextExam.hall)
+                                .map { it.trim() }
+                                .filter { it.isNotBlank() }
+                                .joinToString(" · ")
+                            if (nextMeta.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = nextMeta,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = glass.textSecondary
+                                )
+                            }
                         }
                     }
                 }
@@ -268,71 +281,101 @@ private fun ExamScheduleRowCard(
     isArabic: Boolean,
     onClick: () -> Unit
 ) {
+    val examType = (if (isArabic) exam.examTypeAr else exam.examTypeEn).trim()
+    val courseName = (if (isArabic) exam.courseNameAr else exam.courseNameEn).trim()
+    val building = (if (isArabic) exam.buildingAr else exam.buildingEn).trim()
+    val dateTimeText = listOf(exam.date.trim(), exam.time.trim()).filter { it.isNotBlank() }.joinToString(" · ")
+    val durationBuildingText = listOfNotNull(
+        exam.durationMinutes.takeIf { it > 0 }?.let { bi("$it min", "$it دقيقة") },
+        building.takeIf { it.isNotBlank() }
+    ).joinToString(" · ")
+    val hallSeatBadge = listOfNotNull(
+        exam.hall.trim().takeIf { it.isNotBlank() },
+        exam.seatNumber.trim().takeIf { it.isNotBlank() }?.let { bi("Seat $it", "مقعد $it") }
+    ).joinToString(" · ")
+
     CampusCard(
         modifier = Modifier.fillMaxWidth(),
         variant = CampusCardVariant.Outlined,
         onClick = onClick
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        if (exam.courseCode.isNotBlank() || examType.isNotBlank() || exam.reminderEnabled) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                CampusTagChip(text = exam.courseCode)
-                CampusTagChip(
-                    text = if (isArabic) exam.examTypeAr else exam.examTypeEn,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (exam.reminderEnabled) {
-                Icon(
-                    imageVector = Icons.Default.NotificationsActive,
-                    contentDescription = bi("Reminder active", "التذكير مفعل"),
-                    tint = MaterialTheme.colorScheme.primary
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (exam.courseCode.isNotBlank()) {
+                        CampusTagChip(text = exam.courseCode)
+                    }
+                    if (examType.isNotBlank()) {
+                        CampusTagChip(
+                            text = examType,
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (exam.reminderEnabled) {
+                    Icon(
+                        imageVector = Icons.Default.NotificationsActive,
+                        contentDescription = bi("Reminder active", "التذكير مفعل"),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
 
-        Text(
-            text = if (isArabic) exam.courseNameAr else exam.courseNameEn,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(modifier = Modifier.height(CampusSpacing.sm))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "${exam.date} · ${exam.time}",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = bi(
-                        "${exam.durationMinutes} min · ${exam.buildingEn}",
-                        "${exam.durationMinutes} دقيقة · ${exam.buildingAr}"
-                    ),
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            CampusTagChip(
-                text = bi("${exam.hall} · Seat ${exam.seatNumber}", "${exam.hall} · مقعد ${exam.seatNumber}"),
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        if (courseName.isNotBlank()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = courseName,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface
             )
+        }
+
+        if (dateTimeText.isNotBlank() || durationBuildingText.isNotBlank() || hallSeatBadge.isNotBlank()) {
+            Spacer(modifier = Modifier.height(CampusSpacing.sm))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    if (dateTimeText.isNotBlank()) {
+                        Text(
+                            text = dateTimeText,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    if (durationBuildingText.isNotBlank()) {
+                        Text(
+                            text = durationBuildingText,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (hallSeatBadge.isNotBlank()) {
+                    CampusTagChip(
+                        text = hallSeatBadge,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
         }
     }
 }
@@ -405,33 +448,40 @@ fun ExamDetailScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Surface(
-                                    shape = GlassShapes.pill,
-                                    color = Color(0x9908142E),
-                                    shadowElevation = 0.dp,
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.42f))
-                                ) {
-                                    Text(
-                                        text = "${exam.courseCode} · ${if (isArabic) exam.examTypeAr else exam.examTypeEn}",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = Color.White,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
+                                val detailTag = listOf(exam.courseCode.trim(), (if (isArabic) exam.examTypeAr else exam.examTypeEn).trim())
+                                    .filter { it.isNotBlank() }
+                                    .joinToString(" · ")
+                                if (detailTag.isNotBlank()) {
+                                    Surface(
+                                        shape = GlassShapes.pill,
+                                        color = Color(0x9908142E),
+                                        shadowElevation = 0.dp,
+                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.42f))
+                                    ) {
+                                        Text(
+                                            text = detailTag,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = Color.White,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        )
+                                    }
                                 }
-                                Surface(
-                                    shape = GlassShapes.pill,
-                                    color = CyanAccent,
-                                    shadowElevation = 0.dp
-                                ) {
-                                    Text(
-                                        text = if (exam.seatNumber.isNotBlank()) bi("Seat ${exam.seatNumber}", "مقعد ${exam.seatNumber}") else bi("Seat TBA", "المقعد لاحقاً"),
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = OnCyanBrand,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
+                                if (exam.seatNumber.isNotBlank()) {
+                                    Surface(
+                                        shape = GlassShapes.pill,
+                                        color = CyanAccent,
+                                        shadowElevation = 0.dp
+                                    ) {
+                                        Text(
+                                            text = bi("Seat ${exam.seatNumber}", "مقعد ${exam.seatNumber}"),
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            color = OnCyanBrand,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        )
+                                    }
                                 }
                             }
                             Spacer(modifier = Modifier.height(CampusSpacing.md))
@@ -484,12 +534,14 @@ fun ExamDetailScreen(
                                     value = bi("${exam.durationMinutes} min", "${exam.durationMinutes} دقيقة"),
                                     modifier = Modifier.weight(1f)
                                 )
-                                ExamAdmitSpecCell(
-                                    label = bi("Assigned seat", "رقم المقعد"),
-                                    value = exam.seatNumber.ifBlank { bi("TBA", "يُحدد لاحقاً") },
-                                    highlight = true,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                if (exam.seatNumber.isNotBlank()) {
+                                    ExamAdmitSpecCell(
+                                        label = bi("Assigned seat", "رقم المقعد"),
+                                        value = exam.seatNumber,
+                                        highlight = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             }
                             Spacer(modifier = Modifier.height(CampusSpacing.md))
                             Surface(

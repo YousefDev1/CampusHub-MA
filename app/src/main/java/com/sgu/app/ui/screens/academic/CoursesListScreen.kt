@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Grade
 import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.material.icons.filled.MeetingRoom
 import androidx.compose.material.icons.filled.Quiz
-import androidx.compose.material.icons.filled.RateReview
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -139,15 +138,6 @@ fun CoursesListScreen(
             icon = Icons.Default.MeetingRoom,
             accentColor = Color(0xFF0D9488),
             route = CampusRoute.RoomDirectory
-        ),
-        AcademicMenuTile(
-            titleEn = "Feedback",
-            titleAr = "ملاحظات المحاضرين",
-            subtitleEn = "Course & assignment notes",
-            subtitleAr = "تعليقات الدكاترة على الأعمال",
-            icon = Icons.Default.RateReview,
-            accentColor = Color(0xFFDB2777),
-            route = CampusRoute.InstructorFeedbackList
         )
     )
 

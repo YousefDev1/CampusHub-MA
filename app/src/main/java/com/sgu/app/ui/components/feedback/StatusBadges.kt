@@ -1,5 +1,7 @@
 package com.sgu.app.ui.components.feedback
 
+import androidx.compose.ui.text.style.TextOverflow
+
 import com.sgu.app.ui.components.buttons.*
 import com.sgu.app.ui.components.cards.*
 import com.sgu.app.ui.components.chat.*
@@ -246,6 +248,7 @@ fun CampusTagChip(
     contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
     accentColor: Color = contentColor
 ) {
+    if (text.isBlank()) return
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(8.dp),
@@ -257,9 +260,12 @@ fun CampusTagChip(
         ) {
             AccentSideBar(color = accentColor)
             Text(
-                text = text,
+                text = text.trim(),
                 style = MaterialTheme.typography.labelSmall,
                 color = contentColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }

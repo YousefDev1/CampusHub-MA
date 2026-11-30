@@ -345,12 +345,7 @@ fun AssignmentDetailScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = glass.textPrimary
                                 )
-                                Spacer(modifier = Modifier.height(CampusSpacing.md))
-                                CampusOutlinedButton(
-                                    text = bi("View all course feedback", "عرض كل ملاحظات المحاضرين"),
-                                    onClick = { appState.navigateTo(CampusRoute.InstructorFeedbackList) },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
+
                             }
                         }
                     }
