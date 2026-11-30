@@ -4,6 +4,7 @@ import com.sgu.app.model.AnalyticsSummary
 import com.sgu.app.model.Announcement
 import com.sgu.app.model.AnnouncementScope
 import com.sgu.app.model.ChatConversation
+import com.sgu.app.model.ChatMessage
 import com.sgu.app.model.Course
 import com.sgu.app.model.FacultyItem
 import com.sgu.app.model.NotificationItem
@@ -26,6 +27,7 @@ object SnapshotDiskCacheCodec {
         val timetable: List<CachedTimetable> = emptyList(),
         val courses: List<CachedCourse> = emptyList(),
         val conversations: List<CachedConversation> = emptyList(),
+        val chatMessages: List<CachedChatMessage> = emptyList(),
         val notifications: List<CachedNotification> = emptyList(),
         val announcements: List<CachedAnnouncement> = emptyList(),
         val faculties: List<CachedFaculty> = emptyList(),
@@ -88,6 +90,21 @@ object SnapshotDiskCacheCodec {
         val avatarInitials: String,
         val isGroup: Boolean,
         val participantId: String,
+    )
+
+    @Serializable
+    private data class CachedChatMessage(
+        val id: String,
+        val conversationId: String,
+        val senderId: String,
+        val senderNameEn: String,
+        val senderNameAr: String,
+        val textEn: String,
+        val textAr: String,
+        val timestamp: String,
+        val isFromMe: Boolean,
+        val isRead: Boolean = true,
+        val replyToMessageId: String? = null,
     )
 
     @Serializable
@@ -172,6 +189,16 @@ object SnapshotDiskCacheCodec {
                     participantId = it.participantId
                 )
             },
+            chatMessages = snapshot.chatMessages.takeLast(150).map {
+                CachedChatMessage(
+                    id = it.id, conversationId = it.conversationId,
+                    senderId = it.senderId, senderNameEn = it.senderNameEn,
+                    senderNameAr = it.senderNameAr, textEn = it.textEn,
+                    textAr = it.textAr, timestamp = it.timestamp,
+                    isFromMe = it.isFromMe, isRead = it.isRead,
+                    replyToMessageId = it.replyToMessageId
+                )
+            },
             notifications = snapshot.notifications.take(40).map {
                 CachedNotification(
                     id = it.id, titleEn = it.titleEn, titleAr = it.titleAr,
@@ -242,6 +269,16 @@ object SnapshotDiskCacheCodec {
                         timestamp = it.timestamp, unreadCount = it.unreadCount.coerceAtLeast(0),
                         isOnline = false, avatarInitials = it.avatarInitials,
                         isGroup = it.isGroup, participantId = it.participantId
+                    )
+                },
+                chatMessages = p.chatMessages.map {
+                    ChatMessage(
+                        id = it.id, conversationId = it.conversationId,
+                        senderId = it.senderId, senderNameEn = it.senderNameEn,
+                        senderNameAr = it.senderNameAr, textEn = it.textEn,
+                        textAr = it.textAr, timestamp = it.timestamp,
+                        isFromMe = it.isFromMe, isRead = it.isRead,
+                        replyToMessageId = it.replyToMessageId
                     )
                 },
                 notifications = p.notifications.map {

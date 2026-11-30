@@ -95,7 +95,9 @@ fun ChatListScreen(
     var selectedFilterIndex by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
-        // Manual pull-to-refresh only (via global CampusPullToRefreshBox)
+        if (uiState.data.conversations.isEmpty() && !uiState.isOffline && !uiState.isSyncing) {
+            appState.refreshCurrentScreen()
+        }
     }
 
     val conversations = uiState.data.conversations
@@ -183,7 +185,7 @@ fun ChatListScreen(
         ) {
             val chatError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
             when {
-                uiState.isLoading && conversations.isEmpty() -> {
+                (uiState.isLoading || uiState.isSyncing) && conversations.isEmpty() -> {
                     SkeletonCardList(
                         count = 5,
                         modifier = Modifier.padding(CampusSpacing.screenHorizontal)

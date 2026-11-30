@@ -423,21 +423,24 @@ class CampusAppState(
                         hydration.user
                     }
                     persistCachedUser(userWithAvatar)
-                    persistCachedSnapshot(hydration.snapshot)
-                    repository.update { hydration.snapshot }
+                    val merged = repository.update { existing ->
+                        mergePreservingLoadedData(existing, hydration.snapshot, hasWarnings = hydration.syncWarnings.isNotEmpty())
+                    }
+                    persistCachedSnapshot(merged)
                     val home = homeRouteForRole(userWithAvatar.role)
                     _uiState.update {
+                        val shouldNavigateHome = it.currentRoute == CampusRoute.Splash || CampusRbac.isAuthRoute(it.currentRoute)
                         it.copy(
                             isAuthenticated = true,
                             isSyncing = false,
                             hasCompletedOnboarding = true,
                             currentUser = userWithAvatar,
-                            data = hydration.snapshot,
+                            data = merged,
                             privacySettings = hydration.privacySettings,
                             notificationPreferences = hydration.notificationPreferences,
                             syncWarnings = hydration.syncWarnings,
-                            currentRoute = home,
-                            backStack = listOf(home),
+                            currentRoute = if (shouldNavigateHome) home else it.currentRoute,
+                            backStack = if (shouldNavigateHome) listOf(home) else it.backStack,
                             permissionDeniedRoute = null,
                             isLoading = false,
                             isOffline = false,
@@ -652,21 +655,24 @@ class CampusAppState(
                         hydration.user
                     }
                     persistCachedUser(userWithAvatar)
-                    persistCachedSnapshot(hydration.snapshot)
-                    repository.update { hydration.snapshot }
+                    val merged = repository.update { existing ->
+                        mergePreservingLoadedData(existing, hydration.snapshot, hasWarnings = hydration.syncWarnings.isNotEmpty())
+                    }
+                    persistCachedSnapshot(merged)
                     val home = homeRouteForRole(userWithAvatar.role)
                     _uiState.update {
+                        val shouldNavigateHome = it.currentRoute == CampusRoute.Splash || CampusRbac.isAuthRoute(it.currentRoute)
                         it.copy(
                             isAuthenticated = true,
                             isSyncing = false,
                             hasCompletedOnboarding = true,
                             currentUser = userWithAvatar,
-                            data = hydration.snapshot,
+                            data = merged,
                             privacySettings = hydration.privacySettings,
                             notificationPreferences = hydration.notificationPreferences,
                             syncWarnings = hydration.syncWarnings,
-                            currentRoute = home,
-                            backStack = listOf(home),
+                            currentRoute = if (shouldNavigateHome) home else it.currentRoute,
+                            backStack = if (shouldNavigateHome) listOf(home) else it.backStack,
                             permissionDeniedRoute = null,
                             isLoading = false,
                         isRestoringSession = false,

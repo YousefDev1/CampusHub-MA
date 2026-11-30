@@ -116,22 +116,15 @@ fun StudentDashboardScreen(
     var selectedLecture by remember { mutableStateOf<TimetableEntry?>(null) }
 
     val (todaySchedule, hasClassesToday) = remember(uiState.data.timetable) {
-        val calDay = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
-        val todayIndex = when (calDay) {
-            java.util.Calendar.SATURDAY -> 0
-            java.util.Calendar.SUNDAY -> 1
-            java.util.Calendar.MONDAY -> 2
-            java.util.Calendar.TUESDAY -> 3
-            java.util.Calendar.WEDNESDAY -> 4
-            java.util.Calendar.THURSDAY -> 5
-            java.util.Calendar.FRIDAY -> 6
-            else -> 0
-        }
-        val todaySlots = uiState.data.timetable.filter { it.dayIndex == todayIndex }
-        val sorted = (if (todaySlots.isNotEmpty()) todaySlots else uiState.data.timetable)
-            .sortedWith(compareBy<TimetableEntry> { it.dayIndex }.thenBy { it.startTime })
-            .take(2)
-        sorted to todaySlots.isNotEmpty()
+        val cal = java.util.Calendar.getInstance()
+        val todayIndex = calendarDayToSguIndex(cal.get(java.util.Calendar.DAY_OF_WEEK))
+        val nowMinutes = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+        resolveUpcomingClasses(
+            timetable = uiState.data.timetable,
+            nowDayIndex = todayIndex,
+            nowMinutesOfDay = nowMinutes,
+            limit = 2
+        )
     }
 
     Box(modifier = modifier
@@ -257,6 +250,7 @@ fun StudentDashboardScreen(
                                     TodayLectureRowCard(
                                         entry = slot,
                                         isArabic = isArabic,
+                                        showDayLabel = !hasClassesToday,
                                         onClick = { selectedLecture = slot }
                                     )
                                 }
@@ -859,6 +853,7 @@ private fun QuickAccessSection(
 private fun TodayLectureRowCard(
     entry: TimetableEntry,
     isArabic: Boolean,
+    showDayLabel: Boolean = false,
     onClick: () -> Unit
 ) {
     val stripeColor = when (entry.colorTag) {
@@ -884,9 +879,17 @@ private fun TodayLectureRowCard(
                     .background(stripeColor, MaterialTheme.shapes.extraSmall)
             )
             Column(
-                modifier = Modifier.width(68.dp),
+                modifier = Modifier.width(72.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                if (showDayLabel) {
+                    Text(
+                        text = if (isArabic) entry.dayOfWeekAr else entry.dayOfWeekEn.take(3),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1
+                    )
+                }
                 Text(
                     text = entry.startTime,
                     style = MaterialTheme.typography.titleSmall.copy(
@@ -1038,4 +1041,61 @@ private fun DashboardLoadingSkeleton() {
         }
         SkeletonCardList(count = 3)
     }
+}
+
+internal fun calendarDayToSguIndex(calendarDayOfWeek: Int): Int = when (calendarDayOfWeek) {
+    java.util.Calendar.SATURDAY -> 0
+    java.util.Calendar.SUNDAY -> 1
+    java.util.Calendar.MONDAY -> 2
+    java.util.Calendar.TUESDAY -> 3
+    java.util.Calendar.WEDNESDAY -> 4
+    java.util.Calendar.THURSDAY -> 5
+    java.util.Calendar.FRIDAY -> 6
+    else -> 0
+}
+
+internal fun parseMinutesOfDay(time: String): Int {
+    val parts = time.trim().split(":")
+    val h = parts.getOrNull(0)?.toIntOrNull() ?: 0
+    val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
+    return (h.coerceIn(0, 23) * 60) + m.coerceIn(0, 59)
+}
+
+/**
+ * Selects the next upcoming classes from [timetable] relative to [nowDayIndex] (0=Sat..6=Fri)
+ * and [nowMinutesOfDay] (0..1439).
+ *
+ * - If today still has classes whose endTime > nowMinutesOfDay, returns those sorted by startTime
+ *   with `hasRemainingToday = true`.
+ * - Otherwise, wraps around the weekly cycle starting from tomorrow (dayOffset 1..7) and returns
+ *   the nearest upcoming classes sorted by dayOffset then startTime, with `hasRemainingToday = false`.
+ */
+internal fun resolveUpcomingClasses(
+    timetable: List<TimetableEntry>,
+    nowDayIndex: Int,
+    nowMinutesOfDay: Int,
+    limit: Int = 2
+): Pair<List<TimetableEntry>, Boolean> {
+    if (timetable.isEmpty()) return emptyList<TimetableEntry>() to false
+
+    val todayRemaining = timetable
+        .filter { entry ->
+            entry.dayIndex == nowDayIndex && parseMinutesOfDay(entry.endTime) > nowMinutesOfDay
+        }
+        .sortedBy { parseMinutesOfDay(it.startTime) }
+
+    if (todayRemaining.isNotEmpty()) {
+        return todayRemaining.take(limit) to true
+    }
+
+    val upcoming = timetable
+        .sortedWith(
+            compareBy<TimetableEntry> { entry ->
+                val diff = (entry.dayIndex - nowDayIndex + 7) % 7
+                if (diff == 0) 7 else diff
+            }.thenBy { parseMinutesOfDay(it.startTime) }
+        )
+        .take(limit)
+
+    return upcoming to false
 }

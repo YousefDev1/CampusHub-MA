@@ -356,6 +356,7 @@ internal fun CampusAppState.execLoadConversationMessages(conversationId: String,
                         }
                     )
                 }
+                persistCachedSnapshot(snap)
                 _uiState.update { it.copy(data = snap) }
             }
             else -> if (!silent) handleBackendFailure(res)

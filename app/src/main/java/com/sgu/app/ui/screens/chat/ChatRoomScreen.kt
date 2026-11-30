@@ -153,7 +153,6 @@ import kotlinx.coroutines.Dispatchers
 import androidx.compose.material3.CircularProgressIndicator
 import kotlinx.coroutines.launch
 
-private val QuickReactions = listOf("👍", "❤️", "🎯", "👏", "🎉")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -187,7 +186,6 @@ fun ChatRoomScreen(
     var stagedPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var isUploadingAttachment by remember { mutableStateOf(false) }
     var fullscreenPhoto by remember { mutableStateOf<Pair<Bitmap, String>?>(null) }
-    var activeMessageActionId by remember { mutableStateOf<String?>(null) }
 
     val docPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -667,7 +665,6 @@ fun ChatRoomScreen(
                             stagedAttachment = null
                             stagedMediaPublicId = null
                             stagedPreviewBitmap = null
-                            activeMessageActionId = null
                         } else {
                             scope.launch {
                                 snackbarHostState.showSnackbar(
@@ -765,17 +762,8 @@ fun ChatRoomScreen(
                         searchQuery = if (isSearchOpen) searchQuery else "",
                         isHighlightedMatch = isSearchMatch,
                         isFocusedMatch = isFocusedMatch,
-                        isActionBarExpanded = activeMessageActionId == message.id,
-                        onToggleActionBar = {
-                            activeMessageActionId = if (activeMessageActionId == message.id) null else message.id
-                        },
                         onReplyClick = {
                             replyingToMessageId = message.id
-                            activeMessageActionId = null
-                        },
-                        onReactionToggle = { emoji ->
-                            activeMessageActionId = null
-                            appState.toggleMessageReaction(message.id, emoji)
                         },
                         onPhotoClick = { bmp, caption ->
                             fullscreenPhoto = bmp to caption
@@ -915,10 +903,7 @@ private fun AcademicMessageItem(
     searchQuery: String,
     isHighlightedMatch: Boolean,
     isFocusedMatch: Boolean,
-    isActionBarExpanded: Boolean,
-    onToggleActionBar: () -> Unit,
     onReplyClick: () -> Unit,
-    onReactionToggle: (String) -> Unit,
     onPhotoClick: (Bitmap, String) -> Unit,
     onAttachmentClick: (ChatAttachment) -> Unit
 ) {
@@ -1094,8 +1079,8 @@ private fun AcademicMessageItem(
                 .widthIn(min = 84.dp, max = 300.dp)
                 .clip(bubbleShape)
                 .combinedClickable(
-                    onClick = onToggleActionBar,
-                    onLongClick = onToggleActionBar
+                    onClick = {},
+                    onLongClick = onReplyClick
                 ),
             shape = bubbleShape,
             color = if (isFromMe) outgoingBg else incomingBg,
@@ -1105,88 +1090,6 @@ private fun AcademicMessageItem(
             bubbleContent()
         }
 
-        AnimatedVisibility(visible = isActionBarExpanded) {
-            GlassSurface(
-                modifier = Modifier.padding(top = 6.dp),
-                intensity = GlassIntensity.Thick,
-                shape = GlassShapes.pill,
-                elevation = GlassElevation.card
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    QuickReactions.forEach { emoji ->
-                        val active = emoji in message.reactions
-                        Box(
-                            modifier = Modifier
-                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                .clip(CircleShape)
-                                .clickable { onReactionToggle(emoji) }
-                                .semantics {
-                                    contentDescription = bi(
-                                        "React with $emoji",
-                                        "تفاعل بالرمز $emoji",
-                                        isArabic
-                                    )
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = if (active) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    Color.Transparent
-                                }
-                            ) {
-                                Text(
-                                    text = emoji,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.padding(6.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if (message.reactions.isNotEmpty()) {
-            FlowRow(
-                modifier = Modifier.padding(top = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                message.reactions.forEach { reaction ->
-                    val reactionDesc = bi(
-                        "Toggle reaction $reaction",
-                        "تبديل التفاعل $reaction",
-                        isArabic
-                    )
-                    Box(
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            .clip(GlassShapes.pill)
-                            .clickable { onReactionToggle(reaction) }
-                            .semantics { contentDescription = reactionDesc },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        GlassSurface(
-                            intensity = GlassIntensity.Thick,
-                            shape = GlassShapes.pill,
-                            elevation = GlassElevation.subtle
-                        ) {
-                            Text(
-                                text = reaction,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = glass.textPrimary,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
