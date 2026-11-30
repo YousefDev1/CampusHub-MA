@@ -454,34 +454,26 @@ internal fun CampusAppState.execAdminToggleUserActive(userId: String) {
     val target = repository.current().users.firstOrNull { it.id == userId } ?: return
     val service = requireBackendService() ?: return
     val nextActive = !target.isActive
-    viewModelScope.launch {
-        when (val res = service.toggleUserActive(userId, nextActive)) {
-            is ApiResult.Success -> {
-                val snap = repository.update { data ->
-                    data.copy(users = data.users.map { if (it.id == userId) it.copy(isActive = nextActive) else it })
-                }
-                _uiState.update { it.copy(data = snap) }
-            }
-            else -> handleBackendFailure(res)
+    executeMutation(
+        call = { service.toggleUserActive(userId, nextActive) },
+        reduce = { data, _ ->
+            data.copy(users = data.users.map { if (it.id == userId) it.copy(isActive = nextActive) else it })
         }
-    }
+    )
 }
 
 internal fun CampusAppState.execAdminDeleteUser(userId: String) {
-    if (_uiState.value.currentUser.role != UserRole.ADMIN) return
-    if (userId == _uiState.value.currentUser.id) return
+    if (_uiState.value.currentUser.role != UserRole.ADMIN || userId == _uiState.value.currentUser.id) return
     val service = requireBackendService() ?: return
-    viewModelScope.launch {
-        when (val res = service.deleteUser(userId)) {
-            is ApiResult.Success -> {
-                val snap = repository.update { data ->
-                    data.copy(users = data.users.filterNot { it.id == userId }, analyticsSummary = data.analyticsSummary?.let { s -> s.copy(totalUsers = (s.totalUsers - 1).coerceAtLeast(0)) })
-                }
-                _uiState.update { it.copy(data = snap) }
-            }
-            else -> handleBackendFailure(res)
+    executeMutation(
+        call = { service.deleteUser(userId) },
+        reduce = { data, _ ->
+            data.copy(
+                users = data.users.filterNot { it.id == userId },
+                analyticsSummary = data.analyticsSummary?.let { s -> s.copy(totalUsers = (s.totalUsers - 1).coerceAtLeast(0)) }
+            )
         }
-    }
+    )
 }
 
 internal fun CampusAppState.execAdminCreateFaculty(code: String, name: String, onResult: (FacultyItem?) -> Unit) {
@@ -515,20 +507,15 @@ internal fun CampusAppState.execAdminCreateFaculty(code: String, name: String, o
 internal fun CampusAppState.execAdminDeleteFaculty(facultyId: String) {
     if (_uiState.value.currentUser.role != UserRole.ADMIN) return
     val service = requireBackendService() ?: return
-    viewModelScope.launch {
-        when (val res = service.deleteFaculty(facultyId)) {
-            is ApiResult.Success -> {
-                val snap = repository.update { data ->
-                    data.copy(
-                        faculties = data.faculties.filterNot { it.id == facultyId },
-                        departments = data.departments.filterNot { it.facultyId == facultyId }
-                    )
-                }
-                _uiState.update { it.copy(data = snap) }
-            }
-            else -> handleBackendFailure(res)
+    executeMutation(
+        call = { service.deleteFaculty(facultyId) },
+        reduce = { data, _ ->
+            data.copy(
+                faculties = data.faculties.filterNot { it.id == facultyId },
+                departments = data.departments.filterNot { it.facultyId == facultyId }
+            )
         }
-    }
+    )
 }
 
 internal fun CampusAppState.execAdminCreateDepartment(facultyId: String, code: String, name: String, onResult: (DepartmentItem?) -> Unit) {
@@ -567,17 +554,10 @@ internal fun CampusAppState.execAdminCreateDepartment(facultyId: String, code: S
 internal fun CampusAppState.execAdminDeleteDepartment(departmentId: String) {
     if (_uiState.value.currentUser.role != UserRole.ADMIN) return
     val service = requireBackendService() ?: return
-    viewModelScope.launch {
-        when (val res = service.deleteDepartment(departmentId)) {
-            is ApiResult.Success -> {
-                val snap = repository.update { data ->
-                    data.copy(departments = data.departments.filterNot { it.id == departmentId })
-                }
-                _uiState.update { it.copy(data = snap) }
-            }
-            else -> handleBackendFailure(res)
-        }
-    }
+    executeMutation(
+        call = { service.deleteDepartment(departmentId) },
+        reduce = { data, _ -> data.copy(departments = data.departments.filterNot { it.id == departmentId }) }
+    )
 }
 
 internal fun CampusAppState.execAdminCreateCourse(departmentId: String, code: String, title: String, credits: Int, onResult: (Course?) -> Unit) {
@@ -619,17 +599,10 @@ internal fun CampusAppState.execAdminCreateCourse(departmentId: String, code: St
 internal fun CampusAppState.execAdminDeleteCourse(courseId: String) {
     if (_uiState.value.currentUser.role != UserRole.ADMIN) return
     val service = requireBackendService() ?: return
-    viewModelScope.launch {
-        when (val res = service.deleteCourse(courseId)) {
-            is ApiResult.Success -> {
-                val snap = repository.update { data ->
-                    data.copy(courses = data.courses.filterNot { it.id == courseId })
-                }
-                _uiState.update { it.copy(data = snap) }
-            }
-            else -> handleBackendFailure(res)
-        }
-    }
+    executeMutation(
+        call = { service.deleteCourse(courseId) },
+        reduce = { data, _ -> data.copy(courses = data.courses.filterNot { it.id == courseId }) }
+    )
 }
 
 internal fun CampusAppState.execAdminCreateEnrollment(courseId: String, studentId: String, onResult: (EnrollmentRecord?) -> Unit) {
@@ -674,17 +647,10 @@ internal fun CampusAppState.execAdminCreateEnrollment(courseId: String, studentI
 internal fun CampusAppState.execAdminRemoveEnrollment(enrollmentId: String) {
     if (_uiState.value.currentUser.role != UserRole.ADMIN) return
     val service = requireBackendService() ?: return
-    viewModelScope.launch {
-        when (val res = service.dropEnrollment(enrollmentId)) {
-            is ApiResult.Success -> {
-                val snap = repository.update { data ->
-                    data.copy(enrollmentRecords = data.enrollmentRecords.filterNot { it.id == enrollmentId })
-                }
-                _uiState.update { it.copy(data = snap) }
-            }
-            else -> handleBackendFailure(res)
-        }
-    }
+    executeMutation(
+        call = { service.dropEnrollment(enrollmentId) },
+        reduce = { data, _ -> data.copy(enrollmentRecords = data.enrollmentRecords.filterNot { it.id == enrollmentId }) }
+    )
 }
 
 internal fun CampusAppState.execAdminUpdateSystemSetting(key: String, value: String, isPublic: Boolean) {

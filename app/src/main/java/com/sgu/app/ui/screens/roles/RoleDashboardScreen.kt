@@ -46,6 +46,8 @@ import com.sgu.app.state.CampusUiState
 import com.sgu.app.ui.components.buttons.CampusOutlinedButton
 import com.sgu.app.ui.components.buttons.CampusPrimaryButton
 import com.sgu.app.ui.components.cards.CampusCard
+import com.sgu.app.ui.components.cards.CampusStatTileCard
+import com.sgu.app.ui.components.cards.CampusCard
 import com.sgu.app.ui.components.cards.CampusCardVariant
 import com.sgu.app.ui.components.feedback.CampusTagChip
 import com.sgu.app.ui.theme.CampusSpacing
@@ -254,37 +256,13 @@ fun RoleDashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
                     ) {
                         rowItems.forEach { metric ->
-                            CampusCard(
-                                modifier = Modifier.weight(1f),
-                                variant = CampusCardVariant.Elevated
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(CampusSpacing.md),
-                                    verticalArrangement = Arrangement.spacedBy(CampusSpacing.xs)
-                                ) {
-                                    Icon(
-                                        imageVector = metric.icon,
-                                        contentDescription = null,
-                                        tint = metric.tint,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                    Text(
-                                        text = metric.value,
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = bi(metric.labelEn, metric.labelAr),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
+                            CampusStatTileCard(
+                                icon = metric.icon,
+                                value = metric.value,
+                                label = bi(metric.labelEn, metric.labelAr),
+                                tint = metric.tint,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                         if (rowItems.size == 1) {
                             Spacer(modifier = Modifier.weight(1f))

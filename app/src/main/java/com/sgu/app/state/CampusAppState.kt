@@ -487,6 +487,44 @@ class CampusAppState(
         _uiState.update { it.copy(authError = null) }
     }
 
+    /**
+     * Reusable backend mutation executor: launches on [viewModelScope], checks
+     * [ApiResult.Success], updates [repository] + [_uiState], optionally sets a
+     * success banner, and routes any failure through [handleBackendFailure].
+     */
+    internal inline fun <T> executeMutation(
+        crossinline call: suspend () -> ApiResult<T>,
+        crossinline reduce: (CampusDataSnapshot, T) -> CampusDataSnapshot,
+        successEn: String? = null,
+        successAr: String? = null,
+        crossinline onComplete: (Boolean) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            when (val res = call()) {
+                is ApiResult.Success -> {
+                    val snap = repository.update { data -> reduce(data, res.data) }
+                    _uiState.update { state ->
+                        if (successEn != null && successAr != null) {
+                            state.copy(
+                                data = snap,
+                                lastBannerMessageEn = successEn,
+                                lastBannerMessageAr = successAr,
+                                isBannerError = false
+                            )
+                        } else {
+                            state.copy(data = snap)
+                        }
+                    }
+                    onComplete(true)
+                }
+                else -> {
+                    handleBackendFailure(res)
+                    onComplete(false)
+                }
+            }
+        }
+    }
+
     internal fun setBanner(en: String, ar: String, isError: Boolean = false) {
         _uiState.update {
             it.copy(

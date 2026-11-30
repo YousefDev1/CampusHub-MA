@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Publish
 import androidx.compose.material.icons.filled.Reply
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -53,6 +52,9 @@ import com.sgu.app.ui.components.buttons.CampusPrimaryButton
 import com.sgu.app.ui.components.cards.CampusCard
 import com.sgu.app.ui.components.cards.CampusCardVariant
 import com.sgu.app.ui.components.feedback.CampusTagChip
+import com.sgu.app.ui.components.feedback.CampusInputDialog
+import com.sgu.app.ui.components.feedback.CampusFilterChipRow
+import com.sgu.app.ui.components.feedback.CampusConfirmDialog
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.inputs.CampusSearchBar
 import com.sgu.app.ui.theme.CampusSpacing
@@ -320,11 +322,16 @@ private fun AdminSimpleCrudContent(
         var email by remember { mutableStateOf("") }
         var password by remember { mutableStateOf("") }
         var role by remember { mutableStateOf(UserRole.STUDENT) }
-        AlertDialog(
-            onDismissRequest = { showCreateUser = false },
-            title = { Text(bi("Create User", "إضافة مستخدم")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.xs)) {
+        CampusConfirmDialog(
+            title = bi("Create User", "إضافة مستخدم"),
+            confirmLabel = bi("Create", "إنشاء"),
+            confirmEnabled = name.isNotBlank() && email.contains("@") && password.length >= 6,
+            onConfirm = {
+                appState.adminCreateUser(name.trim(), email.trim(), password, role)
+                showCreateUser = false
+            },
+            onDismiss = { showCreateUser = false }
+        ) {
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(bi("Full Name", "الاسم الكامل")) }, singleLine = true)
                     OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text(bi("Email", "البريد الإلكتروني")) }, singleLine = true)
                     OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text(bi("Password (min 8)", "كلمة المرور (8 أحرف+)")) }, singleLine = true)
@@ -337,48 +344,25 @@ private fun AdminSimpleCrudContent(
                             )
                         }
                     }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = name.isNotBlank() && email.contains("@") && password.length >= 6,
-                    onClick = {
-                        appState.adminCreateUser(name.trim(), email.trim(), password, role)
-                        showCreateUser = false
-                    }
-                ) { Text(bi("Create", "إنشاء")) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCreateUser = false }) { Text(bi("Cancel", "إلغاء")) }
-            }
-        )
+        }
     }
 
     if (showCreateFaculty) {
         var code by remember { mutableStateOf("") }
         var name by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showCreateFaculty = false },
-            title = { Text(bi("Create Faculty", "إضافة كلية")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.xs)) {
-                    OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text(bi("Code (e.g. FCI)", "الكود (مثال: FCI)")) }, singleLine = true)
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(bi("Faculty Name", "اسم الكلية")) }, singleLine = true)
-                }
+        CampusConfirmDialog(
+            title = bi("Create Faculty", "إضافة كلية"),
+            confirmLabel = bi("Create", "إنشاء"),
+            confirmEnabled = code.isNotBlank() && name.isNotBlank(),
+            onConfirm = {
+                appState.adminCreateFaculty(code.trim().uppercase(), name.trim())
+                showCreateFaculty = false
             },
-            confirmButton = {
-                TextButton(
-                    enabled = code.isNotBlank() && name.isNotBlank(),
-                    onClick = {
-                        appState.adminCreateFaculty(code.trim().uppercase(), name.trim())
-                        showCreateFaculty = false
-                    }
-                ) { Text(bi("Create", "إنشاء")) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCreateFaculty = false }) { Text(bi("Cancel", "إلغاء")) }
-            }
-        )
+            onDismiss = { showCreateFaculty = false }
+        ) {
+            OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text(bi("Code (e.g. FCI)", "الكود (مثال: FCI)")) }, singleLine = true)
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(bi("Faculty Name", "اسم الكلية")) }, singleLine = true)
+        }
     }
 }
 
@@ -471,30 +455,21 @@ private fun InstructorSimpleCrudContent(
         var courseId by remember { mutableStateOf(uiState.data.courses.firstOrNull()?.id.orEmpty()) }
         var studentId by remember { mutableStateOf("") }
         var scoreText by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showAddGrade = false },
-            title = { Text(bi("Record Grade", "رصد درجة")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.xs)) {
-                    OutlinedTextField(value = courseId, onValueChange = { courseId = it }, label = { Text(bi("Course ID", "رقم المقرر")) }, singleLine = true)
-                    OutlinedTextField(value = studentId, onValueChange = { studentId = it }, label = { Text(bi("Student ID", "رقم الطالب")) }, singleLine = true)
-                    OutlinedTextField(value = scoreText, onValueChange = { scoreText = it }, label = { Text(bi("Score (0–100)", "الدرجة (0–100)")) }, singleLine = true)
-                }
+        val parsed = scoreText.toDoubleOrNull()
+        CampusConfirmDialog(
+            title = bi("Record Grade", "رصد درجة"),
+            confirmLabel = bi("Save", "حفظ"),
+            confirmEnabled = courseId.isNotBlank() && studentId.isNotBlank() && parsed != null && parsed in 0.0..100.0,
+            onConfirm = {
+                appState.createGrade(courseId.trim(), studentId.trim(), parsed!!)
+                showAddGrade = false
             },
-            confirmButton = {
-                val parsed = scoreText.toDoubleOrNull()
-                TextButton(
-                    enabled = courseId.isNotBlank() && studentId.isNotBlank() && parsed != null && parsed in 0.0..100.0,
-                    onClick = {
-                        appState.createGrade(courseId.trim(), studentId.trim(), parsed!!)
-                        showAddGrade = false
-                    }
-                ) { Text(bi("Save", "حفظ")) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddGrade = false }) { Text(bi("Cancel", "إلغاء")) }
-            }
-        )
+            onDismiss = { showAddGrade = false }
+        ) {
+            OutlinedTextField(value = courseId, onValueChange = { courseId = it }, label = { Text(bi("Course ID", "رقم المقرر")) }, singleLine = true)
+            OutlinedTextField(value = studentId, onValueChange = { studentId = it }, label = { Text(bi("Student ID", "رقم الطالب")) }, singleLine = true)
+            OutlinedTextField(value = scoreText, onValueChange = { scoreText = it }, label = { Text(bi("Score (0–100)", "الدرجة (0–100)")) }, singleLine = true)
+        }
     }
 }
 
@@ -528,18 +503,14 @@ private fun StudentAffairsSimpleCrudContent(
             )
         }
         item(key = "tabs") {
-            Row(horizontalArrangement = Arrangement.spacedBy(CampusSpacing.xs)) {
-                FilterChip(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    label = { Text(bi("Requests (${uiState.data.adminRequests.size})", "الطلبات (${uiState.data.adminRequests.size})")) }
-                )
-                FilterChip(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    label = { Text(bi("Complaints (${uiState.data.complaints.size})", "الشكاوى (${uiState.data.complaints.size})")) }
-                )
-            }
+            CampusFilterChipRow(
+                labels = listOf(
+                    bi("Requests (${uiState.data.adminRequests.size})", "الطلبات (${uiState.data.adminRequests.size})"),
+                    bi("Complaints (${uiState.data.complaints.size})", "الشكاوى (${uiState.data.complaints.size})")
+                ),
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it }
+            )
         }
         if (selectedTab == 0) {
             if (uiState.data.adminRequests.isEmpty()) {
@@ -882,29 +853,17 @@ private fun SupportSimpleCrudContent(
 
     replyTicketId?.let { tid ->
         var replyText by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { replyTicketId = null },
-            title = { Text(bi("Reply to Ticket", "الرد على التذكرة")) },
-            text = {
-                OutlinedTextField(
-                    value = replyText,
-                    onValueChange = { replyText = it },
-                    label = { Text(bi("Your reply", "اكتب ردك")) },
-                    minLines = 2
-                )
+        CampusInputDialog(
+            title = bi("Reply to Ticket", "الرد على التذكرة"),
+            value = replyText,
+            onValueChange = { replyText = it },
+            label = bi("Your reply", "اكتب ردك"),
+            confirmLabel = bi("Send", "إرسال"),
+            onConfirm = {
+                appState.replyToSupportTicket(tid, replyText.trim())
+                replyTicketId = null
             },
-            confirmButton = {
-                TextButton(
-                    enabled = replyText.isNotBlank(),
-                    onClick = {
-                        appState.replyToSupportTicket(tid, replyText.trim())
-                        replyTicketId = null
-                    }
-                ) { Text(bi("Send", "إرسال")) }
-            },
-            dismissButton = {
-                TextButton(onClick = { replyTicketId = null }) { Text(bi("Cancel", "إلغاء")) }
-            }
+            onDismiss = { replyTicketId = null }
         )
     }
 }
