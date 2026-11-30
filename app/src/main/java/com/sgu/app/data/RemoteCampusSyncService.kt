@@ -1628,6 +1628,28 @@ class RemoteCampusSyncService(
     ): ApiResult<List<CourseSectionDto>> =
         apiClient.getCourseSections(courseOfferingId, courseId)
 
+    suspend fun getUsersPage(
+        page: Int,
+        perPage: Int = 50,
+    ): ApiResult<Pair<List<User>, Boolean>> {
+        return apiClient.getUsers(page = page, perPage = perPage).map { res ->
+            val current = res.meta?.current_page ?: page
+            val last = res.meta?.last_page ?: if (res.data.size >= perPage) current + 1 else current
+            res.data.map { BackendMapper.mapDirectoryUser(it) } to (current < last)
+        }
+    }
+
+    suspend fun getAnnouncementsPage(
+        page: Int,
+        perPage: Int = 25,
+    ): ApiResult<Pair<List<Announcement>, Boolean>> {
+        return apiClient.getAnnouncements(page = page, perPage = perPage).map { res ->
+            val current = res.meta?.current_page ?: page
+            val last = res.meta?.last_page ?: if (res.data.size >= perPage) current + 1 else current
+            res.data.map { BackendMapper.mapAnnouncement(it) } to (current < last)
+        }
+    }
+
     suspend fun getNotificationsPage(
         page: Int,
         perPage: Int = 20,

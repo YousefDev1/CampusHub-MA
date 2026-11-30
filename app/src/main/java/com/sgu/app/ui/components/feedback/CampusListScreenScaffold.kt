@@ -44,7 +44,7 @@ fun CampusFilterChipRow(
             FilterChip(
                 selected = selectedIndex == index,
                 onClick = { onSelect(index) },
-                label = { Text(label, maxLines = 1) }
+                label = { Text(label, maxLines = 1, softWrap = false) }
             )
         }
     }

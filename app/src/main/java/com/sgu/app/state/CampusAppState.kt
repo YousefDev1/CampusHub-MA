@@ -1485,6 +1485,67 @@ class CampusAppState(
         }
     }
 
+    fun loadMoreUsers() {
+        val state = _uiState.value
+        if (state.isLoadingMoreUsers || !state.usersHasMore) return
+        if (state.currentUser.role != UserRole.ADMIN && !state.currentUser.role.isStaff) return
+        val service = requireBackendService() ?: return
+        val nextPage = state.usersPage + 1
+        _uiState.update { it.copy(isLoadingMoreUsers = true) }
+        viewModelScope.launch {
+            when (val res = service.getUsersPage(page = nextPage, perPage = 50)) {
+                is ApiResult.Success -> {
+                    val (items, hasMore) = res.data
+                    val snap = repository.update { data ->
+                        data.copy(users = BackendMapper.upsertById(data.users, items) { it.id })
+                    }
+                    _uiState.update {
+                        it.copy(
+                            data = snap,
+                            usersPage = nextPage,
+                            usersHasMore = hasMore,
+                            isLoadingMoreUsers = false
+                        )
+                    }
+                }
+                else -> {
+                    _uiState.update { it.copy(isLoadingMoreUsers = false) }
+                    handleBackendFailure(res)
+                }
+            }
+        }
+    }
+
+    fun loadMoreAnnouncements() {
+        val state = _uiState.value
+        if (state.isLoadingMoreAnnouncements || !state.announcementsHasMore) return
+        val service = requireBackendService() ?: return
+        val nextPage = state.announcementsPage + 1
+        _uiState.update { it.copy(isLoadingMoreAnnouncements = true) }
+        viewModelScope.launch {
+            when (val res = service.getAnnouncementsPage(page = nextPage, perPage = 25)) {
+                is ApiResult.Success -> {
+                    val (items, hasMore) = res.data
+                    val snap = repository.update { data ->
+                        data.copy(announcements = BackendMapper.upsertById(data.announcements, items) { it.id })
+                    }
+                    _uiState.update {
+                        it.copy(
+                            data = snap,
+                            announcementsPage = nextPage,
+                            announcementsHasMore = hasMore,
+                            isLoadingMoreAnnouncements = false
+                        )
+                    }
+                }
+                else -> {
+                    _uiState.update { it.copy(isLoadingMoreAnnouncements = false) }
+                    handleBackendFailure(res)
+                }
+            }
+        }
+    }
+
     fun loadMoreNotifications() = execLoadMoreNotifications()
     fun markNotificationRead(notificationId: String) = execMarkNotificationRead(notificationId)
     fun markAllNotificationsRead() = execMarkAllNotificationsRead()

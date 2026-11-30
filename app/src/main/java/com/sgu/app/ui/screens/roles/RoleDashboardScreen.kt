@@ -50,6 +50,7 @@ import com.sgu.app.ui.components.cards.CampusStatTileCard
 import com.sgu.app.ui.components.cards.CampusCard
 import com.sgu.app.ui.components.cards.CampusCardVariant
 import com.sgu.app.ui.components.feedback.CampusTagChip
+import com.sgu.app.ui.components.feedback.SkeletonBox
 import com.sgu.app.ui.theme.CampusSpacing
 import com.sgu.app.ui.theme.CampusTheme
 import com.sgu.app.ui.theme.LocalBottomBarHeight
@@ -248,7 +249,38 @@ fun RoleDashboardScreen(
             )
         }
 
+        val isInitialLoading = (uiState.isLoading || uiState.isSyncing) &&
+            data.analyticsSummary == null &&
+            data.users.isEmpty() &&
+            data.courses.isEmpty() &&
+            data.studentGradeRows.isEmpty() &&
+            data.adminRequests.isEmpty() &&
+            data.supportTickets.isEmpty()
+
         item(key = "kpi_grid") {
+            if (isInitialLoading) {
+                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
+                    repeat(2) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                        ) {
+                            repeat(2) {
+                                CampusCard(
+                                    modifier = Modifier.weight(1f),
+                                    variant = CampusCardVariant.Elevated
+                                ) {
+                                    SkeletonBox(modifier = Modifier.size(24.dp), height = 24.dp)
+                                    Spacer(modifier = Modifier.height(CampusSpacing.xs))
+                                    SkeletonBox(modifier = Modifier.fillMaxWidth(0.5f), height = 28.dp)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    SkeletonBox(modifier = Modifier.fillMaxWidth(0.75f), height = 14.dp)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
             Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
                 kpis.chunked(2).forEach { rowItems ->
                     Row(
@@ -269,6 +301,7 @@ fun RoleDashboardScreen(
                         }
                     }
                 }
+            }
             }
         }
 

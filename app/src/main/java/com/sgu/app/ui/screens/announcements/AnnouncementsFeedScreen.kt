@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -462,14 +464,15 @@ internal fun AnnouncementFeedCard(
 ) {
     val cardContent: @Composable () -> Unit = {
         val extended = CampusTheme.extendedColors
+        @OptIn(ExperimentalLayoutApi::class)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Top
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 ScopePill(scope = announcement.scope, courseCode = announcement.courseCode)
@@ -491,7 +494,9 @@ internal fun AnnouncementFeedCard(
                             )
                             Text(
                                 text = bi("Pinned", "مثبت"),
-                                style = MaterialTheme.typography.labelSmall
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -514,7 +519,9 @@ internal fun AnnouncementFeedCard(
                             )
                             Text(
                                 text = bi("Unread", "جديد"),
-                                style = MaterialTheme.typography.labelSmall
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -524,6 +531,8 @@ internal fun AnnouncementFeedCard(
             Text(
                 text = announcement.timestamp,
                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                maxLines = 1,
+                softWrap = false,
                 color = GlassTheme.colors.textSecondary
             )
         }

@@ -137,23 +137,15 @@ private fun AdminSimpleCrudContent(
                 )
             }
             item(key = "tabs") {
-                Row(horizontalArrangement = Arrangement.spacedBy(CampusSpacing.xs)) {
-                    FilterChip(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0; query = "" },
-                        label = { Text(bi("Users (${uiState.data.users.size})", "المستخدمون (${uiState.data.users.size})")) }
-                    )
-                    FilterChip(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1; query = "" },
-                        label = { Text(bi("Faculties (${uiState.data.faculties.size})", "الكليات (${uiState.data.faculties.size})")) }
-                    )
-                    FilterChip(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2; query = "" },
-                        label = { Text(bi("Notices (${uiState.data.announcements.size})", "الإعلانات (${uiState.data.announcements.size})")) }
-                    )
-                }
+                CampusFilterChipRow(
+                    labels = listOf(
+                        bi("Users (${uiState.data.users.size})", "المستخدمون (${uiState.data.users.size})"),
+                        bi("Faculties (${uiState.data.faculties.size})", "الكليات (${uiState.data.faculties.size})"),
+                        bi("Notices (${uiState.data.announcements.size})", "الإعلانات (${uiState.data.announcements.size})")
+                    ),
+                    selectedIndex = selectedTab,
+                    onSelect = { selectedTab = it; query = "" }
+                )
             }
             item(key = "search") {
                 CampusSearchBar(
@@ -220,6 +212,20 @@ private fun AdminSimpleCrudContent(
                                         }
                                     }
                                 }
+                            }
+                        }
+                        if (uiState.usersHasMore && query.isBlank()) {
+                            item(key = "users_load_more") {
+                                CampusOutlinedButton(
+                                    text = if (uiState.isLoadingMoreUsers) {
+                                        bi("Loading more users...", "جاري تحميل المزيد...")
+                                    } else {
+                                        bi("Load more users", "تحميل المزيد من المستخدمين")
+                                    },
+                                    enabled = !uiState.isLoadingMoreUsers,
+                                    onClick = { appState.loadMoreUsers() },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
                         }
                     }
@@ -309,6 +315,20 @@ private fun AdminSimpleCrudContent(
                                         )
                                     }
                                 }
+                            }
+                        }
+                        if (uiState.announcementsHasMore && query.isBlank()) {
+                            item(key = "notices_load_more") {
+                                CampusOutlinedButton(
+                                    text = if (uiState.isLoadingMoreAnnouncements) {
+                                        bi("Loading more notices...", "جاري تحميل المزيد...")
+                                    } else {
+                                        bi("Load more notices", "تحميل المزيد من الإعلانات")
+                                    },
+                                    enabled = !uiState.isLoadingMoreAnnouncements,
+                                    onClick = { appState.loadMoreAnnouncements() },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
                         }
                     }

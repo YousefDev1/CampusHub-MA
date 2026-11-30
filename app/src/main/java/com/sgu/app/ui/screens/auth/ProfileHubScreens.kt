@@ -568,24 +568,26 @@ fun ProfileScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            ProfileBentoTile(
-                                icon = Icons.Outlined.Notifications,
-                                title = bi("Notifications", "الإشعارات"),
-                                subtitle = bi("Alerts & quiet hours", "التنبيهات"),
-                                onClick = { onNavigate(CampusRoute.NotificationSettings) },
-                                modifier = Modifier.weight(1f)
-                            )
-                            ProfileBentoTile(
-                                icon = Icons.Outlined.PrivacyTip,
-                                title = bi("Privacy", "الخصوصية"),
-                                subtitle = bi("Visibility", "الظهور"),
-                                onClick = { onNavigate(CampusRoute.PrivacySettings) },
-                                modifier = Modifier.weight(1f)
-                            )
+                        if (user.role == UserRole.STUDENT) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                ProfileBentoTile(
+                                    icon = Icons.Outlined.Notifications,
+                                    title = bi("Notifications", "الإشعارات"),
+                                    subtitle = bi("Alerts & quiet hours", "التنبيهات"),
+                                    onClick = { onNavigate(CampusRoute.NotificationSettings) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ProfileBentoTile(
+                                    icon = Icons.Outlined.PrivacyTip,
+                                    title = bi("Privacy", "الخصوصية"),
+                                    subtitle = bi("Visibility", "الظهور"),
+                                    onClick = { onNavigate(CampusRoute.PrivacySettings) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
