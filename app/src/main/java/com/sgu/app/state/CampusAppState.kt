@@ -666,6 +666,7 @@ class CampusAppState(
     }
 
     fun refreshFromBackend() {
+        if (_uiState.value.isSyncing) return
         val service = requireBackendService() ?: return
         service.clearCache()
         viewModelScope.launch {
@@ -693,6 +694,7 @@ class CampusAppState(
                         incoming = hydration.snapshot,
                         hasWarnings = hydration.syncWarnings.isNotEmpty()
                     )
+                    persistCachedUser(userWithAvatar)
                     repository.update { mergedSnapshot }
                     _uiState.update {
                         it.copy(
@@ -1084,13 +1086,13 @@ class CampusAppState(
     }
 
     fun logout(allDevices: Boolean = false) {
+        pusherChatClient.disconnect()
         persistCachedUser(null)
         syncService?.let { service ->
             viewModelScope.launch {
                 service.logout(allDevices)
             }
         }
-        persistCachedUser(null)
         repository.clear()
         _uiState.update {
             it.copy(
@@ -1099,6 +1101,11 @@ class CampusAppState(
                 isSyncing = false,
                 currentUser = User.empty(),
                 data = CampusDataSnapshot(),
+                notificationsPage = 1,
+                notificationsHasMore = true,
+                syncWarnings = emptyList(),
+                screenErrorEn = null,
+                screenErrorAr = null,
                 pendingResetToken = "",
                 pendingTwoFactorSetup = null,
                 authError = null,
@@ -1107,6 +1114,11 @@ class CampusAppState(
                 permissionDeniedRoute = null
             )
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        pusherChatClient.disconnect()
     }
 
     // ========================================================================
@@ -1395,6 +1407,10 @@ class CampusAppState(
             adminRequests = incoming.adminRequests.ifEmpty { existing.adminRequests },
             supportTickets = incoming.supportTickets.ifEmpty { existing.supportTickets },
             complaints = incoming.complaints.ifEmpty { existing.complaints },
+            faculties = incoming.faculties.ifEmpty { existing.faculties },
+            departments = incoming.departments.ifEmpty { existing.departments },
+            studentGradeRows = incoming.studentGradeRows.ifEmpty { existing.studentGradeRows },
+            analyticsSummary = incoming.analyticsSummary ?: existing.analyticsSummary,
         )
     }
 }

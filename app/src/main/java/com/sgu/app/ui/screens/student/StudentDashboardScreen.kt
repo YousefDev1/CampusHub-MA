@@ -115,7 +115,7 @@ fun StudentDashboardScreen(
     val user = uiState.currentUser
     var selectedLecture by remember { mutableStateOf<TimetableEntry?>(null) }
 
-    val todaySchedule = remember(uiState.data.timetable) {
+    val (todaySchedule, hasClassesToday) = remember(uiState.data.timetable) {
         val calDay = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
         val todayIndex = when (calDay) {
             java.util.Calendar.SATURDAY -> 0
@@ -128,9 +128,10 @@ fun StudentDashboardScreen(
             else -> 0
         }
         val todaySlots = uiState.data.timetable.filter { it.dayIndex == todayIndex }
-        (if (todaySlots.isNotEmpty()) todaySlots else uiState.data.timetable)
+        val sorted = (if (todaySlots.isNotEmpty()) todaySlots else uiState.data.timetable)
             .sortedWith(compareBy<TimetableEntry> { it.dayIndex }.thenBy { it.startTime })
             .take(2)
+        sorted to todaySlots.isNotEmpty()
     }
 
     Box(modifier = modifier
@@ -229,7 +230,7 @@ fun StudentDashboardScreen(
                         item(key = "today_schedule") {
                             Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)) {
                                 DashboardSectionHeader(
-                                    title = bi("Today's schedule", "جدول اليوم"),
+                                    title = if (hasClassesToday) bi("Today's schedule", "جدول اليوم") else bi("Upcoming classes", "المحاضرات القادمة"),
                                     actionLabel = bi("Timetable", "الجدول"),
                                     onAction = { appState.navigateTo(CampusRoute.Timetable) }
                                 )

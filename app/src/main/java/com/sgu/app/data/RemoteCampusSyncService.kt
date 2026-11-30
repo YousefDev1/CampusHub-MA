@@ -1112,18 +1112,20 @@ class RemoteCampusSyncService(
     private suspend fun fetchAcademicRaw(
         gate: Semaphore,
         dashboardPath: String,
+        isStudent: Boolean,
+        needsGrades: Boolean,
         warnings: MutableList<String>,
     ): AcademicRawBundle = coroutineScope {
         val deltaD = async { gate.withPermit { apiClient.syncDelta(tokenStorage.getLastSyncTimestamp()) } }
         val dashD = async { gate.withPermit { apiClient.getDashboard(dashboardPath) } }
         val coursesD = async { fetchAllPages(gate, maxPages = 3) { p -> apiClient.getCourses(page = p, perPage = 100) } }
-        val offeringsD = async { fetchAllPages(gate, maxPages = 3) { p -> apiClient.getOfferings(page = p, perPage = 100) } }
-        val enrollD = async { fetchAllPages(gate, maxPages = 6) { p -> apiClient.getEnrollments(page = p, perPage = 100) } }
-        val gradesD = async { gate.withPermit { apiClient.getGrades(perPage = 100) } }
-        val clsD = async { fetchAllPages(gate, maxPages = 4) { p -> apiClient.getClassSessions(page = p, perPage = 100) } }
-        val examD = async { fetchAllPages(gate, maxPages = 4) { p -> apiClient.getExamSessions(page = p, perPage = 100) } }
-        val attD = async { gate.withPermit { apiClient.getAttendance(perPage = 100) } }
-        val asgD = async { gate.withPermit { apiClient.getAssignments(perPage = 100) } }
+        val offeringsD = if (isStudent) async { fetchAllPages(gate, maxPages = 3) { p -> apiClient.getOfferings(page = p, perPage = 100) } } else null
+        val enrollD = if (isStudent) async { fetchAllPages(gate, maxPages = 6) { p -> apiClient.getEnrollments(page = p, perPage = 100) } } else null
+        val gradesD = if (needsGrades) async { gate.withPermit { apiClient.getGrades(perPage = 100) } } else null
+        val clsD = if (isStudent) async { fetchAllPages(gate, maxPages = 4) { p -> apiClient.getClassSessions(page = p, perPage = 100) } } else null
+        val examD = if (isStudent) async { fetchAllPages(gate, maxPages = 4) { p -> apiClient.getExamSessions(page = p, perPage = 100) } } else null
+        val attD = if (isStudent) async { gate.withPermit { apiClient.getAttendance(perPage = 100) } } else null
+        val asgD = if (isStudent) async { gate.withPermit { apiClient.getAssignments(perPage = 100) } } else null
 
         val delta = extractWarning("/sync/delta", deltaD.await(), warnings)
         delta?.effectiveSyncTimestamp?.let { tokenStorage.saveLastSyncTimestamp(it) }
@@ -1131,13 +1133,13 @@ class RemoteCampusSyncService(
             delta = delta,
             dashboard = extractWarning(dashboardPath, dashD.await(), warnings),
             courses = extractWarning("/courses", coursesD.await(), warnings)?.data.orEmpty(),
-            offerings = extractWarning("/offerings", offeringsD.await(), warnings)?.data.orEmpty(),
-            enrollments = extractWarning("/enrollments", enrollD.await(), warnings)?.data.orEmpty(),
-            grades = extractWarning("/grades", gradesD.await(), warnings)?.data.orEmpty(),
-            classSessions = extractWarning("/class-sessions", clsD.await(), warnings)?.data.orEmpty(),
-            examSessions = extractWarning("/exam-sessions", examD.await(), warnings)?.data.orEmpty(),
-            attendance = extractWarning("/attendance", attD.await(), warnings)?.data.orEmpty(),
-            assignments = extractWarning("/assignments", asgD.await(), warnings)?.data.orEmpty(),
+            offerings = offeringsD?.let { extractWarning("/offerings", it.await(), warnings)?.data }.orEmpty(),
+            enrollments = enrollD?.let { extractWarning("/enrollments", it.await(), warnings)?.data }.orEmpty(),
+            grades = gradesD?.let { extractWarning("/grades", it.await(), warnings)?.data }.orEmpty(),
+            classSessions = clsD?.let { extractWarning("/class-sessions", it.await(), warnings)?.data }.orEmpty(),
+            examSessions = examD?.let { extractWarning("/exam-sessions", it.await(), warnings)?.data }.orEmpty(),
+            attendance = attD?.let { extractWarning("/attendance", it.await(), warnings)?.data }.orEmpty(),
+            assignments = asgD?.let { extractWarning("/assignments", it.await(), warnings)?.data }.orEmpty(),
         )
     }
 
@@ -1243,8 +1245,9 @@ class RemoteCampusSyncService(
         val hydrationGate = Semaphore(permits = 4)
         val warnings = mutableListOf<String>()
 
-        val acadDeferred = async { fetchAcademicRaw(hydrationGate, dashboardPath, warnings) }
         val isStudent = user.role == UserRole.STUDENT
+        val needsGrades = isStudent || user.role.canManageGrades || user.role.canApproveGrades || user.role.canPublishGrades
+        val acadDeferred = async { fetchAcademicRaw(hydrationGate, dashboardPath, isStudent, needsGrades, warnings) }
         val commDeferred = async { fetchCommunityRaw(hydrationGate, isStudent, warnings) }
         val svcDeferred = async { fetchServicesOrgRaw(hydrationGate, isStudent, isPrivileged, isAdmin, warnings) }
 

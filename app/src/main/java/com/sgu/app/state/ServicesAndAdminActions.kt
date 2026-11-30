@@ -475,7 +475,7 @@ internal fun CampusAppState.execAdminDeleteUser(userId: String) {
         when (val res = service.deleteUser(userId)) {
             is ApiResult.Success -> {
                 val snap = repository.update { data ->
-                    data.copy(users = data.users.filterNot { it.id == userId })
+                    data.copy(users = data.users.filterNot { it.id == userId }, analyticsSummary = data.analyticsSummary?.let { s -> s.copy(totalUsers = (s.totalUsers - 1).coerceAtLeast(0)) })
                 }
                 _uiState.update { it.copy(data = snap) }
             }

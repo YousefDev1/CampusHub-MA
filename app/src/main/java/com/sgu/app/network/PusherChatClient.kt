@@ -83,6 +83,8 @@ class PusherChatClient(
             }
 
             override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
+                heartbeatJob?.cancel()
+                heartbeatJob = null
                 Log.w(TAG, "Pusher WebSocket failure on $channelName: ${t.message}")
             }
 
