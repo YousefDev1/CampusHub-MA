@@ -731,9 +731,90 @@ class CampusAppState(
     fun refreshCurrentScreen() {
         if (_uiState.value.isSyncing) return
         val service = requireBackendService() ?: return
-        when (_uiState.value.currentRoute) {
+        val route = _uiState.value.currentRoute
+        val role = _uiState.value.currentUser.role
+        service.clearCache()
+
+        when (route) {
+            CampusRoute.AdminDashboard,
+            CampusRoute.AdminHome -> {
+                viewModelScope.launch {
+                    _uiState.update { it.copy(isSyncing = true) }
+                    when (val res = service.fetchAdminDashboardSummary()) {
+                        is ApiResult.Success -> {
+                            val (analytics, faculties) = res.data
+                            val snap = repository.update { data ->
+                                data.copy(
+                                    analyticsSummary = analytics ?: data.analyticsSummary,
+                                    faculties = faculties.ifEmpty { data.faculties }
+                                )
+                            }
+                            persistCachedSnapshot(snap)
+                            _uiState.update { it.copy(data = snap, isSyncing = false, isOffline = false) }
+                        }
+                        else -> {
+                            _uiState.update { it.copy(isSyncing = false) }
+                            handleBackendFailure(res)
+                        }
+                    }
+                }
+            }
+            CampusRoute.RoleManage -> {
+                viewModelScope.launch {
+                    _uiState.update { it.copy(isSyncing = true) }
+                    when (role) {
+                        UserRole.ADMIN -> {
+                            val (users, facs, anns) = service.fetchAdminManageBundle()
+                            val snap = repository.update { data ->
+                                data.copy(
+                                    users = users.ifEmpty { data.users },
+                                    faculties = facs.ifEmpty { data.faculties },
+                                    announcements = anns.ifEmpty { data.announcements }
+                                )
+                            }
+                            persistCachedSnapshot(snap)
+                            _uiState.update { it.copy(data = snap, usersPage = 1, announcementsPage = 1, isSyncing = false, isOffline = false) }
+                        }
+                        UserRole.TEACHING_ASSISTANT,
+                        UserRole.STAFF_DEPT_HEAD,
+                        UserRole.STAFF_ACADEMIC_AFFAIRS -> {
+                            val res = service.fetchGradesOnly(_uiState.value.currentUser)
+                            if (res is ApiResult.Success) {
+                                val (items, rows) = res.data
+                                val snap = repository.update { it.copy(grades = items, studentGradeRows = rows) }
+                                _uiState.update { it.copy(data = snap, isSyncing = false, isOffline = false) }
+                            } else {
+                                _uiState.update { it.copy(isSyncing = false) }
+                                handleBackendFailure(res)
+                            }
+                        }
+                        UserRole.STAFF_STUDENT_AFFAIRS -> {
+                            val res = service.fetchServicesOnly(_uiState.value.currentUser)
+                            if (res is ApiResult.Success) {
+                                val (svcs, reqs) = res.data
+                                val snap = repository.update { it.copy(universityServices = svcs.ifEmpty { it.universityServices }, adminRequests = reqs) }
+                                _uiState.update { it.copy(data = snap, isSyncing = false, isOffline = false) }
+                            } else {
+                                _uiState.update { it.copy(isSyncing = false) }
+                                handleBackendFailure(res)
+                            }
+                        }
+                        UserRole.STAFF_SUPPORT -> {
+                            val res = service.fetchSupportOnly(_uiState.value.currentUser)
+                            if (res is ApiResult.Success) {
+                                val (tkts, cmps) = res.data
+                                val snap = repository.update { it.copy(supportTickets = tkts, complaints = cmps) }
+                                _uiState.update { it.copy(data = snap, isSyncing = false, isOffline = false) }
+                            } else {
+                                _uiState.update { it.copy(isSyncing = false) }
+                                handleBackendFailure(res)
+                            }
+                        }
+                        UserRole.STUDENT -> _uiState.update { it.copy(isSyncing = false) }
+                    }
+                }
+            }
             CampusRoute.ChatList -> {
-                service.clearCache()
                 viewModelScope.launch {
                     _uiState.update { it.copy(isSyncing = true) }
                     val user = _uiState.value.currentUser
@@ -752,7 +833,6 @@ class CampusAppState(
                 }
             }
             CampusRoute.NotificationsCenter -> {
-                service.clearCache()
                 viewModelScope.launch {
                     _uiState.update { it.copy(isSyncing = true) }
                     when (val res = service.getNotificationsPage(page = 1, perPage = 50)) {
@@ -776,10 +856,34 @@ class CampusAppState(
                     }
                 }
             }
+            CampusRoute.AnnouncementsFeed -> {
+                viewModelScope.launch {
+                    _uiState.update { it.copy(isSyncing = true) }
+                    when (val res = service.getAnnouncementsPage(page = 1, perPage = 25)) {
+                        is ApiResult.Success -> {
+                            val (items, hasMore) = res.data
+                            val snap = repository.update { it.copy(announcements = items) }
+                            persistCachedSnapshot(snap)
+                            _uiState.update {
+                                it.copy(
+                                    data = snap,
+                                    announcementsPage = 1,
+                                    announcementsHasMore = hasMore,
+                                    isSyncing = false,
+                                    isOffline = false
+                                )
+                            }
+                        }
+                        else -> {
+                            _uiState.update { it.copy(isSyncing = false) }
+                            handleBackendFailure(res)
+                        }
+                    }
+                }
+            }
             CampusRoute.CommunityFeed,
             CampusRoute.StudentGroups,
             CampusRoute.UniversityClubs -> {
-                service.clearCache()
                 viewModelScope.launch {
                     _uiState.update { it.copy(isSyncing = true) }
                     val usersById = _uiState.value.data.users.associateBy { it.id }
@@ -796,10 +900,103 @@ class CampusAppState(
                     }
                 }
             }
+            CampusRoute.CoursesList,
+            is CampusRoute.CourseDetail,
+            CampusRoute.CourseRegistration -> {
+                executeScopedRefresh(
+                    call = { service.fetchCoursesOnly() },
+                    reduce = { data, courses -> data.copy(courses = courses) }
+                )
+            }
+            CampusRoute.GradesOverview,
+            is CampusRoute.CourseGradesDetail,
+            CampusRoute.TranscriptView -> {
+                executeScopedRefresh(
+                    call = { service.fetchGradesOnly(_uiState.value.currentUser) },
+                    reduce = { data, (grades, rows) -> data.copy(grades = grades, studentGradeRows = rows) }
+                )
+            }
+            CampusRoute.Timetable -> {
+                executeScopedRefresh(
+                    call = { service.fetchTimetableOnly() },
+                    reduce = { data, entries -> data.copy(timetable = entries) }
+                )
+            }
+            CampusRoute.ExamsSchedule,
+            is CampusRoute.ExamDetail -> {
+                executeScopedRefresh(
+                    call = { service.fetchExamsOnly() },
+                    reduce = { data, exams -> data.copy(exams = exams) }
+                )
+            }
+            CampusRoute.AttendanceOverview -> {
+                executeScopedRefresh(
+                    call = { service.fetchAttendanceOnly() },
+                    reduce = { data, att -> data.copy(attendanceRecords = att) }
+                )
+            }
+            CampusRoute.EventsList,
+            is CampusRoute.EventDetail -> {
+                executeScopedRefresh(
+                    call = { service.fetchEventsOnly(_uiState.value.currentUser) },
+                    reduce = { data, events -> data.copy(campusEvents = events) }
+                )
+            }
+            CampusRoute.LibraryCatalog,
+            CampusRoute.MyBorrowedBooks,
+            is CampusRoute.BookDetail -> {
+                executeScopedRefresh(
+                    call = { service.fetchLibraryBooksOnly() },
+                    reduce = { data, books -> data.copy(libraryBooks = books) }
+                )
+            }
+            CampusRoute.ServiceCatalog,
+            CampusRoute.MyRequests,
+            is CampusRoute.RequestDetail -> {
+                executeScopedRefresh(
+                    call = { service.fetchServicesOnly(_uiState.value.currentUser) },
+                    reduce = { data, (svcs, reqs) ->
+                        data.copy(universityServices = svcs.ifEmpty { data.universityServices }, adminRequests = reqs)
+                    }
+                )
+            }
+            CampusRoute.SupportHome,
+            CampusRoute.SupportTickets,
+            CampusRoute.ComplaintsList -> {
+                executeScopedRefresh(
+                    call = { service.fetchSupportOnly(_uiState.value.currentUser) },
+                    reduce = { data, (tkts, cmps) -> data.copy(supportTickets = tkts, complaints = cmps) }
+                )
+            }
+            CampusRoute.ActiveSessions -> {
+                executeScopedRefresh(
+                    call = { service.fetchSessionsOnly(sessionDeviceId) },
+                    reduce = { data, sessions -> data.copy(activeSessions = sessions) }
+                )
+            }
             else -> refreshFromBackend()
         }
     }
 
+    private inline fun <T> executeScopedRefresh(
+        crossinline call: suspend () -> ApiResult<T>,
+        crossinline reduce: (CampusDataSnapshot, T) -> CampusDataSnapshot,
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSyncing = true) }
+            when (val res = call()) {
+                is ApiResult.Success -> {
+                    val snap = repository.update { data -> reduce(data, res.data) }
+                    persistCachedSnapshot(snap)
+                    _uiState.update { it.copy(data = snap, isSyncing = false, isOffline = false) }
+                }
+                else -> {
+                    _uiState.update { it.copy(isSyncing = false) }
+                    handleBackendFailure(res)
+                }
+            }
+        }
+    }
     fun refreshFromBackend() {
         if (_uiState.value.isSyncing) return
         val service = requireBackendService() ?: return
