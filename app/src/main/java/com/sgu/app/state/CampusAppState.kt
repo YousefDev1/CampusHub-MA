@@ -1485,65 +1485,60 @@ class CampusAppState(
         }
     }
 
-    fun loadMoreUsers() {
-        val state = _uiState.value
-        if (state.isLoadingMoreUsers || !state.usersHasMore) return
-        if (state.currentUser.role != UserRole.ADMIN && !state.currentUser.role.isStaff) return
+    internal inline fun <T> executePagination(
+        isLoading: Boolean,
+        hasMore: Boolean,
+        crossinline setLoading: (CampusUiState, Boolean) -> CampusUiState,
+        crossinline fetch: suspend (RemoteCampusSyncService) -> ApiResult<T>,
+        crossinline reduceData: (CampusDataSnapshot, T) -> CampusDataSnapshot,
+        crossinline applySuccess: (CampusUiState, CampusDataSnapshot, T) -> CampusUiState,
+    ) {
+        if (isLoading || !hasMore) return
         val service = requireBackendService() ?: return
-        val nextPage = state.usersPage + 1
-        _uiState.update { it.copy(isLoadingMoreUsers = true) }
+        _uiState.update { setLoading(it, true) }
         viewModelScope.launch {
-            when (val res = service.getUsersPage(page = nextPage, perPage = 50)) {
+            when (val res = fetch(service)) {
                 is ApiResult.Success -> {
-                    val (items, hasMore) = res.data
-                    val snap = repository.update { data ->
-                        data.copy(users = BackendMapper.upsertById(data.users, items) { it.id })
-                    }
-                    _uiState.update {
-                        it.copy(
-                            data = snap,
-                            usersPage = nextPage,
-                            usersHasMore = hasMore,
-                            isLoadingMoreUsers = false
-                        )
-                    }
+                    val snap = repository.update { data -> reduceData(data, res.data) }
+                    _uiState.update { applySuccess(it, snap, res.data) }
                 }
                 else -> {
-                    _uiState.update { it.copy(isLoadingMoreUsers = false) }
+                    _uiState.update { setLoading(it, false) }
                     handleBackendFailure(res)
                 }
             }
         }
     }
 
+    fun loadMoreUsers() {
+        val state = _uiState.value
+        if (state.currentUser.role != UserRole.ADMIN && !state.currentUser.role.isStaff) return
+        val nextPage = state.usersPage + 1
+        executePagination(
+            isLoading = state.isLoadingMoreUsers,
+            hasMore = state.usersHasMore,
+            setLoading = { s, loading -> s.copy(isLoadingMoreUsers = loading) },
+            fetch = { it.getUsersPage(page = nextPage, perPage = 50) },
+            reduceData = { data, (items, _) -> data.copy(users = BackendMapper.upsertById(data.users, items) { it.id }) },
+            applySuccess = { s, snap, (_, hasMore) ->
+                s.copy(data = snap, usersPage = nextPage, usersHasMore = hasMore, isLoadingMoreUsers = false)
+            }
+        )
+    }
+
     fun loadMoreAnnouncements() {
         val state = _uiState.value
-        if (state.isLoadingMoreAnnouncements || !state.announcementsHasMore) return
-        val service = requireBackendService() ?: return
         val nextPage = state.announcementsPage + 1
-        _uiState.update { it.copy(isLoadingMoreAnnouncements = true) }
-        viewModelScope.launch {
-            when (val res = service.getAnnouncementsPage(page = nextPage, perPage = 25)) {
-                is ApiResult.Success -> {
-                    val (items, hasMore) = res.data
-                    val snap = repository.update { data ->
-                        data.copy(announcements = BackendMapper.upsertById(data.announcements, items) { it.id })
-                    }
-                    _uiState.update {
-                        it.copy(
-                            data = snap,
-                            announcementsPage = nextPage,
-                            announcementsHasMore = hasMore,
-                            isLoadingMoreAnnouncements = false
-                        )
-                    }
-                }
-                else -> {
-                    _uiState.update { it.copy(isLoadingMoreAnnouncements = false) }
-                    handleBackendFailure(res)
-                }
+        executePagination(
+            isLoading = state.isLoadingMoreAnnouncements,
+            hasMore = state.announcementsHasMore,
+            setLoading = { s, loading -> s.copy(isLoadingMoreAnnouncements = loading) },
+            fetch = { it.getAnnouncementsPage(page = nextPage, perPage = 25) },
+            reduceData = { data, (items, _) -> data.copy(announcements = BackendMapper.upsertById(data.announcements, items) { it.id }) },
+            applySuccess = { s, snap, (_, hasMore) ->
+                s.copy(data = snap, announcementsPage = nextPage, announcementsHasMore = hasMore, isLoadingMoreAnnouncements = false)
             }
-        }
+        )
     }
 
     fun loadMoreNotifications() = execLoadMoreNotifications()

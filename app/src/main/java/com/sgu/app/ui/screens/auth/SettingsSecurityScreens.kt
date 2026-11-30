@@ -77,6 +77,7 @@ import com.sgu.app.ui.components.buttons.CampusDestructiveButton
 import com.sgu.app.ui.components.buttons.CampusOutlinedButton
 import com.sgu.app.ui.components.inputs.CampusPasswordField
 import com.sgu.app.ui.components.feedback.CampusStatus
+import com.sgu.app.ui.components.feedback.CampusConfirmDialog
 import com.sgu.app.ui.components.feedback.CampusTagChip
 import com.sgu.app.ui.components.buttons.CampusTextButton
 import com.sgu.app.ui.components.navigation.CampusTopBar
@@ -209,116 +210,73 @@ fun SecuritySettingsScreen(
                 var disable2FaPassword by remember { mutableStateOf("") }
 
                 pending2FaSetup?.let { setup ->
-                    androidx.compose.material3.AlertDialog(
-                        onDismissRequest = {
-                            pending2FaSetup = null
-                            twoFaOtpCode = ""
-                        },
-                        title = {
-                            Text(bi("Verify 2FA Setup", "تأكيد تفعيل التحقق بخطوتين"))
-                        },
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    text = bi(
-                                        "Add this authenticator key to your TOTP app, then enter the 6-digit verification code:",
-                                        "أضف مفتاح المصادقة التالي إلى تطبيق المصادقة، ثم أدخل الرمز المكوّن من ٦ أرقام:"
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                setup.secret.takeIf { it.isNotBlank() }?.let { sec ->
-                                    CampusTagChip(text = sec)
-                                }
-                                com.sgu.app.ui.components.inputs.CampusTextField(
-                                    value = twoFaOtpCode,
-                                    onValueChange = { twoFaOtpCode = it.filter(Char::isDigit).take(6) },
-                                    label = bi("6-digit code", "رمز التحقق (٦ أرقام)"),
-                                    placeholder = "123456"
-                                )
-                            }
-                        },
-                        confirmButton = {
-                            CampusTextButton(
-                                text = bi("Verify & Enable", "تحقق وتفعيل"),
-                                onClick = {
-                                    val code = twoFaOtpCode.trim()
-                                    if (code.length == 6) {
-                                        appState.confirmTwoFactorSetup(code) { ok ->
-                                            if (ok) {
-                                                pending2FaSetup = null
-                                                twoFaOtpCode = ""
-                                            }
-                                        }
-                                    }
-                                }
-                            )
-                        },
-                        dismissButton = {
-                            CampusTextButton(
-                                text = bi("Cancel", "إلغاء"),
-                                onClick = {
+                    CampusConfirmDialog(
+                        title = bi("Verify 2FA Setup", "تأكيد تفعيل التحقق بخطوتين"),
+                        message = bi(
+                            "Add this authenticator key to your TOTP app, then enter the 6-digit verification code:",
+                            "أضف مفتاح المصادقة التالي إلى تطبيق المصادقة، ثم أدخل الرمز المكوّن من ٦ أرقام:"
+                        ),
+                        confirmLabel = bi("Verify & Enable", "تحقق وتفعيل"),
+                        confirmEnabled = twoFaOtpCode.trim().length == 6,
+                        onConfirm = {
+                            val code = twoFaOtpCode.trim()
+                            appState.confirmTwoFactorSetup(code) { ok ->
+                                if (ok) {
                                     pending2FaSetup = null
                                     twoFaOtpCode = ""
                                 }
-                            )
+                            }
+                        },
+                        onDismiss = {
+                            pending2FaSetup = null
+                            twoFaOtpCode = ""
                         }
-                    )
+                    ) {
+                        setup.secret.takeIf { it.isNotBlank() }?.let { sec ->
+                            CampusTagChip(text = sec)
+                        }
+                        com.sgu.app.ui.components.inputs.CampusTextField(
+                            value = twoFaOtpCode,
+                            onValueChange = { twoFaOtpCode = it.filter(Char::isDigit).take(6) },
+                            label = bi("6-digit code", "رمز التحقق (٦ أرقام)"),
+                            placeholder = "123456"
+                        )
+                    }
                 }
 
                 if (showDisable2FaDialog) {
-                    androidx.compose.material3.AlertDialog(
-                        onDismissRequest = {
-                            showDisable2FaDialog = false
-                            disable2FaPassword = ""
-                        },
-                        title = {
-                            Text(bi("Disable two-factor verification?", "تعطيل التحقق بخطوتين؟"))
-                        },
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    text = bi(
-                                        "Enter your current password to disable 2FA on your account.",
-                                        "أدخل كلمة المرور الحالية لتعطيل التحقق بخطوتين."
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                CampusPasswordField(
-                                    value = disable2FaPassword,
-                                    onValueChange = { disable2FaPassword = it },
-                                    label = bi("Current password", "كلمة المرور الحالية"),
-                                    placeholder = bi("Enter current password", "أدخل كلمة المرور الحالية"),
-                                    showLabel = bi("Show", "إظهار"),
-                                    hideLabel = bi("Hide", "إخفاء")
-                                )
-                            }
-                        },
-                        confirmButton = {
-                            CampusTextButton(
-                                text = bi("Disable 2FA", "تعطيل"),
-                                onClick = {
-                                    val pw = disable2FaPassword
-                                    if (pw.isNotBlank()) {
-                                        appState.disableTwoFactor(pw) { ok ->
-                                            if (ok) {
-                                                showDisable2FaDialog = false
-                                                disable2FaPassword = ""
-                                            }
-                                        }
-                                    }
-                                }
-                            )
-                        },
-                        dismissButton = {
-                            CampusTextButton(
-                                text = bi("Cancel", "إلغاء"),
-                                onClick = {
+                    CampusConfirmDialog(
+                        title = bi("Disable two-factor verification?", "تعطيل التحقق بخطوتين؟"),
+                        message = bi(
+                            "Enter your current password to disable 2FA on your account.",
+                            "أدخل كلمة المرور الحالية لتعطيل التحقق بخطوتين."
+                        ),
+                        confirmLabel = bi("Disable 2FA", "تعطيل"),
+                        confirmEnabled = disable2FaPassword.isNotBlank(),
+                        isDestructive = true,
+                        onConfirm = {
+                            val pw = disable2FaPassword
+                            appState.disableTwoFactor(pw) { ok ->
+                                if (ok) {
                                     showDisable2FaDialog = false
                                     disable2FaPassword = ""
                                 }
-                            )
+                            }
+                        },
+                        onDismiss = {
+                            showDisable2FaDialog = false
+                            disable2FaPassword = ""
                         }
-                    )
+                    ) {
+                        CampusPasswordField(
+                            value = disable2FaPassword,
+                            onValueChange = { disable2FaPassword = it },
+                            label = bi("Current password", "كلمة المرور الحالية"),
+                            placeholder = bi("Enter current password", "أدخل كلمة المرور الحالية"),
+                            showLabel = bi("Show", "إظهار"),
+                            hideLabel = bi("Hide", "إخفاء")
+                        )
+                    }
                 }
 
                 GlassSettingsGroupCard {
@@ -511,56 +469,35 @@ fun AccountSettingsScreen(
     var deactivationSubmitted by remember { mutableStateOf(false) }
 
     if (showDeactivateDialog) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = {
+        CampusConfirmDialog(
+            title = bi("Deactivate account?", "إيقاف الحساب؟"),
+            message = bi(
+                "Academic transcripts and enrollment records are retained by SGU Registrar under university policy. Enter your current password to confirm account deactivation.",
+                "يحتفظ مكتب التسجيل بسجلات الدرجات والقيد وفق لوائح الجامعة. أدخل كلمة المرور الحالية لتأكيد إيقاف الحساب."
+            ),
+            confirmLabel = bi("Confirm deactivation", "تأكيد الإيقاف"),
+            confirmEnabled = deactivatePassword.isNotBlank(),
+            isDestructive = true,
+            onConfirm = {
+                val pw = deactivatePassword
                 showDeactivateDialog = false
                 deactivatePassword = ""
+                appState.requestAccountDeactivation(pw)
             },
-            title = {
-                Text(bi("Deactivate account?", "إيقاف الحساب؟"))
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = bi(
-                            "Academic transcripts and enrollment records are retained by SGU Registrar under university policy. Enter your current password to confirm account deactivation.",
-                            "يحتفظ مكتب التسجيل بسجلات الدرجات والقيد وفق لوائح الجامعة. أدخل كلمة المرور الحالية لتأكيد إيقاف الحساب."
-                        ),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    CampusPasswordField(
-                        value = deactivatePassword,
-                        onValueChange = { deactivatePassword = it },
-                        label = bi("Current password", "كلمة المرور الحالية"),
-                        placeholder = bi("Enter current password", "أدخل كلمة المرور الحالية"),
-                        showLabel = bi("Show", "إظهار"),
-                        hideLabel = bi("Hide", "إخفاء")
-                    )
-                }
-            },
-            confirmButton = {
-                CampusTextButton(
-                    text = bi("Confirm deactivation", "تأكيد الإيقاف"),
-                    onClick = {
-                        val pw = deactivatePassword
-                        if (pw.isNotBlank()) {
-                            showDeactivateDialog = false
-                            deactivatePassword = ""
-                            appState.requestAccountDeactivation(pw)
-                        }
-                    }
-                )
-            },
-            dismissButton = {
-                CampusTextButton(
-                    text = bi("Cancel", "إلغاء"),
-                    onClick = {
-                        showDeactivateDialog = false
-                        deactivatePassword = ""
-                    }
-                )
+            onDismiss = {
+                showDeactivateDialog = false
+                deactivatePassword = ""
             }
-        )
+        ) {
+            CampusPasswordField(
+                value = deactivatePassword,
+                onValueChange = { deactivatePassword = it },
+                label = bi("Current password", "كلمة المرور الحالية"),
+                placeholder = bi("Enter current password", "أدخل كلمة المرور الحالية"),
+                showLabel = bi("Show", "إظهار"),
+                hideLabel = bi("Hide", "إخفاء")
+            )
+        }
     }
 
     GradientBackground(
