@@ -22,12 +22,6 @@ suspend fun CampusApiClient.getNotifications(
     deserializer = PaginatedApiResponse.serializer(NotificationDto.serializer()),
 )
 
-suspend fun CampusApiClient.getUnreadNotificationCount(): ApiResult<UnreadCountDto> = executeJson(
-    method = "GET",
-    path = "/notifications/unread-count",
-    deserializer = ApiResponse.serializer(UnreadCountDto.serializer()),
-).map { it.data }
-
 suspend fun CampusApiClient.markNotificationRead(notificationPublicId: String): ApiResult<Unit> = executeUnit(
     method = "POST",
     path = "/notifications/$notificationPublicId/read",
@@ -124,13 +118,6 @@ suspend fun CampusApiClient.getEvents(
     queryParams = mapOf("page" to page.toString(), "per_page" to perPage.toString()),
     deserializer = PaginatedApiResponse.serializer(EventDto.serializer()),
 )
-
-suspend fun CampusApiClient.createEvent(request: CreateEventRequest): ApiResult<EventDto> = executeJson(
-    method = "POST",
-    path = "/events",
-    jsonBody = json.encodeToString(CreateEventRequest.serializer(), request),
-    deserializer = ApiResponse.serializer(EventDto.serializer()),
-).map { it.data }
 
 suspend fun CampusApiClient.registerForEvent(
     eventPublicId: String,
@@ -405,17 +392,6 @@ suspend fun CampusApiClient.markConversationRead(
     method = "POST",
     path = "/conversations/$conversationId/read",
     jsonBody = json.encodeToString(MarkReadRequest.serializer(), MarkReadRequest(lastMessageId)),
-)
-
-suspend fun CampusApiClient.addConversationMember(conversationId: String, userId: String): ApiResult<Unit> = executeUnit(
-    method = "POST",
-    path = "/conversations/$conversationId/members",
-    jsonBody = json.encodeToString(AddConversationMemberRequest.serializer(), AddConversationMemberRequest(userId)),
-)
-
-suspend fun CampusApiClient.removeConversationMember(conversationId: String, userId: String): ApiResult<Unit> = executeUnit(
-    method = "DELETE",
-    path = "/conversations/$conversationId/members/$userId",
 )
 
 suspend fun CampusApiClient.getConversationMessages(
@@ -773,16 +749,6 @@ suspend fun CampusApiClient.getTerms(
     deserializer = PaginatedApiResponse.serializer(TermDto.serializer()),
 )
 
-suspend fun CampusApiClient.getAuditLogs(
-    page: Int = 1,
-    perPage: Int = 50,
-): ApiResult<PaginatedApiResponse<AuditLogDto>> = executeJson(
-    method = "GET",
-    path = "/audit-logs",
-    queryParams = mapOf("page" to page.toString(), "per_page" to perPage.toString()),
-    deserializer = PaginatedApiResponse.serializer(AuditLogDto.serializer()),
-)
-
 suspend fun CampusApiClient.createAuditLog(request: CreateAuditLogRequest): ApiResult<Unit> = executeUnit(
     method = "POST",
     path = "/audit-logs",
@@ -816,12 +782,6 @@ suspend fun CampusApiClient.getDashboard(path: String = "/me/dashboard"): ApiRes
     deserializer = ApiResponse.serializer(RoleDashboardDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.getSystemSettings(): ApiResult<List<SystemSettingDto>> = executeJson(
-    method = "GET",
-    path = "/system-settings",
-    deserializer = ApiResponse.serializer(ListSerializer(SystemSettingDto.serializer())),
-).map { it.data }
-
 suspend fun CampusApiClient.updateSystemSetting(
     key: String,
     request: UpdateSystemSettingRequest,
@@ -836,29 +796,6 @@ suspend fun CampusApiClient.checkHealth(): ApiResult<Unit> = executeUnit(
     method = "GET",
     path = "/health",
     requiresAuth = false,
-)
-
-suspend fun CampusApiClient.getPublicPlatformSettings(): ApiResult<List<SystemSettingDto>> = executeJson(
-    method = "GET",
-    path = "/platform/settings",
-    requiresAuth = false,
-    deserializer = ApiResponse.serializer(ListSerializer(SystemSettingDto.serializer())),
-).map { it.data }
-
-suspend fun CampusApiClient.deleteMedia(mediaId: String): ApiResult<Unit> = executeUnit(
-    method = "DELETE",
-    path = "/media/$mediaId",
-)
-
-suspend fun CampusApiClient.getGroupPosts(
-    groupId: String,
-    page: Int = 1,
-    perPage: Int = 20,
-): ApiResult<PaginatedApiResponse<CommunityPostDto>> = executeJson(
-    method = "GET",
-    path = "/community/groups/$groupId/posts",
-    queryParams = mapOf("page" to page.toString(), "per_page" to perPage.toString()),
-    deserializer = PaginatedApiResponse.serializer(CommunityPostDto.serializer()),
 )
 
 // -----------------------------------------------------------------------
@@ -959,12 +896,6 @@ suspend fun CampusApiClient.getMyEvents(): ApiResult<List<EventDto>> = executeJs
     deserializer = ApiResponse.serializer(ListSerializer(EventDto.serializer())),
 ).map { it.data }
 
-suspend fun CampusApiClient.getDepartmentContacts(): ApiResult<List<DepartmentDto>> = executeJson(
-    method = "GET",
-    path = "/departments/contacts",
-    deserializer = ApiResponse.serializer(ListSerializer(DepartmentDto.serializer())),
-).map { it.data }
-
 
 // -----------------------------------------------------------------------
 // Student Personal Dossier, Staff Documents, Role Dashboards & Admin Ops
@@ -990,22 +921,6 @@ suspend fun CampusApiClient.getStudentDocuments(studentId: String): ApiResult<Li
     path = "/students/$studentId/documents",
     deserializer = ApiResponse.serializer(kotlinx.serialization.builtins.ListSerializer(StudentDocumentDto.serializer())),
 ).map { it.data }
-
-suspend fun CampusApiClient.updateStudentDocumentStatus(
-    studentId: String,
-    documentId: String,
-    request: UpdateStudentDocumentStatusRequest,
-): ApiResult<StudentDocumentDto> = executeJson(
-    method = "PATCH",
-    path = "/students/$studentId/documents/$documentId/status",
-    jsonBody = json.encodeToString(UpdateStudentDocumentStatusRequest.serializer(), request),
-    deserializer = ApiResponse.serializer(StudentDocumentDto.serializer()),
-).map { it.data }
-
-suspend fun CampusApiClient.deleteStudentDocument(studentId: String, documentId: String): ApiResult<Unit> = executeUnit(
-    method = "DELETE",
-    path = "/students/$studentId/documents/$documentId",
-)
 
 suspend fun CampusApiClient.getMediaDownloadUrlPost(mediaId: String): ApiResult<MediaDownloadUrlDto> = executeJson(
     method = "POST",
@@ -1043,12 +958,6 @@ suspend fun CampusApiClient.getDeadLetterOutboxEvents(): ApiResult<List<OutboxDe
     path = "/outbox-events/dead-letter",
     deserializer = ApiResponse.serializer(kotlinx.serialization.builtins.ListSerializer(OutboxDeadLetterDto.serializer())),
 ).map { it.data }
-
-suspend fun CampusApiClient.replayOutboxEvent(eventId: String): ApiResult<Unit> = executeUnit(
-    method = "POST",
-    path = "/outbox-events/$eventId/replay",
-    jsonBody = "{}",
-)
 
 suspend fun CampusApiClient.getSecurityIncidents(): ApiResult<List<SecurityIncidentDto>> = executeJson(
     method = "GET",

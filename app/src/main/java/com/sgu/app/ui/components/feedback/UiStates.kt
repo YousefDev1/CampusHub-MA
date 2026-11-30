@@ -513,26 +513,6 @@ private fun StateMessageLayout(
     }
 }
 
-@Composable
-fun SearchNoResultsView(
-    query: String,
-    modifier: Modifier = Modifier,
-    onClearSearch: (() -> Unit)? = null
-) {
-    val isArabic = LocalIsArabic.current
-    val title = if (query.isBlank()) {
-        bi("No results found", "لم يتم العثور على نتائج", isArabic)
-    } else {
-        bi("No results for \"$query\"", "لا توجد نتائج لـ \"$query\"", isArabic)
-    }
-    EmptyStateView(
-        title = title,
-        description = bi("Try a different keyword or clear your filters.", "جرّب كلمة بحث أخرى أو امسح عوامل التصفية.", isArabic),
-        actionLabel = if (onClearSearch != null) bi("Clear search", "مسح البحث", isArabic) else null,
-        onAction = onClearSearch,
-        modifier = modifier
-    )
-}
 
 @Composable
 fun OfflineBanner(

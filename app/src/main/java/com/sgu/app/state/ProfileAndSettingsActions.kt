@@ -269,34 +269,6 @@ internal fun CampusAppState.execUpdatePrivacySettings(settings: PrivacySettings)
     }
 }
 
-internal fun CampusAppState.execInitiateTwoFactorSetup(onResult: (TwoFactorSetupDto?) -> Unit) {
-    val service = requireBackendService() ?: run {
-        onResult(null)
-        return
-    }
-    _uiState.update { it.copy(isLoading = true) }
-    viewModelScope.launch {
-        when (val res = service.setupTwoFactor()) {
-            is ApiResult.Success -> {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        pendingTwoFactorSetup = res.data,
-                        lastBannerMessageEn = "Scan the authenticator URI or enter the 2FA secret, then verify a 6-digit code.",
-                        lastBannerMessageAr = "امسح رمز المصادقة أو أدخل المفتاح ثم أكّد برمز من 6 أرقام.",
-                        isBannerError = false
-                    )
-                }
-                onResult(res.data)
-            }
-            else -> {
-                _uiState.update { it.copy(isLoading = false) }
-                handleBackendFailure(res)
-                onResult(null)
-            }
-        }
-    }
-}
 
 internal fun CampusAppState.execConfirmTwoFactorSetup(code: String, onComplete: (Boolean) -> Unit) {
     val service = requireBackendService() ?: run {
@@ -443,6 +415,35 @@ internal fun CampusAppState.execRevokeAllOtherSessions() {
             handleBackendFailure(lastError)
         } else {
             setBanner("Signed out of all other devices.", "تم تسجيل الخروج من جميع الأجهزة الأخرى.")
+        }
+    }
+}
+
+internal fun CampusAppState.execInitiateTwoFactorSetup(onResult: (TwoFactorSetupDto?) -> Unit) {
+    val service = requireBackendService() ?: run {
+        onResult(null)
+        return
+    }
+    _uiState.update { it.copy(isLoading = true) }
+    viewModelScope.launch {
+        when (val res = service.setupTwoFactor()) {
+            is ApiResult.Success -> {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        pendingTwoFactorSetup = res.data,
+                        lastBannerMessageEn = "Scan the authenticator URI or enter the 2FA secret, then verify a 6-digit code.",
+                        lastBannerMessageAr = "امسح رمز المصادقة أو أدخل المفتاح ثم أكّد برمز من 6 أرقام.",
+                        isBannerError = false
+                    )
+                }
+                onResult(res.data)
+            }
+            else -> {
+                _uiState.update { it.copy(isLoading = false) }
+                handleBackendFailure(res)
+                onResult(null)
+            }
         }
     }
 }

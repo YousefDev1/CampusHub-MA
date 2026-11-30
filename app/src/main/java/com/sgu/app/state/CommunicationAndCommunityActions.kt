@@ -308,23 +308,6 @@ internal fun CampusAppState.execSubmitEventFeedback(eventId: String, rating: Int
 // Module I – Real-Time Chat Messaging, Reactions, Blocks & Moderation
 // ========================================================================
 
-internal fun CampusAppState.execRefreshConversations(silent: Boolean = true) {
-    val service = syncService ?: return
-    if (_uiState.value.isOffline) return
-    val user = _uiState.value.currentUser
-    val usersById = _uiState.value.data.users.associateBy { it.id }
-    viewModelScope.launch {
-        when (val res = service.getConversations(user, usersById)) {
-            is ApiResult.Success -> {
-                val snap = repository.update { data ->
-                    data.copy(conversations = res.data)
-                }
-                _uiState.update { it.copy(data = snap) }
-            }
-            else -> if (!silent) handleBackendFailure(res)
-        }
-    }
-}
 
 internal fun CampusAppState.execLoadConversationMessages(conversationId: String, silent: Boolean = false) {
     val service = if (silent) (syncService ?: return) else (requireBackendService() ?: return)

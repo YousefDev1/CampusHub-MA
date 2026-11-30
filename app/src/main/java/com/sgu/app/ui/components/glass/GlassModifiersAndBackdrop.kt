@@ -250,15 +250,6 @@ fun Modifier.ambientGlow(
     alpha: Float = 0.22f
 ): Modifier = this
 
-@Composable
-fun AmbientGlow(
-    color: Color,
-    modifier: Modifier = Modifier,
-    radiusFraction: Float = 0.75f,
-    alpha: Float = 0.2f
-) {
-    Box(modifier = modifier.ambientGlow(color = color, radiusFraction = radiusFraction, alpha = alpha))
-}
 
 @Composable
 fun GradientBackground(

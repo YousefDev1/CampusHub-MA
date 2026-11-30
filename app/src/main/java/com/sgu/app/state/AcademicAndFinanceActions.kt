@@ -94,50 +94,6 @@ internal fun CampusAppState.execDropCourse(courseId: String) {
     }
 }
 
-internal fun CampusAppState.execUploadCourseMaterial(courseId: String, title: String, bytes: ByteArray, filename: String, mimeType: String, onComplete: (Boolean) -> Unit) {
-    val service = requireBackendService() ?: run {
-        onComplete(false)
-        return
-    }
-    val course = _uiState.value.data.courses.firstOrNull { it.id == courseId }
-    val offeringId = course?.offeringId?.ifBlank { courseId } ?: courseId
-    _uiState.update { it.copy(isLoading = true) }
-    viewModelScope.launch {
-        val uploadRes = service.uploadMediaToR2(filename, mimeType, bytes, category = "courses")
-        val mediaId = when (uploadRes) {
-            is ApiResult.Success -> uploadRes.data.effectiveMediaId.takeIf { it.isNotBlank() }
-            else -> {
-                _uiState.update { it.copy(isLoading = false) }
-                handleBackendFailure(uploadRes)
-                onComplete(false)
-                return@launch
-            }
-        }
-        when (val res = service.createCourseMaterial(courseId, title.trim(), mediaId, offeringId)) {
-            is ApiResult.Success -> {
-                val created = res.data
-                val snap = repository.update { data ->
-                    data.copy(courseMaterials = listOf(created) + data.courseMaterials)
-                }
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        data = snap,
-                        lastBannerMessageEn = "Course material uploaded.",
-                        lastBannerMessageAr = "تم رفع المحتوى الدراسي.",
-                        isBannerError = false
-                    )
-                }
-                onComplete(true)
-            }
-            else -> {
-                _uiState.update { it.copy(isLoading = false) }
-                handleBackendFailure(res)
-                onComplete(false)
-            }
-        }
-    }
-}
 
 internal fun CampusAppState.execFetchCourseMaterialDownloadUrl(courseId: String, materialId: String, onResult: (String?) -> Unit) {
     val service = requireBackendService() ?: run {
@@ -326,93 +282,7 @@ internal fun CampusAppState.execRequestRefund(transactionId: String, amount: Dou
     }
 }
 
-internal fun CampusAppState.execGradeAssignment(assignmentId: String, score: Int, feedbackEn: String, feedbackAr: String) {
-    if (!_uiState.value.currentUser.role.canManageGrades) return
-    val service = requireBackendService() ?: return
-    val fb = feedbackEn.trim().ifBlank { feedbackAr.trim() }
-    viewModelScope.launch {
-        val subsRes = service.getAssignmentSubmissions(assignmentId)
-        val submissionId = when (subsRes) {
-            is ApiResult.Success -> subsRes.data.firstOrNull()?.id
-            else -> {
-                handleBackendFailure(subsRes)
-                return@launch
-            }
-        }
-        if (submissionId.isNullOrBlank()) {
-            setBanner(
-                en = "No student submission found for this assignment yet.",
-                ar = "لا يوجد تسليم طالب لهذا الواجب حالياً.",
-                isError = true
-            )
-            return@launch
-        }
-        when (val res = service.gradeAssignmentSubmission(assignmentId, submissionId, score.toDouble(), fb.takeIf { it.isNotBlank() })) {
-            is ApiResult.Success -> {
-                val snap = repository.update { data ->
-                    data.copy(
-                        assignments = data.assignments.map {
-                            if (it.id == assignmentId) {
-                                it.copy(
-                                    status = AssignmentStatus.GRADED,
-                                    submittedScore = score,
-                                    feedbackEn = fb.ifBlank { null },
-                                    feedbackAr = fb.ifBlank { null }
-                                )
-                            } else it
-                        }
-                    )
-                }
-                _uiState.update {
-                    it.copy(
-                        data = snap,
-                        lastBannerMessageEn = "Assignment graded ($score).",
-                        lastBannerMessageAr = "تم تقييم الواجب ($score).",
-                        isBannerError = false
-                    )
-                }
-            }
-            else -> handleBackendFailure(res)
-        }
-    }
-}
 
-internal fun CampusAppState.execMarkStudentAttendance(courseId: String, studentId: String, status: AttendanceStatus) {
-    val actor = _uiState.value.currentUser
-    if (!actor.role.canManageGrades) {
-        setBanner("Permission denied.", "غير مصرح لك بهذا الإجراء.", isError = true)
-        return
-    }
-    val service = requireBackendService() ?: return
-    val sessionId = _uiState.value.data.timetable.firstOrNull { it.courseId == courseId }?.id ?: courseId
-    viewModelScope.launch {
-        when (val res = service.createAttendanceRecord(sessionId, studentId, status.name.lowercase())) {
-            is ApiResult.Success -> {
-                val created = res.data
-                val snap = repository.update { data ->
-                    val updatedRoster = data.courseStudents.map { student ->
-                        if (student.id == studentId || student.universityId == studentId) {
-                            student.copy(attendanceStatus = status)
-                        } else student
-                    }
-                    data.copy(
-                        courseStudents = updatedRoster,
-                        attendanceRecords = listOf(created) + data.attendanceRecords
-                    )
-                }
-                _uiState.update {
-                    it.copy(
-                        data = snap,
-                        lastBannerMessageEn = "Attendance recorded.",
-                        lastBannerMessageAr = "تم تسجيل الحضور.",
-                        isBannerError = false
-                    )
-                }
-            }
-            else -> handleBackendFailure(res)
-        }
-    }
-}
 
 // ========================================================================
 // Module E – Grades Workflow (Draft -> Submitted -> Approved -> Published)
@@ -599,26 +469,3 @@ internal fun CampusAppState.execBatchUpdateGrades(courseId: String, targetStatus
     }
 }
 
-internal fun CampusAppState.execRequestGradeAmendment(gradeId: String, proposedScore: Double, reason: String, onComplete: (Boolean) -> Unit) {
-    if (!_uiState.value.currentUser.role.canManageGrades) {
-        onComplete(false)
-        return
-    }
-    val service = requireBackendService() ?: run {
-        onComplete(false)
-        return
-    }
-    val letter = CampusRepository.scoreToLetterGrade(proposedScore.coerceIn(0.0, 100.0))
-    viewModelScope.launch {
-        when (val res = service.createGradeAmendment(gradeId, proposedScore, letter, reason.trim())) {
-            is ApiResult.Success -> {
-                setBanner("Grade amendment request submitted.", "تم إرسال طلب تعديل الدرجة.")
-                onComplete(true)
-            }
-            else -> {
-                handleBackendFailure(res)
-                onComplete(false)
-            }
-        }
-    }
-}

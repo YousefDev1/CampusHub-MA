@@ -70,28 +70,6 @@ suspend fun CampusApiClient.completeTwoFactorLogin(
     return result
 }
 
-suspend fun CampusApiClient.getAcademicProfile(): ApiResult<AcademicProfileDto> = executeJson(
-    method = "GET",
-    path = "/me/academic-profile",
-    deserializer = ApiResponse.serializer(AcademicProfileDto.serializer()),
-).map { it.data }
-
-suspend fun CampusApiClient.refresh(): ApiResult<RefreshResponseData> = withContext(ioDispatcher) {
-    synchronized(refreshLock) {
-        val currentRefresh = tokenStorage.getRefreshToken()
-        if (currentRefresh.isNullOrBlank()) {
-            tokenStorage.clear()
-            onSessionExpired()
-            return@synchronized ApiResult.HttpError(
-                statusCode = 401,
-                code = "UNAUTHENTICATED",
-                message = "No refresh token available.",
-            )
-        }
-        performRefreshLocked(currentRefresh)
-    }
-}
-
 suspend fun CampusApiClient.register(request: RegisterRequest): ApiResult<LoginResponseData> {
     val result = executeJson(
         method = "POST",
@@ -317,12 +295,6 @@ suspend fun CampusApiClient.assignUserRole(
     path = "/users/$userId/roles",
     jsonBody = json.encodeToString(AssignUserRoleRequest.serializer(), request),
     deserializer = ApiResponse.serializer(DirectoryUserDto.serializer()),
-).map { it.data }
-
-suspend fun CampusApiClient.getRolesMatrix(): ApiResult<List<RoleMatrixDto>> = executeJson(
-    method = "GET",
-    path = "/roles/matrix",
-    deserializer = ApiResponse.serializer(ListSerializer(RoleMatrixDto.serializer())),
 ).map { it.data }
 
 suspend fun CampusApiClient.updateRolePermissions(

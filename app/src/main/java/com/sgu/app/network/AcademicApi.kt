@@ -152,16 +152,6 @@ suspend fun CampusApiClient.saveAttendanceSession(
     deserializer = ApiResponse.serializer(SaveAttendanceSessionResponse.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.getAttendanceExcuses(
-    page: Int = 1,
-    perPage: Int = 50,
-): ApiResult<PaginatedApiResponse<AttendanceExcuseDto>> = executeJson(
-    method = "GET",
-    path = "/attendance/excuses",
-    queryParams = mapOf("page" to page.toString(), "per_page" to perPage.toString()),
-    deserializer = PaginatedApiResponse.serializer(AttendanceExcuseDto.serializer()),
-)
-
 suspend fun CampusApiClient.submitAttendanceExcuse(
     request: AttendanceExcuseRequest,
     idempotencyKey: String = newIdempotencyKey(),

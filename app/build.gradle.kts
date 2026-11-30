@@ -12,8 +12,8 @@ android {
     applicationId = "com.sgu.app"
     minSdk = 24
     targetSdk = 36
-    versionCode = 53
-    versionName = "1.0.0-beta.53"
+    versionCode = 54
+    versionName = "1.0.0-beta.54"
     buildConfigField("boolean", "IS_BETA", "true")
     buildConfigField("String", "APP_CHANNEL", "\"beta\"")
     buildConfigField("String", "API_BASE_URL", "\"https://ro2ya-tech.com/api/v1\"")

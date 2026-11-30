@@ -342,10 +342,6 @@ class CampusAppState(
         setArabic(!_uiState.value.isArabic)
     }
 
-    fun setSimulationMode(mode: UiSimulationMode) {
-        _uiState.update { it.copy(simulationMode = mode) }
-    }
-
 
     fun updateNetworkStatus(isOnline: Boolean) {
         val wasOffline = _uiState.value.isOffline
@@ -1491,15 +1487,6 @@ class CampusAppState(
         }
     }
 
-    override fun onCleared() {
-        super.onCleared()
-        pusherChatClient.disconnect()
-    }
-
-    // ========================================================================
-    // Media Upload Helper (Cloudflare R2 Presigned URL & Local Storage Fallback)
-    // ========================================================================
-
     fun loadPersonalDetails(onResult: (ApiResult<StudentPersonalDetailsDto?>) -> Unit) {
         val service = requireBackendService() ?: run {
             onResult(ApiResult.NetworkError(IllegalStateException("Backend connection is not configured.")))
@@ -1509,6 +1496,14 @@ class CampusAppState(
             onResult(service.getPersonalDetails())
         }
     }
+
+    fun initiateTwoFactorSetup(onResult: (TwoFactorSetupDto?) -> Unit = {}) = execInitiateTwoFactorSetup(onResult)
+
+    override fun onCleared() {
+        super.onCleared()
+        pusherChatClient.disconnect()
+    }
+
 
     fun savePersonalDetails(
         request: UpsertStudentPersonalDetailsRequest,
@@ -1569,8 +1564,7 @@ class CampusAppState(
     fun changePassword(currentPassword: String, newPassword: String, onComplete: (Boolean) -> Unit = {}) = execChangePassword(currentPassword, newPassword, onComplete)
     fun updateNotificationPreferences(preferences: NotificationPreferences) = execUpdateNotificationPreferences(preferences)
     fun updatePrivacySettings(settings: PrivacySettings) = execUpdatePrivacySettings(settings)
-    fun initiateTwoFactorSetup(onResult: (TwoFactorSetupDto?) -> Unit = {}) = execInitiateTwoFactorSetup(onResult)
-    fun confirmTwoFactorSetup(code: String, onComplete: (Boolean) -> Unit = {}) = execConfirmTwoFactorSetup(code, onComplete)
+fun confirmTwoFactorSetup(code: String, onComplete: (Boolean) -> Unit = {}) = execConfirmTwoFactorSetup(code, onComplete)
     fun disableTwoFactor(password: String, onComplete: (Boolean) -> Unit = {}) = execDisableTwoFactor(password, onComplete)
     fun requestDataExport() = execRequestDataExport()
     fun requestAccountDeactivation(password: String = "") = execRequestAccountDeactivation(password)
@@ -1578,8 +1572,7 @@ class CampusAppState(
     fun revokeAllOtherSessions() = execRevokeAllOtherSessions()
     fun enrollInCourse(courseId: String) = execEnrollInCourse(courseId)
     fun dropCourse(courseId: String) = execDropCourse(courseId)
-    fun uploadCourseMaterial(courseId: String, title: String, bytes: ByteArray, filename: String, mimeType: String, onComplete: (Boolean) -> Unit = {}) = execUploadCourseMaterial(courseId, title, bytes, filename, mimeType, onComplete)
-    fun fetchCourseMaterialDownloadUrl(courseId: String, materialId: String, onResult: (String?) -> Unit) = execFetchCourseMaterialDownloadUrl(courseId, materialId, onResult)
+fun fetchCourseMaterialDownloadUrl(courseId: String, materialId: String, onResult: (String?) -> Unit) = execFetchCourseMaterialDownloadUrl(courseId, materialId, onResult)
     fun submitAssignment(assignmentId: String, note: String, mediaPublicId: String? = null, attachmentName: String? = null, onComplete: (Boolean) -> Unit = {}) = execSubmitAssignment(assignmentId, note, mediaPublicId, attachmentName, onComplete)
     fun submitAttendanceExcuse(attendanceRecordId: String?, reason: String, mediaPublicId: String? = null, onComplete: (Boolean) -> Unit = {}) = execSubmitAttendanceExcuse(attendanceRecordId, reason, mediaPublicId, onComplete)
     fun approveAttendanceExcuse(excuseId: String) = execApproveAttendanceExcuse(excuseId)
@@ -1587,16 +1580,13 @@ class CampusAppState(
     fun saveAttendanceSession(classSessionId: String, records: List<Pair<String, AttendanceStatus>>, remarks: String? = null, onComplete: (Boolean) -> Unit = {}) = execSaveAttendanceSession(classSessionId, records, remarks, onComplete)
     fun createPaymentIntent(assessmentId: String, amount: Double, currency: String = "EGP", onResult: (PaymentIntentDto?) -> Unit = {}) = execCreatePaymentIntent(assessmentId, amount, currency, onResult)
     fun requestRefund(transactionId: String, amount: Double?, reason: String, onComplete: (Boolean) -> Unit = {}) = execRequestRefund(transactionId, amount, reason, onComplete)
-    fun gradeAssignment(assignmentId: String, score: Int, feedbackEn: String, feedbackAr: String) = execGradeAssignment(assignmentId, score, feedbackEn, feedbackAr)
-    fun markStudentAttendance(courseId: String, studentId: String, status: AttendanceStatus) = execMarkStudentAttendance(courseId, studentId, status)
     fun createGrade(courseId: String, studentId: String, numericScore: Double, onComplete: (Boolean) -> Unit = {}) = execCreateGrade(courseId, studentId, numericScore, onComplete)
     fun submitGradeForApproval(gradeId: String) = execSubmitGradeForApproval(gradeId)
     fun approveGrade(gradeId: String) = execApproveGrade(gradeId)
     fun rejectGradeToDraft(gradeId: String, reason: String) = execRejectGradeToDraft(gradeId, reason)
     fun publishGrade(gradeId: String) = execPublishGrade(gradeId)
     fun batchUpdateGrades(courseId: String, targetStatus: GradeStatus) = execBatchUpdateGrades(courseId, targetStatus)
-    fun requestGradeAmendment(gradeId: String, proposedScore: Double, reason: String, onComplete: (Boolean) -> Unit = {}) = execRequestGradeAmendment(gradeId, proposedScore, reason, onComplete)
-    fun createAnnouncement(titleEn: String, titleAr: String, bodyEn: String, bodyAr: String, scope: AnnouncementScope, courseId: String? = null, priority: String = "normal", onComplete: (Boolean) -> Unit = {}) = execCreateAnnouncement(titleEn, titleAr, bodyEn, bodyAr, scope, courseId, priority, onComplete)
+fun createAnnouncement(titleEn: String, titleAr: String, bodyEn: String, bodyAr: String, scope: AnnouncementScope, courseId: String? = null, priority: String = "normal", onComplete: (Boolean) -> Unit = {}) = execCreateAnnouncement(titleEn, titleAr, bodyEn, bodyAr, scope, courseId, priority, onComplete)
     fun editAnnouncement(announcementId: String, titleEn: String, titleAr: String, bodyEn: String, bodyAr: String, scope: AnnouncementScope, onComplete: (Boolean) -> Unit = {}) = execEditAnnouncement(announcementId, titleEn, titleAr, bodyEn, bodyAr, scope, onComplete)
     fun deleteAnnouncement(announcementId: String) = execDeleteAnnouncement(announcementId)
     fun markAnnouncementRead(announcementId: String) = execMarkAnnouncementRead(announcementId)
@@ -1604,22 +1594,7 @@ class CampusAppState(
     fun toggleEventRsvp(eventId: String) = execToggleEventRsvp(eventId)
     fun checkInEvent(eventId: String, registrationOrQrCode: String? = null) = execCheckInEvent(eventId, registrationOrQrCode)
     fun submitEventFeedback(eventId: String, rating: Int, commentEn: String, commentAr: String, onComplete: (Boolean) -> Unit = {}) = execSubmitEventFeedback(eventId, rating, commentEn, commentAr, onComplete)
-    fun refreshCommunityFeed() {
-        val service = syncService ?: return
-        if (_uiState.value.isOffline) return
-        val usersById = _uiState.value.data.users.associateBy { it.id }
-        val savedIds = _uiState.value.data.savedPostIds
-        viewModelScope.launch {
-            val res = service.getCommunityPostsMapped(usersById, savedIds)
-            if (res is ApiResult.Success && res.data.isNotEmpty()) {
-                val snap = repository.update { data -> data.copy(socialPosts = res.data) }
-                _uiState.update { it.copy(data = snap) }
-            }
-        }
-    }
-
-    fun refreshConversations(silent: Boolean = true) = execRefreshConversations(silent)
-    fun subscribeConversationRealtime(conversationId: String) {
+fun subscribeConversationRealtime(conversationId: String) {
         val token = syncService?.currentAccessToken() ?: return
         val currentUserId = _uiState.value.currentUser.id
         pusherChatClient.subscribe(conversationId, token) { incoming ->
@@ -1795,19 +1770,10 @@ class CampusAppState(
     fun rateSupportTicket(ticketId: String, rating: Int, feedback: String) = execRateSupportTicket(ticketId, rating, feedback)
     fun toggleFaqHelpful(faqId: String) = execToggleFaqHelpful(faqId)
     fun adminCreateUser(name: String, email: String, password: String, role: UserRole, nameAr: String? = null, phone: String? = null, onResult: (User?) -> Unit = {}) = execAdminCreateUser(name, email, password, role, nameAr, phone, onResult)
-    fun adminUpdateUserRole(userId: String, newRole: UserRole) = execAdminUpdateUserRole(userId, newRole)
-    fun adminToggleUserActive(userId: String) = execAdminToggleUserActive(userId)
+fun adminToggleUserActive(userId: String) = execAdminToggleUserActive(userId)
     fun adminDeleteUser(userId: String) = execAdminDeleteUser(userId)
     fun adminCreateFaculty(code: String, name: String, onResult: (FacultyItem?) -> Unit = {}) = execAdminCreateFaculty(code, name, onResult)
     fun adminDeleteFaculty(facultyId: String) = execAdminDeleteFaculty(facultyId)
-    fun adminCreateDepartment(facultyId: String, code: String, name: String, onResult: (DepartmentItem?) -> Unit = {}) = execAdminCreateDepartment(facultyId, code, name, onResult)
-    fun adminDeleteDepartment(departmentId: String) = execAdminDeleteDepartment(departmentId)
-    fun adminCreateCourse(departmentId: String, code: String, title: String, credits: Int, onResult: (Course?) -> Unit = {}) = execAdminCreateCourse(departmentId, code, title, credits, onResult)
-    fun adminDeleteCourse(courseId: String) = execAdminDeleteCourse(courseId)
-    fun adminCreateEnrollment(courseId: String, studentId: String, onResult: (EnrollmentRecord?) -> Unit = {}) = execAdminCreateEnrollment(courseId, studentId, onResult)
-    fun adminRemoveEnrollment(enrollmentId: String) = execAdminRemoveEnrollment(enrollmentId)
-    fun adminUpdateSystemSetting(key: String, value: String, isPublic: Boolean = false) = execAdminUpdateSystemSetting(key, value, isPublic)
-    fun adminLogAudit(action: String, subjectType: String? = null, subjectId: String? = null) = execAdminLogAudit(action, subjectType, subjectId)
 
     /**
      * Prevents transient partial-refresh warnings from wiping out previously loaded data with empty lists.
