@@ -96,7 +96,7 @@ fun ChatListScreen(
 
     LaunchedEffect(Unit) {
         if (uiState.data.conversations.isEmpty() && !uiState.isOffline && !uiState.isSyncing) {
-            appState.refreshCurrentScreen()
+            appState.refreshCurrentScreen(silent = true)
         }
     }
 

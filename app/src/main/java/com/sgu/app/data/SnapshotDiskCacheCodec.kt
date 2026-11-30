@@ -9,6 +9,14 @@ import com.sgu.app.model.Course
 import com.sgu.app.model.FacultyItem
 import com.sgu.app.model.NotificationItem
 import com.sgu.app.model.TimetableEntry
+import com.sgu.app.model.AttendanceRecord
+import com.sgu.app.model.AttendanceStatus
+import com.sgu.app.model.CampusEvent
+import com.sgu.app.model.ExamItem
+import com.sgu.app.model.GradeItem
+import com.sgu.app.model.GradeStatus
+import com.sgu.app.model.RoomBuildingInfo
+import com.sgu.app.model.SocialPost
 import com.sgu.app.model.UserRole
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -31,6 +39,12 @@ object SnapshotDiskCacheCodec {
         val notifications: List<CachedNotification> = emptyList(),
         val announcements: List<CachedAnnouncement> = emptyList(),
         val faculties: List<CachedFaculty> = emptyList(),
+        val grades: List<CachedGrade> = emptyList(),
+        val exams: List<CachedExam> = emptyList(),
+        val attendanceRecords: List<CachedAttendance> = emptyList(),
+        val campusEvents: List<CachedEvent> = emptyList(),
+        val socialPosts: List<CachedSocialPost> = emptyList(),
+        val roomsAndBuildings: List<CachedRoom> = emptyList(),
         val analytics: CachedAnalytics? = null,
     )
 
@@ -144,6 +158,105 @@ object SnapshotDiskCacheCodec {
     )
 
     @Serializable
+    private data class CachedGrade(
+        val id: String,
+        val courseId: String,
+        val courseCode: String,
+        val courseNameEn: String,
+        val courseNameAr: String,
+        val assessmentNameEn: String,
+        val assessmentNameAr: String,
+        val score: Double,
+        val maxScore: Double,
+        val weightPercentage: Int,
+        val letterGrade: String,
+        val status: String,
+        val semesterEn: String,
+        val semesterAr: String,
+        val updatedAt: String,
+    )
+
+    @Serializable
+    private data class CachedExam(
+        val id: String,
+        val courseId: String,
+        val courseCode: String,
+        val courseNameEn: String,
+        val courseNameAr: String,
+        val examTypeEn: String,
+        val examTypeAr: String,
+        val date: String,
+        val time: String,
+        val durationMinutes: Int,
+        val hall: String,
+        val seatNumber: String,
+        val buildingEn: String = "",
+        val buildingAr: String = "",
+    )
+
+    @Serializable
+    private data class CachedAttendance(
+        val id: String,
+        val courseId: String,
+        val courseCode: String,
+        val courseNameEn: String,
+        val courseNameAr: String,
+        val date: String,
+        val status: String,
+        val attendedSessions: Int,
+        val totalSessions: Int,
+        val sessionTitleEn: String = "",
+        val sessionTitleAr: String = "",
+    )
+
+    @Serializable
+    private data class CachedEvent(
+        val id: String,
+        val titleEn: String,
+        val titleAr: String,
+        val descriptionEn: String,
+        val descriptionAr: String,
+        val date: String,
+        val time: String,
+        val locationEn: String,
+        val locationAr: String,
+        val categoryEn: String,
+        val categoryAr: String,
+        val organizerEn: String,
+        val organizerAr: String,
+        val attendeesCount: Int,
+        val isRegistered: Boolean,
+    )
+
+    @Serializable
+    private data class CachedSocialPost(
+        val id: String,
+        val authorNameEn: String,
+        val authorNameAr: String,
+        val authorRole: String,
+        val authorAvatarInitials: String,
+        val contentEn: String,
+        val contentAr: String,
+        val timestamp: String,
+        val likesCount: Int,
+        val commentsCount: Int,
+        val isLiked: Boolean,
+    )
+
+    @Serializable
+    private data class CachedRoom(
+        val id: String,
+        val roomCode: String,
+        val buildingEn: String,
+        val buildingAr: String,
+        val floorEn: String,
+        val floorAr: String,
+        val capacity: Int,
+        val typeEn: String,
+        val typeAr: String,
+    )
+
+    @Serializable
     private data class CachedAnalytics(
         val totalUsers: Int = 0,
         val totalCourses: Int = 0,
@@ -217,6 +330,60 @@ object SnapshotDiskCacheCodec {
             },
             faculties = snapshot.faculties.take(30).map {
                 CachedFaculty(id = it.id, code = it.code, nameEn = it.nameEn, nameAr = it.nameAr)
+            },
+            grades = snapshot.grades.take(60).map {
+                CachedGrade(
+                    id = it.id, courseId = it.courseId, courseCode = it.courseCode,
+                    courseNameEn = it.courseNameEn, courseNameAr = it.courseNameAr,
+                    assessmentNameEn = it.assessmentNameEn, assessmentNameAr = it.assessmentNameAr,
+                    score = it.score, maxScore = it.maxScore, weightPercentage = it.weightPercentage,
+                    letterGrade = it.letterGrade, status = it.status.name,
+                    semesterEn = it.semesterEn, semesterAr = it.semesterAr, updatedAt = it.updatedAt
+                )
+            },
+            exams = snapshot.exams.take(40).map {
+                CachedExam(
+                    id = it.id, courseId = it.courseId, courseCode = it.courseCode,
+                    courseNameEn = it.courseNameEn, courseNameAr = it.courseNameAr,
+                    examTypeEn = it.examTypeEn, examTypeAr = it.examTypeAr,
+                    date = it.date, time = it.time, durationMinutes = it.durationMinutes,
+                    hall = it.hall, seatNumber = it.seatNumber,
+                    buildingEn = it.buildingEn, buildingAr = it.buildingAr
+                )
+            },
+            attendanceRecords = snapshot.attendanceRecords.take(60).map {
+                CachedAttendance(
+                    id = it.id, courseId = it.courseId, courseCode = it.courseCode,
+                    courseNameEn = it.courseNameEn, courseNameAr = it.courseNameAr,
+                    date = it.date, status = it.status.name,
+                    attendedSessions = it.attendedSessions, totalSessions = it.totalSessions,
+                    sessionTitleEn = it.sessionTitleEn, sessionTitleAr = it.sessionTitleAr
+                )
+            },
+            campusEvents = snapshot.campusEvents.take(40).map {
+                CachedEvent(
+                    id = it.id, titleEn = it.titleEn, titleAr = it.titleAr,
+                    descriptionEn = it.descriptionEn, descriptionAr = it.descriptionAr,
+                    date = it.date, time = it.time, locationEn = it.locationEn, locationAr = it.locationAr,
+                    categoryEn = it.categoryEn, categoryAr = it.categoryAr,
+                    organizerEn = it.organizerEn, organizerAr = it.organizerAr,
+                    attendeesCount = it.attendeesCount, isRegistered = it.isRegistered
+                )
+            },
+            socialPosts = snapshot.socialPosts.take(30).map {
+                CachedSocialPost(
+                    id = it.id, authorNameEn = it.authorNameEn, authorNameAr = it.authorNameAr,
+                    authorRole = it.authorRole.name, authorAvatarInitials = it.authorAvatarInitials,
+                    contentEn = it.contentEn, contentAr = it.contentAr, timestamp = it.timestamp,
+                    likesCount = it.likesCount, commentsCount = it.commentsCount, isLiked = it.isLiked
+                )
+            },
+            roomsAndBuildings = snapshot.roomsAndBuildings.take(40).map {
+                CachedRoom(
+                    id = it.id, roomCode = it.roomCode, buildingEn = it.buildingEn,
+                    buildingAr = it.buildingAr, floorEn = it.floorEn, floorAr = it.floorAr,
+                    capacity = it.capacity, typeEn = it.typeEn, typeAr = it.typeAr
+                )
             },
             analytics = snapshot.analyticsSummary?.let {
                 CachedAnalytics(
@@ -302,6 +469,65 @@ object SnapshotDiskCacheCodec {
                     FacultyItem(
                         id = it.id, code = it.code, nameEn = it.nameEn, nameAr = it.nameAr,
                         deanEn = "", deanAr = "", departmentsCount = 0, studentsCount = 0, activeCoursesCount = 0
+                    )
+                },
+                grades = p.grades.map {
+                    GradeItem(
+                        id = it.id, courseId = it.courseId, courseCode = it.courseCode,
+                        courseNameEn = it.courseNameEn, courseNameAr = it.courseNameAr,
+                        assessmentNameEn = it.assessmentNameEn, assessmentNameAr = it.assessmentNameAr,
+                        score = it.score, maxScore = it.maxScore, weightPercentage = it.weightPercentage,
+                        letterGrade = it.letterGrade,
+                        status = runCatching { GradeStatus.valueOf(it.status) }.getOrDefault(GradeStatus.PUBLISHED),
+                        semesterEn = it.semesterEn, semesterAr = it.semesterAr, updatedAt = it.updatedAt
+                    )
+                },
+                exams = p.exams.map {
+                    ExamItem(
+                        id = it.id, courseId = it.courseId, courseCode = it.courseCode,
+                        courseNameEn = it.courseNameEn, courseNameAr = it.courseNameAr,
+                        examTypeEn = it.examTypeEn, examTypeAr = it.examTypeAr,
+                        date = it.date, time = it.time, durationMinutes = it.durationMinutes,
+                        hall = it.hall, seatNumber = it.seatNumber,
+                        buildingEn = it.buildingEn, buildingAr = it.buildingAr
+                    )
+                },
+                attendanceRecords = p.attendanceRecords.map {
+                    AttendanceRecord(
+                        id = it.id, courseId = it.courseId, courseCode = it.courseCode,
+                        courseNameEn = it.courseNameEn, courseNameAr = it.courseNameAr,
+                        date = it.date,
+                        status = runCatching { AttendanceStatus.valueOf(it.status) }.getOrDefault(AttendanceStatus.PRESENT),
+                        attendedSessions = it.attendedSessions, totalSessions = it.totalSessions,
+                        sessionTitleEn = it.sessionTitleEn, sessionTitleAr = it.sessionTitleAr
+                    )
+                },
+                campusEvents = p.campusEvents.map {
+                    CampusEvent(
+                        id = it.id, titleEn = it.titleEn, titleAr = it.titleAr,
+                        descriptionEn = it.descriptionEn, descriptionAr = it.descriptionAr,
+                        date = it.date, time = it.time, locationEn = it.locationEn, locationAr = it.locationAr,
+                        categoryEn = it.categoryEn, categoryAr = it.categoryAr,
+                        organizerEn = it.organizerEn, organizerAr = it.organizerAr,
+                        attendeesCount = it.attendeesCount, isRegistered = it.isRegistered
+                    )
+                },
+                socialPosts = p.socialPosts.map {
+                    SocialPost(
+                        id = it.id, authorNameEn = it.authorNameEn, authorNameAr = it.authorNameAr,
+                        authorRole = runCatching { UserRole.valueOf(it.authorRole) }.getOrDefault(UserRole.STUDENT),
+                        authorAvatarInitials = it.authorAvatarInitials,
+                        contentEn = it.contentEn, contentAr = it.contentAr, timestamp = it.timestamp,
+                        likesCount = it.likesCount, commentsCount = it.commentsCount, isLiked = it.isLiked
+                    )
+                },
+                roomsAndBuildings = p.roomsAndBuildings.map {
+                    RoomBuildingInfo(
+                        id = it.id, roomCode = it.roomCode, buildingEn = it.buildingEn,
+                        buildingAr = it.buildingAr, floorEn = it.floorEn, floorAr = it.floorAr,
+                        capacity = it.capacity, typeEn = it.typeEn, typeAr = it.typeAr,
+                        facilitiesEn = emptyList(), facilitiesAr = emptyList(),
+                        directionsEn = "", directionsAr = ""
                     )
                 },
                 analyticsSummary = p.analytics?.let {

@@ -153,6 +153,7 @@ class CampusAppState(
         }
     }
 
+    private val sessionLoadedRouteKeys = mutableSetOf<String>()
     private val initialHasToken = syncService?.hasSavedSession() == true
     private val initialCachedUser = if (initialHasToken) loadCachedUser() else null
     private val initialCachedSnapshot = if (initialCachedUser != null) {
@@ -232,6 +233,7 @@ class CampusAppState(
                 permissionDeniedRoute = null
             )
         }
+        ensureRouteDataLoaded(route)
         return true
     }
 
@@ -263,6 +265,7 @@ class CampusAppState(
                 permissionDeniedRoute = null
             )
         }
+        ensureRouteDataLoaded(route)
         return true
     }
 
@@ -733,17 +736,99 @@ class CampusAppState(
      * of firing all 35+ endpoints, while Home/Role dashboards run a full
      * role-scoped refresh.
      */
-    fun refreshCurrentScreen() {
-        if (_uiState.value.isSyncing) return
+    private fun routeDomainKey(route: CampusRoute): String? = when (route) {
+        CampusRoute.ChatList -> "chat"
+        CampusRoute.NotificationsCenter -> "notifications"
+        CampusRoute.AnnouncementsFeed -> "announcements"
+        CampusRoute.CommunityFeed,
+        CampusRoute.StudentGroups,
+        CampusRoute.UniversityClubs -> "community"
+        is CampusRoute.CourseDetail,
+        CampusRoute.CourseRegistration -> "courses"
+        CampusRoute.GradesOverview,
+        is CampusRoute.CourseGradesDetail,
+        CampusRoute.TranscriptView -> "grades"
+        CampusRoute.Timetable -> "timetable"
+        CampusRoute.ExamsSchedule,
+        is CampusRoute.ExamDetail -> "exams"
+        CampusRoute.AttendanceOverview -> "attendance"
+        CampusRoute.EventsList,
+        is CampusRoute.EventDetail -> "events"
+        CampusRoute.LibraryCatalog,
+        CampusRoute.MyBorrowedBooks,
+        is CampusRoute.BookDetail -> "library"
+        CampusRoute.ServiceCatalog,
+        CampusRoute.MyRequests,
+        is CampusRoute.RequestDetail -> "services"
+        CampusRoute.SupportHome,
+        CampusRoute.SupportTickets,
+        CampusRoute.ComplaintsList -> "support"
+        CampusRoute.ActiveSessions -> "sessions"
+        CampusRoute.RoleManage -> "role_manage"
+        else -> null
+    }
+
+    private fun isRouteDataEmpty(route: CampusRoute, data: CampusDataSnapshot): Boolean = when (route) {
+        CampusRoute.ChatList -> data.conversations.isEmpty()
+        CampusRoute.NotificationsCenter -> data.notifications.isEmpty()
+        CampusRoute.AnnouncementsFeed -> data.announcements.isEmpty()
+        CampusRoute.CommunityFeed,
+        CampusRoute.StudentGroups,
+        CampusRoute.UniversityClubs -> data.socialPosts.isEmpty()
+        is CampusRoute.CourseDetail,
+        CampusRoute.CourseRegistration -> data.courses.isEmpty()
+        CampusRoute.GradesOverview,
+        is CampusRoute.CourseGradesDetail,
+        CampusRoute.TranscriptView -> data.grades.isEmpty()
+        CampusRoute.Timetable -> data.timetable.isEmpty()
+        CampusRoute.ExamsSchedule,
+        is CampusRoute.ExamDetail -> data.exams.isEmpty()
+        CampusRoute.AttendanceOverview -> data.attendanceRecords.isEmpty()
+        CampusRoute.EventsList,
+        is CampusRoute.EventDetail -> data.campusEvents.isEmpty()
+        CampusRoute.LibraryCatalog,
+        CampusRoute.MyBorrowedBooks,
+        is CampusRoute.BookDetail -> data.libraryBooks.isEmpty()
+        CampusRoute.ServiceCatalog,
+        CampusRoute.MyRequests,
+        is CampusRoute.RequestDetail -> data.universityServices.isEmpty() && data.adminRequests.isEmpty()
+        CampusRoute.SupportHome,
+        CampusRoute.SupportTickets,
+        CampusRoute.ComplaintsList -> data.supportTickets.isEmpty() && data.complaints.isEmpty()
+        CampusRoute.ActiveSessions -> data.activeSessions.isEmpty()
+        CampusRoute.RoleManage -> data.users.isEmpty() && data.announcements.isEmpty()
+        else -> false
+    }
+
+    /**
+     * Silently loads a screen's own endpoints on first visit (or when its cached
+     * slice is empty) so users never have to manually pull-to-refresh after opening
+     * a screen. Never shows the pull-to-refresh spinner.
+     */
+    private fun ensureRouteDataLoaded(route: CampusRoute) {
+        val state = _uiState.value
+        if (!state.isAuthenticated || state.isOffline) return
+        val key = routeDomainKey(route) ?: return
+        val needsLoad = isRouteDataEmpty(route, state.data) || key !in sessionLoadedRouteKeys
+        if (!needsLoad) return
+        sessionLoadedRouteKeys.add(key)
+        refreshCurrentScreen(silent = true)
+    }
+
+    fun refreshCurrentScreen(silent: Boolean = false) {
+        if (!silent && _uiState.value.isSyncing) return
         val service = requireBackendService() ?: return
         val route = _uiState.value.currentRoute
         val role = _uiState.value.currentUser.role
-        service.clearCache()
+        if (!silent) {
+            service.clearCache()
+        }
+        val showManualSpinner = !silent
 
         when (route) {
             CampusRoute.StudentHome -> {
                 viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true) }
+                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = showManualSpinner) }
                     val user = _uiState.value.currentUser
                     val usersById = _uiState.value.data.users.associateBy { it.id }
                     when (val res = service.fetchStudentHomeSummary(user, usersById)) {
@@ -778,7 +863,7 @@ class CampusAppState(
             CampusRoute.AdminDashboard,
             CampusRoute.AdminHome -> {
                 viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true) }
+                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = showManualSpinner) }
                     when (val res = service.fetchAdminDashboardSummary()) {
                         is ApiResult.Success -> {
                             val (analytics, faculties) = res.data
@@ -800,7 +885,7 @@ class CampusAppState(
             }
             CampusRoute.RoleManage -> {
                 viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true) }
+                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = showManualSpinner) }
                     when (role) {
                         UserRole.ADMIN -> {
                             val (users, facs, anns) = service.fetchAdminManageBundle()
@@ -855,7 +940,7 @@ class CampusAppState(
             }
             CampusRoute.ChatList -> {
                 viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true) }
+                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = showManualSpinner) }
                     val user = _uiState.value.currentUser
                     val usersById = _uiState.value.data.users.associateBy { it.id }
                     when (val res = service.getConversations(user, usersById)) {
@@ -873,7 +958,7 @@ class CampusAppState(
             }
             CampusRoute.NotificationsCenter -> {
                 viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true) }
+                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = showManualSpinner) }
                     when (val res = service.getNotificationsPage(page = 1, perPage = 50)) {
                         is ApiResult.Success -> {
                             val snap = repository.update { it.copy(notifications = res.data.items) }
@@ -897,7 +982,7 @@ class CampusAppState(
             }
             CampusRoute.AnnouncementsFeed -> {
                 viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true) }
+                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = showManualSpinner) }
                     when (val res = service.getAnnouncementsPage(page = 1, perPage = 25)) {
                         is ApiResult.Success -> {
                             val (items, hasMore) = res.data
@@ -924,12 +1009,13 @@ class CampusAppState(
             CampusRoute.StudentGroups,
             CampusRoute.UniversityClubs -> {
                 viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true) }
+                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = showManualSpinner) }
                     val usersById = _uiState.value.data.users.associateBy { it.id }
                     val savedIds = _uiState.value.data.savedPostIds
                     when (val res = service.getCommunityPostsMapped(usersById, savedIds)) {
                         is ApiResult.Success -> {
                             val snap = repository.update { it.copy(socialPosts = res.data) }
+                            persistCachedSnapshot(snap)
                             _uiState.update { it.copy(data = snap, isSyncing = false, isManualRefreshing = false, isOffline = false) }
                         }
                         else -> {
@@ -939,10 +1025,18 @@ class CampusAppState(
                     }
                 }
             }
-            CampusRoute.CoursesList,
+            CampusRoute.CoursesList -> {
+                if (!silent) {
+                    executeScopedRefresh(
+                        silent = false,
+                        call = { service.fetchCoursesOnly() },
+                        reduce = { data, courses -> data.copy(courses = courses) }
+                    )
+                }
+            }
             is CampusRoute.CourseDetail,
             CampusRoute.CourseRegistration -> {
-                executeScopedRefresh(
+                executeScopedRefresh(silent = silent, 
                     call = { service.fetchCoursesOnly() },
                     reduce = { data, courses -> data.copy(courses = courses) }
                 )
@@ -950,33 +1044,33 @@ class CampusAppState(
             CampusRoute.GradesOverview,
             is CampusRoute.CourseGradesDetail,
             CampusRoute.TranscriptView -> {
-                executeScopedRefresh(
+                executeScopedRefresh(silent = silent, 
                     call = { service.fetchGradesOnly(_uiState.value.currentUser) },
                     reduce = { data, (grades, rows) -> data.copy(grades = grades, studentGradeRows = rows) }
                 )
             }
             CampusRoute.Timetable -> {
-                executeScopedRefresh(
+                executeScopedRefresh(silent = silent, 
                     call = { service.fetchTimetableOnly() },
                     reduce = { data, entries -> data.copy(timetable = entries) }
                 )
             }
             CampusRoute.ExamsSchedule,
             is CampusRoute.ExamDetail -> {
-                executeScopedRefresh(
+                executeScopedRefresh(silent = silent, 
                     call = { service.fetchExamsOnly() },
                     reduce = { data, exams -> data.copy(exams = exams) }
                 )
             }
             CampusRoute.AttendanceOverview -> {
-                executeScopedRefresh(
+                executeScopedRefresh(silent = silent, 
                     call = { service.fetchAttendanceOnly() },
                     reduce = { data, att -> data.copy(attendanceRecords = att) }
                 )
             }
             CampusRoute.EventsList,
             is CampusRoute.EventDetail -> {
-                executeScopedRefresh(
+                executeScopedRefresh(silent = silent, 
                     call = { service.fetchEventsOnly(_uiState.value.currentUser) },
                     reduce = { data, events -> data.copy(campusEvents = events) }
                 )
@@ -984,7 +1078,7 @@ class CampusAppState(
             CampusRoute.LibraryCatalog,
             CampusRoute.MyBorrowedBooks,
             is CampusRoute.BookDetail -> {
-                executeScopedRefresh(
+                executeScopedRefresh(silent = silent, 
                     call = { service.fetchLibraryBooksOnly() },
                     reduce = { data, books -> data.copy(libraryBooks = books) }
                 )
@@ -992,7 +1086,7 @@ class CampusAppState(
             CampusRoute.ServiceCatalog,
             CampusRoute.MyRequests,
             is CampusRoute.RequestDetail -> {
-                executeScopedRefresh(
+                executeScopedRefresh(silent = silent, 
                     call = { service.fetchServicesOnly(_uiState.value.currentUser) },
                     reduce = { data, (svcs, reqs) ->
                         data.copy(universityServices = svcs.ifEmpty { data.universityServices }, adminRequests = reqs)
@@ -1002,13 +1096,13 @@ class CampusAppState(
             CampusRoute.SupportHome,
             CampusRoute.SupportTickets,
             CampusRoute.ComplaintsList -> {
-                executeScopedRefresh(
+                executeScopedRefresh(silent = silent, 
                     call = { service.fetchSupportOnly(_uiState.value.currentUser) },
                     reduce = { data, (tkts, cmps) -> data.copy(supportTickets = tkts, complaints = cmps) }
                 )
             }
             CampusRoute.ActiveSessions -> {
-                executeScopedRefresh(
+                executeScopedRefresh(silent = silent, 
                     call = { service.fetchSessionsOnly(sessionDeviceId) },
                     reduce = { data, sessions -> data.copy(activeSessions = sessions) }
                 )
@@ -1018,11 +1112,12 @@ class CampusAppState(
     }
 
     private inline fun <T> executeScopedRefresh(
+        silent: Boolean = false,
         crossinline call: suspend () -> ApiResult<T>,
         crossinline reduce: (CampusDataSnapshot, T) -> CampusDataSnapshot,
     ) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true) }
+            _uiState.update { it.copy(isSyncing = true, isManualRefreshing = !silent) }
             when (val res = call()) {
                 is ApiResult.Success -> {
                     val snap = repository.update { data -> reduce(data, res.data) }
@@ -1127,6 +1222,7 @@ class CampusAppState(
             return
         }
         persistCachedUser(null)
+        sessionLoadedRouteKeys.clear()
         persistCachedSnapshot(null)
         repository.clear()
         _uiState.update {

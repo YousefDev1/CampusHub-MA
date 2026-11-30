@@ -4,6 +4,14 @@ import com.sgu.app.data.CampusDataSnapshot
 import com.sgu.app.data.SnapshotDiskCacheCodec
 import com.sgu.app.model.ChatConversation
 import com.sgu.app.model.ChatMessage
+import com.sgu.app.model.AttendanceRecord
+import com.sgu.app.model.AttendanceStatus
+import com.sgu.app.model.CampusEvent
+import com.sgu.app.model.ExamItem
+import com.sgu.app.model.GradeItem
+import com.sgu.app.model.GradeStatus
+import com.sgu.app.model.RoomBuildingInfo
+import com.sgu.app.model.SocialPost
 import com.sgu.app.model.TimetableEntry
 import com.sgu.app.model.UserRole
 import com.sgu.app.ui.screens.student.resolveUpcomingClasses
@@ -121,5 +129,73 @@ class UpcomingClassesAndCacheTest {
         assertEquals(1, decoded!!.conversations.size)
         assertEquals(1, decoded.chatMessages.size)
         assertEquals("See you in lab", decoded.chatMessages.first().textEn)
+    }
+
+    @Test
+    fun `snapshot disk cache persists grades exams attendance events posts and rooms`() {
+        val snapshot = CampusDataSnapshot(
+            grades = listOf(
+                GradeItem(
+                    id = "g1", courseId = "c1", courseCode = "CS101",
+                    courseNameEn = "Intro to CS", courseNameAr = "مقدمة حاسب",
+                    assessmentNameEn = "Midterm", assessmentNameAr = "ميدتيرم",
+                    score = 92.0, maxScore = 100.0, weightPercentage = 30,
+                    letterGrade = "A", status = GradeStatus.PUBLISHED,
+                    semesterEn = "Fall 2026", semesterAr = "خريف 2026", updatedAt = "2026-11-30"
+                )
+            ),
+            exams = listOf(
+                ExamItem(
+                    id = "e1", courseId = "c1", courseCode = "CS101",
+                    courseNameEn = "Intro to CS", courseNameAr = "مقدمة حاسب",
+                    examTypeEn = "Final", examTypeAr = "نهائي",
+                    date = "2027-01-10", time = "09:00", durationMinutes = 120,
+                    hall = "Hall A", seatNumber = "14"
+                )
+            ),
+            attendanceRecords = listOf(
+                AttendanceRecord(
+                    id = "a1", courseId = "c1", courseCode = "CS101",
+                    courseNameEn = "Intro to CS", courseNameAr = "مقدمة حاسب",
+                    date = "2026-11-29", status = AttendanceStatus.PRESENT,
+                    attendedSessions = 8, totalSessions = 10
+                )
+            ),
+            campusEvents = listOf(
+                CampusEvent(
+                    id = "ev1", titleEn = "Tech Day", titleAr = "يوم التقنية",
+                    descriptionEn = "Annual summit", descriptionAr = "ملتقى سنوي",
+                    date = "2026-12-10", time = "10:00", locationEn = "Aud 1", locationAr = "مدرج 1",
+                    categoryEn = "Tech", categoryAr = "تقنية", organizerEn = "SGU", organizerAr = "SGU",
+                    attendeesCount = 120, isRegistered = true
+                )
+            ),
+            socialPosts = listOf(
+                SocialPost(
+                    id = "p1", authorNameEn = "Omar", authorNameAr = "عمر",
+                    authorRole = UserRole.STUDENT, authorAvatarInitials = "OA",
+                    contentEn = "Hello SGU", contentAr = "أهلاً", timestamp = "12:00",
+                    likesCount = 5, commentsCount = 1, isLiked = true
+                )
+            ),
+            roomsAndBuildings = listOf(
+                RoomBuildingInfo(
+                    id = "r1", roomCode = "SGU-H101", buildingEn = "Main", buildingAr = "الرئيسي",
+                    floorEn = "1st", floorAr = "الأول", capacity = 80, typeEn = "Hall", typeAr = "مدرج",
+                    facilitiesEn = emptyList(), facilitiesAr = emptyList(), directionsEn = "", directionsAr = ""
+                )
+            )
+        )
+        val encoded = SnapshotDiskCacheCodec.encode(snapshot)
+        assertNotNull(encoded)
+        val decoded = SnapshotDiskCacheCodec.decode(encoded)
+        assertNotNull(decoded)
+        assertEquals(1, decoded!!.grades.size)
+        assertEquals("CS101", decoded.grades.first().courseCode)
+        assertEquals(1, decoded.exams.size)
+        assertEquals(1, decoded.attendanceRecords.size)
+        assertEquals(1, decoded.campusEvents.size)
+        assertEquals(1, decoded.socialPosts.size)
+        assertEquals(1, decoded.roomsAndBuildings.size)
     }
 }
