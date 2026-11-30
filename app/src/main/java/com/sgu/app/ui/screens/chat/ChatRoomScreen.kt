@@ -16,6 +16,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import com.sgu.app.ui.components.media.prepareMediaBytesForUpload
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -443,16 +445,21 @@ fun ChatRoomScreen(
         else -> conversation.participantRole.displayName(isArabic)
     }
 
+    val isWaDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val waBgColor = if (isWaDark) Color(0xFF0B141A) else Color(0xFFEFEAE2)
+    val waTopBarBg = if (isWaDark) Color(0xFF1F2C34) else Color(0xFFFFFFFF)
+    val waTopBarText = if (isWaDark) Color(0xFFE9EDEF) else Color(0xFF111B21)
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = Color.Transparent,
+        containerColor = waBgColor,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             Column {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = glass.fillThick,
-                        titleContentColor = glass.textPrimary
+                        containerColor = waTopBarBg,
+                        titleContentColor = waTopBarText
                     ),
                     navigationIcon = {
                         IconButton(
@@ -539,7 +546,7 @@ fun ChatRoomScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         intensity = GlassIntensity.Thick,
-                        shape = GlassShapes.control,
+                        shape = RoundedCornerShape(24.dp),
                         elevation = GlassElevation.subtle
                     ) {
                         Column(
@@ -673,17 +680,35 @@ fun ChatRoomScreen(
             )
         }
     ) { innerPadding ->
-        LazyColumn(
-            state = listState,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(
-                horizontal = CampusSpacing.screenHorizontal,
-                vertical = CampusSpacing.md
-            ),
-            verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                .padding(innerPadding)
+                .background(waBgColor)
         ) {
+            val patternInk = if (isWaDark) Color(0xFFE9EDEF).copy(alpha = 0.035f) else Color(0xFF111B21).copy(alpha = 0.045f)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val step = 54.dp.toPx()
+                val cols = (size.width / step).toInt() + 2
+                val rows = (size.height / step).toInt() + 2
+                for (r in 0..rows) {
+                    for (c in 0..cols) {
+                        val cx = c * step + if (r % 2 == 0) 0f else step * 0.5f
+                        val cy = r * step
+                        when ((r + c) % 3) {
+                            0 -> drawCircle(color = patternInk, radius = 6.dp.toPx(), center = Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2.dp.toPx()))
+                            1 -> drawLine(color = patternInk, start = Offset(cx - 6.dp.toPx(), cy), end = Offset(cx + 6.dp.toPx(), cy), strokeWidth = 1.2.dp.toPx())
+                            else -> drawCircle(color = patternInk, radius = 2.5.dp.toPx(), center = Offset(cx, cy))
+                        }
+                    }
+                }
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
             item(key = "channel_banner") {
                 Box(
                     modifier = Modifier.fillMaxWidth(),
@@ -796,6 +821,7 @@ fun ChatRoomScreen(
                     }
                 }
             }
+            }
         }
     }
 
@@ -901,17 +927,21 @@ private fun AcademicMessageItem(
     // Always place sender (me) on the Right and receiver (other) on the Left in both Arabic & English
     val alignment = if (isFromMe) AbsoluteAlignment.Right else AbsoluteAlignment.Left
     val bubbleShape = if (isFromMe) {
-        AbsoluteRoundedCornerShape(topLeft = 20.dp, topRight = 20.dp, bottomLeft = 20.dp, bottomRight = 6.dp)
+        AbsoluteRoundedCornerShape(topLeft = 14.dp, topRight = 3.dp, bottomLeft = 14.dp, bottomRight = 14.dp)
     } else {
-        AbsoluteRoundedCornerShape(topLeft = 20.dp, topRight = 20.dp, bottomLeft = 6.dp, bottomRight = 20.dp)
+        AbsoluteRoundedCornerShape(topLeft = 3.dp, topRight = 14.dp, bottomLeft = 14.dp, bottomRight = 14.dp)
     }
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val outgoingBg = if (isDark) Color(0xFF2563EB) else Color(0xFF1D4ED8)
-    val incomingBg = if (isDark) Color(0xFF1A2438) else Color(0xFFFFFFFF)
-    val incomingBorder = if (isDark) BorderStroke(0.5.dp, Color(0xFF28354D)) else BorderStroke(0.8.dp, Color(0xFFE2E8F0))
-    val bodyColor = if (isFromMe) Color.White else if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
-    val metaColor = if (isFromMe) Color.White.copy(alpha = 0.78f) else glass.textSecondary
+    val outgoingBg = if (isDark) Color(0xFF005C4B) else Color(0xFFD9FDD3)
+    val incomingBg = if (isDark) Color(0xFF202C33) else Color(0xFFFFFFFF)
+    val incomingBorder = if (isDark) BorderStroke(0.4.dp, Color(0xFF2A3942)) else BorderStroke(0.5.dp, Color(0xFFE2E8F0))
+    val bodyColor = if (isDark) Color(0xFFE9EDEF) else Color(0xFF111B21)
+    val metaColor = if (isFromMe) {
+        if (isDark) Color(0xFFE9EDEF).copy(alpha = 0.68f) else Color(0xFF667781)
+    } else {
+        if (isDark) Color(0xFF8696A0) else Color(0xFF667781)
+    }
     val replyBoxColor = if (isFromMe) {
         Color.White.copy(alpha = 0.14f)
     } else if (isDark) {
@@ -941,7 +971,7 @@ private fun AcademicMessageItem(
 
     val isPhotoAttachment = message.attachment != null && isImageAttachment(message.attachment)
     val isPurePhotoBubble = isPhotoAttachment && messageText.isBlank() && replyPreview.isNullOrBlank()
-    val readTickColor = if (message.isRead) Color(0xFF7DD3FC) else metaColor
+    val readTickColor = if (message.isRead) Color(0xFF53BDEB) else metaColor
     val compactTime = message.timestamp.substringAfter(" ").ifBlank { message.timestamp }
 
     val bubbleContent: @Composable () -> Unit = {
@@ -1305,7 +1335,7 @@ private fun AttachmentPreviewCard(
                                     } else {
                                         bi("Sent", "مُرسلة", isArabic)
                                     },
-                                    tint = if (overlayIsRead) Color(0xFF7DD3FC) else Color.White.copy(alpha = 0.85f),
+                                    tint = if (overlayIsRead) Color(0xFF53BDEB) else Color.White.copy(alpha = 0.85f),
                                     modifier = Modifier.size(15.dp)
                                 )
                             }
@@ -1543,7 +1573,7 @@ private fun ChatComposerBar(
                             )
                         },
                         maxLines = 4,
-                        shape = GlassShapes.control,
+                        shape = RoundedCornerShape(24.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = glass.textPrimary,
                             unfocusedTextColor = glass.textPrimary,
@@ -1555,19 +1585,12 @@ private fun ChatComposerBar(
                     )
 
                     val canSend = draftText.isNotBlank() || stagedAttachment != null
+                    val waGreen = Color(0xFF00A884)
                     Box(
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .clip(CircleShape)
-                            .then(
-                                if (canSend) {
-                                    Modifier
-                                        .background(CampusGradients.primary, CircleShape)
-                                        .border(BorderStroke(1.dp, glass.borderHighlight), CircleShape)
-                                } else {
-                                    Modifier.background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
-                                }
-                            )
+                            .background(if (canSend) waGreen else waGreen.copy(alpha = 0.45f), CircleShape)
                             .semantics {
                                 contentDescription = sendDesc
                                 role = Role.Button
@@ -1578,7 +1601,7 @@ private fun ChatComposerBar(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Send,
                             contentDescription = null,
-                            tint = if (canSend) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = Color.White,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1644,7 +1667,7 @@ private fun ConversationInfoModalSheet(
             }
 
             Surface(
-                shape = GlassShapes.control,
+                shape = RoundedCornerShape(24.dp),
                 color = glass.fillRegular,
                 border = BorderStroke(1.dp, glass.borderSubtle)
             ) {

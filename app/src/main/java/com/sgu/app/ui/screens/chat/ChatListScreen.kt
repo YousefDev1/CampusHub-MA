@@ -2,6 +2,7 @@ package com.sgu.app.ui.screens.chat
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -519,8 +521,8 @@ private fun ConversationRowCard(
                         )
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            color = Color(0xFF00A884),
+                            contentColor = Color.White,
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
                                 .semantics { contentDescription = unreadLabel }
@@ -544,26 +546,23 @@ private fun ConversationRowCard(
         }
     }
 
-    if (hasUnread) {
-        GlassCard(
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 76.dp),
-            onClick = onClick,
-            intensity = GlassIntensity.Hero,
-            accentGlow = MaterialTheme.colorScheme.primary
+                .defaultMinSize(minHeight = 74.dp)
+                .padding(horizontal = 4.dp, vertical = 10.dp)
         ) {
             rowBody()
         }
-    } else {
-        CampusCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 76.dp),
-            variant = CampusCardVariant.Outlined,
-            onClick = onClick
-        ) {
-            rowBody()
-        }
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 68.dp),
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+        )
     }
 }
