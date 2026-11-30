@@ -393,14 +393,7 @@ fun SguApp(
                             } else {
                                 if (isPostLoginRoute && targetRoute !is CampusRoute.ChatRoom) {
                                     CampusPullToRefreshBox(
-                                        isRefreshing = uiState.isSyncing && (
-                                            uiState.data.analyticsSummary != null ||
-                                                uiState.data.users.isNotEmpty() ||
-                                                uiState.data.courses.isNotEmpty() ||
-                                                uiState.data.studentGradeRows.isNotEmpty() ||
-                                                uiState.data.adminRequests.isNotEmpty() ||
-                                                uiState.data.supportTickets.isNotEmpty()
-                                            ),
+                                        isRefreshing = uiState.isManualRefreshing,
                                         onRefresh = { appState.refreshCurrentScreen() },
                                         modifier = Modifier.fillMaxSize()
                                     ) {

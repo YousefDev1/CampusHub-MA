@@ -46,6 +46,7 @@ data class CampusUiState(
     val isLoading: Boolean = false,
     val isRestoringSession: Boolean = false,
     val isSyncing: Boolean = false,
+    val isManualRefreshing: Boolean = false,
     val authError: String? = null
 ) {
     val unreadNotificationsCount: Int

@@ -741,7 +741,7 @@ class CampusAppState(
         when (route) {
             CampusRoute.StudentHome -> {
                 viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true) }
+                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true) }
                     val user = _uiState.value.currentUser
                     val usersById = _uiState.value.data.users.associateBy { it.id }
                     when (val res = service.fetchStudentHomeSummary(user, usersById)) {
@@ -761,13 +761,13 @@ class CampusAppState(
                                 it.copy(
                                     currentUser = nextUser,
                                     data = snap,
-                                    isSyncing = false,
+                                    isSyncing = false, isManualRefreshing = false,
                                     isOffline = false
                                 )
                             }
                         }
                         else -> {
-                            _uiState.update { it.copy(isSyncing = false) }
+                            _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                             handleBackendFailure(res)
                         }
                     }
@@ -776,7 +776,7 @@ class CampusAppState(
             CampusRoute.AdminDashboard,
             CampusRoute.AdminHome -> {
                 viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true) }
+                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true) }
                     when (val res = service.fetchAdminDashboardSummary()) {
                         is ApiResult.Success -> {
                             val (analytics, faculties) = res.data
@@ -787,10 +787,10 @@ class CampusAppState(
                                 )
                             }
                             persistCachedSnapshot(snap)
-                            _uiState.update { it.copy(data = snap, isSyncing = false, isOffline = false) }
+                            _uiState.update { it.copy(data = snap, isSyncing = false, isManualRefreshing = false, isOffline = false) }
                         }
                         else -> {
-                            _uiState.update { it.copy(isSyncing = false) }
+                            _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                             handleBackendFailure(res)
                         }
                     }
@@ -798,7 +798,7 @@ class CampusAppState(
             }
             CampusRoute.RoleManage -> {
                 viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true) }
+                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true) }
                     when (role) {
                         UserRole.ADMIN -> {
                             val (users, facs, anns) = service.fetchAdminManageBundle()
@@ -810,7 +810,7 @@ class CampusAppState(
                                 )
                             }
                             persistCachedSnapshot(snap)
-                            _uiState.update { it.copy(data = snap, usersPage = 1, announcementsPage = 1, isSyncing = false, isOffline = false) }
+                            _uiState.update { it.copy(data = snap, usersPage = 1, announcementsPage = 1, isSyncing = false, isManualRefreshing = false, isOffline = false) }
                         }
                         UserRole.TEACHING_ASSISTANT,
                         UserRole.STAFF_DEPT_HEAD,
@@ -819,9 +819,9 @@ class CampusAppState(
                             if (res is ApiResult.Success) {
                                 val (items, rows) = res.data
                                 val snap = repository.update { it.copy(grades = items, studentGradeRows = rows) }
-                                _uiState.update { it.copy(data = snap, isSyncing = false, isOffline = false) }
+                                _uiState.update { it.copy(data = snap, isSyncing = false, isManualRefreshing = false, isOffline = false) }
                             } else {
-                                _uiState.update { it.copy(isSyncing = false) }
+                                _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                                 handleBackendFailure(res)
                             }
                         }
@@ -830,9 +830,9 @@ class CampusAppState(
                             if (res is ApiResult.Success) {
                                 val (svcs, reqs) = res.data
                                 val snap = repository.update { it.copy(universityServices = svcs.ifEmpty { it.universityServices }, adminRequests = reqs) }
-                                _uiState.update { it.copy(data = snap, isSyncing = false, isOffline = false) }
+                                _uiState.update { it.copy(data = snap, isSyncing = false, isManualRefreshing = false, isOffline = false) }
                             } else {
-                                _uiState.update { it.copy(isSyncing = false) }
+                                _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                                 handleBackendFailure(res)
                             }
                         }
@@ -841,29 +841,29 @@ class CampusAppState(
                             if (res is ApiResult.Success) {
                                 val (tkts, cmps) = res.data
                                 val snap = repository.update { it.copy(supportTickets = tkts, complaints = cmps) }
-                                _uiState.update { it.copy(data = snap, isSyncing = false, isOffline = false) }
+                                _uiState.update { it.copy(data = snap, isSyncing = false, isManualRefreshing = false, isOffline = false) }
                             } else {
-                                _uiState.update { it.copy(isSyncing = false) }
+                                _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                                 handleBackendFailure(res)
                             }
                         }
-                        UserRole.STUDENT -> _uiState.update { it.copy(isSyncing = false) }
+                        UserRole.STUDENT -> _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                     }
                 }
             }
             CampusRoute.ChatList -> {
                 viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true) }
+                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true) }
                     val user = _uiState.value.currentUser
                     val usersById = _uiState.value.data.users.associateBy { it.id }
                     when (val res = service.getConversations(user, usersById)) {
                         is ApiResult.Success -> {
                             val snap = repository.update { it.copy(conversations = res.data) }
                             persistCachedSnapshot(snap)
-                            _uiState.update { it.copy(data = snap, isSyncing = false, isOffline = false) }
+                            _uiState.update { it.copy(data = snap, isSyncing = false, isManualRefreshing = false, isOffline = false) }
                         }
                         else -> {
-                            _uiState.update { it.copy(isSyncing = false) }
+                            _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                             handleBackendFailure(res)
                         }
                     }
@@ -871,7 +871,7 @@ class CampusAppState(
             }
             CampusRoute.NotificationsCenter -> {
                 viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true) }
+                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true) }
                     when (val res = service.getNotificationsPage(page = 1, perPage = 50)) {
                         is ApiResult.Success -> {
                             val snap = repository.update { it.copy(notifications = res.data.items) }
@@ -881,13 +881,13 @@ class CampusAppState(
                                     data = snap,
                                     notificationsPage = 1,
                                     notificationsHasMore = res.data.hasMore,
-                                    isSyncing = false,
+                                    isSyncing = false, isManualRefreshing = false,
                                     isOffline = false
                                 )
                             }
                         }
                         else -> {
-                            _uiState.update { it.copy(isSyncing = false) }
+                            _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                             handleBackendFailure(res)
                         }
                     }
@@ -895,7 +895,7 @@ class CampusAppState(
             }
             CampusRoute.AnnouncementsFeed -> {
                 viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true) }
+                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true) }
                     when (val res = service.getAnnouncementsPage(page = 1, perPage = 25)) {
                         is ApiResult.Success -> {
                             val (items, hasMore) = res.data
@@ -906,13 +906,13 @@ class CampusAppState(
                                     data = snap,
                                     announcementsPage = 1,
                                     announcementsHasMore = hasMore,
-                                    isSyncing = false,
+                                    isSyncing = false, isManualRefreshing = false,
                                     isOffline = false
                                 )
                             }
                         }
                         else -> {
-                            _uiState.update { it.copy(isSyncing = false) }
+                            _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                             handleBackendFailure(res)
                         }
                     }
@@ -922,16 +922,16 @@ class CampusAppState(
             CampusRoute.StudentGroups,
             CampusRoute.UniversityClubs -> {
                 viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true) }
+                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true) }
                     val usersById = _uiState.value.data.users.associateBy { it.id }
                     val savedIds = _uiState.value.data.savedPostIds
                     when (val res = service.getCommunityPostsMapped(usersById, savedIds)) {
                         is ApiResult.Success -> {
                             val snap = repository.update { it.copy(socialPosts = res.data) }
-                            _uiState.update { it.copy(data = snap, isSyncing = false, isOffline = false) }
+                            _uiState.update { it.copy(data = snap, isSyncing = false, isManualRefreshing = false, isOffline = false) }
                         }
                         else -> {
-                            _uiState.update { it.copy(isSyncing = false) }
+                            _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                             handleBackendFailure(res)
                         }
                     }
@@ -1020,15 +1020,15 @@ class CampusAppState(
         crossinline reduce: (CampusDataSnapshot, T) -> CampusDataSnapshot,
     ) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isSyncing = true) }
+            _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true) }
             when (val res = call()) {
                 is ApiResult.Success -> {
                     val snap = repository.update { data -> reduce(data, res.data) }
                     persistCachedSnapshot(snap)
-                    _uiState.update { it.copy(data = snap, isSyncing = false, isOffline = false) }
+                    _uiState.update { it.copy(data = snap, isSyncing = false, isManualRefreshing = false, isOffline = false) }
                 }
                 else -> {
-                    _uiState.update { it.copy(isSyncing = false) }
+                    _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                     handleBackendFailure(res)
                 }
             }
@@ -1041,7 +1041,7 @@ class CampusAppState(
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
-                    isSyncing = true,
+                    isSyncing = true, isManualRefreshing = true,
                     screenErrorEn = null,
                     screenErrorAr = null,
                     isOffline = false
@@ -1073,7 +1073,7 @@ class CampusAppState(
                             privacySettings = hydration.privacySettings,
                             notificationPreferences = hydration.notificationPreferences,
                             syncWarnings = hydration.syncWarnings,
-                            isSyncing = false,
+                            isSyncing = false, isManualRefreshing = false,
                             isOffline = false,
                             screenErrorEn = null,
                             screenErrorAr = null
@@ -1081,11 +1081,11 @@ class CampusAppState(
                     }
                 }
                 is ApiResult.HttpError, is ApiResult.NetworkError -> {
-                    _uiState.update { it.copy(isSyncing = false) }
+                    _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                     handleBackendFailure(result)
                 }
                 null -> {
-                    _uiState.update { it.copy(isSyncing = false) }
+                    _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                     onSessionExpired()
                 }
             }
@@ -1095,14 +1095,14 @@ class CampusAppState(
     fun syncDelta() {
         val service = requireBackendService() ?: return
         viewModelScope.launch {
-            _uiState.update { it.copy(isSyncing = true, screenErrorEn = null, screenErrorAr = null) }
+            _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true, screenErrorEn = null, screenErrorAr = null) }
             when (val result = service.syncDelta(_uiState.value.data)) {
                 is ApiResult.Success -> {
                     repository.update { result.data }
                     _uiState.update {
                         it.copy(
                             data = result.data,
-                            isSyncing = false,
+                            isSyncing = false, isManualRefreshing = false,
                             isOffline = false,
                             screenErrorEn = null,
                             screenErrorAr = null
@@ -1110,7 +1110,7 @@ class CampusAppState(
                     }
                 }
                 is ApiResult.HttpError, is ApiResult.NetworkError -> {
-                    _uiState.update { it.copy(isSyncing = false) }
+                    _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                     handleBackendFailure(result)
                 }
             }
@@ -1132,6 +1132,7 @@ class CampusAppState(
                 isAuthenticated = false,
                 isLoading = false,
                 isSyncing = false,
+                isManualRefreshing = false,
                 currentUser = User.empty(),
                 data = CampusDataSnapshot(),
                 authError = null,
@@ -1472,6 +1473,7 @@ class CampusAppState(
                 isAuthenticated = false,
                 isLoading = false,
                 isSyncing = false,
+                isManualRefreshing = false,
                 currentUser = User.empty(),
                 data = CampusDataSnapshot(),
                 notificationsPage = 1,
