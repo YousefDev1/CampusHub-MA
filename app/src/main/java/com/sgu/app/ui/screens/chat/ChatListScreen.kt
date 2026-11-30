@@ -209,7 +209,7 @@ fun ChatListScreen(
                                 "أعد الاتصال لمزامنة المحادثات الجامعية مع الخادم."
                             ),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.refreshFromBackend() }
+                            onRetry = { appState.refreshCurrentScreen() }
                         )
                     }
                 }
@@ -219,7 +219,7 @@ fun ChatListScreen(
                         title = bi("Unable to load messages", "تعذر تحميل الرسائل"),
                         description = chatError,
                         retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.refreshFromBackend() },
+                        onRetry = { appState.refreshCurrentScreen() },
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(CampusSpacing.screenHorizontal)

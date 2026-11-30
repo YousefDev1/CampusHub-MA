@@ -143,7 +143,7 @@ fun CourseDetailScreen(
                 .padding(innerPadding),
             emptyTitle = bi("Course unavailable", "المقرر غير متاح"),
             emptyDescription = bi("Select another course from your academic schedule.", "اختر مقرراً آخر من جدولك الدراسي."),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             if (course == null) {
                 EmptyStateView(

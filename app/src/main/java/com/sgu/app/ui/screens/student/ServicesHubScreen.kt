@@ -202,7 +202,7 @@ fun ServicesHubScreen(
                 .padding(innerPadding),
             emptyTitle = bi("No services available", "لا توجد خدمات متاحة"),
             emptyDescription = bi("University services will appear here once configured.", "ستظهر الخدمات الجامعية هنا بمجرد تفعيلها."),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),

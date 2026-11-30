@@ -136,7 +136,7 @@ fun CourseRegistrationScreen(
                 .padding(innerPadding),
             emptyTitle = bi("No courses available", "لا توجد مقررات متاحة"),
             emptyDescription = bi("Course catalog will appear here once synced from the server.", "ستظهر قائمة المقررات هنا بعد المزامنة مع الخادم."),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 CampusTabBar(

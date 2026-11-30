@@ -192,7 +192,7 @@ fun LibraryCatalogScreen(
                         title = bi("Library catalog offline", "فهرس المكتبة غير متصل"),
                         description = bi("Reconnect to check live shelf availability.", "أعد الاتصال للتحقق من توافر النسخ."),
                         retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                        onRetry = { appState.refreshFromBackend() },
+                        onRetry = { appState.refreshCurrentScreen() },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -200,7 +200,7 @@ fun LibraryCatalogScreen(
                     title = bi("Unable to reach library catalog", "تعذر الاتصال بفهرس المكتبة"),
                     description = libError,
                     retryLabel = bi("Try again", "إعادة المحاولة"),
-                    onRetry = { appState.refreshFromBackend() },
+                    onRetry = { appState.refreshCurrentScreen() },
                     modifier = Modifier.fillMaxSize()
                 )
                 books.isEmpty() -> EmptyStateView(
@@ -211,7 +211,7 @@ fun LibraryCatalogScreen(
                         "ستظهر الكتب والمراجع الرقمية هنا فور فهرستها."
                     ),
                     actionLabel = bi("Reload catalog", "تحديث الفهرس"),
-                    onAction = { appState.refreshFromBackend() },
+                    onAction = { appState.refreshCurrentScreen() },
                     modifier = Modifier.fillMaxSize()
                 )
                 else -> {

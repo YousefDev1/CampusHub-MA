@@ -170,7 +170,7 @@ fun DepartmentDirectoryScreen(
                             title = bi("Directory offline", "الدليل غير متصل"),
                             description = bi("Reconnect to refresh office contacts.", "أعد الاتصال لتحديث البيانات."),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.refreshFromBackend() },
+                            onRetry = { appState.refreshCurrentScreen() },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -180,7 +180,7 @@ fun DepartmentDirectoryScreen(
                         title = bi("Unable to load directory", "تعذر تحميل الدليل"),
                         description = dirError,
                         retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.refreshFromBackend() },
+                        onRetry = { appState.refreshCurrentScreen() },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -190,7 +190,7 @@ fun DepartmentDirectoryScreen(
                         title = bi("Directory unavailable", "الدليل غير متاح"),
                         description = bi("University office contacts will appear here.", "ستظهر بيانات التواصل هنا."),
                         actionLabel = bi("Reload", "تحديث"),
-                        onAction = { appState.refreshFromBackend() },
+                        onAction = { appState.refreshCurrentScreen() },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -476,7 +476,7 @@ fun ComplaintsListScreen(
                         title = bi("Offline mode", "غير متصل بالإنترنت"),
                         description = errMsg.ifBlank { bi("Reconnect to view or submit complaints.", "أعد الاتصال لعرض أو تقديم الشكاوى.") },
                         retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                        onRetry = { appState.refreshFromBackend() },
+                        onRetry = { appState.refreshCurrentScreen() },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -485,7 +485,7 @@ fun ComplaintsListScreen(
                         title = bi("Unable to load submissions", "تعذر تحميل القائمة"),
                         description = errMsg,
                         retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.refreshFromBackend() },
+                        onRetry = { appState.refreshCurrentScreen() },
                         modifier = Modifier.fillMaxSize()
                     )
                 }

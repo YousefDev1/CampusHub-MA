@@ -236,7 +236,7 @@ fun AnnouncementsFeedScreen(
                                 "أعد الاتصال لاستلام أحدث الإعلانات والتنبيهات الرسمية."
                             ),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.refreshFromBackend() },
+                            onRetry = { appState.refreshCurrentScreen() },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -247,7 +247,7 @@ fun AnnouncementsFeedScreen(
                         title = bi("Unable to load announcements", "تعذر تحميل الإعلانات"),
                         description = annError,
                         retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.refreshFromBackend() },
+                        onRetry = { appState.refreshCurrentScreen() },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -265,7 +265,7 @@ fun AnnouncementsFeedScreen(
                             if (canManage) {
                                 appState.navigateTo(CampusRoute.CreateAnnouncement())
                             } else {
-                                appState.refreshFromBackend()
+                                appState.refreshCurrentScreen()
                             }
                         },
                         modifier = Modifier.fillMaxSize()

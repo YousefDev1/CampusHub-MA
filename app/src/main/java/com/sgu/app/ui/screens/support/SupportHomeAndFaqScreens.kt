@@ -177,7 +177,7 @@ fun SupportHomeScreen(
                         title = bi("Support portal offline", "بوابة الدعم غير متصلة"),
                         description = bi("Reconnect to chat with campus IT support.", "أعد الاتصال للتواصل مع الدعم الفني."),
                         retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                        onRetry = { appState.refreshFromBackend() },
+                        onRetry = { appState.refreshCurrentScreen() },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -185,7 +185,7 @@ fun SupportHomeScreen(
                     title = bi("Unable to load help center", "تعذر تحميل مركز المساعدة"),
                     description = supportError,
                     retryLabel = bi("Try again", "إعادة المحاولة"),
-                    onRetry = { appState.refreshFromBackend() },
+                    onRetry = { appState.refreshCurrentScreen() },
                     modifier = Modifier.fillMaxSize()
                 )
                 else -> {
@@ -484,7 +484,7 @@ fun FaqListScreen(
                 "FAQs are not yet populated from the server. Open a ticket for direct assistance from IT Support.",
                 "لم تُحمل الأسئلة الشائعة من الخادم بعد. افتح تذكرة للحصول على مساعدة مباشرة."
             ),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),

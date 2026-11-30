@@ -192,7 +192,7 @@ fun ServiceCatalogScreen(
                                 "أعد الاتصال لتصفح الخدمات أو متابعة حالة الطلبات."
                             ),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.refreshFromBackend() },
+                            onRetry = { appState.refreshCurrentScreen() },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -203,7 +203,7 @@ fun ServiceCatalogScreen(
                         title = bi("Unable to load services", "تعذر تحميل الخدمات"),
                         description = svcError,
                         retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.refreshFromBackend() },
+                        onRetry = { appState.refreshCurrentScreen() },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -217,7 +217,7 @@ fun ServiceCatalogScreen(
                             "ستظهر نماذج الخدمات الجامعية هنا فور تفعيلها من الإدارة."
                         ),
                         actionLabel = bi("Reload catalog", "تحديث الدليل"),
-                        onAction = { appState.refreshFromBackend() },
+                        onAction = { appState.refreshCurrentScreen() },
                         modifier = Modifier.fillMaxSize()
                     )
                 }

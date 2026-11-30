@@ -175,7 +175,7 @@ fun TimetableScreen(
                 "Enroll in courses to populate your weekly schedule.",
                 "سجّل في المقررات لعرض جدولك الأسبوعي."
             ),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),

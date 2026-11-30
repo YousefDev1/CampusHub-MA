@@ -427,6 +427,7 @@ class CampusAppState(
                         hydration.user
                     }
                     persistCachedUser(userWithAvatar)
+                    persistCachedSnapshot(hydration.snapshot)
                     repository.update { hydration.snapshot }
                     val home = homeRouteForRole(userWithAvatar.role)
                     _uiState.update {
@@ -655,6 +656,7 @@ class CampusAppState(
                         hydration.user
                     }
                     persistCachedUser(userWithAvatar)
+                    persistCachedSnapshot(hydration.snapshot)
                     repository.update { hydration.snapshot }
                     val home = homeRouteForRole(userWithAvatar.role)
                     _uiState.update {
@@ -683,6 +685,7 @@ class CampusAppState(
                     val unauthorized = result.statusCode == 401 || result.statusCode == 403
                     if (unauthorized) {
                         persistCachedUser(null)
+                        persistCachedSnapshot(null)
                         repository.clear()
                     }
                     _uiState.update {
@@ -1122,6 +1125,7 @@ class CampusAppState(
             return
         }
         persistCachedUser(null)
+        persistCachedSnapshot(null)
         repository.clear()
         _uiState.update {
             it.copy(
@@ -1218,6 +1222,7 @@ class CampusAppState(
                         hydration.user
                     }
                     persistCachedUser(userWithAvatar)
+                    persistCachedSnapshot(hydration.snapshot)
                     repository.update { hydration.snapshot }
                     val home = homeRouteForRole(userWithAvatar.role)
                     _uiState.update {

@@ -143,7 +143,7 @@ fun UniversityClubsScreen(
                                 "أعد الاتصال لاستعراض الأندية ومواعيد اجتماعاتها."
                             ),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.refreshFromBackend() }
+                            onRetry = { appState.refreshCurrentScreen() }
                         )
                     }
                 }
@@ -153,7 +153,7 @@ fun UniversityClubsScreen(
                         title = bi("Unable to load clubs", "تعذر تحميل الأندية الطلابية"),
                         description = clubsError,
                         retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.refreshFromBackend() },
+                        onRetry = { appState.refreshCurrentScreen() },
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(CampusSpacing.screenHorizontal)
@@ -169,7 +169,7 @@ fun UniversityClubsScreen(
                         ),
                         icon = Icons.Default.School,
                         actionLabel = bi("Refresh", "تحديث"),
-                        onAction = { appState.refreshFromBackend() },
+                        onAction = { appState.refreshCurrentScreen() },
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(CampusSpacing.screenHorizontal)

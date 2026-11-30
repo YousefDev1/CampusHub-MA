@@ -369,7 +369,7 @@ fun NotificationsCenterScreen(
                         "Grades, faculty announcements, messages, and service updates will appear here.",
                         "ستظهر هنا تحديثات الدرجات وإعلانات الكلية والرسائل وطلبات الخدمات."
                     ),
-                    onRetry = { appState.refreshFromBackend() },
+                    onRetry = { appState.refreshCurrentScreen() },
                     modifier = Modifier.fillMaxSize()
                 ) {
                     Column(modifier = Modifier.fillMaxSize()) {

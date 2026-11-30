@@ -183,7 +183,7 @@ fun AssignmentDetailScreen(
                 .padding(innerPadding),
             emptyTitle = bi("Assignment unavailable", "الواجب غير متاح"),
             emptyDescription = bi("Return to your course to check other assignments.", "عد إلى المقرر للاطلاع على بقية الواجبات."),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             if (assignment == null) {
                 EmptyStateView(

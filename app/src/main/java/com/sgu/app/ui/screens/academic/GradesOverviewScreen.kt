@@ -167,7 +167,7 @@ fun GradesOverviewScreen(
                 "Published grades will appear here once approved by the Department Head and released by Academic Affairs.",
                 "ستظهر الدرجات هنا بعد اعتمادها من رئيس القسم ونشرها من الشؤون الأكاديمية."
             ),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -747,7 +747,7 @@ fun CourseGradesDetailScreen(
                 .padding(innerPadding),
             emptyTitle = bi("No grades released yet", "لم تُنشر درجات بعد"),
             emptyDescription = bi("Published assessment scores for this course will appear here.", "ستظهر درجات التقييمات المنشورة لهذا المقرر هنا."),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             if (courseGrades.isEmpty()) {
                 EmptyStateView(

@@ -156,7 +156,7 @@ fun StudentDashboardScreen(
                             "حال انقطاع الاتصال دون مزامنة ملخصك الأكاديمي. حاول مرة أخرى."
                         ),
                         retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.refreshFromBackend() }
+                        onRetry = { appState.refreshCurrentScreen() }
                     )
                 }
             }

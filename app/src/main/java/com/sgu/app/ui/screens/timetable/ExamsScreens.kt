@@ -130,7 +130,7 @@ fun ExamsScheduleScreen(
                 .padding(innerPadding),
             emptyTitle = bi("No exams scheduled", "لا توجد امتحانات مجدولة"),
             emptyDescription = bi("Exam dates and seat assignments will appear here once finalized.", "ستظهر مواعيد الامتحانات وأرقام المقاعد هنا بعد اعتمادها."),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -374,7 +374,7 @@ fun ExamDetailScreen(
                 .padding(innerPadding),
             emptyTitle = bi("Exam unavailable", "تفاصيل الامتحان غير متاحة"),
             emptyDescription = bi("Return to your exams list to inspect scheduled assessments.", "عد إلى جدول الامتحانات لعرض المواعيد."),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             if (exam == null) {
                 EmptyStateView(
@@ -690,7 +690,7 @@ fun ExamNotificationsScreen(
                 .padding(innerPadding),
             emptyTitle = bi("No exam alerts", "لا توجد تنبيهات امتحانات"),
             emptyDescription = bi("Seating notices and schedule updates will appear here.", "ستظهر إشعارات المقاعد وتعديلات الجداول هنا."),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             if (uiState.data.examNotifications.isEmpty()) {
                 EmptyStateView(

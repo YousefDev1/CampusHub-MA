@@ -1067,7 +1067,7 @@ fun ActiveSessionsScreen(
                             "ستظهر جلسات الأجهزة المسجلة بعد المزامنة مع الخادم."
                         ),
                         actionLabel = bi("Refresh", "تحديث"),
-                        onAction = { appState.refreshFromBackend() }
+                        onAction = { appState.refreshCurrentScreen() }
                     )
                 } else {
                     Text(

@@ -129,7 +129,7 @@ fun TranscriptScreen(
                 .padding(innerPadding),
             emptyTitle = bi("Transcript unavailable", "السجل الأكاديمي غير متاح"),
             emptyDescription = bi("Completed semesters will appear here once finalized.", "ستظهر الفصول الدراسية المكتملة هنا بعد اعتمادها."),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -767,7 +767,7 @@ fun InstructorFeedbackScreen(
                 .padding(innerPadding),
             emptyTitle = bi("No feedback yet", "لا توجد ملاحظات بعد"),
             emptyDescription = bi("Written feedback from instructors and TAs will appear here after grading.", "ستظهر تعليقات المحاضرين والمعيدين هنا بعد التقييم."),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),

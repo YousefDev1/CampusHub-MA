@@ -136,7 +136,7 @@ fun StudentGroupsScreen(
                                 "أعد الاتصال لعرض نقاشات المجموعات المباشرة."
                             ),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.refreshFromBackend() }
+                            onRetry = { appState.refreshCurrentScreen() }
                         )
                     }
                 }
@@ -146,7 +146,7 @@ fun StudentGroupsScreen(
                         title = bi("Unable to load study groups", "تعذر تحميل مجموعات الدراسة"),
                         description = groupsError,
                         retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.refreshFromBackend() },
+                        onRetry = { appState.refreshCurrentScreen() },
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(CampusSpacing.screenHorizontal)
@@ -162,7 +162,7 @@ fun StudentGroupsScreen(
                         ),
                         icon = Icons.Default.Groups,
                         actionLabel = bi("Refresh", "تحديث"),
-                        onAction = { appState.refreshFromBackend() },
+                        onAction = { appState.refreshCurrentScreen() },
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(CampusSpacing.screenHorizontal)

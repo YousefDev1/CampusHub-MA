@@ -189,7 +189,7 @@ fun EventsListScreen(
                                 "أعد الاتصال لتصفح الفعاليات أو تعديل التسجيل."
                             ),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.refreshFromBackend() },
+                            onRetry = { appState.refreshCurrentScreen() },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -200,7 +200,7 @@ fun EventsListScreen(
                         title = bi("Unable to load events", "تعذر تحميل الفعاليات"),
                         description = eventsError,
                         retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.refreshFromBackend() },
+                        onRetry = { appState.refreshCurrentScreen() },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -214,7 +214,7 @@ fun EventsListScreen(
                             "ستظهر هنا ورش العمل ومعارض التوظيف والندوات الأكاديمية عند جدولتها."
                         ),
                         actionLabel = bi("Reload events", "تحديث الفعاليات"),
-                        onAction = { appState.refreshFromBackend() },
+                        onAction = { appState.refreshCurrentScreen() },
                         modifier = Modifier.fillMaxSize()
                     )
                 }

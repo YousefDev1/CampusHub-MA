@@ -137,11 +137,13 @@ private fun AdminSimpleCrudContent(
                 )
             }
             item(key = "tabs") {
+                val usersTotal = uiState.data.analyticsSummary?.totalUsers?.takeIf { it > 0 } ?: uiState.data.users.size
+                val noticesTotal = uiState.data.analyticsSummary?.announcementsPublished?.takeIf { it > 0 } ?: uiState.data.announcements.size
                 CampusFilterChipRow(
                     labels = listOf(
-                        bi("Users (${uiState.data.users.size})", "المستخدمون (${uiState.data.users.size})"),
+                        bi("Users ($usersTotal)", "المستخدمون ($usersTotal)"),
                         bi("Faculties (${uiState.data.faculties.size})", "الكليات (${uiState.data.faculties.size})"),
-                        bi("Notices (${uiState.data.announcements.size})", "الإعلانات (${uiState.data.announcements.size})")
+                        bi("Notices ($noticesTotal)", "الإعلانات ($noticesTotal)")
                     ),
                     selectedIndex = selectedTab,
                     onSelect = { selectedTab = it; query = "" }

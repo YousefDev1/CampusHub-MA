@@ -215,7 +215,7 @@ fun MyRequestsScreen(
                                 "أعد الاتصال لمتابعة الموافقات وإرسال المستندات."
                             ),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.refreshFromBackend() },
+                            onRetry = { appState.refreshCurrentScreen() },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -226,7 +226,7 @@ fun MyRequestsScreen(
                         title = bi("Unable to load requests", "تعذر تحميل الطلبات"),
                         description = reqError,
                         retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.refreshFromBackend() },
+                        onRetry = { appState.refreshCurrentScreen() },
                         modifier = Modifier.fillMaxSize()
                     )
                 }

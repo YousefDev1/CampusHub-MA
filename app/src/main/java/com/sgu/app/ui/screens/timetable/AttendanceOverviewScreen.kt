@@ -136,7 +136,7 @@ fun AttendanceOverviewScreen(
                 .padding(innerPadding),
             emptyTitle = bi("No attendance recorded yet", "لا توجد سجلات حضور بعد"),
             emptyDescription = bi("Attendance records will appear here after your instructors log each session.", "ستظهر سجلات الحضور هنا بعد رصد الجلسات من المحاضرين."),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),

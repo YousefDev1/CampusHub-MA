@@ -250,7 +250,7 @@ fun GlobalSearchScreen(
                 .padding(innerPadding),
             emptyTitle = bi("Search index empty", "لا توجد بيانات للبحث"),
             emptyDescription = bi("Campus records will appear here once synced.", "ستظهر بيانات الحرم الجامعي هنا بعد المزامنة."),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             Column(
                 modifier = Modifier.fillMaxSize()

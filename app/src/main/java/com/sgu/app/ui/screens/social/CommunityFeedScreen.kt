@@ -310,7 +310,7 @@ fun CommunityFeedScreen(
                                 "أعد الاتصال بشبكة الجامعة أو البيانات لتصفح النقاشات."
                             ),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.refreshFromBackend() }
+                            onRetry = { appState.refreshCurrentScreen() }
                         )
                     }
                 }
@@ -320,7 +320,7 @@ fun CommunityFeedScreen(
                         title = bi("Unable to load community", "تعذر تحميل المجتمع الأكاديمي"),
                         description = feedError,
                         retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.refreshFromBackend() },
+                        onRetry = { appState.refreshCurrentScreen() },
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(CampusSpacing.screenHorizontal)

@@ -232,7 +232,7 @@ fun RoleDashboardScreen(
                         contentColor = primary
                     )
                 }
-                IconButton(onClick = { appState.refreshFromBackend() }) {
+                IconButton(onClick = { appState.refreshCurrentScreen() }) {
                     Icon(
                         imageVector = Icons.Filled.Refresh,
                         contentDescription = bi("Refresh data", "تحديث البيانات")

@@ -120,7 +120,7 @@ fun RoomDirectoryScreen(
                 .padding(innerPadding),
             emptyTitle = bi("No rooms listed", "لا توجد قاعات مسجلة"),
             emptyDescription = bi("Campus building information will appear here once synced.", "ستظهر بيانات المباني والقاعات هنا بعد المزامنة."),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -283,7 +283,7 @@ fun RoomDetailScreen(
                 .padding(innerPadding),
             emptyTitle = bi("Room not found", "القاعة غير موجودة"),
             emptyDescription = bi("Return to the campus directory to locate another room.", "عد إلى دليل القاعات لاختيار قاعة أخرى."),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             if (room == null) {
                 EmptyStateView(

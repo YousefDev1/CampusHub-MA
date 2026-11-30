@@ -179,7 +179,7 @@ fun CoursesListScreen(
                 "Browse available courses to build your semester schedule.",
                 "تصفح المقررات المتاحة لبناء جدولك الدراسي لهذا الفصل."
             ),
-            onRetry = { appState.refreshFromBackend() }
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),

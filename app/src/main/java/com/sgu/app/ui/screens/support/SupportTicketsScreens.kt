@@ -202,7 +202,7 @@ fun SupportTicketsScreen(
                         title = bi("Tickets offline", "التذاكر غير متاحة دون اتصال"),
                         description = bi("Reconnect to message IT support.", "أعد الاتصال لمراسلة الدعم الفني."),
                         retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                        onRetry = { appState.refreshFromBackend() },
+                        onRetry = { appState.refreshCurrentScreen() },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -210,7 +210,7 @@ fun SupportTicketsScreen(
                     title = bi("Unable to load tickets", "تعذر تحميل التذاكر"),
                     description = ticketError,
                     retryLabel = bi("Try again", "إعادة المحاولة"),
-                    onRetry = { appState.refreshFromBackend() },
+                    onRetry = { appState.refreshCurrentScreen() },
                     modifier = Modifier.fillMaxSize()
                 )
                 tickets.isEmpty() -> EmptyStateView(

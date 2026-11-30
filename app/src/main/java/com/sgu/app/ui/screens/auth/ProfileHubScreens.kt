@@ -104,6 +104,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.graphics.graphicsLayer
 import com.sgu.app.model.UserRole
 import com.sgu.app.navigation.CampusRoute
+import com.sgu.app.network.BackendConfig
 import com.sgu.app.navigation.homeRouteForRole
 import com.sgu.app.state.CampusAppState
 import com.sgu.app.ui.components.cards.CampusAvatar
@@ -603,7 +604,7 @@ fun ProfileScreen(
                             ProfileBentoTile(
                                 icon = Icons.AutoMirrored.Outlined.HelpOutline,
                                 title = bi("Help & About", "المساعدة"),
-                                subtitle = "v1.0 Beta",
+                                subtitle = "v${BackendConfig.APP_VERSION_NAME}",
                                 onClick = { onNavigate(CampusRoute.HelpAbout) },
                                 modifier = Modifier.weight(1f)
                             )
