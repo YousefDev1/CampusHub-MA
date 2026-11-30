@@ -6,6 +6,7 @@ import com.sgu.app.data.BackendMapper
 import com.sgu.app.data.CampusDataSnapshot
 import com.sgu.app.data.CampusRepository
 import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.SnapshotDiskCacheCodec
 import com.sgu.app.model.*
 import com.sgu.app.navigation.CampusPermission
 import com.sgu.app.navigation.CampusRbac
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -139,8 +141,25 @@ class CampusAppState(
         }
     }
 
+    internal fun persistCachedSnapshot(snapshot: CampusDataSnapshot?) {
+        if (snapshot == null) {
+            appPreferences.setCachedSnapshotJson(null)
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            SnapshotDiskCacheCodec.encode(snapshot)?.let { encoded ->
+                appPreferences.setCachedSnapshotJson(encoded)
+            }
+        }
+    }
+
     private val initialHasToken = syncService?.hasSavedSession() == true
     private val initialCachedUser = if (initialHasToken) loadCachedUser() else null
+    private val initialCachedSnapshot = if (initialCachedUser != null) {
+        SnapshotDiskCacheCodec.decode(appPreferences.getCachedSnapshotJson())?.also { snap ->
+            repository.update { snap }
+        }
+    } else null
     private val initialHome = initialCachedUser?.let { homeRouteForRole(it.role) }
 
     internal val _uiState = MutableStateFlow(
@@ -665,6 +684,84 @@ class CampusAppState(
         }
     }
 
+    /**
+     * Route-scoped manual Pull-to-Refresh: refreshes only the active screen's
+     * endpoints on Chat, Notifications, and Community (1 request, < 1s) instead
+     * of firing all 35+ endpoints, while Home/Role dashboards run a full
+     * role-scoped refresh.
+     */
+    fun refreshCurrentScreen() {
+        if (_uiState.value.isSyncing) return
+        val service = requireBackendService() ?: return
+        when (_uiState.value.currentRoute) {
+            CampusRoute.ChatList -> {
+                service.clearCache()
+                viewModelScope.launch {
+                    _uiState.update { it.copy(isSyncing = true) }
+                    val user = _uiState.value.currentUser
+                    val usersById = _uiState.value.data.users.associateBy { it.id }
+                    when (val res = service.getConversations(user, usersById)) {
+                        is ApiResult.Success -> {
+                            val snap = repository.update { it.copy(conversations = res.data) }
+                            persistCachedSnapshot(snap)
+                            _uiState.update { it.copy(data = snap, isSyncing = false, isOffline = false) }
+                        }
+                        else -> {
+                            _uiState.update { it.copy(isSyncing = false) }
+                            handleBackendFailure(res)
+                        }
+                    }
+                }
+            }
+            CampusRoute.NotificationsCenter -> {
+                service.clearCache()
+                viewModelScope.launch {
+                    _uiState.update { it.copy(isSyncing = true) }
+                    when (val res = service.getNotificationsPage(page = 1, perPage = 50)) {
+                        is ApiResult.Success -> {
+                            val snap = repository.update { it.copy(notifications = res.data.items) }
+                            persistCachedSnapshot(snap)
+                            _uiState.update {
+                                it.copy(
+                                    data = snap,
+                                    notificationsPage = 1,
+                                    notificationsHasMore = res.data.hasMore,
+                                    isSyncing = false,
+                                    isOffline = false
+                                )
+                            }
+                        }
+                        else -> {
+                            _uiState.update { it.copy(isSyncing = false) }
+                            handleBackendFailure(res)
+                        }
+                    }
+                }
+            }
+            CampusRoute.CommunityFeed,
+            CampusRoute.StudentGroups,
+            CampusRoute.UniversityClubs -> {
+                service.clearCache()
+                viewModelScope.launch {
+                    _uiState.update { it.copy(isSyncing = true) }
+                    val usersById = _uiState.value.data.users.associateBy { it.id }
+                    val savedIds = _uiState.value.data.savedPostIds
+                    when (val res = service.getCommunityPostsMapped(usersById, savedIds)) {
+                        is ApiResult.Success -> {
+                            val snap = repository.update { it.copy(socialPosts = res.data) }
+                            _uiState.update { it.copy(data = snap, isSyncing = false, isOffline = false) }
+                        }
+                        else -> {
+                            _uiState.update { it.copy(isSyncing = false) }
+                            handleBackendFailure(res)
+                        }
+                    }
+                }
+            }
+            else -> refreshFromBackend()
+        }
+    }
+
     fun refreshFromBackend() {
         if (_uiState.value.isSyncing) return
         val service = requireBackendService() ?: return
@@ -695,6 +792,7 @@ class CampusAppState(
                         hasWarnings = hydration.syncWarnings.isNotEmpty()
                     )
                     persistCachedUser(userWithAvatar)
+                    persistCachedSnapshot(mergedSnapshot)
                     repository.update { mergedSnapshot }
                     _uiState.update {
                         it.copy(
@@ -1088,6 +1186,7 @@ class CampusAppState(
     fun logout(allDevices: Boolean = false) {
         pusherChatClient.disconnect()
         persistCachedUser(null)
+        persistCachedSnapshot(null)
         syncService?.let { service ->
             viewModelScope.launch {
                 service.logout(allDevices)

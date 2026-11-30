@@ -1,5 +1,7 @@
 package com.sgu.app.data
 
+import androidx.compose.runtime.Immutable
+
 import com.sgu.app.model.*
 import com.sgu.app.network.FinanceAssessmentDto
 import com.sgu.app.network.ProgramDto
@@ -10,6 +12,7 @@ import kotlin.math.roundToInt
  * Immutable data snapshot backing [CampusRepository] and [com.sgu.app.state.CampusAppState].
  * Defaults strictly to empty collections so zero static/fake data ever appears in production.
  */
+@Immutable
 data class CampusDataSnapshot(
     val users: List<User> = emptyList(),
     val activeSessions: List<ActiveSession> = emptyList(),

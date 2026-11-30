@@ -77,23 +77,12 @@ class CampusApiClient(
     @Volatile
     internal var lastDeltaResponse: DeltaSyncResponseData? = null
 
-    private val client: OkHttpClient = okHttpClient ?: OkHttpClient.Builder()
+    private val client: OkHttpClient = okHttpClient ?: SharedHttpClient.baseClient.newBuilder()
         .apply {
             if (cacheDir != null) {
                 cache(Cache(File(cacheDir, "sgu_http_cache"), BackendConfig.HTTP_DISK_CACHE_BYTES))
             }
         }
-        .dispatcher(
-            Dispatcher().apply {
-                maxRequests = BackendConfig.MAX_CONCURRENT_REQUESTS
-                maxRequestsPerHost = BackendConfig.MAX_REQUESTS_PER_HOST
-            }
-        )
-        .connectionPool(ConnectionPool(5, 5, TimeUnit.MINUTES))
-        .retryOnConnectionFailure(true)
-        .connectTimeout(BackendConfig.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        .readTimeout(BackendConfig.READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        .writeTimeout(BackendConfig.WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .callTimeout(BackendConfig.CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .addInterceptor(
             HttpLoggingInterceptor().apply {

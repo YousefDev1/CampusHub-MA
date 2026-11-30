@@ -198,9 +198,19 @@ fun CampusAvatar(
 ) {
     val extended = CampusTheme.extendedColors
     val context = LocalContext.current
-    val localBitmap = remember(avatarPath) {
-        avatarPath?.let { path ->
-            runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull()
+    var localBitmap by remember(avatarPath) {
+        mutableStateOf(
+            avatarPath?.takeIf { it.isNotBlank() }?.let { path ->
+                RemoteImageLoader.getCached("local:$path")?.asImageBitmap()
+            }
+        )
+    }
+    LaunchedEffect(avatarPath) {
+        if (localBitmap == null && !avatarPath.isNullOrBlank()) {
+            val loaded = RemoteImageLoader.loadLocalBitmap(avatarPath)
+            if (loaded != null) {
+                localBitmap = loaded.asImageBitmap()
+            }
         }
     }
     var remoteBitmap by remember(avatarUrl) {

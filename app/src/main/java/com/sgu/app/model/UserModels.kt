@@ -1,5 +1,7 @@
 package com.sgu.app.model
 
+import androidx.compose.runtime.Immutable
+
 enum class UserRole(
     val displayNameEn: String,
     val displayNameAr: String
@@ -47,6 +49,7 @@ enum class UiSimulationMode(
     OFFLINE("Offline", "غير متصل")
 }
 
+@Immutable
 data class User(
     val id: String,
     val nameEn: String,

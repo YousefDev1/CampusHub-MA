@@ -390,7 +390,7 @@ fun SguApp(
                                 if (isPostLoginRoute && targetRoute !is CampusRoute.ChatRoom) {
                                     CampusPullToRefreshBox(
                                         isRefreshing = uiState.isSyncing,
-                                        onRefresh = { appState.refreshFromBackend() },
+                                        onRefresh = { appState.refreshCurrentScreen() },
                                         modifier = Modifier.fillMaxSize()
                                     ) {
                                         SguRouteContent(

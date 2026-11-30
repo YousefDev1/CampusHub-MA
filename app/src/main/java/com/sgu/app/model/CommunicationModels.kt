@@ -1,5 +1,7 @@
 package com.sgu.app.model
 
+import androidx.compose.runtime.Immutable
+
 data class ChatAttachment(
     val id: String,
     val fileName: String,
@@ -22,6 +24,7 @@ data class SharedMediaItem(
     val timestamp: String
 )
 
+@Immutable
 data class ChatConversation(
     val id: String,
     val participantNameEn: String,
@@ -39,6 +42,7 @@ data class ChatConversation(
     val courseCode: String? = null
 )
 
+@Immutable
 data class ChatMessage(
     val id: String,
     val conversationId: String,
@@ -58,6 +62,7 @@ data class ChatMessage(
     val isDeleted: Boolean = false
 )
 
+@Immutable
 data class NotificationItem(
     val id: String,
     val titleEn: String,

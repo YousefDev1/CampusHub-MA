@@ -1,5 +1,7 @@
 package com.sgu.app.model
 
+import androidx.compose.runtime.Immutable
+
 enum class RequestStatus(
     val labelEn: String,
     val labelAr: String
@@ -25,6 +27,7 @@ data class TimelineStep(
     val noteAr: String? = null
 )
 
+@Immutable
 data class AdminRequest(
     val id: String,
     val titleEn: String,
@@ -80,6 +83,7 @@ data class SupportMessage(
     val timestamp: String
 )
 
+@Immutable
 data class SupportTicket(
     val id: String,
     val subjectEn: String,
@@ -132,6 +136,7 @@ data class FaqItem(
     val isMarkedHelpful: Boolean = false
 )
 
+@Immutable
 data class FacultyItem(
     val id: String,
     val code: String,
@@ -196,6 +201,7 @@ data class AuditLogEntry(
     val severity: String
 )
 
+@Immutable
 data class AnalyticsSummary(
     val totalUsers: Int = 0,
     val totalCourses: Int = 0,

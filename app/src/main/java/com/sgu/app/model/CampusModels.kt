@@ -1,5 +1,7 @@
 package com.sgu.app.model
 
+import androidx.compose.runtime.Immutable
+
 enum class AnnouncementScope(
     val labelEn: String,
     val labelAr: String
@@ -10,6 +12,7 @@ enum class AnnouncementScope(
     COURSE("Course", "المقرر")
 }
 
+@Immutable
 data class Announcement(
     val id: String,
     val titleEn: String,

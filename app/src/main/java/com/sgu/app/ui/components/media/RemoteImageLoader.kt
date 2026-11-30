@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.sgu.app.network.SharedHttpClient
 import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -29,16 +30,22 @@ object RemoteImageLoader {
     }
 
     private val httpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectionPool(ConnectionPool(4, 5, TimeUnit.MINUTES))
-            .connectTimeout(15, TimeUnit.SECONDS)
+        SharedHttpClient.baseClient.newBuilder()
             .readTimeout(20, TimeUnit.SECONDS)
             .followRedirects(true)
-            .retryOnConnectionFailure(true)
             .build()
     }
 
     fun getCached(key: String): Bitmap? = memoryCache.get(key)
+
+    suspend fun loadLocalBitmap(path: String): Bitmap? {
+        if (path.isBlank()) return null
+        val key = "local:$path"
+        memoryCache.get(key)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            runCatching { decodeSampledFile(path) }.getOrNull()?.also { memoryCache.put(key, it) }
+        }
+    }
 
     fun putCached(key: String, bitmap: Bitmap) {
         memoryCache.put(key, bitmap)

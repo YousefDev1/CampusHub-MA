@@ -323,7 +323,8 @@ fun ChatListScreen(
                         ) {
                             items(
                                 items = filteredConversations,
-                                key = { it.id }
+                                key = { it.id },
+                                contentType = { "conversation" }
                             ) { conversation ->
                                 ConversationRowCard(
                                     conversation = conversation,

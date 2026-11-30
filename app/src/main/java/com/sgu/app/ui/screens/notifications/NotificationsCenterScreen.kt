@@ -522,7 +522,8 @@ fun NotificationsCenterScreen(
                                 ) {
                                     items(
                                         items = filteredNotifications,
-                                        key = { it.id }
+                                        key = { it.id },
+                                        contentType = { "notification" }
                                     ) { item ->
                                         NotificationRichCard(
                                             item = item,

@@ -48,8 +48,7 @@ class PusherChatClient(
     private val authEndpoint: String = "${BackendConfig.BASE_URL.trimEnd('/')}/broadcasting/auth",
 ) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
+    private val client = SharedHttpClient.baseClient.newBuilder()
         .readTimeout(0, TimeUnit.MILLISECONDS) // Required for persistent WebSocket
         .pingInterval(30, TimeUnit.SECONDS)
         .build()

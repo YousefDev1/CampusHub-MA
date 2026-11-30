@@ -1,5 +1,7 @@
 package com.sgu.app.model
 
+import androidx.compose.runtime.Immutable
+
 enum class GradeStatus(
     val labelEn: String,
     val labelAr: String
@@ -30,6 +32,7 @@ enum class AttendanceStatus(
     LATE("Late", "متأخر")
 }
 
+@Immutable
 data class Course(
     val id: String,
     val code: String,
@@ -126,6 +129,7 @@ data class Assignment(
     val submittedAt: String? = null
 )
 
+@Immutable
 data class GradeItem(
     val id: String,
     val courseId: String,
@@ -178,6 +182,7 @@ data class InstructorFeedback(
     val timestamp: String
 )
 
+@Immutable
 data class StudentGradeRow(
     val id: String,
     val courseId: String,
@@ -199,6 +204,7 @@ data class StudentGradeRow(
     val updatedAt: String
 )
 
+@Immutable
 data class TimetableEntry(
     val id: String,
     val courseId: String,
