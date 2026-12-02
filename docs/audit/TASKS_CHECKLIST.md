@@ -70,7 +70,7 @@
 ---
 
 ## Phase 3 — إزالة الوهميات وإصلاح المنطق المعطوب في الواجهات
-- [ ] **T-026** `[Phase 3 | Critical | ISSUE-25]` استبدال `DeterministicQrCanvas` في [`EventPassAndActionsScreens.kt#L345-L398`](file:///C:/Users/yousef/Desktop/SGU-Mobile/app/src/main/java/com/sgu/app/ui/screens/events/EventPassAndActionsScreens.kt#L345-L398) بتوليد QR حقيقي (`com.google.zxing:core`).
+- [x] **T-026** `[Phase 3 | Critical | ISSUE-25]` استبدال `DeterministicQrCanvas` في [`EventPassAndActionsScreens.kt#L345-L398`](file:///C:/Users/yousef/Desktop/SGU-Mobile/app/src/main/java/com/sgu/app/ui/screens/events/EventPassAndActionsScreens.kt#L345-L398) بتوليد QR حقيقي (`com.google.zxing:core`).
 - [ ] **T-027** `[Phase 3 | Critical | ISSUE-25]` حل تناقض Self Check-in للطلاب وربط شاشة المنظم بـ `getEventAttendees` و`checkInEvent` + ماسح QR فعلي (أو إزالة `CAMERA` من Manifest إن أُلغي المسح بالكاميرا).
 - [x] **T-028** `[Phase 3 | High | ISSUE-26]` حسم قرار Glassmorphism: إما حذف مكتبات `haze*` والـ 167 سطر الميتة في [`GradientBackground`](file:///C:/Users/yousef/Desktop/SGU-Mobile/app/src/main/java/com/sgu/app/ui/components/glass/GlassModifiersAndBackdrop.kt#L277-L462) و`ambientGlow`، أو تفعيلها وتنظيف الأفرع غير القابلة للوصول.
 - [x] **T-029** `[Phase 3 | High | ISSUE-27]` إصلاح زر Share في [`CommunityFeedScreen.kt#L424-L434`](file:///C:/Users/yousef/Desktop/SGU-Mobile/app/src/main/java/com/sgu/app/ui/screens/social/CommunityFeedScreen.kt#L424-L434) بالنسخ الحقيقي + `Intent.ACTION_SEND`، وتوصيل `category`/`tags` في `CreatePostScreen` و`BackendMapper.mapCommunityPost` (أو إزالة الفلاتر والمدخلات غير المدعومة).
