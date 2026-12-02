@@ -526,22 +526,22 @@ class FullBackendIntegrationTest {
                         """{"data":{"download_url":"https://r2.example.com/avatars/omar.jpg?sig=123","expires_at":"2026-11-28T10:00:00Z"}}"""
                     )
                     path.endsWith("/departments") -> MockResponse().setResponseCode(200).setBody(
-                        """{"data":[{"id":"01DEPT1","institution_id":1,"faculty_id":1,"name":"Computer Science","code":"CS"}]}"""
+                        """{"data":[{"id":1,"institution_id":1,"faculty_id":1,"name":"Computer Science","code":"CS"}]}"""
                     )
                     path.endsWith("/terms") -> MockResponse().setResponseCode(200).setBody(
-                        """{"data":[{"id":"01TERM1","name":"Fall 2026","code":"FALL26","is_current":true}]}"""
+                        """{"data":[{"id":1,"name":"Fall 2026","code":"FALL26","is_current":true}]}"""
                     )
                     path.endsWith("/rooms") -> MockResponse().setResponseCode(200).setBody(
-                        """{"data":[{"id":"01ROOM1","building":"Main Building","code":"HALL-101","capacity":150,"room_type":"lecture_hall"}]}"""
+                        """{"data":[{"id":1,"building":"Main Building","code":"HALL-101","capacity":150,"room_type":"lecture_hall"}]}"""
                     )
                     path.endsWith("/courses") -> MockResponse().setResponseCode(200).setBody(
-                        """{"data":[{"id":"01CRS1","institution_id":1,"department_id":1,"code":"CS101","title":"Introduction to CS","credits":"3.00"}]}"""
+                        """{"data":[{"id":1,"public_id":"01CRS1","institution_id":1,"department_id":1,"code":"CS101","title":"Introduction to CS","credits":"3.00"}]}"""
                     )
                     path.endsWith("/offerings") -> MockResponse().setResponseCode(200).setBody(
-                        """{"data":[{"id":"01OFF1","institution_id":1,"course_id":1,"term_id":1,"capacity":60,"enrolled_count":12,"status":"open"}]}"""
+                        """{"data":[{"id":1,"public_id":"01OFF1","institution_id":1,"course_id":1,"term_id":1,"capacity":60,"enrolled_count":12,"status":"open"}]}"""
                     )
                     path.endsWith("/enrollments") -> MockResponse().setResponseCode(200).setBody(
-                        """{"data":[{"id":"01ENR1","institution_id":1,"student_id":1,"course_offering_id":1,"status":"enrolled"},{"id":"01ENR2","institution_id":1,"student_id":99,"course_offering_id":1,"status":"enrolled"}]}"""
+                        """{"data":[{"id":1,"public_id":"01ENR1","institution_id":1,"student_id":1,"course_offering_id":1,"status":"enrolled"},{"id":2,"public_id":"01ENR2","institution_id":1,"student_id":99,"course_offering_id":1,"status":"enrolled"}]}"""
                     )
                     path.endsWith("/class-sessions") -> MockResponse().setResponseCode(200).setBody(
                         """{"data":[{"id":"01CLS1","course_section_id":1,"room_id":1,"day_of_week":0,"starts_at":"09:00:00","ends_at":"10:30:00"}]}"""

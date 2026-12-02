@@ -41,6 +41,20 @@ class RemoteCampusSyncService(
     private val tokenStorage: TokenStorage,
 ) {
 
+    private data class ReferenceLookups(
+        val courses: List<CourseDto> = emptyList(),
+        val offerings: List<CourseOfferingDto> = emptyList(),
+        val enrollments: List<EnrollmentDto> = emptyList(),
+        val departments: List<DepartmentDto> = emptyList(),
+        val terms: List<TermDto> = emptyList(),
+        val rooms: List<RoomDto> = emptyList(),
+        val serviceCatalogue: List<ServiceCatalogueDto> = emptyList(),
+        val users: List<User> = emptyList(),
+    )
+
+    @Volatile
+    private var cachedLookups = ReferenceLookups()
+
     suspend fun login(
         email: String,
         password: String,
@@ -210,17 +224,26 @@ class RemoteCampusSyncService(
                 return@map currentSnapshot
             }
             deltaData.effectiveSyncTimestamp?.let { tokenStorage.saveLastSyncTimestamp(it) }
+            val lookups = cachedLookups
+            val coursesById = MapperUtils.buildIndexedMap(lookups.courses, { it.id }, { it.effectiveId })
+            val offeringsById = MapperUtils.buildIndexedMap(lookups.offerings, { it.id }, { it.effectiveId })
             val merged = BackendMapper.mergeDeltaEntities(
                 current = currentSnapshot,
                 delta = deltaData.entities,
+                coursesById = coursesById,
+                offeringsById = offeringsById,
             )
             applyDeltaDeletions(merged, deltaData.deletions as? JsonObject)
         }
     }
 
-    fun clearCache() = apiClient.clearResponseCache()
+    fun clearCache() {
+        cachedLookups = ReferenceLookups()
+        apiClient.clearResponseCache()
+    }
 
     suspend fun logout(allDevices: Boolean = false): ApiResult<Unit> {
+        cachedLookups = ReferenceLookups()
         apiClient.clearResponseCache()
         return if (allDevices) apiClient.logoutAll() else apiClient.logout()
     }
@@ -1109,29 +1132,90 @@ class RemoteCampusSyncService(
         val settings: List<SystemSettingDto>,
     )
 
+    private data class RoleFetchPlan(
+        val syncDelta: Boolean,
+        val coursesAndOfferings: Boolean,
+        val enrollments: Boolean,
+        val grades: Boolean,
+        val timetableAndExams: Boolean,
+        val attendance: Boolean,
+        val assignments: Boolean,
+        val materials: Boolean,
+        val eventsAndCommunity: Boolean,
+        val library: Boolean,
+        val finance: Boolean,
+        val serviceCatalogueAndFaqs: Boolean,
+        val roomsAndTerms: Boolean,
+        val facultiesAndDepartments: Boolean,
+        val programs: Boolean,
+        val directoryUsers: Boolean,
+        val adminAnalytics: Boolean,
+    ) {
+        companion object {
+            fun forRole(role: UserRole): RoleFetchPlan {
+                val isStudent = role == UserRole.STUDENT
+                val isAdmin = role == UserRole.ADMIN
+                val isAcademicRole = isStudent ||
+                    role == UserRole.TEACHING_ASSISTANT ||
+                    role == UserRole.STAFF_DEPT_HEAD ||
+                    role == UserRole.STAFF_ACADEMIC_AFFAIRS ||
+                    isAdmin
+                val needsGrades = isStudent || role.canManageGrades || role.canApproveGrades || role.canPublishGrades
+                return RoleFetchPlan(
+                    syncDelta = true,
+                    coursesAndOfferings = isAcademicRole,
+                    enrollments = isStudent || role.canManageGrades || role.canApproveGrades || role.canPublishGrades,
+                    grades = needsGrades,
+                    timetableAndExams = isAcademicRole,
+                    attendance = isStudent || role.canManageGrades || role.canApproveGrades || isAdmin,
+                    assignments = isAcademicRole,
+                    materials = isStudent || role == UserRole.TEACHING_ASSISTANT,
+                    eventsAndCommunity = true,
+                    library = true,
+                    finance = isStudent || role == UserRole.STAFF_ACADEMIC_AFFAIRS || isAdmin,
+                    serviceCatalogueAndFaqs = true,
+                    roomsAndTerms = true,
+                    facultiesAndDepartments = true,
+                    programs = isStudent || role == UserRole.STAFF_ACADEMIC_AFFAIRS || role == UserRole.STAFF_DEPT_HEAD || isAdmin,
+                    directoryUsers = !isStudent,
+                    adminAnalytics = isAdmin,
+                )
+            }
+        }
+    }
+
     private suspend fun fetchAcademicRaw(
         gate: Semaphore,
         dashboardPath: String,
-        isStudent: Boolean,
-        needsGrades: Boolean,
+        plan: RoleFetchPlan,
         warnings: MutableList<String>,
     ): AcademicRawBundle = coroutineScope {
-        val deltaD = if (isStudent) async { gate.withPermit { apiClient.syncDelta(tokenStorage.getLastSyncTimestamp()) } } else null
-        val dashD = if (isStudent) async { gate.withPermit { apiClient.getDashboard(dashboardPath) } } else null
-        val coursesD = if (isStudent || needsGrades) async { fetchAllPages(gate, maxPages = 3) { p -> apiClient.getCourses(page = p, perPage = 100) } } else null
-        val offeringsD = if (isStudent) async { fetchAllPages(gate, maxPages = 3) { p -> apiClient.getOfferings(page = p, perPage = 100) } } else null
-        val enrollD = if (isStudent) async { fetchAllPages(gate, maxPages = 6) { p -> apiClient.getEnrollments(page = p, perPage = 100) } } else null
-        val gradesD = if (needsGrades) async { gate.withPermit { apiClient.getGrades(perPage = 100) } } else null
-        val clsD = if (isStudent) async { fetchAllPages(gate, maxPages = 4) { p -> apiClient.getClassSessions(page = p, perPage = 100) } } else null
-        val examD = if (isStudent) async { fetchAllPages(gate, maxPages = 4) { p -> apiClient.getExamSessions(page = p, perPage = 100) } } else null
-        val attD = if (isStudent) async { gate.withPermit { apiClient.getAttendance(perPage = 100) } } else null
-        val asgD = if (isStudent) async { gate.withPermit { apiClient.getAssignments(perPage = 100) } } else null
+        val deltaD = if (plan.syncDelta) async { gate.withPermit { apiClient.syncDelta(tokenStorage.getLastSyncTimestamp()) } } else null
+        val dashD = async { gate.withPermit { apiClient.getDashboard(dashboardPath) } }
+        val coursesD = if (plan.coursesAndOfferings || plan.grades) {
+            async { fetchAllPages(gate, maxPages = 3) { p -> apiClient.getCourses(page = p, perPage = 100) } }
+        } else null
+        val offeringsD = if (plan.coursesAndOfferings || plan.grades) {
+            async { fetchAllPages(gate, maxPages = 3) { p -> apiClient.getOfferings(page = p, perPage = 100) } }
+        } else null
+        val enrollD = if (plan.enrollments) {
+            async { fetchAllPages(gate, maxPages = 6) { p -> apiClient.getEnrollments(page = p, perPage = 100) } }
+        } else null
+        val gradesD = if (plan.grades) async { gate.withPermit { apiClient.getGrades(perPage = 100) } } else null
+        val clsD = if (plan.timetableAndExams) {
+            async { fetchAllPages(gate, maxPages = 4) { p -> apiClient.getClassSessions(page = p, perPage = 100) } }
+        } else null
+        val examD = if (plan.timetableAndExams) {
+            async { fetchAllPages(gate, maxPages = 4) { p -> apiClient.getExamSessions(page = p, perPage = 100) } }
+        } else null
+        val attD = if (plan.attendance) async { gate.withPermit { apiClient.getAttendance(perPage = 100) } } else null
+        val asgD = if (plan.assignments) async { gate.withPermit { apiClient.getAssignments(perPage = 100) } } else null
 
         val delta = deltaD?.let { extractWarning("/sync/delta", it.await(), warnings) }
         delta?.effectiveSyncTimestamp?.let { tokenStorage.saveLastSyncTimestamp(it) }
         AcademicRawBundle(
             delta = delta,
-            dashboard = dashD?.let { extractWarning(dashboardPath, it.await(), warnings) },
+            dashboard = extractWarning(dashboardPath, dashD.await(), warnings),
             courses = coursesD?.let { extractWarning("/courses", it.await(), warnings)?.data }.orEmpty(),
             offerings = offeringsD?.let { extractWarning("/offerings", it.await(), warnings)?.data }.orEmpty(),
             enrollments = enrollD?.let { extractWarning("/enrollments", it.await(), warnings)?.data }.orEmpty(),
@@ -1145,22 +1229,22 @@ class RemoteCampusSyncService(
 
     private suspend fun fetchCommunityRaw(
         gate: Semaphore,
-        isStudent: Boolean,
+        plan: RoleFetchPlan,
         warnings: MutableList<String>,
     ): CommunityRawBundle = coroutineScope {
-        val annD = async { gate.withPermit { apiClient.getAnnouncements(perPage = if (isStudent) 50 else 20) } }
-        val notifD = async { gate.withPermit { apiClient.getNotifications(perPage = if (isStudent) 50 else 20) } }
-        val evtD = if (isStudent) async { gate.withPermit { apiClient.getEvents(perPage = 50) } } else null
-        val booksD = if (isStudent) async { gate.withPermit { apiClient.getLibraryBooks(perPage = 50) } } else null
-        val resD = if (isStudent) async { gate.withPermit { apiClient.getLibraryReservations(perPage = 50) } } else null
-        val histD = if (isStudent) async { gate.withPermit { apiClient.getLibraryHistory(perPage = 50) } } else null
-        val postsD = if (isStudent) async { gate.withPermit { apiClient.getCommunityPosts(perPage = 50) } } else null
-        val savedD = if (isStudent) async { gate.withPermit { apiClient.getSavedPosts(perPage = 50) } } else null
-        val grpD = if (isStudent) async { gate.withPermit { apiClient.getCommunityGroups(perPage = 50) } } else null
-        val clubD = if (isStudent) async { gate.withPermit { apiClient.getCommunityClubs(perPage = 50) } } else null
-        val prefD = if (isStudent) async { gate.withPermit { apiClient.getNotificationPreferences() } } else null
-        val finD = if (isStudent) async { gate.withPermit { apiClient.getFinanceAssessments(perPage = 50) } } else null
-        val finTxD = if (isStudent) async { gate.withPermit { apiClient.getFinanceTransactions(perPage = 50) } } else null
+        val annD = async { gate.withPermit { apiClient.getAnnouncements(perPage = 50) } }
+        val notifD = async { gate.withPermit { apiClient.getNotifications(perPage = 50) } }
+        val evtD = if (plan.eventsAndCommunity) async { gate.withPermit { apiClient.getEvents(perPage = 50) } } else null
+        val booksD = if (plan.library) async { gate.withPermit { apiClient.getLibraryBooks(perPage = 50) } } else null
+        val resD = if (plan.library) async { gate.withPermit { apiClient.getLibraryReservations(perPage = 50) } } else null
+        val histD = if (plan.library) async { gate.withPermit { apiClient.getLibraryHistory(perPage = 50) } } else null
+        val postsD = if (plan.eventsAndCommunity) async { gate.withPermit { apiClient.getCommunityPosts(perPage = 50) } } else null
+        val savedD = if (plan.eventsAndCommunity) async { gate.withPermit { apiClient.getSavedPosts(perPage = 50) } } else null
+        val grpD = if (plan.eventsAndCommunity) async { gate.withPermit { apiClient.getCommunityGroups(perPage = 50) } } else null
+        val clubD = if (plan.eventsAndCommunity) async { gate.withPermit { apiClient.getCommunityClubs(perPage = 50) } } else null
+        val prefD = if (plan.eventsAndCommunity) async { gate.withPermit { apiClient.getNotificationPreferences() } } else null
+        val finD = if (plan.finance) async { gate.withPermit { apiClient.getFinanceAssessments(perPage = 50) } } else null
+        val finTxD = if (plan.finance) async { gate.withPermit { apiClient.getFinanceTransactions(perPage = 50) } } else null
 
         CommunityRawBundle(
             announcements = extractWarning("/announcements", annD.await(), warnings)?.data.orEmpty(),
@@ -1181,27 +1265,25 @@ class RemoteCampusSyncService(
 
     private suspend fun fetchServicesOrgRaw(
         gate: Semaphore,
-        isStudent: Boolean,
-        isPrivileged: Boolean,
-        isAdmin: Boolean,
+        plan: RoleFetchPlan,
         warnings: MutableList<String>,
     ): ServicesOrgRawBundle = coroutineScope {
-        val usersD = if (isPrivileged) async { gate.withPermit { apiClient.getUsers(perPage = 100) } } else null
+        val usersD = if (plan.directoryUsers) async { gate.withPermit { apiClient.getUsers(perPage = 100) } } else null
         val tktD = async { gate.withPermit { apiClient.getSupportTickets(perPage = 50) } }
         val cmpD = async { gate.withPermit { apiClient.getComplaints(perPage = 50) } }
-        val catD = if (isStudent) async { gate.withPermit { apiClient.getServiceCatalogue() } } else null
+        val catD = if (plan.serviceCatalogueAndFaqs) async { gate.withPermit { apiClient.getServiceCatalogue() } } else null
         val reqD = async { gate.withPermit { apiClient.getServiceRequests(perPage = 50) } }
-        val faqD = if (isStudent) async { gate.withPermit { apiClient.getFaqs() } } else null
+        val faqD = if (plan.serviceCatalogueAndFaqs) async { gate.withPermit { apiClient.getFaqs() } } else null
         val convD = async { gate.withPermit { apiClient.getConversations(perPage = 50) } }
-        val blkD = if (isStudent) async { gate.withPermit { apiClient.getBlockedUsers() } } else null
-        val facD = if (isStudent || isAdmin) async { gate.withPermit { apiClient.getFaculties(perPage = 50) } } else null
-        val depD = if (isStudent || isAdmin) async { gate.withPermit { apiClient.getDepartments(perPage = 50) } } else null
-        val roomD = if (isStudent) async { fetchAllPages(gate, maxPages = 3) { p -> apiClient.getRooms(page = p, perPage = 100) } } else null
-        val prgD = if (isStudent) async { gate.withPermit { apiClient.getPrograms(perPage = 50) } } else null
-        val trmD = if (isStudent) async { gate.withPermit { apiClient.getTerms(perPage = 50) } } else null
+        val blkD = async { gate.withPermit { apiClient.getBlockedUsers() } }
+        val facD = if (plan.facultiesAndDepartments) async { gate.withPermit { apiClient.getFaculties(perPage = 50) } } else null
+        val depD = if (plan.facultiesAndDepartments) async { gate.withPermit { apiClient.getDepartments(perPage = 50) } } else null
+        val roomD = if (plan.roomsAndTerms) async { fetchAllPages(gate, maxPages = 3) { p -> apiClient.getRooms(page = p, perPage = 100) } } else null
+        val prgD = if (plan.programs) async { gate.withPermit { apiClient.getPrograms(perPage = 50) } } else null
+        val trmD = if (plan.roomsAndTerms) async { gate.withPermit { apiClient.getTerms(perPage = 50) } } else null
         val devD = async { gate.withPermit { apiClient.getDevices() } }
         val sesD = async { gate.withPermit { apiClient.getSessions() } }
-        val anaD = if (isAdmin) async { gate.withPermit { apiClient.getAnalytics() } } else null
+        val anaD = if (plan.adminAnalytics) async { gate.withPermit { apiClient.getAnalytics() } } else null
 
         ServicesOrgRawBundle(
             users = usersD?.let { extractWarning("/users", it.await(), warnings)?.data }.orEmpty(),
@@ -1212,7 +1294,7 @@ class RemoteCampusSyncService(
             requests = extractWarning("/service-requests", reqD.await(), warnings)?.data.orEmpty(),
             faqs = faqD?.let { extractWarning("/faqs", it.await(), warnings) }.orEmpty(),
             conversations = extractWarning("/conversations", convD.await(), warnings)?.data.orEmpty(),
-            blockedUsers = blkD?.let { extractWarning("/me/blocks", it.await(), warnings) }.orEmpty(),
+            blockedUsers = extractWarning("/me/blocks", blkD.await(), warnings).orEmpty(),
             faculties = facD?.let { extractWarning("/faculties", it.await(), warnings)?.data }.orEmpty(),
             departments = depD?.let { extractWarning("/departments", it.await(), warnings)?.data }.orEmpty(),
             rooms = roomD?.let { extractWarning("/rooms", it.await(), warnings)?.data }.orEmpty(),
@@ -1240,16 +1322,13 @@ class RemoteCampusSyncService(
             user.role.isStaff -> "/staff/dashboard"
             else -> "/me/dashboard"
         }
-        val isAdmin = user.role == UserRole.ADMIN
-        val isPrivileged = isAdmin || user.role.isStaff
+        val plan = RoleFetchPlan.forRole(user.role)
         val hydrationGate = Semaphore(permits = 4)
         val warnings = mutableListOf<String>()
 
-        val isStudent = user.role == UserRole.STUDENT
-        val needsGrades = isStudent || user.role.canManageGrades || user.role.canApproveGrades || user.role.canPublishGrades
-        val acadDeferred = async { fetchAcademicRaw(hydrationGate, dashboardPath, isStudent, needsGrades, warnings) }
-        val commDeferred = async { fetchCommunityRaw(hydrationGate, isStudent, warnings) }
-        val svcDeferred = async { fetchServicesOrgRaw(hydrationGate, isStudent, isPrivileged, isAdmin, warnings) }
+        val acadDeferred = async { fetchAcademicRaw(hydrationGate, dashboardPath, plan, warnings) }
+        val commDeferred = async { fetchCommunityRaw(hydrationGate, plan, warnings) }
+        val svcDeferred = async { fetchServicesOrgRaw(hydrationGate, plan, warnings) }
 
         val acad = acadDeferred.await()
         val comm = commDeferred.await()
@@ -1259,7 +1338,7 @@ class RemoteCampusSyncService(
         // using FirebaseMessaging.getInstance().token -> POST /devices/register.
         val effectiveDeviceDtos = svc.devices
 
-        val materialList = if (!isStudent) emptyList() else acad.courses.take(10).map { cDto ->
+        val materialList = if (!plan.materials) emptyList() else acad.courses.take(10).map { cDto ->
             async {
                 hydrationGate.withPermit {
                     cDto.effectiveId to extractWarning(
@@ -1369,13 +1448,25 @@ class RemoteCampusSyncService(
 
         val directoryUsers = svc.users.map { BackendMapper.mapDirectoryUser(it, institutionName) }
         val hydratedUsers = BackendMapper.upsertById(directoryUsers, listOf(enrichedUser), prependNew = true) { it.id }
-        val usersById = MapperUtils.buildIndexedMap(hydratedUsers, { it.id })
+        val usersById = MapperUtils.buildIndexedMap(
+            hydratedUsers,
+            { it.id },
+            { it.studentNumericId.takeIf { sid -> sid.isNotBlank() } },
+        )
+
+        cachedLookups = ReferenceLookups(
+            courses = acad.courses,
+            offerings = acad.offerings,
+            enrollments = scopedEnrollmentDtos,
+            departments = svc.departments,
+            terms = svc.terms,
+            rooms = svc.rooms,
+            serviceCatalogue = svc.serviceCatalogue,
+            users = hydratedUsers,
+        )
 
         val coursesById = MapperUtils.buildIndexedMap(acad.courses, { it.id }, { it.effectiveId })
         val offeringsById = MapperUtils.buildIndexedMap(acad.offerings, { it.id }, { it.effectiveId })
-        val offeringNumericIdsByOfferingId = buildMap {
-            acad.offerings.forEachIndexed { idx, dto -> put(dto.effectiveId, (idx + 1).toString()) }
-        }
         val enrollmentsById = MapperUtils.buildIndexedMap(scopedEnrollmentDtos, { it.id }, { it.effectiveId })
         val booksById = MapperUtils.buildIndexedMap(comm.books, { it.id }, { it.effectiveId })
         val activeLoansByBookKey = comm.loanHistory
@@ -1391,23 +1482,21 @@ class RemoteCampusSyncService(
             .toSet()
 
         val mappedGrades = scopedGradeDtos.map {
-            BackendMapper.mapGrade(it, coursesById, offeringsById, enrollmentsById, enrichedUser, termsById)
+            BackendMapper.mapGrade(it, coursesById, offeringsById, enrollmentsById, enrichedUser, termsById, usersById)
+        }
+        val mappedStudentGradeRows = scopedGradeDtos.map {
+            BackendMapper.mapStudentGradeRow(it, coursesById, offeringsById, enrollmentsById, enrichedUser, termsById, usersById)
         }
         val mappedEnrollments = scopedEnrollmentDtos.map {
-            BackendMapper.mapEnrollment(it, coursesById, offeringsById, enrichedUser, termsById)
+            BackendMapper.mapEnrollment(it, coursesById, offeringsById, enrichedUser, termsById, usersById)
         }
-        val hasActiveEnrollment = scopedEnrollmentDtos.any { !it.status.equals("dropped", ignoreCase = true) }
-        val mappedCourses = acad.courses.mapIndexed { idx, cDto ->
+        val mappedCourses = acad.courses.map { cDto ->
             BackendMapper.mapCourse(
                 dto = cDto,
                 offerings = acad.offerings,
                 enrolledOfferingIds = enrolledOfferingIds,
                 departmentsById = departmentsById,
                 termsById = termsById,
-                isSingleCourseCatalog = acad.courses.size == 1,
-                hasAnyActiveEnrollment = hasActiveEnrollment,
-                courseNumericId = (idx + 1).toString(),
-                offeringNumericIdsByOfferingId = offeringNumericIdsByOfferingId,
             )
         }
 
@@ -1473,6 +1562,7 @@ class RemoteCampusSyncService(
             enrollmentRecords = mappedEnrollments,
             grades = mappedGrades,
             transcriptEntries = mappedTranscript,
+            studentGradeRows = mappedStudentGradeRows,
             announcements = comm.announcements.map { BackendMapper.mapAnnouncement(it, usersById) },
             campusEvents = comm.events.map { BackendMapper.mapEvent(it) },
             libraryBooks = comm.books.map { bookDto ->
@@ -1493,13 +1583,13 @@ class RemoteCampusSyncService(
             timetable = scopedClassSessions.map { BackendMapper.mapTimetableEntry(it, coursesById, offeringsById, roomsById, sectionToOfferingId) },
             exams = acad.examSessions.map { BackendMapper.mapExamItem(it, coursesById, offeringsById, roomsById) },
             attendanceRecords = scopedAttendanceDtos.map {
-                BackendMapper.mapAttendance(it, coursesById, offeringsById, enrollmentsById, finalUser)
+                BackendMapper.mapAttendance(it, coursesById, offeringsById, enrollmentsById, finalUser, usersById)
             },
             assignments = acad.assignments.map { BackendMapper.mapAssignment(it, coursesById, offeringsById) },
             supportTickets = svc.tickets.map { BackendMapper.mapSupportTicket(it, finalUser) },
             complaints = svc.complaints.map { BackendMapper.mapComplaint(it) },
             universityServices = svc.serviceCatalogue.map { BackendMapper.mapServiceCatalogue(it) },
-            adminRequests = svc.requests.map { BackendMapper.mapServiceRequest(it, finalUser, serviceCatalogueById) },
+            adminRequests = svc.requests.map { BackendMapper.mapServiceRequest(it, finalUser, serviceCatalogueById, usersById) },
             faqs = svc.faqs.map { BackendMapper.mapFaq(it) },
             faculties = svc.faculties.map { BackendMapper.mapFaculty(it) },
             departments = svc.departments.map { BackendMapper.mapDepartment(it, facultiesById) },
@@ -1708,53 +1798,220 @@ class RemoteCampusSyncService(
         Triple(users, facs, anns)
     }
 
-    suspend fun fetchCoursesOnly(): ApiResult<List<Course>> =
-        apiClient.getCourses(page = 1, perPage = 100).map { res ->
-            res.data.map { BackendMapper.mapCourse(it) }
+    suspend fun fetchCoursesOnly(): ApiResult<List<Course>> = coroutineScope {
+        val coursesD = async { apiClient.getCourses(page = 1, perPage = 100) }
+        val offeringsD = async { apiClient.getOfferings(page = 1, perPage = 100) }
+        val enrollmentsD = async { apiClient.getEnrollments(page = 1, perPage = 100) }
+        val departmentsD = async { apiClient.getDepartments(page = 1, perPage = 50) }
+        val termsD = async { apiClient.getTerms(page = 1, perPage = 50) }
+
+        val coursesRes = coursesD.await()
+        if (coursesRes !is ApiResult.Success) {
+            return@coroutineScope coursesRes.map { emptyList() }
         }
 
-    suspend fun fetchGradesOnly(currentUser: User): ApiResult<Pair<List<GradeItem>, List<StudentGradeRow>>> =
-        apiClient.getGrades(page = 1, perPage = 100).map { res ->
-            val items = res.data.map { BackendMapper.mapGrade(it) }
-            val rows = items.map { g ->
-                StudentGradeRow(
-                    id = g.id,
-                    courseId = g.courseId,
-                    courseCode = g.courseCode,
-                    studentId = currentUser.id,
-                    studentNameEn = currentUser.nameEn,
-                    studentNameAr = currentUser.nameAr,
-                    assessmentNameEn = g.assessmentNameEn,
-                    assessmentNameAr = g.assessmentNameAr,
-                    midtermScore = 0.0,
-                    courseworkScore = 0.0,
-                    finalScore = 0.0,
-                    totalScore = g.score,
-                    maxScore = g.maxScore,
-                    letterGrade = g.letterGrade,
-                    status = g.status,
-                    lastModifiedByEn = "",
-                    lastModifiedByAr = "",
-                    updatedAt = ""
+        val offerings = (offeringsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.offerings
+        val enrollments = (enrollmentsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.enrollments
+        val departments = (departmentsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.departments
+        val terms = (termsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.terms
+
+        cachedLookups = cachedLookups.copy(
+            courses = coursesRes.data.data,
+            offerings = offerings,
+            enrollments = enrollments,
+            departments = departments,
+            terms = terms,
+        )
+
+        val departmentsById = MapperUtils.buildIndexedMap(departments, { it.id })
+        val termsById = MapperUtils.buildIndexedMap(terms, { it.id })
+        val enrolledOfferingIds = enrollments
+            .filter { !it.status.equals("dropped", ignoreCase = true) }
+            .mapNotNull { it.course_offering_id }
+            .toSet()
+
+        coursesRes.map { res ->
+            res.data.map { dto ->
+                BackendMapper.mapCourse(
+                    dto = dto,
+                    offerings = offerings,
+                    enrolledOfferingIds = enrolledOfferingIds,
+                    departmentsById = departmentsById,
+                    termsById = termsById,
                 )
+            }
+        }
+    }
+
+    suspend fun fetchGradesOnly(currentUser: User): ApiResult<Pair<List<GradeItem>, List<StudentGradeRow>>> = coroutineScope {
+        val studentFilterId = if (currentUser.role == UserRole.STUDENT) {
+            currentUser.studentNumericId.takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
+        val gradesD = async { apiClient.getGrades(page = 1, perPage = 100, studentId = studentFilterId) }
+        val coursesD = async { apiClient.getCourses(page = 1, perPage = 100) }
+        val offeringsD = async { apiClient.getOfferings(page = 1, perPage = 100) }
+        val enrollmentsD = async { apiClient.getEnrollments(page = 1, perPage = 100) }
+        val termsD = async { apiClient.getTerms(page = 1, perPage = 50) }
+        val usersD = if (currentUser.role != UserRole.STUDENT) {
+            async { apiClient.getUsers(page = 1, perPage = 100) }
+        } else null
+
+        val gradesRes = gradesD.await()
+        if (gradesRes !is ApiResult.Success) {
+            return@coroutineScope gradesRes.map { emptyList<GradeItem>() to emptyList() }
+        }
+
+        val courses = (coursesD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.courses
+        val offerings = (offeringsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.offerings
+        val enrollments = (enrollmentsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.enrollments
+        val terms = (termsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.terms
+        val fetchedUsers = (usersD?.await() as? ApiResult.Success)?.data?.data?.map {
+            BackendMapper.mapDirectoryUser(it)
+        }
+        val baseUsers = fetchedUsers ?: cachedLookups.users
+        val mergedUsers = BackendMapper.upsertById(baseUsers, listOf(currentUser), prependNew = true) { it.id }
+
+        cachedLookups = cachedLookups.copy(
+            courses = courses,
+            offerings = offerings,
+            enrollments = enrollments,
+            terms = terms,
+            users = mergedUsers,
+        )
+
+        val coursesById = MapperUtils.buildIndexedMap(courses, { it.id }, { it.effectiveId })
+        val offeringsById = MapperUtils.buildIndexedMap(offerings, { it.id }, { it.effectiveId })
+        val enrollmentsById = MapperUtils.buildIndexedMap(enrollments, { it.id }, { it.effectiveId })
+        val termsById = MapperUtils.buildIndexedMap(terms, { it.id })
+        val usersById = MapperUtils.buildIndexedMap(
+            mergedUsers,
+            { it.id },
+            { it.studentNumericId.takeIf { sid -> sid.isNotBlank() } },
+        )
+
+        gradesRes.map { res ->
+            val items = res.data.map { dto ->
+                BackendMapper.mapGrade(dto, coursesById, offeringsById, enrollmentsById, currentUser, termsById, usersById)
+            }
+            val rows = res.data.map { dto ->
+                BackendMapper.mapStudentGradeRow(dto, coursesById, offeringsById, enrollmentsById, currentUser, termsById, usersById)
             }
             items to rows
         }
+    }
 
-    suspend fun fetchTimetableOnly(): ApiResult<List<TimetableEntry>> =
-        apiClient.getClassSessions(page = 1, perPage = 100).map { res ->
-            res.data.map { BackendMapper.mapTimetableEntry(it) }
+    suspend fun fetchTimetableOnly(): ApiResult<List<TimetableEntry>> = coroutineScope {
+        val sessionsD = async { apiClient.getClassSessions(page = 1, perPage = 100) }
+        val coursesD = async { apiClient.getCourses(page = 1, perPage = 100) }
+        val offeringsD = async { apiClient.getOfferings(page = 1, perPage = 100) }
+        val roomsD = async { apiClient.getRooms(page = 1, perPage = 100) }
+        val enrollmentsD = async { apiClient.getEnrollments(page = 1, perPage = 100) }
+
+        val sessionsRes = sessionsD.await()
+        if (sessionsRes !is ApiResult.Success) {
+            return@coroutineScope sessionsRes.map { emptyList() }
         }
 
-    suspend fun fetchExamsOnly(): ApiResult<List<ExamItem>> =
-        apiClient.getExamSessions(page = 1, perPage = 100).map { res ->
-            res.data.map { BackendMapper.mapExamItem(it) }
+        val courses = (coursesD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.courses
+        val offerings = (offeringsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.offerings
+        val rooms = (roomsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.rooms
+        val enrollments = (enrollmentsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.enrollments
+
+        cachedLookups = cachedLookups.copy(
+            courses = courses,
+            offerings = offerings,
+            rooms = rooms,
+            enrollments = enrollments,
+        )
+
+        val coursesById = MapperUtils.buildIndexedMap(courses, { it.id }, { it.effectiveId })
+        val offeringsById = MapperUtils.buildIndexedMap(offerings, { it.id }, { it.effectiveId })
+        val roomsById = MapperUtils.buildIndexedMap(rooms, { it.id })
+        val sectionToOfferingId = buildMap {
+            enrollments.forEach { enr ->
+                val sec = enr.course_section_id
+                val off = enr.course_offering_id
+                if (!sec.isNullOrBlank() && !off.isNullOrBlank()) put(sec, off)
+            }
         }
 
-    suspend fun fetchAttendanceOnly(): ApiResult<List<AttendanceRecord>> =
-        apiClient.getAttendance(page = 1, perPage = 100).map { res ->
-            res.data.map { BackendMapper.mapAttendance(it) }
+        sessionsRes.map { res ->
+            res.data.map { dto ->
+                BackendMapper.mapTimetableEntry(dto, coursesById, offeringsById, roomsById, sectionToOfferingId)
+            }
         }
+    }
+
+    suspend fun fetchExamsOnly(): ApiResult<List<ExamItem>> = coroutineScope {
+        val examsD = async { apiClient.getExamSessions(page = 1, perPage = 100) }
+        val coursesD = async { apiClient.getCourses(page = 1, perPage = 100) }
+        val offeringsD = async { apiClient.getOfferings(page = 1, perPage = 100) }
+        val roomsD = async { apiClient.getRooms(page = 1, perPage = 100) }
+
+        val examsRes = examsD.await()
+        if (examsRes !is ApiResult.Success) {
+            return@coroutineScope examsRes.map { emptyList() }
+        }
+
+        val courses = (coursesD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.courses
+        val offerings = (offeringsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.offerings
+        val rooms = (roomsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.rooms
+
+        cachedLookups = cachedLookups.copy(
+            courses = courses,
+            offerings = offerings,
+            rooms = rooms,
+        )
+
+        val coursesById = MapperUtils.buildIndexedMap(courses, { it.id }, { it.effectiveId })
+        val offeringsById = MapperUtils.buildIndexedMap(offerings, { it.id }, { it.effectiveId })
+        val roomsById = MapperUtils.buildIndexedMap(rooms, { it.id })
+
+        examsRes.map { res ->
+            res.data.map { dto ->
+                BackendMapper.mapExamItem(dto, coursesById, offeringsById, roomsById)
+            }
+        }
+    }
+
+    suspend fun fetchAttendanceOnly(): ApiResult<List<AttendanceRecord>> = coroutineScope {
+        val attD = async { apiClient.getAttendance(page = 1, perPage = 100) }
+        val coursesD = async { apiClient.getCourses(page = 1, perPage = 100) }
+        val offeringsD = async { apiClient.getOfferings(page = 1, perPage = 100) }
+        val enrollmentsD = async { apiClient.getEnrollments(page = 1, perPage = 100) }
+
+        val attRes = attD.await()
+        if (attRes !is ApiResult.Success) {
+            return@coroutineScope attRes.map { emptyList() }
+        }
+
+        val courses = (coursesD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.courses
+        val offerings = (offeringsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.offerings
+        val enrollments = (enrollmentsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.enrollments
+
+        cachedLookups = cachedLookups.copy(
+            courses = courses,
+            offerings = offerings,
+            enrollments = enrollments,
+        )
+
+        val coursesById = MapperUtils.buildIndexedMap(courses, { it.id }, { it.effectiveId })
+        val offeringsById = MapperUtils.buildIndexedMap(offerings, { it.id }, { it.effectiveId })
+        val enrollmentsById = MapperUtils.buildIndexedMap(enrollments, { it.id }, { it.effectiveId })
+        val usersById = MapperUtils.buildIndexedMap(
+            cachedLookups.users,
+            { it.id },
+            { it.studentNumericId.takeIf { sid -> sid.isNotBlank() } },
+        )
+
+        attRes.map { res ->
+            res.data.map { dto ->
+                BackendMapper.mapAttendance(dto, coursesById, offeringsById, enrollmentsById, usersById = usersById)
+            }
+        }
+    }
 
     suspend fun fetchEventsOnly(currentUser: User): ApiResult<List<CampusEvent>> = coroutineScope {
         val allD = async { apiClient.getEvents(page = 1, perPage = 50) }
@@ -1783,9 +2040,13 @@ class RemoteCampusSyncService(
     suspend fun fetchServicesOnly(currentUser: User): ApiResult<Pair<List<UniversityService>, List<AdminRequest>>> = coroutineScope {
         val catD = async { apiClient.getServiceCatalogue() }
         val reqD = async { apiClient.getServiceRequests(page = 1, perPage = 50) }
-        val services = (catD.await() as? ApiResult.Success)?.data?.map { BackendMapper.mapServiceCatalogue(it) }.orEmpty()
+        val catalogueDtos = (catD.await() as? ApiResult.Success)?.data ?: cachedLookups.serviceCatalogue
+        cachedLookups = cachedLookups.copy(serviceCatalogue = catalogueDtos)
+        val catalogueById = MapperUtils.buildIndexedMap(catalogueDtos, { it.id })
+        val usersById = MapperUtils.buildIndexedMap(cachedLookups.users, { it.id })
+        val services = catalogueDtos.map { BackendMapper.mapServiceCatalogue(it) }
         reqD.await().map { reqPage ->
-            services to reqPage.data.map { BackendMapper.mapServiceRequest(it, currentUser) }
+            services to reqPage.data.map { BackendMapper.mapServiceRequest(it, currentUser, catalogueById, usersById) }
         }
     }
 
@@ -1843,7 +2104,20 @@ class RemoteCampusSyncService(
                 studentNumericId = currentUser.studentNumericId
             ).copy(avatarUrl = currentUser.avatarUrl, avatarLocalPath = currentUser.avatarLocalPath)
         }
-        val timetable = (ttRes as? ApiResult.Success)?.data?.data?.map { BackendMapper.mapTimetableEntry(it) }.orEmpty()
+        val lookups = cachedLookups
+        val coursesById = MapperUtils.buildIndexedMap(lookups.courses, { it.id }, { it.effectiveId })
+        val offeringsById = MapperUtils.buildIndexedMap(lookups.offerings, { it.id }, { it.effectiveId })
+        val roomsById = MapperUtils.buildIndexedMap(lookups.rooms, { it.id })
+        val sectionToOfferingId = buildMap {
+            lookups.enrollments.forEach { enr ->
+                val sec = enr.course_section_id
+                val off = enr.course_offering_id
+                if (!sec.isNullOrBlank() && !off.isNullOrBlank()) put(sec, off)
+            }
+        }
+        val timetable = (ttRes as? ApiResult.Success)?.data?.data?.map {
+            BackendMapper.mapTimetableEntry(it, coursesById, offeringsById, roomsById, sectionToOfferingId)
+        }.orEmpty()
         val conversations = (convRes as? ApiResult.Success)?.data?.data?.map {
             BackendMapper.mapConversation(it, usersById, currentUser.id)
         }.orEmpty()

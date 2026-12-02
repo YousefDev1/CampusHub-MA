@@ -1,6 +1,7 @@
 package com.sgu.app.data.mapper
 
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
@@ -11,31 +12,31 @@ import kotlinx.serialization.json.contentOrNull
 import kotlin.math.abs
 
 /**
- * Shared, reusable formatting, timestamp parsing, and dual-key (ULID + 1-based integer FK)
- * resolution helpers used across all Campus Hub domain mappers.
+ * Shared, reusable formatting, timestamp parsing, and ID lookup helpers
+ * used across all Campus Hub domain mappers.
  */
 object MapperUtils {
 
+    private val ISO_DATETIME_WITH_OPT_TZ_REGEX = Regex(
+        """^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)(?:\.\d+)?(Z|z|[+-]\d{2}:?\d{2}|[+-]\d{2})?$"""
+    )
+    private val TIME_ONLY_REGEX = Regex("""^(\d{1,2}):(\d{2})(?::\d{2})?(?:\.\d+)?(?:Z|z|[+-]\d{2}:?\d{2}|[+-]\d{2})?$""")
+    private val DATE_ONLY_REGEX = Regex("""^\d{4}-\d{2}-\d{2}$""")
+
     /**
-     * Builds a lookup map keyed by exact `id`, `public_id` (if distinct), AND 1-based positional
-     * integer string (`"1"`, `"2"`, ...) so backend endpoints emitting integer foreign keys
-     * (e.g. `course_id: 1`, `room_id: 1`, `term_id: 5`) resolve accurately to resources whose
-     * public JSON `"id"` is a 26-char ULID.
+     * Builds a lookup map keyed strictly by explicit `primaryId` and optional `alternateId`
+     * (e.g. `id` and `public_id`). Never synthesizes positional `(index + 1)` keys.
      */
     fun <T> buildIndexedMap(
         items: List<T>,
         primaryId: (T) -> String,
         alternateId: (T) -> String? = { null },
     ): Map<String, T> = buildMap {
-        items.forEachIndexed { index, item ->
+        items.forEach { item ->
             val pId = primaryId(item)
             if (pId.isNotBlank()) put(pId, item)
             val alt = alternateId(item)
             if (!alt.isNullOrBlank()) put(alt, item)
-            val numericKey = (index + 1).toString()
-            if (!containsKey(numericKey)) {
-                put(numericKey, item)
-            }
         }
     }
 
@@ -56,34 +57,62 @@ object MapperUtils {
     fun formatTimestamp(raw: String?): String {
         if (raw.isNullOrBlank()) return ""
         val trimmed = raw.trim()
+        val parsed = parseDateWithTzInfo(trimmed)
+        if (parsed != null) {
+            val (date, _) = parsed
+            return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply {
+                timeZone = TimeZone.getDefault()
+            }.format(date)
+        }
         val cleaned = trimmed
             .replace("T", " ")
             .substringBefore(".")
             .removeSuffix("Z")
-            .substringBefore("+")
+            .removeSuffix("z")
             .trim()
         return if (cleaned.length >= 16) cleaned.substring(0, 16) else cleaned
     }
 
     fun extractDate(raw: String?): String {
         if (raw.isNullOrBlank()) return ""
-        val normalized = raw.trim().replace("T", " ")
+        val trimmed = raw.trim()
+        if (DATE_ONLY_REGEX.matches(trimmed)) return trimmed
+        val parsed = parseDateWithTzInfo(trimmed)
+        if (parsed != null) {
+            val (date, _) = parsed
+            return SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                timeZone = TimeZone.getDefault()
+            }.format(date)
+        }
+        val normalized = trimmed.replace("T", " ")
         return normalized.substringBefore(" ").take(10)
     }
 
     /**
-     * Extracts `HH:mm` from either full ISO-8601 timestamps (`"2026-12-01T10:00:00Z"`)
-     * OR time-only strings (`"09:00:00"`, `"09:00"`) returned by `/class-sessions`.
+     * Extracts `HH:mm` in the device's local timezone from full ISO-8601 timestamps
+     * (`"2026-12-01T10:00:00Z"`, `"2026-12-01T10:00:00+02:00"`), OR preserves
+     * time-only strings (`"09:00:00"`, `"09:00"`) returned by `/class-sessions`.
      */
     fun extractTime(raw: String?): String {
         if (raw.isNullOrBlank()) return ""
-        val normalized = raw.trim().replace("T", " ")
-        val timePart = if (' ' in normalized) {
-            normalized.substringAfter(" ")
-        } else {
-            normalized
-        }.substringBefore(".").removeSuffix("Z").substringBefore("+").trim()
-        return if (timePart.length >= 5) timePart.substring(0, 5) else timePart
+        val trimmed = raw.trim()
+        TIME_ONLY_REGEX.matchEntire(trimmed)?.let { m ->
+            val hour = m.groupValues[1].padStart(2, '0')
+            val minute = m.groupValues[2]
+            return "$hour:$minute"
+        }
+        if (DATE_ONLY_REGEX.matches(trimmed)) return ""
+        val parsed = parseDateWithTzInfo(trimmed)
+        if (parsed != null) {
+            val (date, _) = parsed
+            return SimpleDateFormat("HH:mm", Locale.US).apply {
+                timeZone = TimeZone.getDefault()
+            }.format(date)
+        }
+        val normalized = trimmed.replace("T", " ")
+        val timePart = if (' ' in normalized) normalized.substringAfter(" ") else normalized
+        val cleanTime = timePart.substringBefore(".").removeSuffix("Z").removeSuffix("z").trim()
+        return if (':' in cleanTime && cleanTime.length >= 5) cleanTime.substring(0, 5) else ""
     }
 
     /**
@@ -97,22 +126,54 @@ object MapperUtils {
     }
 
     private fun parseEpochMillisOrNull(raw: String): Long? {
-        val cleaned = raw.trim()
-            .replace(" ", "T")
-            .substringBefore(".")
-            .removeSuffix("Z")
-            .substringBefore("+")
-        val patterns = listOf("yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm")
-        for (pattern in patterns) {
-            val parsed = runCatching {
+        val parsed = parseDateWithTzInfo(raw.trim(), naiveTimeZone = TimeZone.getTimeZone("UTC"))
+        return parsed?.first?.time
+    }
+
+    /**
+     * Parses an ISO-8601 / SQL datetime string into a [Date] and a flag indicating whether an
+     * explicit timezone offset (`Z`, `+HH:mm`, etc.) was present.
+     * Naive datetimes without an explicit offset use [naiveTimeZone] (default: [TimeZone.getDefault]).
+     */
+    private fun parseDateWithTzInfo(
+        raw: String,
+        naiveTimeZone: TimeZone = TimeZone.getDefault(),
+    ): Pair<Date, Boolean>? {
+        val match = ISO_DATETIME_WITH_OPT_TZ_REGEX.matchEntire(raw) ?: return null
+        val datePart = match.groupValues[1]
+        val timePart = match.groupValues[2]
+        val rawTz = match.groupValues[3]
+        val hasSeconds = timePart.length == 8
+        val base = "${datePart}T$timePart"
+        val hasExplicitTz = rawTz.isNotBlank()
+        val parsedDate = if (hasExplicitTz) {
+            val normalizedTz = normalizeOffsetToRfc822(rawTz)
+            val pattern = if (hasSeconds) "yyyy-MM-dd'T'HH:mm:ssZ" else "yyyy-MM-dd'T'HH:mmZ"
+            runCatching {
                 SimpleDateFormat(pattern, Locale.US).apply {
-                    timeZone = TimeZone.getTimeZone("UTC")
                     isLenient = false
-                }.parse(cleaned)?.time
+                }.parse("$base$normalizedTz")
             }.getOrNull()
-            if (parsed != null) return parsed
+        } else {
+            val pattern = if (hasSeconds) "yyyy-MM-dd'T'HH:mm:ss" else "yyyy-MM-dd'T'HH:mm"
+            runCatching {
+                SimpleDateFormat(pattern, Locale.US).apply {
+                    timeZone = naiveTimeZone
+                    isLenient = false
+                }.parse(base)
+            }.getOrNull()
         }
-        return null
+        return parsedDate?.let { it to hasExplicitTz }
+    }
+
+    private fun normalizeOffsetToRfc822(tz: String): String {
+        val trimmed = tz.trim()
+        if (trimmed.equals("Z", ignoreCase = true)) return "+0000"
+        val noColon = trimmed.replace(":", "")
+        return when {
+            noColon.length == 3 && (noColon[0] == '+' || noColon[0] == '-') -> "${noColon}00"
+            else -> noColon
+        }
     }
 
     fun extractJsonLabel(element: JsonElement?, vararg keys: String): String? {
