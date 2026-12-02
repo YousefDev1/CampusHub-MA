@@ -1,5 +1,7 @@
 package com.sgu.app.ui.screens.social
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -65,7 +67,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -73,7 +74,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -134,7 +134,6 @@ fun CommunityFeedScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val glass = GlassTheme.colors
     val context = LocalContext.current
-    val clipboardManager = LocalClipboardManager.current
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var feedFilterIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -444,7 +443,8 @@ fun CommunityFeedScreen(
                                                         append("\n\nsgu://community/posts/${post.id}")
                                                     }
                                                 }
-                                                clipboardManager.setText(AnnotatedString(shareText))
+                                                context.getSystemService(ClipboardManager::class.java)
+                                                    ?.setPrimaryClip(ClipData.newPlainText("SGU Post", shareText))
                                                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                                     type = "text/plain"
                                                     putExtra(

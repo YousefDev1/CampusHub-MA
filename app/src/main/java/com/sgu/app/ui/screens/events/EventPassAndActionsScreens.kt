@@ -56,6 +56,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.sgu.app.navigation.CampusPermission
 import com.sgu.app.navigation.CampusRbac
 import com.sgu.app.navigation.CampusRoute
@@ -275,7 +279,7 @@ fun EventTicketScreen(
                                 border = BorderStroke(1.dp, glass.borderSubtle)
                             ) {
                                 Box(modifier = Modifier.padding(14.dp)) {
-                                    DeterministicQrCanvas(
+                                    EventQrCodeCanvas(
                                         payload = "${event.ticketCode}-${user.universityId}",
                                         modifier = Modifier.size(180.dp)
                                     )
@@ -365,58 +369,58 @@ fun EventTicketScreen(
     }
 }
 
-// TODO(Round 2 / ISSUE-25): Replace DeterministicQrCanvas with ZXing QRCodeWriter
-// once com.google.zxing:core is available on the shared branch.
+/**
+ * Encodes [payload] into a 2D QR boolean matrix (`rows[y][x]`) with a 2-module quiet zone
+ * using ZXing [QRCodeWriter]. Returns an empty list if [payload] is blank or encoding fails.
+ */
+internal fun encodeQrBitMatrix(payload: String): List<List<Boolean>> {
+    if (payload.isBlank()) return emptyList()
+    return runCatching {
+        val hints = mapOf(
+            EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
+            EncodeHintType.MARGIN to 2
+        )
+        val bitMatrix = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, 0, 0, hints)
+        List(bitMatrix.height) { y ->
+            List(bitMatrix.width) { x -> bitMatrix[x, y] }
+        }
+    }.getOrElse { emptyList() }
+}
+
 @Composable
-private fun DeterministicQrCanvas(
+private fun EventQrCodeCanvas(
     payload: String,
     modifier: Modifier = Modifier
 ) {
-    val gridSize = 21
-    val seed = payload.hashCode()
-    Canvas(modifier = modifier.background(Color.White)) {
-        val cell = size.width / gridSize
-        val ink = Color(0xFF0F172A)
-
-        fun drawFinder(startCol: Int, startRow: Int) {
-            for (r in 0..6) {
-                for (c in 0..6) {
-                    val isBorder = r == 0 || r == 6 || c == 0 || c == 6
-                    val isCenter = r in 2..4 && c in 2..4
-                    if (isBorder || isCenter) {
-                        drawRect(
-                            color = ink,
-                            topLeft = Offset((startCol + c) * cell, (startRow + r) * cell),
-                            size = Size(cell + 0.5f, cell + 0.5f)
-                        )
-                    }
-                }
-            }
+    val matrix = remember(payload) { encodeQrBitMatrix(payload) }
+    if (matrix.isEmpty()) {
+        Box(
+            modifier = modifier.background(Color.White),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.QrCodeScanner,
+                contentDescription = null,
+                tint = Color(0xFF0F172A),
+                modifier = Modifier.size(48.dp)
+            )
         }
-
-        drawFinder(0, 0)
-        drawFinder(gridSize - 7, 0)
-        drawFinder(0, gridSize - 7)
-
-        for (r in 0 until gridSize) {
-            for (c in 0 until gridSize) {
-                val inTopLeft = r < 8 && c < 8
-                val inTopRight = r < 8 && c >= gridSize - 8
-                val inBottomLeft = r >= gridSize - 8 && c < 8
-                if (inTopLeft || inTopRight || inBottomLeft) continue
-
-                val isTiming = r == 6 || c == 6
-                val fill = if (isTiming) {
-                    (r + c) % 2 == 0
-                } else {
-                    val hash = (seed xor (r * 73856093) xor (c * 19349663))
-                    (hash and 1) == 0 || ((r * 3 + c * 5 + payload.length) % 7 == 0)
-                }
-                if (fill) {
+        return
+    }
+    val rows = matrix.size
+    val cols = matrix.first().size
+    Canvas(modifier = modifier.background(Color.White)) {
+        val cellW = size.width / cols
+        val cellH = size.height / rows
+        val ink = Color(0xFF0F172A)
+        for (r in 0 until rows) {
+            val row = matrix[r]
+            for (c in 0 until cols) {
+                if (row[c]) {
                     drawRect(
                         color = ink,
-                        topLeft = Offset(c * cell, r * cell),
-                        size = Size(cell + 0.5f, cell + 0.5f)
+                        topLeft = Offset(c * cellW, r * cellH),
+                        size = Size(cellW + 0.5f, cellH + 0.5f)
                     )
                 }
             }

@@ -63,8 +63,9 @@ object SafeUriReader {
                 }
             }
 
-            if (reportedSize != null && reportedSize!! > maxBytes) {
-                return@withContext SafeUriReadResult.TooLarge(reportedSize, maxBytes)
+            val knownSize = reportedSize
+            if (knownSize != null && knownSize > maxBytes) {
+                return@withContext SafeUriReadResult.TooLarge(knownSize, maxBytes)
             }
 
             val fileName = displayName?.takeIf { it.isNotBlank() }
