@@ -751,6 +751,9 @@ class FoundationAndDesignAuditTest {
                         path.endsWith("/grades/gr-99/publish") -> MockResponse()
                             .setResponseCode(200)
                             .setBody("""{"data":{"id":"gr-99","public_id":"gr-99","numeric_score":94.0,"letter_grade":"A","status":"published"}}""")
+                        path.endsWith("/offerings/off-1/roster") -> MockResponse()
+                            .setResponseCode(200)
+                            .setBody("""{"data":[{"student_id":"stu-1","name":"Student One","enrollment_id":"enr-1"}]}""")
                         else -> MockResponse().setResponseCode(200).setBody("""{"data":[]}""")
                     }
                 }

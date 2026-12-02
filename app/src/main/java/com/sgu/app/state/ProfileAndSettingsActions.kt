@@ -54,18 +54,18 @@ internal fun CampusAppState.execUpdateProfile(nameEn: String, nameAr: String, ph
                     studentNumericId = current.studentNumericId
                 )
                 persistCachedUser(serverUser)
-                val snap = repository.update { data ->
+                updateDataSnapshot(
+                    bannerEn = "Profile saved on server.",
+                    bannerAr = "تم حفظ الملف الشخصي على الخادم.",
+                    updateUi = { it, snap ->
+                        it.copy(
+                            isLoading = false,
+                            currentUser = serverUser,
+                            data = snap
+                        )
+                    }
+                ) { data ->
                     data.copy(users = data.users.map { if (it.id == serverUser.id) serverUser else it })
-                }
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        currentUser = serverUser,
-                        data = snap,
-                        lastBannerMessageEn = "Profile saved on server.",
-                        lastBannerMessageAr = "تم حفظ الملف الشخصي على الخادم.",
-                        isBannerError = false
-                    )
                 }
                 onComplete(true)
             }
@@ -116,6 +116,10 @@ internal fun CampusAppState.execUpdateProfileAvatar(localPath: String, bytes: By
             )
         ) {
             is ApiResult.Success -> {
+                val oldAvatarPath = current.avatarLocalPath
+                if (!oldAvatarPath.isNullOrBlank() && oldAvatarPath != localPath) {
+                    runCatching { File(oldAvatarPath).delete() }
+                }
                 val updatedUser = profileRes.data.copy(
                     gpa = profileRes.data.gpa ?: current.gpa,
                     completedCredits = if (profileRes.data.completedCredits > 0) profileRes.data.completedCredits else current.completedCredits,
@@ -126,18 +130,18 @@ internal fun CampusAppState.execUpdateProfileAvatar(localPath: String, bytes: By
                     studentNumericId = current.studentNumericId
                 )
                 persistCachedUser(updatedUser)
-                val snap = repository.update { data ->
+                updateDataSnapshot(
+                    bannerEn = "Profile photo uploaded and saved.",
+                    bannerAr = "تم رفع صورة البروفايل وحفظها.",
+                    updateUi = { it, snap ->
+                        it.copy(
+                            isLoading = false,
+                            currentUser = updatedUser,
+                            data = snap
+                        )
+                    }
+                ) { data ->
                     data.copy(users = data.users.map { if (it.id == updatedUser.id) updatedUser else it })
-                }
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        currentUser = updatedUser,
-                        data = snap,
-                        lastBannerMessageEn = "Profile photo uploaded and saved.",
-                        lastBannerMessageAr = "تم رفع صورة البروفايل وحفظها.",
-                        isBannerError = false
-                    )
                 }
                 onComplete(true)
             }
@@ -158,7 +162,9 @@ internal fun CampusAppState.execChangePassword(currentPassword: String, newPassw
     }
     _uiState.update { it.copy(isLoading = true) }
     viewModelScope.launch {
-        val loginIdentifier = _uiState.value.currentUser.universityId.ifBlank { _uiState.value.currentUser.email }
+        val opGeneration = currentAuthGeneration()
+        val previousUser = _uiState.value.currentUser
+        val loginIdentifier = previousUser.universityId.ifBlank { previousUser.email }
         when (val res = service.changePassword(currentPassword, newPassword)) {
             is ApiResult.Success -> {
                 // Backend revokes all tokens on password change; obtain a fresh session automatically.
@@ -167,22 +173,51 @@ internal fun CampusAppState.execChangePassword(currentPassword: String, newPassw
                 } else {
                     null
                 }
-                if (relogin is ApiResult.Success) {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            lastBannerMessageEn = "Password updated successfully.",
-                            lastBannerMessageAr = "تم تحديث كلمة المرور بنجاح.",
-                            isBannerError = false
+                if (currentAuthGeneration() != opGeneration) {
+                    onComplete(true)
+                    return@launch
+                }
+                when {
+                    relogin is ApiResult.Success -> {
+                        val hydration = relogin.data
+                        val avatarUrl = hydration.user.avatarMediaId?.let { mediaId ->
+                            (service.getMediaDownloadUrl(mediaId) as? ApiResult.Success)?.data
+                        }
+                        val refreshedUser = hydration.user.copy(
+                            avatarUrl = avatarUrl?.takeIf { it.isNotBlank() } ?: hydration.user.avatarUrl,
+                            avatarLocalPath = previousUser.avatarLocalPath,
+                        )
+                        persistCachedUser(refreshedUser)
+                        val merged = updateDataSnapshot(
+                            bannerEn = "Password updated successfully.",
+                            bannerAr = "تم تحديث كلمة المرور بنجاح.",
+                            updateUi = { it, mergedSnap ->
+                                it.copy(
+                                    isLoading = false,
+                                    isOffline = false,
+                                    currentUser = refreshedUser,
+                                    data = mergedSnap,
+                                    privacySettings = hydration.privacySettings,
+                                    notificationPreferences = hydration.notificationPreferences,
+                                    syncWarnings = hydration.syncWarnings,
+                                )
+                            }
+                        ) { existing ->
+                            mergePreservingLoadedData(existing, hydration.snapshot, hydration.syncWarnings)
+                        }
+                        persistCachedSnapshot(merged)
+                    }
+                    relogin is ApiResult.HttpError && relogin.code == "TWO_FACTOR_REQUIRED" -> {
+                        clearLocalSessionForTwoFactorChallenge(relogin.message)
+                    }
+                    else -> {
+                        logout(allDevices = false)
+                        setBanner(
+                            en = "Password updated. Please sign in with your new password.",
+                            ar = "تم تحديث كلمة المرور. يرجى تسجيل الدخول بكلمة المرور الجديدة.",
+                            isError = false
                         )
                     }
-                } else {
-                    logout(allDevices = false)
-                    setBanner(
-                        en = "Password updated. Please sign in with your new password.",
-                        ar = "تم تحديث كلمة المرور. يرجى تسجيل الدخول بكلمة المرور الجديدة.",
-                        isError = false
-                    )
                 }
                 onComplete(true)
             }
@@ -280,18 +315,18 @@ internal fun CampusAppState.execConfirmTwoFactorSetup(code: String, onComplete: 
             is ApiResult.Success -> {
                 val updated = _uiState.value.currentUser.copy(twoFactorEnabled = true)
                 persistCachedUser(updated)
-                val snap = repository.update { data ->
+                updateDataSnapshot(
+                    bannerEn = "Two-factor verification enabled.",
+                    bannerAr = "تم تفعيل التحقق بخطوتين.",
+                    updateUi = { it, snap ->
+                        it.copy(
+                            currentUser = updated,
+                            data = snap,
+                            pendingTwoFactorSetup = null
+                        )
+                    }
+                ) { data ->
                     data.copy(users = data.users.map { if (it.id == updated.id) updated else it })
-                }
-                _uiState.update {
-                    it.copy(
-                        currentUser = updated,
-                        data = snap,
-                        pendingTwoFactorSetup = null,
-                        lastBannerMessageEn = "Two-factor verification enabled.",
-                        lastBannerMessageAr = "تم تفعيل التحقق بخطوتين.",
-                        isBannerError = false
-                    )
                 }
                 onComplete(true)
             }
@@ -313,18 +348,18 @@ internal fun CampusAppState.execDisableTwoFactor(password: String, onComplete: (
             is ApiResult.Success -> {
                 val updated = _uiState.value.currentUser.copy(twoFactorEnabled = false)
                 persistCachedUser(updated)
-                val snap = repository.update { data ->
+                updateDataSnapshot(
+                    bannerEn = "Two-factor verification disabled.",
+                    bannerAr = "تم إيقاف التحقق بخطوتين.",
+                    updateUi = { it, snap ->
+                        it.copy(
+                            currentUser = updated,
+                            data = snap,
+                            pendingTwoFactorSetup = null
+                        )
+                    }
+                ) { data ->
                     data.copy(users = data.users.map { if (it.id == updated.id) updated else it })
-                }
-                _uiState.update {
-                    it.copy(
-                        currentUser = updated,
-                        data = snap,
-                        pendingTwoFactorSetup = null,
-                        lastBannerMessageEn = "Two-factor verification disabled.",
-                        lastBannerMessageAr = "تم إيقاف التحقق بخطوتين.",
-                        isBannerError = false
-                    )
                 }
                 onComplete(true)
             }
@@ -406,10 +441,9 @@ internal fun CampusAppState.execRevokeAllOtherSessions() {
             }
         }
         if (revokedIds.isNotEmpty()) {
-            val snap = repository.update { data ->
+            updateDataSnapshot { data ->
                 data.copy(activeSessions = data.activeSessions.filterNot { it.id in revokedIds })
             }
-            _uiState.update { it.copy(data = snap) }
         }
         if (lastError != null) {
             handleBackendFailure(lastError)

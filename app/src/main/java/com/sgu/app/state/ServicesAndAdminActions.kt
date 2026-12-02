@@ -32,16 +32,11 @@ internal fun CampusAppState.execSubmitServiceRequest(serviceId: String, notes: S
         when (val res = service.createServiceRequest(serviceId, notes.trim().takeIf { it.isNotBlank() }, user)) {
             is ApiResult.Success -> {
                 val created = res.data
-                val snap = repository.update { data ->
+                updateDataSnapshot(
+                    bannerEn = "Request ${created.id} submitted.",
+                    bannerAr = "تم تقديم الطلب رقم ${created.id}.",
+                ) { data ->
                     data.copy(adminRequests = listOf(created) + data.adminRequests)
-                }
-                _uiState.update {
-                    it.copy(
-                        data = snap,
-                        lastBannerMessageEn = "Request ${created.id} submitted.",
-                        lastBannerMessageAr = "تم تقديم الطلب رقم ${created.id}.",
-                        isBannerError = false
-                    )
                 }
                 onResult(created)
             }
@@ -71,16 +66,11 @@ internal fun CampusAppState.execUpdateServiceRequestInfo(requestId: String, note
         when (val res = service.updateServiceRequest(requestId, notes.trim().takeIf { it.isNotBlank() }, user)) {
             is ApiResult.Success -> {
                 val updated = res.data
-                val snap = repository.update { data ->
+                updateDataSnapshot(
+                    bannerEn = "Service request updated.",
+                    bannerAr = "تم تحديث الطلب.",
+                ) { data ->
                     data.copy(adminRequests = data.adminRequests.map { if (it.id == requestId) updated else it })
-                }
-                _uiState.update {
-                    it.copy(
-                        data = snap,
-                        lastBannerMessageEn = "Service request updated.",
-                        lastBannerMessageAr = "تم تحديث الطلب.",
-                        isBannerError = false
-                    )
                 }
                 onComplete(true)
             }
@@ -98,7 +88,7 @@ internal fun CampusAppState.execUpdateRequestStatus(requestId: String, newStatus
     val statusSlug = when (newStatus) {
         RequestStatus.PENDING -> "pending"
         RequestStatus.IN_REVIEW -> "in_review"
-        RequestStatus.INFO_REQUESTED -> "payment_pending"
+        RequestStatus.INFO_REQUESTED -> "info_requested"
         RequestStatus.APPROVED -> "approved"
         RequestStatus.REJECTED -> "rejected"
         RequestStatus.COMPLETED -> "completed"
@@ -106,14 +96,16 @@ internal fun CampusAppState.execUpdateRequestStatus(requestId: String, newStatus
     viewModelScope.launch {
         when (val res = service.updateServiceRequestStatus(requestId, statusSlug, note?.takeIf { it.isNotBlank() })) {
             is ApiResult.Success -> {
-                repository.update { snap ->
+                updateDataSnapshot(
+                    bannerEn = "Request status updated.",
+                    bannerAr = "تم تحديث حالة الطلب.",
+                ) { snap ->
                     snap.copy(
                         adminRequests = snap.adminRequests.map { req ->
                             if (req.id == requestId) req.copy(status = newStatus) else req
                         }
                     )
                 }
-                setBanner(en = "Request status updated.", ar = "تم تحديث حالة الطلب.")
             }
             else -> handleBackendFailure(res)
         }
@@ -140,16 +132,11 @@ internal fun CampusAppState.execSubmitComplaint(subject: String, category: Strin
         ) {
             is ApiResult.Success -> {
                 val created = res.data
-                val snap = repository.update { data ->
+                updateDataSnapshot(
+                    bannerEn = "Complaint ${created.id} recorded.",
+                    bannerAr = "تم تسجيل الشكوى رقم ${created.id}.",
+                ) { data ->
                     data.copy(complaints = listOf(created) + data.complaints)
-                }
-                _uiState.update {
-                    it.copy(
-                        data = snap,
-                        lastBannerMessageEn = "Complaint ${created.id} recorded.",
-                        lastBannerMessageAr = "تم تسجيل الشكوى رقم ${created.id}.",
-                        isBannerError = false
-                    )
                 }
                 onResult(created)
             }
@@ -174,7 +161,10 @@ internal fun CampusAppState.execUpdateComplaintStatus(complaintId: String, statu
     viewModelScope.launch {
         when (val res = service.updateComplaintStatus(complaintId, statusSlug, note?.takeIf { it.isNotBlank() })) {
             is ApiResult.Success -> {
-                repository.update { snap ->
+                updateDataSnapshot(
+                    bannerEn = "Complaint status updated.",
+                    bannerAr = "تم تحديث حالة الشكوى.",
+                ) { snap ->
                     snap.copy(
                         complaints = snap.complaints.map { item ->
                             if (item.id == complaintId) {
@@ -187,7 +177,6 @@ internal fun CampusAppState.execUpdateComplaintStatus(complaintId: String, statu
                         }
                     )
                 }
-                setBanner(en = "Complaint status updated.", ar = "تم تحديث حالة الشكوى.")
             }
             else -> handleBackendFailure(res)
         }
@@ -202,10 +191,9 @@ internal fun CampusAppState.execLoadSupportTicketDetail(ticketId: String) {
         when (val res = service.getSupportTicketDetail(ticketId, usersById, user)) {
             is ApiResult.Success -> {
                 val detailed = res.data
-                val snap = repository.update { data ->
+                updateDataSnapshot { data ->
                     data.copy(supportTickets = BackendMapper.upsertById(data.supportTickets, listOf(detailed)) { it.id })
                 }
-                _uiState.update { it.copy(data = snap) }
             }
             else -> handleBackendFailure(res)
         }
@@ -236,16 +224,11 @@ internal fun CampusAppState.execCreateSupportTicket(subject: String, category: S
         ) {
             is ApiResult.Success -> {
                 val created = res.data
-                val snap = repository.update { data ->
+                updateDataSnapshot(
+                    bannerEn = "Support ticket ${created.id} opened.",
+                    bannerAr = "تم فتح تذكرة الدعم رقم ${created.id}.",
+                ) { data ->
                     data.copy(supportTickets = listOf(created) + data.supportTickets)
-                }
-                _uiState.update {
-                    it.copy(
-                        data = snap,
-                        lastBannerMessageEn = "Support ticket ${created.id} opened.",
-                        lastBannerMessageAr = "تم فتح تذكرة الدعم رقم ${created.id}.",
-                        isBannerError = false
-                    )
                 }
                 onResult(created)
             }
@@ -273,9 +256,9 @@ internal fun CampusAppState.execReplyToSupportTicket(ticketId: String, messageTe
                     isStaff = user.role == UserRole.STAFF_SUPPORT || user.role == UserRole.ADMIN,
                     bodyEn = res.data.body.ifBlank { trimmed },
                     bodyAr = res.data.body.ifBlank { trimmed },
-                    timestamp = BackendMapper.formatTimestamp(res.data.created_at).ifBlank { "Just now" }
+                    timestamp = formatIsoToLocalTimestamp(res.data.created_at).ifBlank { formatNowLocalTimestamp() }
                 )
-                val snap = repository.update { data ->
+                updateDataSnapshot { data ->
                     data.copy(
                         supportTickets = data.supportTickets.map { tkt ->
                             if (tkt.id == ticketId) {
@@ -288,7 +271,6 @@ internal fun CampusAppState.execReplyToSupportTicket(ticketId: String, messageTe
                         }
                     )
                 }
-                _uiState.update { it.copy(data = snap) }
             }
             else -> handleBackendFailure(res)
         }
@@ -307,14 +289,16 @@ internal fun CampusAppState.execUpdateTicketStatus(ticketId: String, status: Tic
     viewModelScope.launch {
         when (val res = service.updateSupportTicketStatus(ticketId, statusSlug)) {
             is ApiResult.Success -> {
-                repository.update { snap ->
+                updateDataSnapshot(
+                    bannerEn = "Ticket status updated.",
+                    bannerAr = "تم تحديث حالة التذكرة.",
+                ) { snap ->
                     snap.copy(
                         supportTickets = snap.supportTickets.map { t ->
                             if (t.id == ticketId) t.copy(status = status) else t
                         }
                     )
                 }
-                setBanner(en = "Ticket status updated.", ar = "تم تحديث حالة التذكرة.")
             }
             else -> handleBackendFailure(res)
         }
@@ -327,20 +311,23 @@ internal fun CampusAppState.execRateSupportTicket(ticketId: String, rating: Int,
     viewModelScope.launch {
         when (val res = service.rateSupportTicket(ticketId, clamped, feedback.trim().takeIf { it.isNotBlank() })) {
             is ApiResult.Success -> {
-                repository.update { snap ->
+                val trimmedFeedback = feedback.trim().takeIf { it.isNotBlank() }
+                updateDataSnapshot(
+                    bannerEn = "Thank you for rating support.",
+                    bannerAr = "شكراً لتقييمك خدمة الدعم.",
+                ) { snap ->
                     snap.copy(
                         supportTickets = snap.supportTickets.map { t ->
                             if (t.id == ticketId) {
                                 t.copy(
                                     rating = clamped,
-                                    ratingFeedbackEn = feedback.trim().takeIf { it.isNotBlank() },
-                                    ratingFeedbackAr = feedback.trim().takeIf { it.isNotBlank() }
+                                    ratingFeedbackEn = trimmedFeedback,
+                                    ratingFeedbackAr = trimmedFeedback
                                 )
                             } else t
                         }
                     )
                 }
-                setBanner(en = "Thank you for rating support.", ar = "شكراً لتقييمك خدمة الدعم.")
             }
             else -> handleBackendFailure(res)
         }
@@ -354,7 +341,10 @@ internal fun CampusAppState.execToggleFaqHelpful(faqId: String) {
     viewModelScope.launch {
         when (val res = service.voteFaqHelpful(faqId, nextHelpful)) {
             is ApiResult.Success -> {
-                repository.update { snap ->
+                updateDataSnapshot(
+                    bannerEn = "Feedback recorded.",
+                    bannerAr = "تم تسجيل تقييمك.",
+                ) { snap ->
                     snap.copy(
                         faqs = snap.faqs.map { faq ->
                             if (faq.id == faqId) {
@@ -366,7 +356,6 @@ internal fun CampusAppState.execToggleFaqHelpful(faqId: String) {
                         }
                     )
                 }
-                setBanner(en = "Feedback recorded.", ar = "تم تسجيل تقييمك.")
             }
             else -> handleBackendFailure(res)
         }
@@ -403,16 +392,11 @@ internal fun CampusAppState.execAdminCreateUser(name: String, email: String, pas
         ) {
             is ApiResult.Success -> {
                 val created = res.data
-                val snap = repository.update { data ->
+                updateDataSnapshot(
+                    bannerEn = "User ${created.nameEn} created.",
+                    bannerAr = "تم إنشاء حساب ${created.nameAr}.",
+                ) { data ->
                     data.copy(users = listOf(created) + data.users)
-                }
-                _uiState.update {
-                    it.copy(
-                        data = snap,
-                        lastBannerMessageEn = "User ${created.nameEn} created.",
-                        lastBannerMessageAr = "تم إنشاء حساب ${created.nameAr}.",
-                        isBannerError = false
-                    )
                 }
                 onResult(created)
             }
@@ -466,10 +450,9 @@ internal fun CampusAppState.execAdminCreateFaculty(code: String, name: String, o
         when (val res = service.createFaculty(institutionId, name.trim(), code.uppercase().trim())) {
             is ApiResult.Success -> {
                 val created = res.data
-                val snap = repository.update { data ->
+                updateDataSnapshot { data ->
                     data.copy(faculties = listOf(created) + data.faculties)
                 }
-                _uiState.update { it.copy(data = snap) }
                 onResult(created)
             }
             else -> {

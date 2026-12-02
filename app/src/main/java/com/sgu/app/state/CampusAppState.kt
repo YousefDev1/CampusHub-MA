@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -35,23 +36,40 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
+
+internal const val NOTIFICATIONS_PAGE_SIZE = 50
 
 /**
  * Single source of truth reactive state holder (ViewModel) for SGU.
  * Pure-JVM friendly (no Android Context required) so unit tests run directly on JUnit.
  */
-class CampusAppState(
+class CampusAppState @JvmOverloads constructor(
     internal val repository: CampusRepository = CampusRepository(),
     internal val syncService: RemoteCampusSyncService? = null,
-    internal val appPreferences: AppPreferencesStorage = InMemoryAppPreferences()
+    internal val appPreferences: AppPreferencesStorage = InMemoryAppPreferences(),
+    initialDeviceId: String? = null,
 ) : ViewModel() {
     private val pusherChatClient = PusherChatClient()
 
+    @PublishedApi
+    internal val snapshotLock = Any()
 
+    @PublishedApi
+    internal val authSessionGeneration = AtomicLong(0L)
 
+    @Volatile
+    private var pendingLogoutJob: Job? = null
 
-    internal val sessionDeviceId = "android-${UUID.randomUUID()}"
+    @Volatile
+    internal var sessionDeviceId: String = initialDeviceId?.takeIf { it.isNotBlank() } ?: "android-${UUID.randomUUID()}"
+        private set
 
     @Serializable
     private data class CachedUserProfile(
@@ -183,6 +201,18 @@ class CampusAppState(
     init {
         if (syncService != null) {
             restoreSession()
+            viewModelScope.launch {
+                SguServerUpdateBus.updates.collect { eventType ->
+                    if (_uiState.value.isAuthenticated && !_uiState.value.isOffline) {
+                        runDeltaSync(silent = true)
+                        if (eventType.contains("notif", ignoreCase = true) &&
+                            _uiState.value.currentRoute == CampusRoute.NotificationsCenter
+                        ) {
+                            refreshCurrentScreen(silent = true)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -414,8 +444,11 @@ class CampusAppState(
         val service = syncService ?: return
         _uiState.update { it.copy(isLoading = true, authError = null) }
         viewModelScope.launch {
+            pendingLogoutJob?.join()
+            val opGeneration = authSessionGeneration.get()
             when (val result = service.completeTwoFactorLogin(challengeToken, cleanCode, deviceId, deviceName)) {
                 is ApiResult.Success -> {
+                    if (authSessionGeneration.get() != opGeneration) return@launch
                     val hydration = result.data
                     val avatarUrl = hydration.user.avatarMediaId?.let { mediaId ->
                         (service.getMediaDownloadUrl(mediaId) as? ApiResult.Success)?.data
@@ -425,35 +458,37 @@ class CampusAppState(
                     } else {
                         hydration.user
                     }
+                    if (authSessionGeneration.get() != opGeneration) return@launch
                     persistCachedUser(userWithAvatar)
-                    val merged = repository.update { existing ->
-                        mergePreservingLoadedData(existing, hydration.snapshot, hasWarnings = hydration.syncWarnings.isNotEmpty())
+                    val home = homeRouteForRole(userWithAvatar.role)
+                    val merged = updateDataSnapshot(
+                        updateUi = { it, mergedSnap ->
+                            val shouldNavigateHome = it.currentRoute == CampusRoute.Splash || CampusRbac.isAuthRoute(it.currentRoute)
+                            it.copy(
+                                isAuthenticated = true,
+                                isSyncing = false,
+                                hasCompletedOnboarding = true,
+                                currentUser = userWithAvatar,
+                                data = mergedSnap,
+                                privacySettings = hydration.privacySettings,
+                                notificationPreferences = hydration.notificationPreferences,
+                                syncWarnings = hydration.syncWarnings,
+                                currentRoute = if (shouldNavigateHome) home else it.currentRoute,
+                                backStack = if (shouldNavigateHome) listOf(home) else it.backStack,
+                                permissionDeniedRoute = null,
+                                isLoading = false,
+                                isOffline = false,
+                                authError = null,
+                                pendingTwoFactorChallengeToken = null,
+                                lastBannerMessageEn = "Welcome back, ${userWithAvatar.nameEn}.",
+                                lastBannerMessageAr = "مرحباً بعودتك، ${userWithAvatar.nameAr}.",
+                                isBannerError = false
+                            )
+                        }
+                    ) { existing ->
+                        mergePreservingLoadedData(existing, hydration.snapshot, hydration.syncWarnings)
                     }
                     persistCachedSnapshot(merged)
-                    val home = homeRouteForRole(userWithAvatar.role)
-                    _uiState.update {
-                        val shouldNavigateHome = it.currentRoute == CampusRoute.Splash || CampusRbac.isAuthRoute(it.currentRoute)
-                        it.copy(
-                            isAuthenticated = true,
-                            isSyncing = false,
-                            hasCompletedOnboarding = true,
-                            currentUser = userWithAvatar,
-                            data = merged,
-                            privacySettings = hydration.privacySettings,
-                            notificationPreferences = hydration.notificationPreferences,
-                            syncWarnings = hydration.syncWarnings,
-                            currentRoute = if (shouldNavigateHome) home else it.currentRoute,
-                            backStack = if (shouldNavigateHome) listOf(home) else it.backStack,
-                            permissionDeniedRoute = null,
-                            isLoading = false,
-                            isOffline = false,
-                            authError = null,
-                            pendingTwoFactorChallengeToken = null,
-                            lastBannerMessageEn = "Welcome back, ${userWithAvatar.nameEn}.",
-                            lastBannerMessageAr = "مرحباً بعودتك، ${userWithAvatar.nameAr}.",
-                            isBannerError = false
-                        )
-                    }
                 }
                 is ApiResult.HttpError -> {
                     val msgEn = result.message.ifBlank { "Invalid verification code. Please try again." }
@@ -491,8 +526,34 @@ class CampusAppState(
     }
 
     /**
+     * Atomically updates [repository] and [_uiState] snapshot together so they never diverge.
+     */
+    internal inline fun updateDataSnapshot(
+        bannerEn: String? = null,
+        bannerAr: String? = null,
+        isBannerError: Boolean = false,
+        crossinline updateUi: (CampusUiState, CampusDataSnapshot) -> CampusUiState = { s, snap -> s.copy(data = snap) },
+        crossinline transform: (CampusDataSnapshot) -> CampusDataSnapshot,
+    ): CampusDataSnapshot = synchronized(snapshotLock) {
+        val snap = repository.update { transform(it) }
+        _uiState.update { state ->
+            val updated = updateUi(state, snap)
+            if (bannerEn != null && bannerAr != null) {
+                updated.copy(
+                    lastBannerMessageEn = bannerEn,
+                    lastBannerMessageAr = bannerAr,
+                    isBannerError = isBannerError
+                )
+            } else {
+                updated
+            }
+        }
+        snap
+    }
+
+    /**
      * Reusable backend mutation executor: launches on [viewModelScope], checks
-     * [ApiResult.Success], updates [repository] + [_uiState], optionally sets a
+     * [ApiResult.Success], updates [repository] + [_uiState] atomically, optionally sets a
      * success banner, and routes any failure through [handleBackendFailure].
      */
     internal inline fun <T> executeMutation(
@@ -502,26 +563,25 @@ class CampusAppState(
         successAr: String? = null,
         crossinline onComplete: (Boolean) -> Unit = {},
     ) {
+        val opGeneration = authSessionGeneration.get()
         viewModelScope.launch {
             when (val res = call()) {
                 is ApiResult.Success -> {
-                    val snap = repository.update { data -> reduce(data, res.data) }
-                    _uiState.update { state ->
-                        if (successEn != null && successAr != null) {
-                            state.copy(
-                                data = snap,
-                                lastBannerMessageEn = successEn,
-                                lastBannerMessageAr = successAr,
-                                isBannerError = false
-                            )
-                        } else {
-                            state.copy(data = snap)
-                        }
+                    if (authSessionGeneration.get() != opGeneration) {
+                        onComplete(false)
+                        return@launch
                     }
+                    updateDataSnapshot(
+                        bannerEn = successEn,
+                        bannerAr = successAr,
+                        isBannerError = false,
+                    ) { data -> reduce(data, res.data) }
                     onComplete(true)
                 }
                 else -> {
-                    handleBackendFailure(res)
+                    if (authSessionGeneration.get() == opGeneration) {
+                        handleBackendFailure(res)
+                    }
                     onComplete(false)
                 }
             }
@@ -626,6 +686,8 @@ class CampusAppState(
         }
         val hasInstantSession = _uiState.value.isAuthenticated && _uiState.value.currentUser.id.isNotBlank()
         viewModelScope.launch {
+            pendingLogoutJob?.join()
+            val opGeneration = authSessionGeneration.get()
             _uiState.update {
                 it.copy(
                     isRestoringSession = !hasInstantSession,
@@ -638,7 +700,7 @@ class CampusAppState(
                 )
             }
             when (val result = service.restoreSession(sessionDeviceId)) {
-                null -> _uiState.update {
+                null -> if (authSessionGeneration.get() == opGeneration) _uiState.update {
                     it.copy(
                         isLoading = false,
                         isRestoringSession = false,
@@ -648,6 +710,7 @@ class CampusAppState(
                     )
                 }
                 is ApiResult.Success -> {
+                    if (authSessionGeneration.get() != opGeneration) return@launch
                     val hydration = result.data
                     val avatarUrl = hydration.user.avatarMediaId?.let { mediaId ->
                         (service.getMediaDownloadUrl(mediaId) as? ApiResult.Success)?.data
@@ -657,55 +720,75 @@ class CampusAppState(
                     } else {
                         hydration.user
                     }
+                    if (authSessionGeneration.get() != opGeneration) return@launch
                     persistCachedUser(userWithAvatar)
-                    val merged = repository.update { existing ->
-                        mergePreservingLoadedData(existing, hydration.snapshot, hasWarnings = hydration.syncWarnings.isNotEmpty())
+                    val home = homeRouteForRole(userWithAvatar.role)
+                    val merged = updateDataSnapshot(
+                        updateUi = { it, mergedSnap ->
+                            val shouldNavigateHome = it.currentRoute == CampusRoute.Splash || CampusRbac.isAuthRoute(it.currentRoute)
+                            it.copy(
+                                isAuthenticated = true,
+                                isSyncing = false,
+                                hasCompletedOnboarding = true,
+                                currentUser = userWithAvatar,
+                                data = mergedSnap,
+                                privacySettings = hydration.privacySettings,
+                                notificationPreferences = hydration.notificationPreferences,
+                                syncWarnings = hydration.syncWarnings,
+                                currentRoute = if (shouldNavigateHome) home else it.currentRoute,
+                                backStack = if (shouldNavigateHome) listOf(home) else it.backStack,
+                                permissionDeniedRoute = null,
+                                isLoading = false,
+                                isRestoringSession = false,
+                                isOffline = false,
+                                screenErrorEn = null,
+                                screenErrorAr = null,
+                                authError = null
+                            )
+                        }
+                    ) { existing ->
+                        mergePreservingLoadedData(existing, hydration.snapshot, hydration.syncWarnings)
                     }
                     persistCachedSnapshot(merged)
-                    val home = homeRouteForRole(userWithAvatar.role)
-                    _uiState.update {
-                        val shouldNavigateHome = it.currentRoute == CampusRoute.Splash || CampusRbac.isAuthRoute(it.currentRoute)
-                        it.copy(
-                            isAuthenticated = true,
-                            isSyncing = false,
-                            hasCompletedOnboarding = true,
-                            currentUser = userWithAvatar,
-                            data = merged,
-                            privacySettings = hydration.privacySettings,
-                            notificationPreferences = hydration.notificationPreferences,
-                            syncWarnings = hydration.syncWarnings,
-                            currentRoute = if (shouldNavigateHome) home else it.currentRoute,
-                            backStack = if (shouldNavigateHome) listOf(home) else it.backStack,
-                            permissionDeniedRoute = null,
-                            isLoading = false,
-                        isRestoringSession = false,
-                            isOffline = false,
-                            screenErrorEn = null,
-                            screenErrorAr = null,
-                            authError = null
-                        )
-                    }
                 }
                 is ApiResult.HttpError -> {
+                    if (authSessionGeneration.get() != opGeneration) return@launch
                     val unauthorized = result.statusCode == 401 || result.statusCode == 403
                     if (unauthorized) {
+                        sessionLoadedRouteKeys.clear()
                         persistCachedUser(null)
                         persistCachedSnapshot(null)
-                        repository.clear()
-                    }
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                        isRestoringSession = false,
-                            isAuthenticated = false,
-                            currentUser = User.empty(),
-                            data = if (unauthorized) CampusDataSnapshot() else it.data,
-                            currentRoute = if (it.currentRoute == CampusRoute.Splash) CampusRoute.Welcome else it.currentRoute,
-                            backStack = if (it.currentRoute == CampusRoute.Splash) listOf(CampusRoute.Welcome) else it.backStack,
-                            screenErrorEn = if (unauthorized) null else result.message,
-                            screenErrorAr = if (unauthorized) null else result.message,
-                            authError = if (unauthorized) null else result.message
-                        )
+                        synchronized(snapshotLock) {
+                            repository.clear()
+                            _uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    isRestoringSession = false,
+                                    isAuthenticated = false,
+                                    currentUser = User.empty(),
+                                    data = CampusDataSnapshot(),
+                                    currentRoute = if (it.currentRoute == CampusRoute.Splash) CampusRoute.Welcome else it.currentRoute,
+                                    backStack = if (it.currentRoute == CampusRoute.Splash) listOf(CampusRoute.Welcome) else it.backStack,
+                                    screenErrorEn = null,
+                                    screenErrorAr = null,
+                                    authError = null
+                                )
+                            }
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                isRestoringSession = false,
+                                isAuthenticated = false,
+                                currentUser = User.empty(),
+                                currentRoute = if (it.currentRoute == CampusRoute.Splash) CampusRoute.Welcome else it.currentRoute,
+                                backStack = if (it.currentRoute == CampusRoute.Splash) listOf(CampusRoute.Welcome) else it.backStack,
+                                screenErrorEn = result.message,
+                                screenErrorAr = result.message,
+                                authError = result.message
+                            )
+                        }
                     }
                 }
                 is ApiResult.NetworkError -> {
@@ -743,6 +826,7 @@ class CampusAppState(
         CampusRoute.CommunityFeed,
         CampusRoute.StudentGroups,
         CampusRoute.UniversityClubs -> "community"
+        CampusRoute.CoursesList,
         is CampusRoute.CourseDetail,
         CampusRoute.CourseRegistration -> "courses"
         CampusRoute.GradesOverview,
@@ -775,6 +859,7 @@ class CampusAppState(
         CampusRoute.CommunityFeed,
         CampusRoute.StudentGroups,
         CampusRoute.UniversityClubs -> data.socialPosts.isEmpty()
+        CampusRoute.CoursesList,
         is CampusRoute.CourseDetail,
         CampusRoute.CourseRegistration -> data.courses.isEmpty()
         CampusRoute.GradesOverview,
@@ -824,6 +909,7 @@ class CampusAppState(
             service.clearCache()
         }
         val showManualSpinner = !silent
+        val opGeneration = authSessionGeneration.get()
 
         when (route) {
             CampusRoute.StudentHome -> {
@@ -833,27 +919,30 @@ class CampusAppState(
                     val usersById = _uiState.value.data.users.associateBy { it.id }
                     when (val res = service.fetchStudentHomeSummary(user, usersById)) {
                         is ApiResult.Success -> {
+                            if (authSessionGeneration.get() != opGeneration) return@launch
                             val summary = res.data
                             val nextUser = summary.updatedUser ?: user
-                            val snap = repository.update { data ->
+                            val snap = updateDataSnapshot(
+                                updateUi = { it, mergedSnap ->
+                                    it.copy(
+                                        currentUser = nextUser,
+                                        data = mergedSnap,
+                                        isSyncing = false, isManualRefreshing = false,
+                                        isOffline = false
+                                    )
+                                }
+                            ) { data ->
                                 data.copy(
-                                    timetable = summary.timetable.ifEmpty { data.timetable },
-                                    conversations = summary.conversations.ifEmpty { data.conversations },
-                                    notifications = summary.notifications.ifEmpty { data.notifications }
+                                    timetable = summary.timetable,
+                                    conversations = summary.conversations,
+                                    notifications = summary.notifications
                                 )
                             }
                             persistCachedUser(nextUser)
                             persistCachedSnapshot(snap)
-                            _uiState.update {
-                                it.copy(
-                                    currentUser = nextUser,
-                                    data = snap,
-                                    isSyncing = false, isManualRefreshing = false,
-                                    isOffline = false
-                                )
-                            }
                         }
                         else -> {
+                            if (authSessionGeneration.get() != opGeneration) return@launch
                             _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                             handleBackendFailure(res)
                         }
@@ -866,17 +955,22 @@ class CampusAppState(
                     _uiState.update { it.copy(isSyncing = true, isManualRefreshing = showManualSpinner) }
                     when (val res = service.fetchAdminDashboardSummary()) {
                         is ApiResult.Success -> {
+                            if (authSessionGeneration.get() != opGeneration) return@launch
                             val (analytics, faculties) = res.data
-                            val snap = repository.update { data ->
+                            val snap = updateDataSnapshot(
+                                updateUi = { it, mergedSnap ->
+                                    it.copy(data = mergedSnap, isSyncing = false, isManualRefreshing = false, isOffline = false)
+                                }
+                            ) { data ->
                                 data.copy(
                                     analyticsSummary = analytics ?: data.analyticsSummary,
-                                    faculties = faculties.ifEmpty { data.faculties }
+                                    faculties = faculties
                                 )
                             }
                             persistCachedSnapshot(snap)
-                            _uiState.update { it.copy(data = snap, isSyncing = false, isManualRefreshing = false, isOffline = false) }
                         }
                         else -> {
+                            if (authSessionGeneration.get() != opGeneration) return@launch
                             _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                             handleBackendFailure(res)
                         }
@@ -889,24 +983,33 @@ class CampusAppState(
                     when (role) {
                         UserRole.ADMIN -> {
                             val (users, facs, anns) = service.fetchAdminManageBundle()
-                            val snap = repository.update { data ->
+                            if (authSessionGeneration.get() != opGeneration) return@launch
+                            val snap = updateDataSnapshot(
+                                updateUi = { it, mergedSnap ->
+                                    it.copy(data = mergedSnap, usersPage = 1, announcementsPage = 1, isSyncing = false, isManualRefreshing = false, isOffline = false)
+                                }
+                            ) { data ->
                                 data.copy(
-                                    users = users.ifEmpty { data.users },
-                                    faculties = facs.ifEmpty { data.faculties },
-                                    announcements = anns.ifEmpty { data.announcements }
+                                    users = users,
+                                    faculties = facs,
+                                    announcements = anns
                                 )
                             }
                             persistCachedSnapshot(snap)
-                            _uiState.update { it.copy(data = snap, usersPage = 1, announcementsPage = 1, isSyncing = false, isManualRefreshing = false, isOffline = false) }
                         }
                         UserRole.TEACHING_ASSISTANT,
                         UserRole.STAFF_DEPT_HEAD,
                         UserRole.STAFF_ACADEMIC_AFFAIRS -> {
                             val res = service.fetchGradesOnly(_uiState.value.currentUser)
+                            if (authSessionGeneration.get() != opGeneration) return@launch
                             if (res is ApiResult.Success) {
                                 val (items, rows) = res.data
-                                val snap = repository.update { it.copy(grades = items, studentGradeRows = rows) }
-                                _uiState.update { it.copy(data = snap, isSyncing = false, isManualRefreshing = false, isOffline = false) }
+                                val snap = updateDataSnapshot(
+                                    updateUi = { it, mergedSnap ->
+                                        it.copy(data = mergedSnap, isSyncing = false, isManualRefreshing = false, isOffline = false)
+                                    }
+                                ) { it.copy(grades = items, studentGradeRows = rows) }
+                                persistCachedSnapshot(snap)
                             } else {
                                 _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                                 handleBackendFailure(res)
@@ -914,10 +1017,15 @@ class CampusAppState(
                         }
                         UserRole.STAFF_STUDENT_AFFAIRS -> {
                             val res = service.fetchServicesOnly(_uiState.value.currentUser)
+                            if (authSessionGeneration.get() != opGeneration) return@launch
                             if (res is ApiResult.Success) {
                                 val (svcs, reqs) = res.data
-                                val snap = repository.update { it.copy(universityServices = svcs.ifEmpty { it.universityServices }, adminRequests = reqs) }
-                                _uiState.update { it.copy(data = snap, isSyncing = false, isManualRefreshing = false, isOffline = false) }
+                                val snap = updateDataSnapshot(
+                                    updateUi = { it, mergedSnap ->
+                                        it.copy(data = mergedSnap, isSyncing = false, isManualRefreshing = false, isOffline = false)
+                                    }
+                                ) { it.copy(universityServices = svcs, adminRequests = reqs) }
+                                persistCachedSnapshot(snap)
                             } else {
                                 _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                                 handleBackendFailure(res)
@@ -925,10 +1033,15 @@ class CampusAppState(
                         }
                         UserRole.STAFF_SUPPORT -> {
                             val res = service.fetchSupportOnly(_uiState.value.currentUser)
+                            if (authSessionGeneration.get() != opGeneration) return@launch
                             if (res is ApiResult.Success) {
                                 val (tkts, cmps) = res.data
-                                val snap = repository.update { it.copy(supportTickets = tkts, complaints = cmps) }
-                                _uiState.update { it.copy(data = snap, isSyncing = false, isManualRefreshing = false, isOffline = false) }
+                                val snap = updateDataSnapshot(
+                                    updateUi = { it, mergedSnap ->
+                                        it.copy(data = mergedSnap, isSyncing = false, isManualRefreshing = false, isOffline = false)
+                                    }
+                                ) { it.copy(supportTickets = tkts, complaints = cmps) }
+                                persistCachedSnapshot(snap)
                             } else {
                                 _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                                 handleBackendFailure(res)
@@ -945,11 +1058,16 @@ class CampusAppState(
                     val usersById = _uiState.value.data.users.associateBy { it.id }
                     when (val res = service.getConversations(user, usersById)) {
                         is ApiResult.Success -> {
-                            val snap = repository.update { it.copy(conversations = res.data) }
+                            if (authSessionGeneration.get() != opGeneration) return@launch
+                            val snap = updateDataSnapshot(
+                                updateUi = { it, mergedSnap ->
+                                    it.copy(data = mergedSnap, isSyncing = false, isManualRefreshing = false, isOffline = false)
+                                }
+                            ) { it.copy(conversations = res.data) }
                             persistCachedSnapshot(snap)
-                            _uiState.update { it.copy(data = snap, isSyncing = false, isManualRefreshing = false, isOffline = false) }
                         }
                         else -> {
+                            if (authSessionGeneration.get() != opGeneration) return@launch
                             _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                             handleBackendFailure(res)
                         }
@@ -959,21 +1077,24 @@ class CampusAppState(
             CampusRoute.NotificationsCenter -> {
                 viewModelScope.launch {
                     _uiState.update { it.copy(isSyncing = true, isManualRefreshing = showManualSpinner) }
-                    when (val res = service.getNotificationsPage(page = 1, perPage = 50)) {
+                    when (val res = service.getNotificationsPage(page = 1, perPage = NOTIFICATIONS_PAGE_SIZE)) {
                         is ApiResult.Success -> {
-                            val snap = repository.update { it.copy(notifications = res.data.items) }
+                            if (authSessionGeneration.get() != opGeneration) return@launch
+                            val snap = updateDataSnapshot(
+                                updateUi = { it, mergedSnap ->
+                                    it.copy(
+                                        data = mergedSnap,
+                                        notificationsPage = 1,
+                                        notificationsHasMore = res.data.hasMore && res.data.items.isNotEmpty(),
+                                        isSyncing = false, isManualRefreshing = false,
+                                        isOffline = false
+                                    )
+                                }
+                            ) { it.copy(notifications = res.data.items) }
                             persistCachedSnapshot(snap)
-                            _uiState.update {
-                                it.copy(
-                                    data = snap,
-                                    notificationsPage = 1,
-                                    notificationsHasMore = res.data.hasMore,
-                                    isSyncing = false, isManualRefreshing = false,
-                                    isOffline = false
-                                )
-                            }
                         }
                         else -> {
+                            if (authSessionGeneration.get() != opGeneration) return@launch
                             _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                             handleBackendFailure(res)
                         }
@@ -985,20 +1106,23 @@ class CampusAppState(
                     _uiState.update { it.copy(isSyncing = true, isManualRefreshing = showManualSpinner) }
                     when (val res = service.getAnnouncementsPage(page = 1, perPage = 25)) {
                         is ApiResult.Success -> {
+                            if (authSessionGeneration.get() != opGeneration) return@launch
                             val (items, hasMore) = res.data
-                            val snap = repository.update { it.copy(announcements = items) }
+                            val snap = updateDataSnapshot(
+                                updateUi = { it, mergedSnap ->
+                                    it.copy(
+                                        data = mergedSnap,
+                                        announcementsPage = 1,
+                                        announcementsHasMore = hasMore,
+                                        isSyncing = false, isManualRefreshing = false,
+                                        isOffline = false
+                                    )
+                                }
+                            ) { it.copy(announcements = items) }
                             persistCachedSnapshot(snap)
-                            _uiState.update {
-                                it.copy(
-                                    data = snap,
-                                    announcementsPage = 1,
-                                    announcementsHasMore = hasMore,
-                                    isSyncing = false, isManualRefreshing = false,
-                                    isOffline = false
-                                )
-                            }
                         }
                         else -> {
+                            if (authSessionGeneration.get() != opGeneration) return@launch
                             _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                             handleBackendFailure(res)
                         }
@@ -1014,29 +1138,26 @@ class CampusAppState(
                     val savedIds = _uiState.value.data.savedPostIds
                     when (val res = service.getCommunityPostsMapped(usersById, savedIds)) {
                         is ApiResult.Success -> {
-                            val snap = repository.update { it.copy(socialPosts = res.data) }
+                            if (authSessionGeneration.get() != opGeneration) return@launch
+                            val snap = updateDataSnapshot(
+                                updateUi = { it, mergedSnap ->
+                                    it.copy(data = mergedSnap, isSyncing = false, isManualRefreshing = false, isOffline = false)
+                                }
+                            ) { it.copy(socialPosts = res.data) }
                             persistCachedSnapshot(snap)
-                            _uiState.update { it.copy(data = snap, isSyncing = false, isManualRefreshing = false, isOffline = false) }
                         }
                         else -> {
+                            if (authSessionGeneration.get() != opGeneration) return@launch
                             _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                             handleBackendFailure(res)
                         }
                     }
                 }
             }
-            CampusRoute.CoursesList -> {
-                if (!silent) {
-                    executeScopedRefresh(
-                        silent = false,
-                        call = { service.fetchCoursesOnly() },
-                        reduce = { data, courses -> data.copy(courses = courses) }
-                    )
-                }
-            }
+            CampusRoute.CoursesList,
             is CampusRoute.CourseDetail,
             CampusRoute.CourseRegistration -> {
-                executeScopedRefresh(silent = silent, 
+                executeScopedRefresh(silent = silent,
                     call = { service.fetchCoursesOnly() },
                     reduce = { data, courses -> data.copy(courses = courses) }
                 )
@@ -1086,10 +1207,10 @@ class CampusAppState(
             CampusRoute.ServiceCatalog,
             CampusRoute.MyRequests,
             is CampusRoute.RequestDetail -> {
-                executeScopedRefresh(silent = silent, 
+                executeScopedRefresh(silent = silent,
                     call = { service.fetchServicesOnly(_uiState.value.currentUser) },
                     reduce = { data, (svcs, reqs) ->
-                        data.copy(universityServices = svcs.ifEmpty { data.universityServices }, adminRequests = reqs)
+                        data.copy(universityServices = svcs, adminRequests = reqs)
                     }
                 )
             }
@@ -1116,15 +1237,21 @@ class CampusAppState(
         crossinline call: suspend () -> ApiResult<T>,
         crossinline reduce: (CampusDataSnapshot, T) -> CampusDataSnapshot,
     ) {
+        val opGeneration = authSessionGeneration.get()
         viewModelScope.launch {
             _uiState.update { it.copy(isSyncing = true, isManualRefreshing = !silent) }
             when (val res = call()) {
                 is ApiResult.Success -> {
-                    val snap = repository.update { data -> reduce(data, res.data) }
+                    if (authSessionGeneration.get() != opGeneration) return@launch
+                    val snap = updateDataSnapshot(
+                        updateUi = { it, mergedSnap ->
+                            it.copy(data = mergedSnap, isSyncing = false, isManualRefreshing = false, isOffline = false)
+                        }
+                    ) { data -> reduce(data, res.data) }
                     persistCachedSnapshot(snap)
-                    _uiState.update { it.copy(data = snap, isSyncing = false, isManualRefreshing = false, isOffline = false) }
                 }
                 else -> {
+                    if (authSessionGeneration.get() != opGeneration) return@launch
                     _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
                     handleBackendFailure(res)
                 }
@@ -1135,6 +1262,7 @@ class CampusAppState(
         if (_uiState.value.isSyncing) return
         val service = requireBackendService() ?: return
         service.clearCache()
+        val opGeneration = authSessionGeneration.get()
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
@@ -1146,6 +1274,7 @@ class CampusAppState(
             }
             when (val result = service.restoreSession(sessionDeviceId)) {
                 is ApiResult.Success -> {
+                    if (authSessionGeneration.get() != opGeneration) return@launch
                     val hydration = result.data
                     val avatarUrl = hydration.user.avatarMediaId?.let { mediaId ->
                         (service.getMediaDownloadUrl(mediaId) as? ApiResult.Success)?.data
@@ -1155,27 +1284,30 @@ class CampusAppState(
                     } else {
                         hydration.user
                     }
-                    val mergedSnapshot = mergePreservingLoadedData(
-                        existing = repository.current(),
-                        incoming = hydration.snapshot,
-                        hasWarnings = hydration.syncWarnings.isNotEmpty()
-                    )
-                    persistCachedUser(userWithAvatar)
-                    persistCachedSnapshot(mergedSnapshot)
-                    repository.update { mergedSnapshot }
-                    _uiState.update {
-                        it.copy(
-                            currentUser = userWithAvatar,
-                            data = mergedSnapshot,
-                            privacySettings = hydration.privacySettings,
-                            notificationPreferences = hydration.notificationPreferences,
-                            syncWarnings = hydration.syncWarnings,
-                            isSyncing = false, isManualRefreshing = false,
-                            isOffline = false,
-                            screenErrorEn = null,
-                            screenErrorAr = null
+                    if (authSessionGeneration.get() != opGeneration) return@launch
+                    val mergedSnapshot = updateDataSnapshot(
+                        updateUi = { it, mergedSnap ->
+                            it.copy(
+                                currentUser = userWithAvatar,
+                                data = mergedSnap,
+                                privacySettings = hydration.privacySettings,
+                                notificationPreferences = hydration.notificationPreferences,
+                                syncWarnings = hydration.syncWarnings,
+                                isSyncing = false, isManualRefreshing = false,
+                                isOffline = false,
+                                screenErrorEn = null,
+                                screenErrorAr = null
+                            )
+                        }
+                    ) { existing ->
+                        mergePreservingLoadedData(
+                            existing = existing,
+                            incoming = hydration.snapshot,
+                            syncWarnings = hydration.syncWarnings
                         )
                     }
+                    persistCachedUser(userWithAvatar)
+                    persistCachedSnapshot(mergedSnapshot)
                 }
                 is ApiResult.HttpError, is ApiResult.NetworkError -> {
                     _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
@@ -1190,25 +1322,43 @@ class CampusAppState(
     }
 
     fun syncDelta() {
-        val service = requireBackendService() ?: return
+        runDeltaSync(silent = false)
+    }
+
+    private fun runDeltaSync(silent: Boolean) {
+        val service = if (silent) (syncService ?: return) else (requireBackendService() ?: return)
+        val opGeneration = authSessionGeneration.get()
         viewModelScope.launch {
-            _uiState.update { it.copy(isSyncing = true, isManualRefreshing = true, screenErrorEn = null, screenErrorAr = null) }
-            when (val result = service.syncDelta(_uiState.value.data)) {
+            _uiState.update {
+                it.copy(
+                    isSyncing = true,
+                    isManualRefreshing = !silent,
+                    screenErrorEn = if (silent) it.screenErrorEn else null,
+                    screenErrorAr = if (silent) it.screenErrorAr else null
+                )
+            }
+            when (val result = service.syncDelta(repository.current())) {
                 is ApiResult.Success -> {
-                    repository.update { result.data }
-                    _uiState.update {
-                        it.copy(
-                            data = result.data,
-                            isSyncing = false, isManualRefreshing = false,
-                            isOffline = false,
-                            screenErrorEn = null,
-                            screenErrorAr = null
-                        )
-                    }
+                    if (authSessionGeneration.get() != opGeneration) return@launch
+                    val snap = updateDataSnapshot(
+                        updateUi = { it, mergedSnap ->
+                            it.copy(
+                                data = mergedSnap,
+                                isSyncing = false,
+                                isManualRefreshing = false,
+                                isOffline = false,
+                                screenErrorEn = null,
+                                screenErrorAr = null
+                            )
+                        }
+                    ) { result.data }
+                    persistCachedSnapshot(snap)
                 }
                 is ApiResult.HttpError, is ApiResult.NetworkError -> {
                     _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
-                    handleBackendFailure(result)
+                    if (!silent) {
+                        handleBackendFailure(result)
+                    }
                 }
             }
         }
@@ -1221,26 +1371,32 @@ class CampusAppState(
         ) {
             return
         }
+        authSessionGeneration.incrementAndGet()
+        pusherChatClient.disconnect()
         persistCachedUser(null)
         sessionLoadedRouteKeys.clear()
         persistCachedSnapshot(null)
-        repository.clear()
-        _uiState.update {
-            it.copy(
-                isAuthenticated = false,
-                isLoading = false,
-                isSyncing = false,
-                isManualRefreshing = false,
-                currentUser = User.empty(),
-                data = CampusDataSnapshot(),
-                authError = null,
-                currentRoute = CampusRoute.Welcome,
-                backStack = listOf(CampusRoute.Welcome),
-                permissionDeniedRoute = null,
-                lastBannerMessageEn = "Your session expired. Please sign in again.",
-                lastBannerMessageAr = "انتهت صلاحية الجلسة. يرجى تسجيل الدخول مرة أخرى.",
-                isBannerError = true
-            )
+        synchronized(snapshotLock) {
+            repository.clear()
+            _uiState.update {
+                it.copy(
+                    isAuthenticated = false,
+                    isLoading = false,
+                    isRestoringSession = false,
+                    isSyncing = false,
+                    isManualRefreshing = false,
+                    currentUser = User.empty(),
+                    data = CampusDataSnapshot(),
+                    authError = null,
+                    pendingTwoFactorChallengeToken = null,
+                    currentRoute = CampusRoute.Welcome,
+                    backStack = listOf(CampusRoute.Welcome),
+                    permissionDeniedRoute = null,
+                    lastBannerMessageEn = "Your session expired. Please sign in again.",
+                    lastBannerMessageAr = "انتهت صلاحية الجلسة. يرجى تسجيل الدخول مرة أخرى.",
+                    isBannerError = true
+                )
+            }
         }
     }
 
@@ -1309,8 +1465,11 @@ class CampusAppState(
             )
         }
         viewModelScope.launch {
+            pendingLogoutJob?.join()
+            val opGeneration = authSessionGeneration.get()
             when (val result = service.login(cleanId, password, deviceId, deviceName)) {
                 is ApiResult.Success -> {
+                    if (authSessionGeneration.get() != opGeneration) return@launch
                     val hydration = result.data
                     val avatarUrl = hydration.user.avatarMediaId?.let { mediaId ->
                         (service.getMediaDownloadUrl(mediaId) as? ApiResult.Success)?.data
@@ -1320,31 +1479,34 @@ class CampusAppState(
                     } else {
                         hydration.user
                     }
+                    if (authSessionGeneration.get() != opGeneration) return@launch
                     persistCachedUser(userWithAvatar)
-                    persistCachedSnapshot(hydration.snapshot)
-                    repository.update { hydration.snapshot }
                     val home = homeRouteForRole(userWithAvatar.role)
-                    _uiState.update {
-                        it.copy(
-                            isAuthenticated = true,
-                            isSyncing = false,
-                            hasCompletedOnboarding = true,
-                            currentUser = userWithAvatar,
-                            data = hydration.snapshot,
-                            privacySettings = hydration.privacySettings,
-                            notificationPreferences = hydration.notificationPreferences,
-                            syncWarnings = hydration.syncWarnings,
-                            currentRoute = home,
-                            backStack = listOf(home),
-                            permissionDeniedRoute = null,
-                            isLoading = false,
-                            isOffline = false,
-                            authError = null,
-                            lastBannerMessageEn = "Welcome back, ${userWithAvatar.nameEn}.",
-                            lastBannerMessageAr = "مرحباً بعودتك، ${userWithAvatar.nameAr}.",
-                            isBannerError = false
-                        )
-                    }
+                    updateDataSnapshot(
+                        updateUi = { it, snap ->
+                            it.copy(
+                                isAuthenticated = true,
+                                isSyncing = false,
+                                hasCompletedOnboarding = true,
+                                currentUser = userWithAvatar,
+                                data = snap,
+                                privacySettings = hydration.privacySettings,
+                                notificationPreferences = hydration.notificationPreferences,
+                                syncWarnings = hydration.syncWarnings,
+                                currentRoute = home,
+                                backStack = listOf(home),
+                                permissionDeniedRoute = null,
+                                isLoading = false,
+                                isOffline = false,
+                                authError = null,
+                                pendingTwoFactorChallengeToken = null,
+                                lastBannerMessageEn = "Welcome back, ${userWithAvatar.nameEn}.",
+                                lastBannerMessageAr = "مرحباً بعودتك، ${userWithAvatar.nameAr}.",
+                                isBannerError = false
+                            )
+                        }
+                    ) { hydration.snapshot }
+                    persistCachedSnapshot(hydration.snapshot)
                 }
                 is ApiResult.HttpError -> {
                     if (result.code == "TWO_FACTOR_REQUIRED") {
@@ -1419,7 +1581,9 @@ class CampusAppState(
         }
         _uiState.update { it.copy(isLoading = true, authError = null) }
         viewModelScope.launch {
+            pendingLogoutJob?.join()
             val instInt = universityId?.trim()?.toIntOrNull()
+            // Note: RegisterRequest in AuthApiModels currently does not carry faculty_id or department_id.
             when (
                 val res = service.register(
                     name = name.trim(),
@@ -1557,35 +1721,49 @@ class CampusAppState(
     }
 
     fun logout(allDevices: Boolean = false) {
+        val oldAvatarPath = _uiState.value.currentUser.avatarLocalPath
+        authSessionGeneration.incrementAndGet()
         pusherChatClient.disconnect()
+        sessionLoadedRouteKeys.clear()
         persistCachedUser(null)
         persistCachedSnapshot(null)
-        syncService?.let { service ->
-            viewModelScope.launch {
-                service.logout(allDevices)
+        syncService?.clearCache()
+        if (!oldAvatarPath.isNullOrBlank()) {
+            runCatching { File(oldAvatarPath).delete() }
+        }
+        val service = syncService
+        synchronized(snapshotLock) {
+            repository.clear()
+            _uiState.update {
+                it.copy(
+                    isAuthenticated = false,
+                    isLoading = false,
+                    isRestoringSession = false,
+                    isSyncing = false,
+                    isManualRefreshing = false,
+                    currentUser = User.empty(),
+                    data = CampusDataSnapshot(),
+                    notificationsPage = 1,
+                    notificationsHasMore = true,
+                    syncWarnings = emptyList(),
+                    screenErrorEn = null,
+                    screenErrorAr = null,
+                    pendingResetToken = "",
+                    pendingTwoFactorSetup = null,
+                    pendingTwoFactorChallengeToken = null,
+                    authError = null,
+                    currentRoute = CampusRoute.Welcome,
+                    backStack = listOf(CampusRoute.Welcome),
+                    permissionDeniedRoute = null
+                )
             }
         }
-        repository.clear()
-        _uiState.update {
-            it.copy(
-                isAuthenticated = false,
-                isLoading = false,
-                isSyncing = false,
-                isManualRefreshing = false,
-                currentUser = User.empty(),
-                data = CampusDataSnapshot(),
-                notificationsPage = 1,
-                notificationsHasMore = true,
-                syncWarnings = emptyList(),
-                screenErrorEn = null,
-                screenErrorAr = null,
-                pendingResetToken = "",
-                pendingTwoFactorSetup = null,
-                authError = null,
-                currentRoute = CampusRoute.Welcome,
-                backStack = listOf(CampusRoute.Welcome),
-                permissionDeniedRoute = null
-            )
+        if (service != null) {
+            val prevLogout = pendingLogoutJob
+            pendingLogoutJob = viewModelScope.launch {
+                prevLogout?.join()
+                runCatching { service.logout(allDevices) }
+            }
         }
     }
 
@@ -1696,13 +1874,98 @@ fun createAnnouncement(titleEn: String, titleAr: String, bodyEn: String, bodyAr:
     fun toggleEventRsvp(eventId: String) = execToggleEventRsvp(eventId)
     fun checkInEvent(eventId: String, registrationOrQrCode: String? = null) = execCheckInEvent(eventId, registrationOrQrCode)
     fun submitEventFeedback(eventId: String, rating: Int, commentEn: String, commentAr: String, onComplete: (Boolean) -> Unit = {}) = execSubmitEventFeedback(eventId, rating, commentEn, commentAr, onComplete)
-fun subscribeConversationRealtime(conversationId: String) {
+    internal fun clearLocalSessionForTwoFactorChallenge(challengeToken: String) {
+        authSessionGeneration.incrementAndGet()
+        pusherChatClient.disconnect()
+        sessionLoadedRouteKeys.clear()
+        persistCachedUser(null)
+        persistCachedSnapshot(null)
+        syncService?.clearCache()
+        synchronized(snapshotLock) {
+            repository.clear()
+            _uiState.update {
+                it.copy(
+                    isAuthenticated = false,
+                    isLoading = false,
+                    isRestoringSession = false,
+                    isSyncing = false,
+                    isManualRefreshing = false,
+                    currentUser = User.empty(),
+                    data = CampusDataSnapshot(),
+                    pendingTwoFactorChallengeToken = challengeToken,
+                    pendingTwoFactorSetup = null,
+                    authError = null,
+                    currentRoute = CampusRoute.Login,
+                    backStack = listOf(CampusRoute.Welcome, CampusRoute.Login),
+                    permissionDeniedRoute = null,
+                    lastBannerMessageEn = "Password updated. Enter your 2FA code to sign in.",
+                    lastBannerMessageAr = "تم تحديث كلمة المرور. أدخل رمز التحقق الثنائي لإتمام الدخول.",
+                    isBannerError = false
+                )
+            }
+        }
+    }
+
+    internal suspend fun awaitPendingLogout() {
+        pendingLogoutJob?.join()
+    }
+
+    internal fun currentAuthGeneration(): Long = authSessionGeneration.get()
+
+    internal fun formatIsoToLocalTimestamp(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        val trimmed = raw.trim()
+        val normalized = trimmed
+            .replace(Regex("\\.\\d+"), "")
+            .replace(' ', 'T')
+            .let { s ->
+                when {
+                    s.endsWith("Z", ignoreCase = true) -> s.dropLast(1) + "+0000"
+                    Regex(".*[+-]\\d{2}:\\d{2}$").matches(s) -> s.dropLast(3) + s.takeLast(2)
+                    else -> s
+                }
+            }
+        val parsed: Date? = run {
+            val tzPatterns = listOf("yyyy-MM-dd'T'HH:mm:ssZ", "yyyy-MM-dd'T'HH:mmZ")
+            for (pattern in tzPatterns) {
+                val d = runCatching {
+                    SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(normalized)
+                }.getOrNull()
+                if (d != null) return@run d
+            }
+            val utcPatterns = listOf("yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm")
+            for (pattern in utcPatterns) {
+                val d = runCatching {
+                    SimpleDateFormat(pattern, Locale.US).apply {
+                        timeZone = TimeZone.getTimeZone("UTC")
+                        isLenient = false
+                    }.parse(normalized)
+                }.getOrNull()
+                if (d != null) return@run d
+            }
+            null
+        }
+        if (parsed != null) {
+            return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply {
+                timeZone = TimeZone.getDefault()
+            }.format(parsed)
+        }
+        return BackendMapper.formatTimestamp(raw)
+    }
+
+    internal fun formatNowLocalTimestamp(): String =
+        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply {
+            timeZone = TimeZone.getDefault()
+        }.format(Date())
+
+    fun subscribeConversationRealtime(conversationId: String) {
         val token = syncService?.currentAccessToken() ?: return
         val currentUserId = _uiState.value.currentUser.id
         pusherChatClient.subscribe(conversationId, token) { incoming ->
             val msgId = incoming.id.ifBlank { return@subscribe }
             val text = incoming.body.orEmpty()
             val isFromMe = incoming.sender_id.isNotBlank() && incoming.sender_id.equals(currentUserId, ignoreCase = true)
+            val localTimestamp = formatIsoToLocalTimestamp(incoming.created_at).ifBlank { formatNowLocalTimestamp() }
             val mapped = ChatMessage(
                 id = msgId,
                 conversationId = incoming.conversation_id.ifBlank { conversationId },
@@ -1711,7 +1974,7 @@ fun subscribeConversationRealtime(conversationId: String) {
                 senderNameAr = incoming.sender_name.orEmpty(),
                 textEn = text,
                 textAr = text,
-                timestamp = incoming.created_at?.substringAfter('T')?.take(5).orEmpty(),
+                timestamp = localTimestamp,
                 isFromMe = isFromMe,
                 isRead = false,
             )
@@ -1720,7 +1983,7 @@ fun subscribeConversationRealtime(conversationId: String) {
                 if (!isFromMe && isViewingThisChat) {
                     runCatching { syncService.markConversationRead(conversationId, msgId) }
                 }
-                val snap = repository.update { data ->
+                updateDataSnapshot { data ->
                     val alreadyExists = data.chatMessages.any { it.id == mapped.id }
                     val updatedMsgs = if (alreadyExists) data.chatMessages else data.chatMessages + mapped
                     val updatedConvs = data.conversations.map { conv ->
@@ -1740,7 +2003,10 @@ fun subscribeConversationRealtime(conversationId: String) {
                     }
                     data.copy(chatMessages = updatedMsgs, conversations = updatedConvs)
                 }
-                _uiState.update { it.copy(data = snap) }
+                // Fetch full message payload when non-text (media/attachments) so attachments appear immediately.
+                if (!incoming.message_type.equals("text", ignoreCase = true) || text.isBlank()) {
+                    execLoadConversationMessages(mapped.conversationId, silent = true)
+                }
             }
         }
     }
@@ -1771,12 +2037,16 @@ fun subscribeConversationRealtime(conversationId: String) {
     fun returnBook(bookId: String) = execReturnBook(bookId)
     fun reserveBook(bookId: String) = execReserveBook(bookId)
     fun registerPushToken(pushToken: String, deviceUuid: String = sessionDeviceId, deviceName: String = "SGU Android") {
+        if (deviceUuid.isNotBlank()) {
+            sessionDeviceId = deviceUuid
+        }
         val service = syncService ?: return
         if (!_uiState.value.isAuthenticated || pushToken.isBlank()) return
+        val resolvedUuid = deviceUuid.ifBlank { sessionDeviceId }
         viewModelScope.launch {
             var res = runCatching {
                 service.registerPushDevice(
-                    deviceUuid = deviceUuid,
+                    deviceUuid = resolvedUuid,
                     deviceName = deviceName,
                     pushToken = pushToken,
                 )
@@ -1785,7 +2055,7 @@ fun subscribeConversationRealtime(conversationId: String) {
                 kotlinx.coroutines.delay(2000L)
                 res = runCatching {
                     service.registerPushDevice(
-                        deviceUuid = deviceUuid,
+                        deviceUuid = resolvedUuid,
                         deviceName = deviceName,
                         pushToken = pushToken,
                     )
@@ -1810,14 +2080,18 @@ fun subscribeConversationRealtime(conversationId: String) {
     ) {
         if (isLoading || !hasMore) return
         val service = requireBackendService() ?: return
+        val opGeneration = authSessionGeneration.get()
         _uiState.update { setLoading(it, true) }
         viewModelScope.launch {
             when (val res = fetch(service)) {
                 is ApiResult.Success -> {
-                    val snap = repository.update { data -> reduceData(data, res.data) }
-                    _uiState.update { applySuccess(it, snap, res.data) }
+                    if (authSessionGeneration.get() != opGeneration) return@launch
+                    updateDataSnapshot(
+                        updateUi = { s, snap -> applySuccess(s, snap, res.data) }
+                    ) { data -> reduceData(data, res.data) }
                 }
                 else -> {
+                    if (authSessionGeneration.get() != opGeneration) return@launch
                     _uiState.update { setLoading(it, false) }
                     handleBackendFailure(res)
                 }
@@ -1878,38 +2152,42 @@ fun adminToggleUserActive(userId: String) = execAdminToggleUserActive(userId)
     fun adminDeleteFaculty(facultyId: String) = execAdminDeleteFaculty(facultyId)
 
     /**
-     * Prevents transient partial-refresh warnings from wiping out previously loaded data with empty lists.
+     * Prevents transient partial-refresh endpoint failures from wiping out previously loaded data,
+     * while still allowing genuine `200 OK []` empty responses to clear stale items.
      */
-    private fun mergePreservingLoadedData(
+    internal fun mergePreservingLoadedData(
         existing: CampusDataSnapshot,
         incoming: CampusDataSnapshot,
-        hasWarnings: Boolean,
+        syncWarnings: List<String>,
     ): CampusDataSnapshot {
-        if (!hasWarnings) return incoming
+        if (syncWarnings.isEmpty()) return incoming
+        fun failed(vararg prefixes: String): Boolean =
+            syncWarnings.any { warning -> prefixes.any { prefix -> warning.startsWith("$prefix:") } }
+
         return incoming.copy(
-            users = incoming.users.ifEmpty { existing.users },
-            courses = incoming.courses.ifEmpty { existing.courses },
-            enrollmentRecords = incoming.enrollmentRecords.ifEmpty { existing.enrollmentRecords },
-            grades = incoming.grades.ifEmpty { existing.grades },
-            transcriptEntries = incoming.transcriptEntries.ifEmpty { existing.transcriptEntries },
-            announcements = incoming.announcements.ifEmpty { existing.announcements },
-            campusEvents = incoming.campusEvents.ifEmpty { existing.campusEvents },
-            libraryBooks = incoming.libraryBooks.ifEmpty { existing.libraryBooks },
-            socialPosts = incoming.socialPosts.ifEmpty { existing.socialPosts },
-            studentGroups = incoming.studentGroups.ifEmpty { existing.studentGroups },
-            universityClubs = incoming.universityClubs.ifEmpty { existing.universityClubs },
-            conversations = incoming.conversations.ifEmpty { existing.conversations },
-            notifications = incoming.notifications.ifEmpty { existing.notifications },
-            timetable = incoming.timetable.ifEmpty { existing.timetable },
-            exams = incoming.exams.ifEmpty { existing.exams },
-            attendanceRecords = incoming.attendanceRecords.ifEmpty { existing.attendanceRecords },
-            adminRequests = incoming.adminRequests.ifEmpty { existing.adminRequests },
-            supportTickets = incoming.supportTickets.ifEmpty { existing.supportTickets },
-            complaints = incoming.complaints.ifEmpty { existing.complaints },
-            faculties = incoming.faculties.ifEmpty { existing.faculties },
-            departments = incoming.departments.ifEmpty { existing.departments },
-            studentGradeRows = incoming.studentGradeRows.ifEmpty { existing.studentGradeRows },
-            analyticsSummary = incoming.analyticsSummary ?: existing.analyticsSummary,
+            users = if (failed("/users")) incoming.users.ifEmpty { existing.users } else incoming.users,
+            courses = if (failed("/courses")) incoming.courses.ifEmpty { existing.courses } else incoming.courses,
+            enrollmentRecords = if (failed("/enrollments")) incoming.enrollmentRecords.ifEmpty { existing.enrollmentRecords } else incoming.enrollmentRecords,
+            grades = if (failed("/grades")) incoming.grades.ifEmpty { existing.grades } else incoming.grades,
+            transcriptEntries = if (failed("/grades")) incoming.transcriptEntries.ifEmpty { existing.transcriptEntries } else incoming.transcriptEntries,
+            announcements = if (failed("/announcements")) incoming.announcements.ifEmpty { existing.announcements } else incoming.announcements,
+            campusEvents = if (failed("/events")) incoming.campusEvents.ifEmpty { existing.campusEvents } else incoming.campusEvents,
+            libraryBooks = if (failed("/library/books")) incoming.libraryBooks.ifEmpty { existing.libraryBooks } else incoming.libraryBooks,
+            socialPosts = if (failed("/community/posts")) incoming.socialPosts.ifEmpty { existing.socialPosts } else incoming.socialPosts,
+            studentGroups = if (failed("/community/groups")) incoming.studentGroups.ifEmpty { existing.studentGroups } else incoming.studentGroups,
+            universityClubs = if (failed("/community/clubs")) incoming.universityClubs.ifEmpty { existing.universityClubs } else incoming.universityClubs,
+            conversations = if (failed("/conversations")) incoming.conversations.ifEmpty { existing.conversations } else incoming.conversations,
+            notifications = if (failed("/notifications")) incoming.notifications.ifEmpty { existing.notifications } else incoming.notifications,
+            timetable = if (failed("/class-sessions")) incoming.timetable.ifEmpty { existing.timetable } else incoming.timetable,
+            exams = if (failed("/exam-sessions")) incoming.exams.ifEmpty { existing.exams } else incoming.exams,
+            attendanceRecords = if (failed("/attendance")) incoming.attendanceRecords.ifEmpty { existing.attendanceRecords } else incoming.attendanceRecords,
+            adminRequests = if (failed("/service-requests")) incoming.adminRequests.ifEmpty { existing.adminRequests } else incoming.adminRequests,
+            supportTickets = if (failed("/support-tickets")) incoming.supportTickets.ifEmpty { existing.supportTickets } else incoming.supportTickets,
+            complaints = if (failed("/complaints")) incoming.complaints.ifEmpty { existing.complaints } else incoming.complaints,
+            faculties = if (failed("/faculties")) incoming.faculties.ifEmpty { existing.faculties } else incoming.faculties,
+            departments = if (failed("/departments")) incoming.departments.ifEmpty { existing.departments } else incoming.departments,
+            studentGradeRows = if (failed("/grades")) incoming.studentGradeRows.ifEmpty { existing.studentGradeRows } else incoming.studentGradeRows,
+            analyticsSummary = incoming.analyticsSummary ?: if (failed("/analytics")) existing.analyticsSummary else null,
         )
     }
 }

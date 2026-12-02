@@ -40,20 +40,15 @@ internal fun CampusAppState.execEnrollInCourse(courseId: String) {
         ) {
             is ApiResult.Success -> {
                 val created = res.data
-                val snap = repository.update { data ->
+                updateDataSnapshot(
+                    bannerEn = "Course added to your schedule.",
+                    bannerAr = "تم تسجيل المقرر في جدولك.",
+                ) { data ->
                     data.copy(
                         courses = data.courses.map {
                             if (it.id == courseId) it.copy(isEnrolled = true, enrolledCount = it.enrolledCount + 1) else it
                         },
                         enrollmentRecords = listOf(created) + data.enrollmentRecords
-                    )
-                }
-                _uiState.update {
-                    it.copy(
-                        data = snap,
-                        lastBannerMessageEn = "Course added to your schedule.",
-                        lastBannerMessageAr = "تم تسجيل المقرر في جدولك.",
-                        isBannerError = false
                     )
                 }
             }
@@ -65,12 +60,26 @@ internal fun CampusAppState.execEnrollInCourse(courseId: String) {
 internal fun CampusAppState.execDropCourse(courseId: String) {
     val service = requireBackendService() ?: return
     val state = _uiState.value
-    val enrollment = state.data.enrollmentRecords.firstOrNull { it.courseId == courseId }
-    val enrollmentId = enrollment?.id ?: courseId
+    val course = state.data.courses.firstOrNull { it.id == courseId }
+    val enrollment = state.data.enrollmentRecords.firstOrNull {
+        it.courseId == courseId || (course != null && course.offeringId.isNotBlank() && it.courseId == course.offeringId)
+    }
+    val enrollmentId = enrollment?.id?.takeIf { it.isNotBlank() }
+    if (enrollmentId == null) {
+        setBanner(
+            en = "Cannot drop course: enrollment record not found. Pull to refresh and try again.",
+            ar = "تعذر حذف المقرر: لم يتم العثور على سجل التسجيل. حدّث الصفحة وحاول مرة أخرى.",
+            isError = true
+        )
+        return
+    }
     viewModelScope.launch {
         when (val res = service.dropEnrollment(enrollmentId)) {
             is ApiResult.Success -> {
-                val snap = repository.update { data ->
+                updateDataSnapshot(
+                    bannerEn = "Course dropped.",
+                    bannerAr = "تم حذف المقرر.",
+                ) { data ->
                     data.copy(
                         courses = data.courses.map {
                             if (it.id == courseId && it.isEnrolled) {
@@ -78,14 +87,6 @@ internal fun CampusAppState.execDropCourse(courseId: String) {
                             } else it
                         },
                         enrollmentRecords = data.enrollmentRecords.filterNot { it.id == enrollmentId || it.courseId == courseId }
-                    )
-                }
-                _uiState.update {
-                    it.copy(
-                        data = snap,
-                        lastBannerMessageEn = "Course dropped.",
-                        lastBannerMessageAr = "تم حذف المقرر.",
-                        isBannerError = false
                     )
                 }
             }
@@ -128,7 +129,13 @@ internal fun CampusAppState.execSubmitAssignment(assignmentId: String, note: Str
             )
         ) {
             is ApiResult.Success -> {
-                val snap = repository.update { data ->
+                val submittedTime = formatIsoToLocalTimestamp(res.data.submitted_at ?: res.data.created_at)
+                    .ifBlank { formatNowLocalTimestamp() }
+                updateDataSnapshot(
+                    bannerEn = "Assignment submitted.",
+                    bannerAr = "تم تسليم الواجب بنجاح.",
+                    updateUi = { it, snap -> it.copy(isLoading = false, data = snap) }
+                ) { data ->
                     data.copy(
                         assignments = data.assignments.map {
                             if (it.id == assignmentId) {
@@ -136,19 +143,10 @@ internal fun CampusAppState.execSubmitAssignment(assignmentId: String, note: Str
                                     status = AssignmentStatus.SUBMITTED,
                                     submissionNote = note.trim().ifBlank { null },
                                     attachmentName = attachmentName ?: it.attachmentName,
-                                    submittedAt = "Just now"
+                                    submittedAt = submittedTime
                                 )
                             } else it
                         }
-                    )
-                }
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        data = snap,
-                        lastBannerMessageEn = "Assignment submitted.",
-                        lastBannerMessageAr = "تم تسليم الواجب بنجاح.",
-                        isBannerError = false
                     )
                 }
                 onComplete(true)
@@ -178,6 +176,7 @@ internal fun CampusAppState.execSubmitAttendanceExcuse(attendanceRecordId: Strin
     }
     val studentId = resolveStudentNumericId().takeIf { it.isNotBlank() }
     viewModelScope.launch {
+        // Note: AttendanceExcuseRequest in AcademicApiModels currently has no attachment_media_id field.
         when (val res = service.submitAttendanceExcuse(recordId, studentId, reason.trim())) {
             is ApiResult.Success -> {
                 setBanner("Attendance excuse submitted.", "تم تقديم عذر الغياب.")
@@ -214,8 +213,7 @@ internal fun CampusAppState.execRejectAttendanceExcuse(excuseId: String) {
 }
 
 internal fun CampusAppState.execSaveAttendanceSession(classSessionId: String, records: List<Pair<String, AttendanceStatus>>, remarks: String?, onComplete: (Boolean) -> Unit) {
-    val actor = _uiState.value.currentUser
-    if (!actor.role.canManageGrades) {
+    if (!requirePermission(CampusPermission.MANAGE_ATTENDANCE)) {
         onComplete(false)
         return
     }
@@ -250,6 +248,7 @@ internal fun CampusAppState.execCreatePaymentIntent(assessmentId: String, amount
         return
     }
     viewModelScope.launch {
+        // Note: CreatePaymentIntentRequest in ApiModels takes assessment_id + provider; server resolves amount & currency.
         when (val res = service.createPaymentIntent(assessmentId, provider = "stripe")) {
             is ApiResult.Success -> {
                 setBanner("Payment intent created.", "تم إنشاء طلب الدفع.")
@@ -302,24 +301,36 @@ internal fun CampusAppState.execCreateGrade(courseId: String, studentId: String,
     val data = _uiState.value.data
     val course = data.courses.firstOrNull { it.id == courseId }
     val offeringId = course?.offeringId?.ifBlank { course.id } ?: courseId
-    val enrollmentId = data.enrollmentRecords
-        .firstOrNull { it.courseId == courseId && it.studentId == studentId }
-        ?.id ?: offeringId
+    val cachedEnrollmentId = data.enrollmentRecords
+        .firstOrNull { (it.courseId == courseId || it.courseId == offeringId) && it.studentId == studentId }
+        ?.id?.takeIf { it.isNotBlank() }
     val letter = CampusRepository.scoreToLetterGrade(numericScore.coerceIn(0.0, 100.0))
     viewModelScope.launch {
+        val enrollmentId = cachedEnrollmentId ?: run {
+            when (val rosterRes = service.getOfferingRoster(offeringId)) {
+                is ApiResult.Success -> rosterRes.data
+                    .firstOrNull { it.student_id == studentId || it.university_id == studentId }
+                    ?.enrollment_id?.takeIf { it.isNotBlank() }
+                else -> null
+            }
+        }
+        if (enrollmentId.isNullOrBlank()) {
+            setBanner(
+                en = "Cannot record grade: student enrollment record not found for this course.",
+                ar = "تعذر رصد الدرجة: لم يتم العثور على سجل تسجيل الطالب في هذا المقرر.",
+                isError = true
+            )
+            onComplete(false)
+            return@launch
+        }
         when (val res = service.createGrade(enrollmentId, offeringId, studentId, numericScore, letter)) {
             is ApiResult.Success -> {
                 val created = res.data
-                val snap = repository.update { snapData ->
+                updateDataSnapshot(
+                    bannerEn = "Grade recorded ($letter).",
+                    bannerAr = "تم رصد الدرجة ($letter).",
+                ) { snapData ->
                     snapData.copy(grades = listOf(created) + snapData.grades)
-                }
-                _uiState.update {
-                    it.copy(
-                        data = snap,
-                        lastBannerMessageEn = "Grade recorded ($letter).",
-                        lastBannerMessageAr = "تم رصد الدرجة ($letter).",
-                        isBannerError = false
-                    )
                 }
                 onComplete(true)
             }
@@ -338,18 +349,13 @@ internal fun CampusAppState.execSubmitGradeForApproval(gradeId: String) {
     viewModelScope.launch {
         when (val res = service.updateGrade(gradeId = gradeId, status = "submitted")) {
             is ApiResult.Success -> {
-                val snap = repository.update { data ->
+                updateDataSnapshot(
+                    bannerEn = "Grade submitted for Department Head approval.",
+                    bannerAr = "تم إرسال الدرجة لاعتماد رئيس القسم.",
+                ) { data ->
                     data.copy(
                         grades = data.grades.map { if (it.id == gradeId) it.copy(status = GradeStatus.SUBMITTED) else it },
                         studentGradeRows = data.studentGradeRows.map { if (it.id == gradeId) it.copy(status = GradeStatus.SUBMITTED) else it }
-                    )
-                }
-                _uiState.update {
-                    it.copy(
-                        data = snap,
-                        lastBannerMessageEn = "Grade submitted for Department Head approval.",
-                        lastBannerMessageAr = "تم إرسال الدرجة لاعتماد رئيس القسم.",
-                        isBannerError = false
                     )
                 }
             }
@@ -365,18 +371,13 @@ internal fun CampusAppState.execApproveGrade(gradeId: String) {
     viewModelScope.launch {
         when (val res = service.updateGrade(gradeId = gradeId, status = "approved")) {
             is ApiResult.Success -> {
-                val snap = repository.update { data ->
+                updateDataSnapshot(
+                    bannerEn = "Grade approved and queued for publishing.",
+                    bannerAr = "تم اعتماد الدرجة وجاهزة للنشر.",
+                ) { data ->
                     data.copy(
                         grades = data.grades.map { if (it.id == gradeId) it.copy(status = GradeStatus.APPROVED) else it },
                         studentGradeRows = data.studentGradeRows.map { if (it.id == gradeId) it.copy(status = GradeStatus.APPROVED) else it }
-                    )
-                }
-                _uiState.update {
-                    it.copy(
-                        data = snap,
-                        lastBannerMessageEn = "Grade approved and queued for publishing.",
-                        lastBannerMessageAr = "تم اعتماد الدرجة وجاهزة للنشر.",
-                        isBannerError = false
                     )
                 }
             }
@@ -392,18 +393,13 @@ internal fun CampusAppState.execRejectGradeToDraft(gradeId: String, reason: Stri
     viewModelScope.launch {
         when (val res = service.updateGrade(gradeId = gradeId, status = "draft")) {
             is ApiResult.Success -> {
-                val snap = repository.update { data ->
+                updateDataSnapshot(
+                    bannerEn = "Grade returned to Draft.",
+                    bannerAr = "تمت إعادة الدرجة إلى مسودة.",
+                ) { data ->
                     data.copy(
                         grades = data.grades.map { if (it.id == gradeId) it.copy(status = GradeStatus.DRAFT, feedbackEn = reason, feedbackAr = reason) else it },
                         studentGradeRows = data.studentGradeRows.map { if (it.id == gradeId) it.copy(status = GradeStatus.DRAFT) else it }
-                    )
-                }
-                _uiState.update {
-                    it.copy(
-                        data = snap,
-                        lastBannerMessageEn = "Grade returned to Draft.",
-                        lastBannerMessageAr = "تمت إعادة الدرجة إلى مسودة.",
-                        isBannerError = false
                     )
                 }
             }
@@ -419,18 +415,13 @@ internal fun CampusAppState.execPublishGrade(gradeId: String) {
     viewModelScope.launch {
         when (val res = service.publishGrade(gradeId)) {
             is ApiResult.Success -> {
-                val snap = repository.update { data ->
+                updateDataSnapshot(
+                    bannerEn = "Grade published to student record.",
+                    bannerAr = "تم نشر الدرجة في سجل الطالب.",
+                ) { data ->
                     data.copy(
                         grades = data.grades.map { if (it.id == gradeId) it.copy(status = GradeStatus.PUBLISHED) else it },
                         studentGradeRows = data.studentGradeRows.map { if (it.id == gradeId) it.copy(status = GradeStatus.PUBLISHED) else it }
-                    )
-                }
-                _uiState.update {
-                    it.copy(
-                        data = snap,
-                        lastBannerMessageEn = "Grade published to student record.",
-                        lastBannerMessageAr = "تم نشر الدرجة في سجل الطالب.",
-                        isBannerError = false
                     )
                 }
             }
@@ -449,18 +440,13 @@ internal fun CampusAppState.execBatchUpdateGrades(courseId: String, targetStatus
     viewModelScope.launch {
         when (val res = service.batchUpdateGrades(offeringId, gradeIds.takeIf { it.isNotEmpty() }, targetStatus.name.lowercase())) {
             is ApiResult.Success -> {
-                val snap = repository.update { data ->
+                updateDataSnapshot(
+                    bannerEn = "${res.data.updated_count} grades updated to ${targetStatus.labelEn}.",
+                    bannerAr = "تم تحديث ${res.data.updated_count} درجة إلى ${targetStatus.labelAr}.",
+                ) { data ->
                     data.copy(
                         grades = data.grades.map { if (it.courseId == courseId) it.copy(status = targetStatus) else it },
                         studentGradeRows = data.studentGradeRows.map { if (it.courseId == courseId) it.copy(status = targetStatus) else it }
-                    )
-                }
-                _uiState.update {
-                    it.copy(
-                        data = snap,
-                        lastBannerMessageEn = "${res.data.updated_count} grades updated to ${targetStatus.labelEn}.",
-                        lastBannerMessageAr = "تم تحديث ${res.data.updated_count} درجة إلى ${targetStatus.labelAr}.",
-                        isBannerError = false
                     )
                 }
             }
