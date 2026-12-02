@@ -1,5 +1,6 @@
 package com.sgu.app
 
+import android.content.SharedPreferences
 import com.sgu.app.data.BackendMapper
 import com.sgu.app.data.RemoteCampusSyncService
 import com.sgu.app.network.AnnouncementDto
@@ -9,6 +10,7 @@ import com.sgu.app.network.ApiResult
 import com.sgu.app.network.AuthMeDto
 import com.sgu.app.navigation.CampusRoute
 import com.sgu.app.network.*
+import com.sgu.app.notifications.SguFirebaseMessagingService
 import com.sgu.app.notifications.SguNotificationDeepLinkRouter
 import com.sgu.app.network.CampusApiClient
 import com.sgu.app.network.CommunityPostDto
@@ -26,6 +28,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -33,11 +39,16 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.security.GeneralSecurityException
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 class NetworkAndApiClientTest {
@@ -1017,6 +1028,453 @@ class NetworkAndApiClientTest {
             assertTrue("Expected recipient_id in body: $bodyStr", bodyStr.contains("\"recipient_id\":\"01M8USER000000000000000002\""))
         } finally {
             server.shutdown()
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. Security & Stability Audit Tests (T-004, T-007, T-008, T-024, T-025)
+    // -----------------------------------------------------------------------
+
+    @Test
+    fun encryptedTokenStorageRecoversOnceFromCorruptedKeystoreWithoutPlaintextFallback() {
+        val fakeEncryptedPrefs = InMemorySharedPreferences()
+        val createAttempts = AtomicInteger(0)
+        val clearedNames = mutableListOf<String>()
+        val requestedPrefsNames = mutableListOf<String>()
+
+        val storage = EncryptedTokenStorage(
+            context = null,
+            encryptedPrefsFactory = { _, prefsName ->
+                requestedPrefsNames.add(prefsName)
+                if (createAttempts.incrementAndGet() == 1) {
+                    throw GeneralSecurityException("Simulated Keystore AEADBadTagException")
+                }
+                fakeEncryptedPrefs
+            },
+            clearCorruptedPrefs = { _, prefsName ->
+                clearedNames.add(prefsName)
+            },
+        )
+
+        assertNull(storage.getAccessToken())
+        assertNull(storage.getRefreshToken())
+        assertEquals(2, createAttempts.get())
+        assertEquals(listOf(EncryptedTokenStorage.ENCRYPTED_PREFS_NAME), clearedNames)
+        assertEquals(
+            listOf(EncryptedTokenStorage.ENCRYPTED_PREFS_NAME, EncryptedTokenStorage.ENCRYPTED_PREFS_NAME),
+            requestedPrefsNames,
+        )
+        assertFalse(storage.isMemoryOnlyMode)
+
+        storage.saveTokens("acc-recovered", "ref-recovered")
+        assertEquals("acc-recovered", storage.getAccessToken())
+        assertEquals("ref-recovered", storage.getRefreshToken())
+        assertEquals("acc-recovered", fakeEncryptedPrefs.getString("access_token", null))
+        assertEquals("ref-recovered", fakeEncryptedPrefs.getString("refresh_token", null))
+    }
+
+    @Test
+    fun encryptedTokenStorageUsesMemoryOnlyWhenKeystorePermanentlyBroken() {
+        val createAttempts = AtomicInteger(0)
+        val clearAttempts = AtomicInteger(0)
+
+        val storage = EncryptedTokenStorage(
+            context = null,
+            encryptedPrefsFactory = { _, _ ->
+                createAttempts.incrementAndGet()
+                throw GeneralSecurityException("Permanent Keystore hardware failure")
+            },
+            clearCorruptedPrefs = { _, _ ->
+                clearAttempts.incrementAndGet()
+            },
+        )
+
+        assertNull(storage.getAccessToken())
+        assertNull(storage.getRefreshToken())
+        assertTrue(storage.isMemoryOnlyMode)
+        assertEquals(1, clearAttempts.get())
+        assertEquals(2, createAttempts.get())
+
+        // Tokens remain available in session memory only, never hitting disk or failing writes.
+        storage.saveTokens("session-only-access", "session-only-refresh")
+        storage.saveLastSyncTimestamp("2026-12-02T10:00:00Z")
+        assertEquals("session-only-access", storage.getAccessToken())
+        assertEquals("session-only-refresh", storage.getRefreshToken())
+        assertEquals("2026-12-02T10:00:00Z", storage.getLastSyncTimestamp())
+        assertEquals(2, createAttempts.get())
+
+        storage.clear()
+        assertNull(storage.getAccessToken())
+        assertNull(storage.getRefreshToken())
+        assertNull(storage.getLastSyncTimestamp())
+    }
+
+    @Test
+    fun tokenStorageGenerationPreventsStaleLogoutFromClearingNewLogin() {
+        val mem = InMemoryTokenStorage("old-acc", "old-ref")
+        val oldGen = mem.currentGeneration()
+        mem.saveTokens("new-acc", "new-ref")
+        assertFalse(mem.clearIfGeneration(oldGen))
+        assertEquals("new-acc", mem.getAccessToken())
+        assertTrue(mem.clearIfGeneration(mem.currentGeneration()))
+        assertNull(mem.getAccessToken())
+
+        val encPrefs = InMemorySharedPreferences()
+        val enc = EncryptedTokenStorage(
+            context = null,
+            encryptedPrefsFactory = { _, _ -> encPrefs },
+            clearCorruptedPrefs = { _, _ -> },
+        )
+        enc.saveTokens("enc-old-acc", "enc-old-ref")
+        val encOldGen = enc.currentGeneration()
+        enc.saveTokens("enc-new-acc", "enc-new-ref")
+        assertFalse(enc.clearIfGeneration(encOldGen))
+        assertEquals("enc-new-acc", enc.getAccessToken())
+        assertTrue(enc.clearIfGeneration(enc.currentGeneration()))
+        assertNull(enc.getAccessToken())
+    }
+
+    @Test
+    fun inFlightGetLocksAreCleanedUpAfter100DistinctRequestsAndConcurrentSameKeyRequests() = runBlocking {
+        val requestCounter = AtomicInteger(0)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                requestCounter.incrementAndGet()
+                if (request.path?.contains("page=999") == true) {
+                    Thread.sleep(40)
+                }
+                return MockResponse()
+                    .setResponseCode(200)
+                    .setBody("""{"data":[],"meta":{"pagination":{"current_page":1,"per_page":20,"total":0,"last_page":1}}}""")
+            }
+        }
+
+        val client = CampusApiClient(
+            tokenStorage = InMemoryTokenStorage(initialAccessToken = "valid-tok", initialRefreshToken = "valid-rt"),
+            baseUrl = server.url("/api/api/v1").toString(),
+            getCacheTtlMs = 30_000L,
+        )
+
+        for (page in 1..100) {
+            val res = client.getCourses(page = page, perPage = 10)
+            assertTrue("Expected success on page $page", res is ApiResult.Success)
+        }
+        assertEquals(0, client.inFlightGetLockCount())
+
+        val beforeConcurrent = requestCounter.get()
+        val concurrentResults = (1..8).map {
+            async(Dispatchers.IO) { client.getCourses(page = 999, perPage = 10) }
+        }.awaitAll()
+        assertTrue(concurrentResults.all { it is ApiResult.Success })
+        assertEquals(1, requestCounter.get() - beforeConcurrent)
+        assertEquals(0, client.inFlightGetLockCount())
+    }
+
+    @Test
+    fun initialBlankAccessTokenRefreshesAndExpiresSessionWhenRetryStillReturns401() = runBlocking {
+        val storage = InMemoryTokenStorage(
+            initialAccessToken = null,
+            initialRefreshToken = "valid-rt-once",
+        )
+        val sessionExpiredCount = AtomicInteger(0)
+
+        // 1) /auth/refresh -> 200
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody(
+                    """
+                    {
+                      "data": {
+                        "access_token": "fresh-but-rejected-access",
+                        "refresh_token": "rotated-rt",
+                        "token_type": "Bearer",
+                        "expires_in": 900
+                      }
+                    }
+                    """.trimIndent()
+                )
+        )
+        // 2) Retried /auth/me -> 401
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(401)
+                .setBody("""{"error":{"code":"UNAUTHENTICATED","message":"Session revoked."}}""")
+        )
+
+        val client = CampusApiClient(
+            tokenStorage = storage,
+            baseUrl = server.url("/api/api/v1").toString(),
+            onSessionExpired = { sessionExpiredCount.incrementAndGet() },
+        )
+
+        val res = client.me()
+        assertTrue(res is ApiResult.HttpError)
+        assertEquals(401, (res as ApiResult.HttpError).statusCode)
+        assertNull(storage.getAccessToken())
+        assertNull(storage.getRefreshToken())
+        assertEquals(1, sessionExpiredCount.get())
+    }
+
+    @Test
+    fun http304OnGenericJsonEndpointAfter401RetryDoesNotReturnDeserializationError() = runBlocking {
+        val storage = InMemoryTokenStorage(
+            initialAccessToken = "expired-acc",
+            initialRefreshToken = "rt-1",
+        )
+        // 1) /auth/me -> 401
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"code":"UNAUTHENTICATED","message":"Expired"}}"""))
+        // 2) /auth/refresh -> 200
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody("""{"data":{"access_token":"new-acc","refresh_token":"rt-2","token_type":"Bearer","expires_in":900}}""")
+        )
+        // 3) Retried /auth/me -> 304 empty body
+        server.enqueue(MockResponse().setResponseCode(304))
+
+        val client = CampusApiClient(
+            tokenStorage = storage,
+            baseUrl = server.url("/api/api/v1").toString(),
+        )
+
+        val res = client.me()
+        assertTrue(res is ApiResult.HttpError)
+        val err = res as ApiResult.HttpError
+        assertEquals(304, err.statusCode)
+        assertNotEquals("DESERIALIZATION_ERROR", err.code)
+        assertEquals("HTTP_304", err.code)
+    }
+
+    @Test
+    fun http304OnSyncDeltaAfter401RetryReturnsCachedDeltaPayload() = runBlocking {
+        val storage = InMemoryTokenStorage(
+            initialAccessToken = "acc-1",
+            initialRefreshToken = "rt-1",
+        )
+        // 1) Initial /sync/delta -> 200 with ETag
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .addHeader("ETag", "\"etag-v1\"")
+                .setBody("""{"data":{"since":"2026-12-01 00:00:00","server_time":"2026-12-01 10:00:00","entities":{}}}""")
+        )
+        // 2) Second /sync/delta -> 401
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"code":"UNAUTHENTICATED","message":"Expired"}}"""))
+        // 3) /auth/refresh -> 200
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody("""{"data":{"access_token":"acc-2","refresh_token":"rt-2","token_type":"Bearer","expires_in":900}}""")
+        )
+        // 4) Retried /sync/delta -> 304 Not Modified
+        server.enqueue(MockResponse().setResponseCode(304))
+
+        val client = CampusApiClient(
+            tokenStorage = storage,
+            baseUrl = server.url("/api/api/v1").toString(),
+        )
+
+        val initial = client.syncDelta()
+        assertTrue(initial is ApiResult.Success)
+        assertEquals("2026-12-01 10:00:00", (initial as ApiResult.Success).data.server_time)
+
+        val deltaAfterRefresh = client.syncDelta()
+        assertTrue(deltaAfterRefresh is ApiResult.Success)
+        val ok = deltaAfterRefresh as ApiResult.Success
+        assertEquals(304, ok.statusCode)
+        assertEquals("2026-12-01 10:00:00", ok.data.server_time)
+    }
+
+    @Test
+    fun pusherChatClientDynamicConfigBackoffReconnectAndClose() {
+        var dynamicKey: String? = null
+        var dynamicCluster: String? = null
+
+        val defaultClient = PusherChatClient()
+        assertEquals(PusherChatClient.PUSHER_APP_KEY, defaultClient.currentAppKey())
+        assertEquals(PusherChatClient.PUSHER_CLUSTER, defaultClient.currentCluster())
+        assertTrue(defaultClient.buildWebSocketUrl().contains("ws-eu.pusher.com/app/${PusherChatClient.PUSHER_APP_KEY}"))
+
+        val dynamicClient = PusherChatClient(
+            configProvider = { dynamicKey to dynamicCluster },
+            reconnectBaseDelayMs = 100L,
+            reconnectMaxDelayMs = 500L,
+        )
+        dynamicClient.updateConfig(appKey = "cfg-key-1", cluster = "us2")
+        assertEquals("cfg-key-1", dynamicClient.currentAppKey())
+        assertEquals("us2", dynamicClient.currentCluster())
+        assertTrue(dynamicClient.buildWebSocketUrl().contains("ws-us2.pusher.com/app/cfg-key-1"))
+
+        dynamicKey = "live-key-2"
+        dynamicCluster = "ap1"
+        assertEquals("live-key-2", dynamicClient.currentAppKey())
+        assertEquals("ap1", dynamicClient.currentCluster())
+        assertTrue(dynamicClient.buildWebSocketUrl().contains("ws-ap1.pusher.com/app/live-key-2"))
+
+        assertEquals(100L, dynamicClient.computeBackoffDelayMs(0))
+        assertEquals(200L, dynamicClient.computeBackoffDelayMs(1))
+        assertEquals(400L, dynamicClient.computeBackoffDelayMs(2))
+        assertEquals(500L, dynamicClient.computeBackoffDelayMs(3))
+        assertEquals(500L, dynamicClient.computeBackoffDelayMs(10))
+        defaultClient.close()
+        dynamicClient.close()
+        assertFalse(dynamicClient.isScopeActive())
+    }
+
+    @Test
+    fun pusherChatClientReconnectsOnUnexpectedDropResubscribesAndStopsOnDisconnect() {
+        val wsServer = MockWebServer()
+        wsServer.start()
+        try {
+            val connectionCount = AtomicInteger(0)
+            val authCalls = AtomicInteger(0)
+            val subscribedLatch = CountDownLatch(2)
+            val deliveredMessageLatch = CountDownLatch(1)
+            val receivedMessages = CopyOnWriteArrayList<PusherIncomingMessage>()
+
+            wsServer.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    return when {
+                        request.path == "/api/v1/broadcasting/auth" -> {
+                            authCalls.incrementAndGet()
+                            MockResponse()
+                                .setResponseCode(200)
+                                .setBody("""{"auth":"test-app:signed-token"}""")
+                        }
+                        request.path?.startsWith("/ws") == true -> {
+                            val attempt = connectionCount.incrementAndGet()
+                            MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+                                override fun onOpen(webSocket: WebSocket, response: Response) {
+                                    webSocket.send(
+                                        """{"event":"pusher:connection_established","data":"{\"socket_id\":\"sock-$attempt\",\"activity_timeout\":120}"}"""
+                                    )
+                                }
+
+                                override fun onMessage(webSocket: WebSocket, text: String) {
+                                    if (text.contains("pusher:subscribe") && text.contains("private-conversation.conv-42")) {
+                                        subscribedLatch.countDown()
+                                        if (attempt == 1) {
+                                            // Simulate abrupt server-side drop after initial subscribe.
+                                            webSocket.close(1011, "Transient server drop")
+                                        } else if (attempt == 2) {
+                                            webSocket.send(
+                                                """{"event":"message.sent","channel":"private-conversation.conv-42","data":"{\"id\":\"msg-99\",\"conversation_id\":\"conv-42\",\"sender_id\":\"u-2\",\"sender_name\":\"Dr. Sara\",\"body\":\"Reconnected message!\",\"message_type\":\"file\",\"attachments\":[{\"id\":\"att-1\",\"original_name\":\"notes.pdf\",\"mime_type\":\"application/pdf\",\"size_bytes\":2048}],\"created_at\":\"2026-12-02T10:15:00Z\"}"}"""
+                                            )
+                                        }
+                                    }
+                                }
+
+                                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                                    val safeCode = if (code in 1000..4999 && code != 1005 && code != 1006 && code != 1015) code else 1000
+                                    webSocket.close(safeCode, reason)
+                                }
+                            })
+                        }
+                        else -> MockResponse().setResponseCode(404)
+                    }
+                }
+            }
+
+            val testHttpClient = OkHttpClient()
+            val wsUrl = wsServer.url("/ws").toString().replace("http://", "ws://")
+            val pusher = PusherChatClient(
+                authEndpoint = wsServer.url("/api/v1/broadcasting/auth").toString(),
+                wsUrlBuilder = { _, _ -> wsUrl },
+                baseClient = testHttpClient,
+                reconnectBaseDelayMs = 50L,
+                reconnectMaxDelayMs = 200L,
+            )
+
+            try {
+                pusher.subscribe("conv-42", "jwt-token-42") { incoming ->
+                    receivedMessages.add(incoming)
+                    deliveredMessageLatch.countDown()
+                }
+
+                assertTrue("Expected initial subscribe + reconnect resubscribe", subscribedLatch.await(5, TimeUnit.SECONDS))
+                assertTrue("Expected message on reconnected socket", deliveredMessageLatch.await(5, TimeUnit.SECONDS))
+                assertEquals(2, connectionCount.get())
+                assertEquals(2, authCalls.get())
+                assertEquals(1, receivedMessages.size)
+                assertEquals("msg-99", receivedMessages.first().id)
+                assertEquals("Reconnected message!", receivedMessages.first().body)
+                assertEquals(1, receivedMessages.first().attachments.size)
+                assertEquals("notes.pdf", receivedMessages.first().attachments.first().original_name)
+
+                pusher.disconnect()
+                assertEquals(0, pusher.activeChannelCount())
+                Thread.sleep(200)
+                assertEquals("Must not reconnect after explicit disconnect()", 2, connectionCount.get())
+            } finally {
+                pusher.close()
+                assertFalse(pusher.isScopeActive())
+                testHttpClient.connectionPool.evictAll()
+                testHttpClient.dispatcher.executorService.shutdown()
+            }
+        } finally {
+            wsServer.shutdown()
+        }
+    }
+
+    @Test
+    fun notificationSmallIconDrawableExists() {
+        assertNotEquals(0, R.drawable.ic_stat_sgu_notification)
+        assertEquals("sgu_campus_notifications", SguFirebaseMessagingService.CHANNEL_ID)
+    }
+}
+
+private class InMemorySharedPreferences : SharedPreferences {
+    private val store = linkedMapOf<String, Any?>()
+
+    override fun getAll(): MutableMap<String, *> = store.toMutableMap()
+    override fun getString(key: String?, defValue: String?): String? = (store[key] as? String) ?: defValue
+    override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? = defValues
+    override fun getInt(key: String?, defValue: Int): Int = (store[key] as? Int) ?: defValue
+    override fun getLong(key: String?, defValue: Long): Long = (store[key] as? Long) ?: defValue
+    override fun getFloat(key: String?, defValue: Float): Float = (store[key] as? Float) ?: defValue
+    override fun getBoolean(key: String?, defValue: Boolean): Boolean = (store[key] as? Boolean) ?: defValue
+    override fun contains(key: String?): Boolean = store.containsKey(key)
+    override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+    override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+
+    override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
+        private val pending = linkedMapOf<String, Any?>()
+        private var clearAll = false
+
+        override fun putString(key: String?, value: String?): SharedPreferences.Editor = apply {
+            if (key != null) pending[key] = value
+        }
+        override fun putStringSet(key: String?, values: MutableSet<String>?): SharedPreferences.Editor = apply {
+            if (key != null) pending[key] = values
+        }
+        override fun putInt(key: String?, value: Int): SharedPreferences.Editor = apply {
+            if (key != null) pending[key] = value
+        }
+        override fun putLong(key: String?, value: Long): SharedPreferences.Editor = apply {
+            if (key != null) pending[key] = value
+        }
+        override fun putFloat(key: String?, value: Float): SharedPreferences.Editor = apply {
+            if (key != null) pending[key] = value
+        }
+        override fun putBoolean(key: String?, value: Boolean): SharedPreferences.Editor = apply {
+            if (key != null) pending[key] = value
+        }
+        override fun remove(key: String?): SharedPreferences.Editor = apply {
+            if (key != null) pending[key] = null
+        }
+        override fun clear(): SharedPreferences.Editor = apply {
+            clearAll = true
+        }
+        override fun commit(): Boolean {
+            apply()
+            return true
+        }
+        override fun apply() {
+            if (clearAll) store.clear()
+            pending.forEach { (k, v) ->
+                if (v == null) store.remove(k) else store[k] = v
+            }
         }
     }
 }

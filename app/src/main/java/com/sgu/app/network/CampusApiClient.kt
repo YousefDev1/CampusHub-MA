@@ -57,8 +57,12 @@ class CampusApiClient(
         val expiresAtMs: Long,
     )
 
+    private class RefCountedGetLock(var waiters: Int = 0)
+
     private val getResponseCache = ConcurrentHashMap<String, CachedGetEntry>()
-    private val inFlightGetLocks = ConcurrentHashMap<String, Any>()
+    private val inFlightGetLocks = ConcurrentHashMap<String, RefCountedGetLock>()
+
+    internal fun inFlightGetLockCount(): Int = inFlightGetLocks.size
 
     fun clearResponseCache() {
         getResponseCache.clear()
@@ -166,9 +170,24 @@ class CampusApiClient(
         val (token, requestGeneration) = synchronized(refreshLock) {
             tokenStorage.getAccessToken() to sessionGeneration
         }
+        var activeGeneration = requestGeneration
         val activeToken = if (token.isNullOrBlank()) {
-            val refreshToken = tokenStorage.getRefreshToken()
-            if (refreshToken.isNullOrBlank()) {
+            val refreshRes = synchronized(refreshLock) {
+                val latest = tokenStorage.getAccessToken()
+                if (!latest.isNullOrBlank()) {
+                    activeGeneration = sessionGeneration
+                    ApiResult.Success(RefreshResponseData(access_token = latest, refresh_token = tokenStorage.getRefreshToken().orEmpty()))
+                } else {
+                    val latestRefresh = tokenStorage.getRefreshToken()
+                    if (latestRefresh.isNullOrBlank()) {
+                        null
+                    } else {
+                        activeGeneration = sessionGeneration
+                        performRefreshLocked(latestRefresh)
+                    }
+                }
+            }
+            if (refreshRes == null) {
                 expireSessionLocked(expectedToken = null, expectedGeneration = requestGeneration)
                 return@withContext ApiResult.HttpError(
                     statusCode = 401,
@@ -176,11 +195,11 @@ class CampusApiClient(
                     message = "Authentication required.",
                 )
             }
-            when (val refreshRes = synchronized(refreshLock) { performRefreshLocked(refreshToken) }) {
+            when (refreshRes) {
                 is ApiResult.Success -> refreshRes.data.access_token
                 is ApiResult.HttpError -> {
                     if (isTerminalRefreshStatus(refreshRes.statusCode)) {
-                        expireSessionLocked(expectedToken = null, expectedGeneration = requestGeneration)
+                        expireSessionLocked(expectedToken = null, expectedGeneration = activeGeneration)
                     }
                     return@withContext refreshRes
                 }
@@ -199,9 +218,10 @@ class CampusApiClient(
                         method = "GET",
                         jsonBody = null,
                         failedAccessToken = activeToken,
-                        requestGeneration = requestGeneration,
+                        requestGeneration = activeGeneration,
                         idempotencyKey = null,
                         extraHeaders = extraHeaders,
+                        allowNotModified = true,
                         originalResponse = response,
                     ) { bodyText, code, reqId ->
                         if (code == 304) {
@@ -304,6 +324,7 @@ class CampusApiClient(
         jsonBody: String?,
         requiresAuth: Boolean,
         idempotencyKey: String?,
+        allowNotModified: Boolean = false,
         onSuccess: (bodyText: String, statusCode: Int, requestId: String?) -> ApiResult<T>,
     ): ApiResult<T> = withContext(ioDispatcher) {
         val url = buildUrl(path, queryParams)
@@ -323,23 +344,37 @@ class CampusApiClient(
                 return@withContext onSuccess(cached.bodyText, cached.statusCode, cached.requestId)
             }
         }
-        val dedupLock = if (cacheKey != null) inFlightGetLocks.computeIfAbsent(cacheKey) { Any() } else null
+        val dedupLock = if (cacheKey != null) {
+            inFlightGetLocks.compute(cacheKey) { _, existing ->
+                (existing ?: RefCountedGetLock()).apply { waiters++ }
+            }
+        } else {
+            null
+        }
         if (cacheKey != null && dedupLock != null) {
-            synchronized(dedupLock) {
-                val now = System.currentTimeMillis()
-                val cachedAfterWait = getResponseCache[cacheKey]
-                if (cachedAfterWait != null && cachedAfterWait.expiresAtMs > now) {
-                    return@withContext onSuccess(cachedAfterWait.bodyText, cachedAfterWait.statusCode, cachedAfterWait.requestId)
+            try {
+                synchronized(dedupLock) {
+                    val now = System.currentTimeMillis()
+                    val cachedAfterWait = getResponseCache[cacheKey]
+                    if (cachedAfterWait != null && cachedAfterWait.expiresAtMs > now) {
+                        return@withContext onSuccess(cachedAfterWait.bodyText, cachedAfterWait.statusCode, cachedAfterWait.requestId)
+                    }
+                    return@withContext executeRawNetwork(
+                        url = url,
+                        method = method,
+                        jsonBody = jsonBody,
+                        requiresAuth = requiresAuth,
+                        idempotencyKey = idempotencyKey,
+                        cacheKey = cacheKey,
+                        allowNotModified = allowNotModified,
+                        onSuccess = onSuccess,
+                    )
                 }
-                return@withContext executeRawNetwork(
-                    url = url,
-                    method = method,
-                    jsonBody = jsonBody,
-                    requiresAuth = requiresAuth,
-                    idempotencyKey = idempotencyKey,
-                    cacheKey = cacheKey,
-                    onSuccess = onSuccess,
-                )
+            } finally {
+                inFlightGetLocks.computeIfPresent(cacheKey) { _, existing ->
+                    existing.waiters--
+                    if (existing.waiters <= 0) null else existing
+                }
             }
         }
         executeRawNetwork(
@@ -349,6 +384,7 @@ class CampusApiClient(
             requiresAuth = requiresAuth,
             idempotencyKey = idempotencyKey,
             cacheKey = null,
+            allowNotModified = allowNotModified,
             onSuccess = onSuccess,
         )
     }
@@ -360,6 +396,7 @@ class CampusApiClient(
         requiresAuth: Boolean,
         idempotencyKey: String?,
         cacheKey: String?,
+        allowNotModified: Boolean = false,
         onSuccess: (bodyText: String, statusCode: Int, requestId: String?) -> ApiResult<T>,
     ): ApiResult<T> {
         if (!isNetworkAvailable()) {
@@ -372,8 +409,23 @@ class CampusApiClient(
             null to sessionGeneration
         }
         if (requiresAuth && initialToken.isNullOrBlank()) {
-            val refreshToken = tokenStorage.getRefreshToken()
-            if (refreshToken.isNullOrBlank()) {
+            var activeGeneration = requestGeneration
+            val refreshRes = synchronized(refreshLock) {
+                val latest = tokenStorage.getAccessToken()
+                if (!latest.isNullOrBlank()) {
+                    activeGeneration = sessionGeneration
+                    ApiResult.Success(RefreshResponseData(access_token = latest, refresh_token = tokenStorage.getRefreshToken().orEmpty()))
+                } else {
+                    val latestRefresh = tokenStorage.getRefreshToken()
+                    if (latestRefresh.isNullOrBlank()) {
+                        null
+                    } else {
+                        activeGeneration = sessionGeneration
+                        performRefreshLocked(latestRefresh)
+                    }
+                }
+            }
+            if (refreshRes == null) {
                 expireSessionLocked(expectedToken = null, expectedGeneration = requestGeneration)
                 return ApiResult.HttpError(
                     statusCode = 401,
@@ -381,19 +433,11 @@ class CampusApiClient(
                     message = "Authentication required.",
                 )
             }
-            val refreshRes = synchronized(refreshLock) {
-                val latest = tokenStorage.getAccessToken()
-                if (!latest.isNullOrBlank()) {
-                    ApiResult.Success(RefreshResponseData(access_token = latest, refresh_token = tokenStorage.getRefreshToken().orEmpty()))
-                } else {
-                    performRefreshLocked(refreshToken)
-                }
-            }
             val freshToken = when (refreshRes) {
                 is ApiResult.Success -> refreshRes.data.access_token
                 is ApiResult.HttpError -> {
                     if (isTerminalRefreshStatus(refreshRes.statusCode)) {
-                        expireSessionLocked(expectedToken = null, expectedGeneration = requestGeneration)
+                        expireSessionLocked(expectedToken = null, expectedGeneration = activeGeneration)
                     }
                     return refreshRes
                 }
@@ -402,7 +446,23 @@ class CampusApiClient(
             val retryReq = buildRequest(url, method, jsonBody, freshToken, idempotencyKey)
             return try {
                 client.newCall(retryReq).execute().use { retryResponse ->
-                    parseResponse(retryResponse, onSuccess)
+                    if (retryResponse.code == 401) {
+                        expireSessionLocked(expectedToken = freshToken, expectedGeneration = activeGeneration)
+                    }
+                    parseResponse(retryResponse) { bodyText, statusCode, requestId ->
+                        if (cacheKey != null && statusCode in 200..299) {
+                            if (getResponseCache.size >= BackendConfig.GET_MEMORY_CACHE_MAX_ENTRIES) {
+                                getResponseCache.clear()
+                            }
+                            getResponseCache[cacheKey] = CachedGetEntry(
+                                bodyText = bodyText,
+                                statusCode = statusCode,
+                                requestId = requestId,
+                                expiresAtMs = System.currentTimeMillis() + getCacheTtlMs,
+                            )
+                        }
+                        onSuccess(bodyText, statusCode, requestId)
+                    }
                 }
             } catch (e: IOException) {
                 ApiResult.NetworkError(e)
@@ -422,6 +482,7 @@ class CampusApiClient(
                         failedAccessToken = initialToken,
                         requestGeneration = requestGeneration,
                         idempotencyKey = idempotencyKey,
+                        allowNotModified = allowNotModified,
                         originalResponse = response,
                         onSuccess = onSuccess,
                     )
@@ -480,6 +541,7 @@ class CampusApiClient(
         idempotencyKey: String?,
         originalResponse: Response,
         extraHeaders: Map<String, String> = emptyMap(),
+        allowNotModified: Boolean = false,
         onSuccess: (bodyText: String, statusCode: Int, requestId: String?) -> ApiResult<T>,
     ): ApiResult<T> {
         var refreshNetworkError: ApiResult.NetworkError? = null
@@ -539,8 +601,12 @@ class CampusApiClient(
                 if (retryResponse.code == 401) {
                     expireSessionLocked(expectedToken = refreshedToken, expectedGeneration = activeGeneration)
                 }
-                if (retryResponse.code == 304) {
-                    return onSuccess("", 304, retryResponse.header("X-Request-Id"))
+                if (retryResponse.code == 304 && allowNotModified) {
+                    return onSuccess(
+                        "",
+                        304,
+                        retryResponse.header("x-request-id") ?: retryResponse.header("X-Request-Id"),
+                    )
                 }
                 retryResponse.header("ETag")?.takeIf { url.encodedPath.endsWith("/sync/delta") }?.let {
                     lastDeltaEtag = it
