@@ -1,7 +1,6 @@
 package com.sgu.app.ui.screens.academic
 
 import android.net.Uri
-import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,6 +56,8 @@ import com.sgu.app.ui.components.feedback.CampusStateScaffold
 import com.sgu.app.ui.components.feedback.CampusStatus
 import com.sgu.app.ui.components.feedback.CampusTagChip
 import com.sgu.app.ui.components.inputs.CampusTextField
+import com.sgu.app.ui.components.media.SafeUriReadResult
+import com.sgu.app.ui.components.media.SafeUriReader
 import com.sgu.app.ui.components.navigation.CampusTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorBanner
@@ -69,6 +71,7 @@ import com.sgu.app.ui.theme.CyanAccent
 import com.sgu.app.ui.theme.GlassIntensity
 import com.sgu.app.ui.theme.GlassTheme
 import com.sgu.app.ui.theme.bi
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
@@ -81,6 +84,7 @@ fun AssignmentDetailScreen(
     val isArabic = uiState.isArabic
     val glass = GlassTheme.colors
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val assignment = remember(uiState.data.assignments, assignmentId) {
         uiState.data.assignments.firstOrNull { it.id == assignmentId }
     }
@@ -103,56 +107,59 @@ fun AssignmentDetailScreen(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val resolver = context.contentResolver
-        val fileName = resolver.query(
-            uri,
-            arrayOf(OpenableColumns.DISPLAY_NAME),
-            null,
-            null,
-            null
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (idx >= 0) cursor.getString(idx) else null
-            } else null
-        } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "submission_file"
-        val mimeType = resolver.getType(uri) ?: "application/octet-stream"
-        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
-        if (bytes == null || bytes.isEmpty()) {
-            validationError = bi(
-                "Unable to read the selected file.",
-                "تعذر قراءة الملف المختار.",
-                isArabic = isArabic
-            )
-            return@rememberLauncherForActivityResult
-        }
         isUploadingAttachment = true
         validationError = null
-        appState.uploadMedia(
-            bytes = bytes,
-            filename = fileName,
-            mimeType = mimeType,
-            category = "assignments"
-        ) { result ->
-            isUploadingAttachment = false
-            when (result) {
-                is ApiResult.Success -> {
-                    selectedAttachment = fileName
-                    selectedMediaPublicId = result.data.effectiveMediaId.ifBlank { null }
-                    validationError = null
+        scope.launch {
+            when (val readResult = SafeUriReader.readUri(
+                context = context,
+                uri = uri,
+                defaultFileName = "submission_file"
+            )) {
+                is SafeUriReadResult.TooLarge -> {
+                    isUploadingAttachment = false
+                    validationError = bi(
+                        "File exceeds the 15 MB upload limit.",
+                        "يتجاوز الملف الحد الأقصى للرفع (١٥ ميجابايت).",
+                        isArabic = isArabic
+                    )
                 }
-                is ApiResult.HttpError -> {
-                    selectedAttachment = ""
-                    selectedMediaPublicId = null
-                    validationError = result.message.ifBlank {
-                        bi("Server rejected file upload.", "رفض الخادم رفع الملف.", isArabic = isArabic)
-                    }
+                SafeUriReadResult.EmptyOrUnreadable -> {
+                    isUploadingAttachment = false
+                    validationError = bi(
+                        "Unable to read the selected file.",
+                        "تعذر قراءة الملف المختار.",
+                        isArabic = isArabic
+                    )
                 }
-                is ApiResult.NetworkError -> {
-                    selectedAttachment = ""
-                    selectedMediaPublicId = null
-                    validationError = result.message.ifBlank {
-                        bi("Network error during file upload.", "حدث خطأ في الشبكة أثناء رفع الملف.", isArabic = isArabic)
+                is SafeUriReadResult.Success -> {
+                    appState.uploadMedia(
+                        bytes = readResult.bytes,
+                        filename = readResult.fileName,
+                        mimeType = readResult.mimeType,
+                        category = "assignments"
+                    ) { result ->
+                        isUploadingAttachment = false
+                        when (result) {
+                            is ApiResult.Success -> {
+                                selectedAttachment = readResult.fileName
+                                selectedMediaPublicId = result.data.effectiveMediaId.ifBlank { null }
+                                validationError = null
+                            }
+                            is ApiResult.HttpError -> {
+                                selectedAttachment = ""
+                                selectedMediaPublicId = null
+                                validationError = result.message.ifBlank {
+                                    bi("Server rejected file upload.", "رفض الخادم رفع الملف.", isArabic = isArabic)
+                                }
+                            }
+                            is ApiResult.NetworkError -> {
+                                selectedAttachment = ""
+                                selectedMediaPublicId = null
+                                validationError = result.message.ifBlank {
+                                    bi("Network error during file upload.", "حدث خطأ في الشبكة أثناء رفع الملف.", isArabic = isArabic)
+                                }
+                            }
+                        }
                     }
                 }
             }

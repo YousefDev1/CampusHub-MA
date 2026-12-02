@@ -1,6 +1,5 @@
 package com.sgu.app.ui.screens.auth
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -60,7 +59,6 @@ import com.sgu.app.ui.components.inputs.CampusPasswordField
 import com.sgu.app.ui.components.feedback.CampusStatus
 import com.sgu.app.ui.components.buttons.CampusTextButton
 import com.sgu.app.ui.components.inputs.CampusTextField
-import com.sgu.app.ui.components.cards.CampusTimeline
 import com.sgu.app.ui.components.navigation.CampusTopBar
 import com.sgu.app.ui.components.glass.GlassButton
 import com.sgu.app.ui.components.glass.GlassCard
@@ -68,8 +66,6 @@ import com.sgu.app.ui.components.glass.GlassContainer
 import com.sgu.app.ui.components.glass.GlassSurface
 import com.sgu.app.ui.components.glass.GradientBackground
 import com.sgu.app.ui.components.feedback.StatusBadge
-import com.sgu.app.ui.components.cards.TimelineItemData
-import com.sgu.app.ui.components.cards.TimelineStepState
 import com.sgu.app.ui.theme.CampusTheme
 import com.sgu.app.ui.theme.GlassBackdropVariant
 import com.sgu.app.ui.theme.GlassElevation
@@ -612,7 +608,7 @@ internal fun PasswordCriterionRow(
 
 /**
  * Module A – Screen 8: Account Pending Approval Screen.
- * Transparent institutional verification timeline rendered in frosted SGU glass cards.
+ * Displays real account status from [uiState.currentUser] and lets the user re-check verification.
  */
 @Composable
 fun AccountPendingScreen(
@@ -622,39 +618,9 @@ fun AccountPendingScreen(
 ) {
     val uiState by appState.uiState.collectAsState()
     val glass = GlassTheme.colors
-
-    val steps = listOf(
-        TimelineItemData(
-            title = bi("Account request submitted", "تم تقديم طلب إنشاء الحساب"),
-            subtitle = bi("University email and affiliation recorded.", "تم تسجيل البريد الجامعي والانتماء الأكاديمي."),
-            timestamp = bi("Completed", "مكتمل"),
-            state = TimelineStepState.Completed
-        ),
-        TimelineItemData(
-            title = bi("University email verified", "تم التحقق من البريد الجامعي"),
-            subtitle = bi(
-                uiState.pendingResetEmail.ifBlank { "Registered university email" },
-                uiState.pendingResetEmail.ifBlank { "البريد الجامعي المسجل" }
-            ),
-            timestamp = bi("Completed", "مكتمل"),
-            state = TimelineStepState.Completed
-        ),
-        TimelineItemData(
-            title = bi("Registrar ID verification", "مراجعة الرقم الجامعي بالتسجيل"),
-            subtitle = bi(
-                "Student Affairs is verifying your SGU enrollment record. Typically completed within 24 hours.",
-                "تقوم إدارة شؤون الطلاب بمراجعة سجل قيدك الجامعي. يكتمل التحقق عادة خلال ٢٤ ساعة."
-            ),
-            timestamp = bi("In progress", "قيد المراجعة"),
-            actor = bi("Student Affairs Directorate", "إدارة شؤون الطلاب"),
-            state = TimelineStepState.Current
-        ),
-        TimelineItemData(
-            title = bi("SGU access activated", "تفعيل الدخول إلى بوابة SGU"),
-            subtitle = bi("You will receive an email confirmation once approved.", "ستصلك رسالة تأكيد فور الاعتماد."),
-            state = TimelineStepState.Upcoming
-        )
-    )
+    val user = uiState.currentUser
+    val registeredEmail = user.email.trim()
+    val bannerMsg = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
 
     GradientBackground(
         modifier = modifier.fillMaxSize(),
@@ -679,6 +645,14 @@ fun AccountPendingScreen(
                     .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                if (!bannerMsg.isNullOrBlank()) {
+                    InlineFeedbackBanner(
+                        message = bannerMsg,
+                        isError = uiState.isBannerError,
+                        isSuccess = !uiState.isBannerError
+                    )
+                }
+
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     intensity = GlassIntensity.Hero,
@@ -719,8 +693,43 @@ fun AccountPendingScreen(
                     }
                 }
 
-                GlassContainer(title = bi("Verification progress", "مراحل التحقق")) {
-                    CampusTimeline(items = steps)
+                GlassContainer(title = bi("Account details", "بيانات الحساب")) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (user.displayName(uiState.isArabic).isNotBlank()) {
+                            Text(
+                                text = user.displayName(uiState.isArabic),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = glass.textPrimary
+                            )
+                        }
+                        Text(
+                            text = if (registeredEmail.isNotBlank()) {
+                                registeredEmail
+                            } else {
+                                bi("Registered university email", "البريد الجامعي المسجل")
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = glass.textSecondary
+                        )
+                        if (user.universityId.isNotBlank()) {
+                            Text(
+                                text = bi(
+                                    "University ID: ${user.universityId}",
+                                    "الرقم الجامعي: ${user.universityId}"
+                                ),
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                color = glass.textSecondary
+                            )
+                        }
+                        Text(
+                            text = bi(
+                                "SGU administration will activate your account once your enrollment or staff credentials are verified.",
+                                "سيقوم مسؤول النظام بتفعيل حسابك فور التحقق من بيانات القيد أو الوظيفة الجامعية."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = glass.textSecondary
+                        )
+                    }
                 }
 
                 GlassButton(
@@ -751,8 +760,8 @@ fun AccountPendingScreen(
 }
 
 /**
- * Module A – Screen 9: Role Selection Screen.
- * Lets users compare and enter any of the 7 SGU roles with frosted glass selection cards.
+ * Module A – Screen 9: Role Overview Screen.
+ * Explains the 7 SGU role workspaces assigned upon sign-in.
  */
 @Composable
 fun RoleSelectionScreen(
@@ -762,7 +771,6 @@ fun RoleSelectionScreen(
 ) {
     val uiState by appState.uiState.collectAsState()
     val glass = GlassTheme.colors
-    var selectedRole by remember(uiState.currentUser.role) { mutableStateOf(uiState.currentUser.role) }
 
     val academicRoles = listOf(
         UserRole.STUDENT,
@@ -785,7 +793,7 @@ fun RoleSelectionScreen(
             containerColor = Color.Transparent,
             topBar = {
                 CampusTopBar(
-                    title = bi("Choose your role", "اختر دورك الجامعي"),
+                    title = bi("SGU role workspaces", "مساحات عمل جامعة SGU"),
                     subtitle = bi("7 role-tailored SGU workspaces", "٧ مساحات عمل مخصصة لأدوار جامعة SGU"),
                     onBack = onBack,
                     backContentDescription = bi("Go back", "العودة")
@@ -826,8 +834,8 @@ fun RoleSelectionScreen(
             ) {
                 Text(
                     text = bi(
-                        "Each role opens a dedicated navigation bar, dashboard, and permission scope.",
-                        "يفتح كل دور شريط تنقل ولوحة تحكم ونطاق صلاحيات مخصصاً لمهامه."
+                        "Your university account automatically opens the workspace, navigation bar, and permissions assigned to your SGU role.",
+                        "يفتح حسابك الجامعي تلقائياً مساحة العمل وشريط التنقل والصلاحيات المخصصة لدورك في الجامعة."
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = glass.textSecondary
@@ -840,13 +848,9 @@ fun RoleSelectionScreen(
                     modifier = Modifier.padding(top = 4.dp)
                 )
                 academicRoles.forEach { role ->
-                    val persona = uiState.data.users.firstOrNull { it.role == role }
-                    RoleSelectionOptionCard(
+                    RoleOverviewCard(
                         role = role,
-                        personaName = persona?.displayName(uiState.isArabic) ?: role.displayName(uiState.isArabic),
-                        universityId = persona?.universityId ?: "",
-                        selected = selectedRole == role,
-                        onSelect = { selectedRole = role }
+                        isArabic = uiState.isArabic
                     )
                 }
 
@@ -857,13 +861,9 @@ fun RoleSelectionScreen(
                     modifier = Modifier.padding(top = 8.dp)
                 )
                 administrationRoles.forEach { role ->
-                    val persona = uiState.data.users.firstOrNull { it.role == role }
-                    RoleSelectionOptionCard(
+                    RoleOverviewCard(
                         role = role,
-                        personaName = persona?.displayName(uiState.isArabic) ?: role.displayName(uiState.isArabic),
-                        universityId = persona?.universityId ?: "",
-                        selected = selectedRole == role,
-                        onSelect = { selectedRole = role }
+                        isArabic = uiState.isArabic
                     )
                 }
 
@@ -874,33 +874,17 @@ fun RoleSelectionScreen(
 }
 
 @Composable
-private fun RoleSelectionOptionCard(
+private fun RoleOverviewCard(
     role: UserRole,
-    personaName: String,
-    universityId: String,
-    selected: Boolean,
-    onSelect: () -> Unit
+    isArabic: Boolean
 ) {
-    val isArabic = CampusTheme.isArabic
     val glass = GlassTheme.colors
     GlassCard(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 72.dp)
-            .then(
-                if (selected) {
-                    Modifier.border(
-                        BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-                        GlassShapes.card
-                    )
-                } else {
-                    Modifier
-                }
-            ),
-        onClick = onSelect,
-        intensity = if (selected) GlassIntensity.Hero else GlassIntensity.Regular,
+            .defaultMinSize(minHeight = 64.dp),
+        intensity = GlassIntensity.Regular,
         shape = GlassShapes.card,
-        accentGlow = if (selected) MaterialTheme.colorScheme.primary else null,
         contentPadding = PaddingValues(14.dp)
     ) {
         Row(
@@ -911,47 +895,22 @@ private fun RoleSelectionOptionCard(
             Surface(
                 modifier = Modifier.size(44.dp),
                 shape = GlassShapes.iconContainer,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.primaryContainer
-                }
+                color = MaterialTheme.colorScheme.primaryContainer
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = roleIcon(role),
                         contentDescription = null,
-                        tint = if (selected) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        },
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(22.dp)
                     )
                 }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = role.displayName(isArabic),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = glass.textPrimary
-                    )
-                    if (universityId.isNotBlank()) {
-                        Text(
-                            text = universityId,
-                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                }
                 Text(
-                    text = personaName,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = glass.textSecondary
+                    text = role.displayName(isArabic),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = glass.textPrimary
                 )
                 Text(
                     text = roleSummary(role, isArabic),
@@ -959,15 +918,6 @@ private fun RoleSelectionOptionCard(
                     color = glass.textSecondary
                 )
             }
-            Icon(
-                imageVector = if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                contentDescription = if (selected) {
-                    bi("Selected", "محدد")
-                } else {
-                    bi("Not selected", "غير محدد")
-                },
-                tint = if (selected) MaterialTheme.colorScheme.primary else glass.inputBorder
-            )
         }
     }
 }

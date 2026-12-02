@@ -24,10 +24,12 @@ import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.RateReview
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -36,6 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,27 +56,31 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.sgu.app.model.UserRole
+import com.sgu.app.navigation.CampusPermission
+import com.sgu.app.navigation.CampusRbac
 import com.sgu.app.navigation.CampusRoute
+import com.sgu.app.network.ApiResult
+import com.sgu.app.network.EventAttendeeDto
 import com.sgu.app.state.CampusAppState
+import com.sgu.app.ui.components.buttons.CampusOutlinedButton
+import com.sgu.app.ui.components.buttons.CampusPrimaryButton
+import com.sgu.app.ui.components.buttons.CampusSecondaryButton
+import com.sgu.app.ui.components.buttons.CampusTextButton
 import com.sgu.app.ui.components.cards.CampusAvatar
 import com.sgu.app.ui.components.cards.CampusCard
 import com.sgu.app.ui.components.cards.CampusCardVariant
 import com.sgu.app.ui.components.cards.CampusMetricCard
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.buttons.CampusSecondaryButton
 import com.sgu.app.ui.components.cards.CampusSectionCard
-import com.sgu.app.ui.components.inputs.CampusTextField
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.ui.components.cards.SguMeshStyle
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorBanner
+import com.sgu.app.ui.components.feedback.SuccessBanner
 import com.sgu.app.ui.components.glass.GlassCard
 import com.sgu.app.ui.components.glass.GlassContainer
 import com.sgu.app.ui.components.glass.GlassHeroBackdropCard
-import com.sgu.app.ui.components.cards.SguMeshStyle
-import com.sgu.app.ui.components.feedback.SuccessBanner
+import com.sgu.app.ui.components.inputs.CampusSearchBar
+import com.sgu.app.ui.components.inputs.CampusTextField
+import com.sgu.app.ui.components.navigation.CampusTopBar
 import com.sgu.app.ui.theme.CampusSpacing
 import com.sgu.app.ui.theme.CampusTheme
 import com.sgu.app.ui.theme.CyanAccent
@@ -297,19 +304,36 @@ fun EventTicketScreen(
                 }
 
                 // Actions
+                val canCheckInAttendees = CampusRbac.canPerform(user.role, CampusPermission.CHECK_IN_EVENTS)
                 if (!event.isCheckedIn) {
-                    CampusPrimaryButton(
-                        text = bi("Confirm self check-in", "تأكيد الحضور الذاتي"),
-                        onClick = { appState.checkInEvent(event.id) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Filled.QrCodeScanner,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+                    if (!event.isRegistered) {
+                        CampusPrimaryButton(
+                            text = bi("Register for event", "التسجيل في الفعالية"),
+                            onClick = { appState.toggleEventRsvp(event.id) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else if (canCheckInAttendees) {
+                        CampusPrimaryButton(
+                            text = bi("Open organizer check-in desk", "فتح مكتب تسجيل الحضور"),
+                            onClick = { appState.navigateTo(CampusRoute.EventCheckIn(event.id)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.QrCodeScanner,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        CampusSectionCard(
+                            title = bi("Venue check-in", "تسجيل الحضور في القاعة"),
+                            subtitle = bi(
+                                "Present pass ${event.ticketCode} to an event organizer at ${event.locationEn}.",
+                                "أبرز رمز التذكرة ${event.ticketCode} لمنظم الفعالية عند مدخل ${event.locationAr}."
                             )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                        ) {}
+                    }
                 }
 
                 Row(
@@ -341,6 +365,8 @@ fun EventTicketScreen(
     }
 }
 
+// TODO(Round 2 / ISSUE-25): Replace DeterministicQrCanvas with ZXing QRCodeWriter
+// once com.google.zxing:core is available on the shared branch.
 @Composable
 private fun DeterministicQrCanvas(
     payload: String,
@@ -407,12 +433,48 @@ fun EventCheckInScreen(
     val uiState by appState.uiState.collectAsState()
     val event = uiState.data.campusEvents.firstOrNull { it.id == eventId }
     val role = uiState.currentUser.role
-    val isOrganizer = role == UserRole.STAFF_STUDENT_AFFAIRS ||
-        role == UserRole.TEACHING_ASSISTANT ||
-        role == UserRole.ADMIN
+    val isOrganizer = CampusRbac.canPerform(role, CampusPermission.CHECK_IN_EVENTS)
 
     var passCodeInput by rememberSaveable { mutableStateOf("") }
     var deskErrorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var attendees by remember(eventId) { mutableStateOf<List<EventAttendeeDto>>(emptyList()) }
+    var attendeesLoaded by remember(eventId) { mutableStateOf(false) }
+    var isLoadingAttendees by remember(eventId) { mutableStateOf(false) }
+    var attendeesError by remember(eventId) { mutableStateOf<String?>(null) }
+    var refreshNonce by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(eventId, isOrganizer, uiState.isOffline, refreshNonce) {
+        if (!isOrganizer || uiState.isOffline) return@LaunchedEffect
+        val service = appState.syncService ?: return@LaunchedEffect
+        isLoadingAttendees = true
+        attendeesError = null
+        when (val res = service.getEventAttendees(eventId)) {
+            is ApiResult.Success -> {
+                attendees = res.data
+                attendeesLoaded = true
+                attendeesError = null
+            }
+            is ApiResult.HttpError -> {
+                attendeesError = res.message.ifBlank {
+                    bi(
+                        "Unable to load event attendees.",
+                        "تعذر تحميل قائمة حضور الفعالية.",
+                        uiState.isArabic
+                    )
+                }
+            }
+            is ApiResult.NetworkError -> {
+                attendeesError = res.message.ifBlank {
+                    bi(
+                        "Network error loading attendees.",
+                        "خطأ في الشبكة أثناء تحميل قائمة الحضور.",
+                        uiState.isArabic
+                    )
+                }
+            }
+        }
+        isLoadingAttendees = false
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -439,7 +501,6 @@ fun EventCheckInScreen(
             )
         } else if (!isOrganizer) {
             val bannerMsg = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
-            // Self check-in view for registered students
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -456,7 +517,7 @@ fun EventCheckInScreen(
                     }
                 }
                 GlassContainer(
-                    title = bi("Self check-in", "تسجيل الحضور الذاتي"),
+                    title = bi("Event pass & attendance", "تذكرة الفعالية والحضور"),
                     subtitle = bi(event.locationEn, event.locationAr),
                     intensity = GlassIntensity.Hero
                 ) {
@@ -473,29 +534,23 @@ fun EventCheckInScreen(
                             )
                         } else if (event.isRegistered) {
                             bi(
-                                "Tap below once you arrive at ${event.locationEn} to confirm attendance.",
-                                "اضغط أدناه فور وصولك إلى ${event.locationAr} لتأكيد حضورك."
+                                "Present your digital QR pass (${event.ticketCode}) to an organizer at ${event.locationEn} to check in.",
+                                "أبرز تذكرتك الرقمية (${event.ticketCode}) للمنظم عند مدخل ${event.locationAr} لتأكيد الحضور."
                             )
                         } else {
                             bi(
-                                "Register for this event first to enable digital pass check-in.",
-                                "سجل في الفعالية أولاً لتفعيل تسجيل الحضور بالتذكرة الرقمية."
+                                "Register for this event first to receive your digital check-in pass.",
+                                "سجل في الفعالية أولاً للحصول على بطاقة الدخول الرقمية."
                             )
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(14.dp))
-                    if (event.isCheckedIn) {
-                        CampusSecondaryButton(
+                    if (event.isCheckedIn || event.isRegistered) {
+                        CampusPrimaryButton(
                             text = bi("View event pass", "عرض التذكرة الرقمية"),
                             onClick = { appState.navigateTo(CampusRoute.EventTicket(event.id)) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else if (event.isRegistered) {
-                        CampusPrimaryButton(
-                            text = bi("Check in now", "تسجيل الحضور الآن"),
-                            onClick = { appState.checkInEvent(event.id) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Filled.QrCodeScanner,
@@ -507,8 +562,8 @@ fun EventCheckInScreen(
                         )
                     } else {
                         CampusPrimaryButton(
-                            text = bi("Register & check in", "التسجيل وتسجيل الحضور"),
-                            onClick = { appState.checkInEvent(event.id) },
+                            text = bi("Register for event", "التسجيل في الفعالية"),
+                            onClick = { appState.toggleEventRsvp(event.id) },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -516,6 +571,8 @@ fun EventCheckInScreen(
             }
         } else {
             val bannerMsg = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
+            val registeredTotal = if (attendeesLoaded) attendees.size else event.attendeesCount
+            val checkedInTotal = attendees.count { it.is_checked_in }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -527,12 +584,21 @@ fun EventCheckInScreen(
                 val activeError = deskErrorMessage ?: if (uiState.isBannerError) bannerMsg else null
                 if (!activeError.isNullOrBlank()) {
                     ErrorBanner(message = activeError)
+                } else if (!bannerMsg.isNullOrBlank()) {
+                    SuccessBanner(message = bannerMsg)
                 }
 
                 CampusMetricCard(
                     label = bi("Registered attendees", "المسجلون في الفعالية"),
-                    value = event.attendeesCount.toString(),
-                    supportingText = bi("Cap ${event.capacity}", "السعة ${event.capacity}"),
+                    value = registeredTotal.toString(),
+                    supportingText = if (attendeesLoaded) {
+                        bi(
+                            "$checkedInTotal checked in · Cap ${event.capacity}",
+                            "حضر $checkedInTotal · السعة ${event.capacity}"
+                        )
+                    } else {
+                        bi("Cap ${event.capacity}", "السعة ${event.capacity}")
+                    },
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -540,24 +606,35 @@ fun EventCheckInScreen(
                 GlassContainer(
                     title = bi("Verify pass code", "التحقق من رمز التذكرة"),
                     subtitle = bi(
-                        "Organizer attendee roster & pass scanner requires server support",
-                        "يتطلب التحقق من تذاكر الحضور نقطة نهاية من الخادم للمنظمين"
+                        "Enter an attendee ticket code or registration ID to confirm check-in.",
+                        "أدخل رمز التذكرة أو رقم التسجيل لتأكيد حضور المشارك."
                     )
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         CampusTextField(
                             value = passCodeInput,
-                            onValueChange = { passCodeInput = it },
-                            label = bi("Event pass code", "رمز التذكرة"),
+                            onValueChange = {
+                                passCodeInput = it
+                                deskErrorMessage = null
+                            },
+                            label = bi("Event pass or registration code", "رمز التذكرة أو رقم التسجيل"),
                             placeholder = event.ticketCode
                         )
                         CampusPrimaryButton(
                             text = bi("Verify & check in", "تحقق وسجل الحضور"),
                             onClick = {
-                                deskErrorMessage = if (uiState.isArabic) {
-                                    "التحقق من رموز التذاكر وقائمة حضور المنظمين غير متاح حالياً من الخادم."
+                                val trimmedCode = passCodeInput.trim()
+                                if (trimmedCode.isEmpty()) {
+                                    deskErrorMessage = bi(
+                                        "Enter a valid pass code or registration ID.",
+                                        "أدخل رمز التذكرة أو رقم التسجيل أولاً.",
+                                        uiState.isArabic
+                                    )
                                 } else {
-                                    "Organizer pass verification and attendee roster endpoints are not available on the server."
+                                    deskErrorMessage = null
+                                    appState.checkInEvent(event.id, trimmedCode)
+                                    passCodeInput = ""
+                                    refreshNonce++
                                 }
                             },
                             leadingIcon = {
@@ -577,14 +654,93 @@ fun EventCheckInScreen(
                     title = bi("Attendee roster", "قائمة الحضور"),
                     subtitle = bi("Synced from event check-in endpoint", "تتم مزامنتها من الخادم")
                 ) {
-                    EmptyStateView(
-                        icon = Icons.Filled.Event,
-                        title = bi("Attendee roster unavailable", "قائمة الحضور غير متاحة"),
-                        description = bi(
-                            "Server-side event attendee roster integration has not been configured yet.",
-                            "لم يتم ربط واجهة قائمة حضور الفعاليات من الخادم بعد."
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        CampusTextButton(
+                            text = bi("Refresh roster", "تحديث القائمة"),
+                            onClick = { refreshNonce++ },
+                            enabled = !isLoadingAttendees && !uiState.isOffline
                         )
-                    )
+                    }
+                    when {
+                        isLoadingAttendees && attendees.isEmpty() -> {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                        !attendeesError.isNullOrBlank() && attendees.isEmpty() -> {
+                            ErrorBanner(message = attendeesError!!)
+                        }
+                        attendees.isEmpty() -> {
+                            EmptyStateView(
+                                icon = Icons.Filled.Event,
+                                title = bi("No attendees yet", "لا يوجد مسجلون بعد"),
+                                description = bi(
+                                    "Registered participants will appear here once they RSVP for this event.",
+                                    "سيظهر المشاركون المسجلون هنا فور تأكيد تسجيلهم في الفعالية."
+                                )
+                            )
+                        }
+                        else -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                attendees.forEachIndexed { index, attendee ->
+                                    if (index > 0) {
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    }
+                                    val displayName = if (uiState.isArabic) {
+                                        attendee.name_ar?.takeIf { it.isNotBlank() }
+                                            ?: attendee.name?.takeIf { it.isNotBlank() }
+                                            ?: attendee.email.orEmpty()
+                                    } else {
+                                        attendee.name?.takeIf { it.isNotBlank() }
+                                            ?: attendee.name_ar?.takeIf { it.isNotBlank() }
+                                            ?: attendee.email.orEmpty()
+                                    }.ifBlank { bi("Attendee", "مشارك") }
+                                    val meta = attendee.student_number?.takeIf { it.isNotBlank() }
+                                        ?: attendee.user_code?.takeIf { it.isNotBlank() }
+                                        ?: attendee.email.orEmpty()
+                                    val regId = attendee.public_id?.takeIf { it.isNotBlank() }
+                                        ?: attendee.id?.takeIf { it.isNotBlank() }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = displayName,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            if (meta.isNotBlank()) {
+                                                Text(
+                                                    text = meta,
+                                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        if (attendee.is_checked_in) {
+                                            EventStatusPill(isRegistered = true, isCheckedIn = true)
+                                        } else {
+                                            CampusSecondaryButton(
+                                                text = bi("Check in", "تسجيل"),
+                                                enabled = regId != null,
+                                                onClick = {
+                                                    if (regId != null) {
+                                                        appState.checkInEvent(event.id, regId)
+                                                        refreshNonce++
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(CampusSpacing.lg))

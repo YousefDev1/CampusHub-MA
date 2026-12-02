@@ -453,13 +453,6 @@ fun TicketDetailScreen(
                                     shape = MaterialTheme.shapes.extraLarge
                                 )
                                 Surface(
-                                    onClick = {
-                                        if (replyInput.trim().isNotEmpty()) {
-                                            appState.replyToSupportTicket(ticket.id, replyInput.trim())
-                                            replyInput = ""
-                                        }
-                                    },
-                                    enabled = replyInput.trim().isNotEmpty(),
                                     modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
                                     shape = MaterialTheme.shapes.extraLarge,
                                     color = if (replyInput.trim().isNotEmpty()) {

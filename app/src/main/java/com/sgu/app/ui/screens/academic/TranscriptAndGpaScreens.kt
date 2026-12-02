@@ -552,7 +552,7 @@ fun GpaCalculatorScreen(
                                 color = glass.textSecondary
                             )
                             Text(
-                                text = String.format(Locale.US, "%.2f", currentGpa),
+                                text = currentGpa?.let { String.format(Locale.US, "%.2f", it) } ?: "—",
                                 style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                                 color = glass.textPrimary
                             )

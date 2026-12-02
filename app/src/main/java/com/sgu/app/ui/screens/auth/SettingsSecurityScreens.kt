@@ -463,10 +463,9 @@ fun AccountSettingsScreen(
     val uiState by appState.uiState.collectAsState()
     val user = uiState.currentUser
     val glass = GlassTheme.colors
-    var exportRequested by remember { mutableStateOf(false) }
+    var showActionFeedback by remember { mutableStateOf(false) }
     var showDeactivateDialog by remember { mutableStateOf(false) }
     var deactivatePassword by remember { mutableStateOf("") }
-    var deactivationSubmitted by remember { mutableStateOf(false) }
 
     if (showDeactivateDialog) {
         CampusConfirmDialog(
@@ -476,12 +475,13 @@ fun AccountSettingsScreen(
                 "يحتفظ مكتب التسجيل بسجلات الدرجات والقيد وفق لوائح الجامعة. أدخل كلمة المرور الحالية لتأكيد إيقاف الحساب."
             ),
             confirmLabel = bi("Confirm deactivation", "تأكيد الإيقاف"),
-            confirmEnabled = deactivatePassword.isNotBlank(),
+            confirmEnabled = deactivatePassword.isNotBlank() && !uiState.isLoading,
             isDestructive = true,
             onConfirm = {
                 val pw = deactivatePassword
                 showDeactivateDialog = false
                 deactivatePassword = ""
+                showActionFeedback = true
                 appState.requestAccountDeactivation(pw)
             },
             onDismiss = {
@@ -523,21 +523,12 @@ fun AccountSettingsScreen(
                     .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                if (exportRequested) {
+                val bannerMsg = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
+                if (!bannerMsg.isNullOrBlank() && (showActionFeedback || uiState.isBannerError)) {
                     InlineFeedbackBanner(
-                        message = bi(
-                            "Academic data archive prepared. A download link will be sent to ${user.email}.",
-                            "تم تجهيز أرشيف بياناتك الجامعية وسيُرسل رابط التنزيل إلى ${user.email}."
-                        ),
-                        isSuccess = true
-                    )
-                }
-                if (deactivationSubmitted) {
-                    InlineFeedbackBanner(
-                        message = bi(
-                            "Deactivation review ticket submitted to SGU IT Governance. You will receive an email update within 2 business days.",
-                            "تم إرسال طلب إيقاف الحساب إلى إدارة تكنولوجيا المعلومات. ستصلك رسالة خلال يومي عمل."
-                        )
+                        message = bannerMsg,
+                        isSuccess = !uiState.isBannerError,
+                        isError = uiState.isBannerError
                     )
                 }
 
@@ -628,7 +619,11 @@ fun AccountSettingsScreen(
                 ) {
                     CampusOutlinedButton(
                         text = bi("Request personal data export", "طلب تصدير بياناتي"),
-                        onClick = { appState.requestDataExport() },
+                        enabled = !uiState.isLoading,
+                        onClick = {
+                            showActionFeedback = true
+                            appState.requestDataExport()
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         leadingIcon = {
                             Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -637,6 +632,7 @@ fun AccountSettingsScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     CampusDestructiveButton(
                         text = bi("Request account deactivation", "طلب إيقاف الحساب"),
+                        enabled = !uiState.isLoading,
                         onClick = { showDeactivateDialog = true },
                         modifier = Modifier.fillMaxWidth(),
                         leadingIcon = {

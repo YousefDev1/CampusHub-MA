@@ -7,7 +7,6 @@ import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.sgu.app.network.SharedHttpClient
-import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -21,6 +20,12 @@ import java.util.concurrent.TimeUnit
 object RemoteImageLoader {
 
     private const val MAX_DECODE_DIMENSION_PX = 512
+    private const val MAX_DISK_CACHE_BYTES = 50L * 1024L * 1024L
+    private const val TRIM_TARGET_BYTES = 40L * 1024L * 1024L
+    private val TRANSIENT_QUERY_KEYS = setOf(
+        "signature", "sig", "expires", "exp", "token", "auth", "awsaccesskeyid"
+    )
+    private val diskCacheLock = Any()
 
     private val memoryCache: LruCache<String, Bitmap> = object : LruCache<String, Bitmap>(
         ((Runtime.getRuntime().maxMemory() / 1024L) / 16L).toInt().coerceIn(4 * 1024, 24 * 1024)
@@ -67,6 +72,7 @@ object RemoteImageLoader {
             if (diskFile.exists() && diskFile.length() > 0L) {
                 val decoded = runCatching { decodeSampledFile(diskFile.absolutePath) }.getOrNull()
                 if (decoded != null) {
+                    runCatching { diskFile.setLastModified(System.currentTimeMillis()) }
                     memoryCache.put(cacheKey, decoded)
                     return@withContext decoded
                 }
@@ -80,7 +86,13 @@ object RemoteImageLoader {
                     val bytes = response.body?.bytes() ?: return@use null
                     if (bytes.isEmpty()) return@use null
                     val bitmap = decodeSampledBytes(bytes) ?: return@use null
-                    runCatching { diskFile.writeBytes(bytes) }
+                    runCatching {
+                        synchronized(diskCacheLock) {
+                            diskFile.writeBytes(bytes)
+                            diskFile.setLastModified(System.currentTimeMillis())
+                            trimDiskCacheLocked(cacheDir)
+                        }
+                    }
                     memoryCache.put(cacheKey, bitmap)
                     bitmap
                 }
@@ -93,7 +105,7 @@ object RemoteImageLoader {
         BitmapFactory.decodeFile(path, bounds)
         val opts = BitmapFactory.Options().apply {
             inSampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, MAX_DECODE_DIMENSION_PX)
-            inPreferredConfig = Bitmap.Config.RGB_565
+            inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         return BitmapFactory.decodeFile(path, opts)
     }
@@ -103,7 +115,7 @@ object RemoteImageLoader {
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         val opts = BitmapFactory.Options().apply {
             inSampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, MAX_DECODE_DIMENSION_PX)
-            inPreferredConfig = Bitmap.Config.RGB_565
+            inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
     }
@@ -120,7 +132,36 @@ object RemoteImageLoader {
         return sample.coerceAtLeast(1)
     }
 
-    private fun normalizeCacheKey(url: String): String = url.substringBefore('?')
+    private fun trimDiskCacheLocked(cacheDir: File) {
+        val files = cacheDir.listFiles()?.filter { it.isFile } ?: return
+        var totalSize = files.sumOf { it.length() }
+        if (totalSize <= MAX_DISK_CACHE_BYTES) return
+        val sortedByLru = files.sortedBy { it.lastModified() }
+        for (file in sortedByLru) {
+            if (totalSize <= TRIM_TARGET_BYTES) break
+            val len = file.length()
+            if (file.delete()) {
+                totalSize -= len
+            }
+        }
+    }
+
+    internal fun normalizeCacheKey(url: String): String {
+        val withoutFragment = url.substringBefore('#')
+        val qIdx = withoutFragment.indexOf('?')
+        if (qIdx < 0) return withoutFragment
+        val base = withoutFragment.substring(0, qIdx)
+        val query = withoutFragment.substring(qIdx + 1)
+        if (query.isEmpty()) return base
+        val keptParams = query.split('&').filter { param ->
+            if (param.isBlank()) return@filter false
+            val key = param.substringBefore('=').lowercase()
+            !key.startsWith("x-amz-") &&
+                !key.startsWith("x-goog-") &&
+                key !in TRANSIENT_QUERY_KEYS
+        }
+        return if (keptParams.isEmpty()) base else "$base?${keptParams.joinToString("&")}"
+    }
 
     private fun sha256(value: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())

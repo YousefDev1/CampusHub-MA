@@ -81,6 +81,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -123,6 +124,9 @@ import com.sgu.app.ui.components.glass.GlassContainer
 import com.sgu.app.ui.components.glass.GlassIconButton
 import com.sgu.app.ui.components.feedback.GradeStatusBadge
 import com.sgu.app.ui.components.glass.GradientBackground
+import com.sgu.app.ui.components.media.SafeUriReadResult
+import com.sgu.app.ui.components.media.SafeUriReader
+import com.sgu.app.ui.components.media.prepareMediaBytesForUpload
 import com.sgu.app.ui.components.feedback.StatusBadge
 import com.sgu.app.ui.theme.CampusGradients
 import com.sgu.app.ui.theme.CampusTheme
@@ -132,6 +136,9 @@ import com.sgu.app.ui.theme.GlassShapes
 import com.sgu.app.ui.theme.GlassTheme
 import com.sgu.app.ui.theme.LocalBottomBarHeight
 import com.sgu.app.ui.theme.bi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /**
@@ -149,12 +156,24 @@ fun ProfileScreen(
     val user = uiState.currentUser
     val glass = GlassTheme.colors
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var avatarError by remember { mutableStateOf<String?>(null) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
         if (uri != null) {
-            saveAndUploadProfileAvatar(context, uri, user.id, appState)
+            avatarError = null
+            scope.launch {
+                val err = saveAndUploadProfileAvatar(
+                    context = context,
+                    uri = uri,
+                    userId = user.id,
+                    appState = appState,
+                    isArabic = uiState.isArabic
+                )
+                if (err != null) avatarError = err
+            }
         }
     }
     var showSignOutDialog by remember { mutableStateOf(false) }
@@ -323,6 +342,13 @@ fun ProfileScreen(
             }
 
             Column(modifier = Modifier.fillMaxWidth()) {
+                avatarError?.let { err ->
+                    InlineFeedbackBanner(
+                        message = err,
+                        isError = true,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
+                }
                     // Centered Frosted Identity Card with straddling top-center avatar (half above, half inside)
                     Box(modifier = Modifier.fillMaxWidth()) {
                         GlassCard(
@@ -764,12 +790,24 @@ fun EditProfileScreen(
     val user = uiState.currentUser
     val glass = GlassTheme.colors
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var avatarError by remember { mutableStateOf<String?>(null) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
         if (uri != null) {
-            saveAndUploadProfileAvatar(context, uri, user.id, appState)
+            avatarError = null
+            scope.launch {
+                val err = saveAndUploadProfileAvatar(
+                    context = context,
+                    uri = uri,
+                    userId = user.id,
+                    appState = appState,
+                    isArabic = uiState.isArabic
+                )
+                if (err != null) avatarError = err
+            }
         }
     }
 
@@ -815,7 +853,12 @@ fun EditProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 val feedbackMsg = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
-                if (savedBanner && !uiState.isBannerError) {
+                if (!avatarError.isNullOrBlank()) {
+                    InlineFeedbackBanner(
+                        message = avatarError!!,
+                        isError = true
+                    )
+                } else if (savedBanner && !uiState.isBannerError) {
                     InlineFeedbackBanner(
                         message = bi("Profile changes saved on server.", "تم حفظ تعديلات الملف الشخصي على الخادم."),
                         isSuccess = true
@@ -1307,30 +1350,67 @@ private fun AcademicMetaRow(
     }
 }
 
-private fun saveAndUploadProfileAvatar(
+private suspend fun saveAndUploadProfileAvatar(
     context: Context,
     uri: Uri,
     userId: String,
-    appState: CampusAppState
-) {
-    runCatching {
-        val resolver = context.contentResolver
-        val mimeType = resolver.getType(uri) ?: "image/jpeg"
-        val ext = when {
-            mimeType.contains("png", ignoreCase = true) -> "png"
-            mimeType.contains("webp", ignoreCase = true) -> "webp"
-            else -> "jpg"
-        }
-        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return
-        val avatarsDir = java.io.File(context.filesDir, "avatars").apply { mkdirs() }
-        val safeId = userId.replace(Regex("[^A-Za-z0-9_-]"), "_")
-        val destFile = java.io.File(avatarsDir, "avatar_$safeId.$ext")
-        destFile.writeBytes(bytes)
-        appState.updateProfileAvatar(
-            localPath = destFile.absolutePath,
-            bytes = bytes,
-            filename = destFile.name,
-            mimeType = mimeType
+    appState: CampusAppState,
+    isArabic: Boolean
+): String? {
+    return when (val readResult = SafeUriReader.readUri(
+        context = context,
+        uri = uri,
+        defaultFileName = "avatar.jpg",
+        defaultMimeType = "image/jpeg"
+    )) {
+        is SafeUriReadResult.TooLarge -> bi(
+            "Image exceeds the 15 MB upload limit.",
+            "يتجاوز حجم الصورة الحد الأقصى للرفع (١٥ ميجابايت).",
+            isArabic = isArabic
         )
+        SafeUriReadResult.EmptyOrUnreadable -> bi(
+            "Unable to read the selected image.",
+            "تعذر قراءة الصورة المختارة.",
+            isArabic = isArabic
+        )
+        is SafeUriReadResult.Success -> {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    val (uploadBytes, _, uploadMime) = prepareMediaBytesForUpload(
+                        bytes = readResult.bytes,
+                        filename = readResult.fileName,
+                        mimeType = readResult.mimeType,
+                        maxDimension = 1024,
+                        jpegQuality = 85
+                    )
+                    val ext = when {
+                        uploadMime.contains("png", ignoreCase = true) -> "png"
+                        uploadMime.contains("webp", ignoreCase = true) -> "webp"
+                        else -> "jpg"
+                    }
+                    val avatarsDir = java.io.File(context.filesDir, "avatars").apply { mkdirs() }
+                    val safeId = userId.replace(Regex("[^A-Za-z0-9_-]"), "_")
+                    val destFile = java.io.File(avatarsDir, "avatar_${safeId}_${System.currentTimeMillis()}.$ext")
+                    destFile.writeBytes(uploadBytes)
+                    Triple(destFile.absolutePath, uploadBytes, destFile.name to uploadMime)
+                }.getOrNull()
+            }
+            if (saved == null) {
+                bi(
+                    "Unable to process the selected image.",
+                    "تعذر معالجة الصورة المختارة.",
+                    isArabic = isArabic
+                )
+            } else {
+                val (localPath, uploadBytes, nameAndMime) = saved
+                appState.updateProfileAvatar(
+                    localPath = localPath,
+                    bytes = uploadBytes,
+                    filename = nameAndMime.first,
+                    mimeType = nameAndMime.second
+                )
+                null
+            }
+        }
     }
 }

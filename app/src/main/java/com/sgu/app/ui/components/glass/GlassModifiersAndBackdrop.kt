@@ -244,6 +244,8 @@ fun Modifier.outwardAmbientShadow(
     }
 }
 
+/** No-op compatibility stub retained for existing callers; ambient glow is disabled. */
+@Suppress("UNUSED_PARAMETER")
 fun Modifier.ambientGlow(
     color: Color,
     radiusFraction: Float = 0.7f,
@@ -252,6 +254,7 @@ fun Modifier.ambientGlow(
 
 
 @Composable
+@Suppress("UNUSED_PARAMETER")
 fun GradientBackground(
     modifier: Modifier = Modifier,
     variant: GlassBackdropVariant = GlassBackdropVariant.Default,
@@ -259,7 +262,6 @@ fun GradientBackground(
     content: @Composable BoxScope.() -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background == DarkBackground
-    val useSolidPostLoginBg = !isDark
     val baseBg = if (isDark) Color(0xFF0A0F1C) else Color(0xFFF5F7FA)
     val backdropHaze = rememberHazeState()
     val chromeHaze = LocalChromeHazeState.current
@@ -274,192 +276,20 @@ fun GradientBackground(
                     .then(if (provideHaze) Modifier.hazeSource(state = backdropHaze, zIndex = 0f) else Modifier)
                     .then(if (chromeHaze != null) Modifier.hazeSource(state = chromeHaze, zIndex = 0f) else Modifier)
                     .drawBehind {
-                        if (useSolidPostLoginBg) return@drawBehind
+                        if (!isDark) return@drawBehind
                         val w = size.width
                         val h = size.height
                         if (w <= 0f || h <= 0f) return@drawBehind
-                        if (isDark) {
-                            // Clean, eye-comfortable deep obsidian vertical canvas (zero muddy galaxy blobs)
-                            drawRect(
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color(0xFF0A0F1C),
-                                        Color(0xFF070B14),
-                                        Color(0xFF060911)
-                                    )
+                        // Clean, eye-comfortable deep obsidian vertical canvas (zero muddy galaxy blobs)
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color(0xFF0A0F1C),
+                                    Color(0xFF070B14),
+                                    Color(0xFF060911)
                                 )
                             )
-                            return@drawBehind
-                        }
-
-                        val electricBlue = if (isDark) Color(0xFF3B82F6) else Color(0xFF60A5FA)
-                        val royalBlue = if (isDark) Color(0xFF2563EB) else Color(0xFF93C5FD)
-
-                        when (variant) {
-                            GlassBackdropVariant.Dashboard -> {
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            (if (isDark) Color(0xFF3B82F6) else Color(0xFF93C5FD)).copy(alpha = if (isDark) 0.22f else 0.38f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(w * 0.15f, h * 0.10f),
-                                        radius = w * 0.90f
-                                    )
-                                )
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            CyanAccent.copy(alpha = if (isDark) 0.14f else 0.22f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(w * 0.88f, h * 0.26f),
-                                        radius = w * 0.82f
-                                    )
-                                )
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            (if (isDark) Color(0xFF2563EB) else Color(0xFFBFDBFE)).copy(alpha = if (isDark) 0.16f else 0.28f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(w * 0.25f, h * 0.58f),
-                                        radius = w * 0.85f
-                                    )
-                                )
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            GoldAccent.copy(alpha = if (isDark) 0.12f else 0.18f),
-                                            CoralAccent.copy(alpha = if (isDark) 0.08f else 0.14f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(w * 0.82f, h * 0.80f),
-                                        radius = w * 0.80f
-                                    )
-                                )
-                            }
-                            GlassBackdropVariant.Profile -> {
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            CoralAccent.copy(alpha = if (isDark) 0.14f else 0.16f),
-                                            GoldAccent.copy(alpha = if (isDark) 0.10f else 0.14f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(w * 0.88f, h * 0.12f),
-                                        radius = w * 0.78f
-                                    )
-                                )
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            electricBlue.copy(alpha = if (isDark) 0.36f else 0.22f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(w * 0.16f, h * 0.20f),
-                                        radius = w * 0.88f
-                                    )
-                                )
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            CyanAccent.copy(alpha = if (isDark) 0.22f else 0.16f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(w * 0.45f, h * 0.82f),
-                                        radius = w * 0.85f
-                                    )
-                                )
-                            }
-                            GlassBackdropVariant.Auth -> {
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            royalBlue.copy(alpha = if (isDark) 0.42f else 0.20f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(w * 0.18f, h * 0.14f),
-                                        radius = w * 0.92f
-                                    )
-                                )
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            CyanAccent.copy(alpha = if (isDark) 0.26f else 0.18f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(w * 0.86f, h * 0.38f),
-                                        radius = w * 0.85f
-                                    )
-                                )
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            GoldAccent.copy(alpha = 0.12f),
-                                            CoralAccent.copy(alpha = 0.09f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(w * 0.50f, h * 0.86f),
-                                        radius = w * 0.85f
-                                    )
-                                )
-                            }
-                            GlassBackdropVariant.Subtle -> {
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            electricBlue.copy(alpha = if (isDark) 0.22f else 0.14f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(w * 0.22f, h * 0.12f),
-                                        radius = w * 0.88f
-                                    )
-                                )
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            CyanAccent.copy(alpha = if (isDark) 0.14f else 0.12f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(w * 0.84f, h * 0.65f),
-                                        radius = w * 0.78f
-                                    )
-                                )
-                            }
-                            GlassBackdropVariant.Default -> {
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            electricBlue.copy(alpha = if (isDark) 0.36f else 0.18f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(w * 0.18f, h * 0.10f),
-                                        radius = w * 0.90f
-                                    )
-                                )
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            CyanAccent.copy(alpha = if (isDark) 0.22f else 0.15f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(w * 0.85f, h * 0.36f),
-                                        radius = w * 0.82f
-                                    )
-                                )
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            royalBlue.copy(alpha = if (isDark) 0.26f else 0.14f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(w * 0.48f, h * 0.82f),
-                                        radius = w * 0.85f
-                                    )
-                                )
-                            }
-                        }
+                        )
                     }
             )
             // Foreground sibling content

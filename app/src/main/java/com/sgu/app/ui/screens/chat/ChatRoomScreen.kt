@@ -9,10 +9,11 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Dialog
 import android.graphics.BitmapFactory
 import android.content.Intent
-import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import com.sgu.app.ui.components.media.SafeUriReadResult
+import com.sgu.app.ui.components.media.SafeUriReader
 import com.sgu.app.ui.components.media.prepareMediaBytesForUpload
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -76,7 +77,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
@@ -92,7 +92,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -138,7 +137,6 @@ import com.sgu.app.ui.components.buttons.CampusTextButton
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.glass.GlassIconButton
 import com.sgu.app.ui.components.glass.GlassSurface
-import com.sgu.app.ui.components.chat.TypingIndicator
 import com.sgu.app.ui.theme.CampusGradients
 import com.sgu.app.ui.theme.CampusSpacing
 import com.sgu.app.ui.theme.CampusTheme
@@ -193,61 +191,53 @@ fun ChatRoomScreen(
         if (uri == null) return@rememberLauncherForActivityResult
         isUploadingAttachment = true
         scope.launch {
-            val prepared = withContext(Dispatchers.IO) {
-                val resolver = context.contentResolver
-                val fileName = resolver.query(
-                    uri,
-                    arrayOf(OpenableColumns.DISPLAY_NAME),
-                    null,
-                    null,
-                    null
-                )?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                        if (idx >= 0) cursor.getString(idx) else null
-                    } else null
-                } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "attachment"
-                val mimeType = resolver.getType(uri) ?: "application/octet-stream"
-                val rawBytes = runCatching { resolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
-                if (rawBytes == null || rawBytes.isEmpty()) {
-                    null
-                } else {
-                    val (preparedBytes, preparedName, preparedMime) = prepareMediaBytesForUpload(rawBytes, fileName, mimeType)
-                    Triple(preparedBytes, preparedName, preparedMime) to Pair(fileName, mimeType)
+            val readResult = SafeUriReader.readUri(
+                context = context,
+                uri = uri,
+                defaultFileName = "attachment"
+            )
+            when (readResult) {
+                is SafeUriReadResult.TooLarge -> {
+                    isUploadingAttachment = false
+                    snackbarHostState.showSnackbar(
+                        bi("File exceeds the 15 MB upload limit.", "يتجاوز الملف الحد الأقصى للرفع (١٥ ميجابايت).", isArabic)
+                    )
+                    return@launch
                 }
-            }
-            if (prepared == null) {
-                isUploadingAttachment = false
-                snackbarHostState.showSnackbar(
-                    bi("Unable to read selected file.", "تعذر قراءة الملف المختار.", isArabic)
-                )
-                return@launch
-            }
-            val (uploadTriple, origMeta) = prepared
-            val (preparedBytes, preparedName, preparedMime) = uploadTriple
-            val (fileName, mimeType) = origMeta
-            val sizeLabel = if (preparedBytes.size >= 1024 * 1024) {
-                "${(preparedBytes.size / (1024 * 1024.0)).let { kotlin.math.round(it * 10) / 10 }} MB"
-            } else {
-                "${(preparedBytes.size / 1024).coerceAtLeast(1)} KB"
-            }
-            val fileType = when {
-                preparedMime.contains("image", ignoreCase = true) -> "Image"
-                preparedMime.contains("pdf", ignoreCase = true) -> "PDF"
-                preparedMime.contains("presentation", ignoreCase = true) || preparedMime.contains("powerpoint", ignoreCase = true) -> "Slides"
-                else -> "File"
-            }
-            appState.uploadMedia(
-                bytes = preparedBytes,
-                filename = preparedName,
-                mimeType = preparedMime,
-                category = "general"
-            ) { result ->
-                isUploadingAttachment = false
-                when (result) {
-                is ApiResult.Success -> {
-                    val mediaId = result.data.effectiveMediaId.ifBlank { null }
-                    stagedMediaPublicId = mediaId
+                SafeUriReadResult.EmptyOrUnreadable -> {
+                    isUploadingAttachment = false
+                    snackbarHostState.showSnackbar(
+                        bi("Unable to read selected file.", "تعذر قراءة الملف المختار.", isArabic)
+                    )
+                    return@launch
+                }
+                is SafeUriReadResult.Success -> {
+                    val (preparedBytes, preparedName, preparedMime) = withContext(Dispatchers.Default) {
+                        prepareMediaBytesForUpload(readResult.bytes, readResult.fileName, readResult.mimeType)
+                    }
+                    val fileName = readResult.fileName
+                    val sizeLabel = if (preparedBytes.size >= 1024 * 1024) {
+                        "${(preparedBytes.size / (1024 * 1024.0)).let { kotlin.math.round(it * 10) / 10 }} MB"
+                    } else {
+                        "${(preparedBytes.size / 1024).coerceAtLeast(1)} KB"
+                    }
+                    val fileType = when {
+                        preparedMime.contains("image", ignoreCase = true) -> "Image"
+                        preparedMime.contains("pdf", ignoreCase = true) -> "PDF"
+                        preparedMime.contains("presentation", ignoreCase = true) || preparedMime.contains("powerpoint", ignoreCase = true) -> "Slides"
+                        else -> "File"
+                    }
+                    appState.uploadMedia(
+                        bytes = preparedBytes,
+                        filename = preparedName,
+                        mimeType = preparedMime,
+                        category = "general"
+                    ) { result ->
+                        isUploadingAttachment = false
+                        when (result) {
+                            is ApiResult.Success -> {
+                                val mediaId = result.data.effectiveMediaId.ifBlank { null }
+                                stagedMediaPublicId = mediaId
                     stagedAttachment = ChatAttachment(
                         id = mediaId ?: fileName,
                         fileName = fileName,
@@ -290,6 +280,8 @@ fun ChatRoomScreen(
                     }
                 }
             }
+                    }
+                }
             }
         }
     }
@@ -297,7 +289,6 @@ fun ChatRoomScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var currentMatchCursor by rememberSaveable { mutableIntStateOf(0) }
     var showInfoSheet by remember { mutableStateOf(false) }
-    var isMuted by rememberSaveable(conversationId) { mutableStateOf(false) }
 
     val replyingToMessage = remember(messages, replyingToMessageId) {
         messages.firstOrNull { it.id == replyingToMessageId }
@@ -424,7 +415,6 @@ fun ChatRoomScreen(
             it.id == uiState.currentUser.id || it.id == conversation.participantId
         }
     }
-    val showLiveTyping = conversation.isTyping
 
     val headerSubtitle = when {
         conversation.isGroup -> {
@@ -797,18 +787,6 @@ fun ChatRoomScreen(
                     )
                 }
             }
-
-            if (showLiveTyping) {
-                item(key = "typing_indicator") {
-                    val typingActor = bi("$participantName is typing...", "$participantName يكتب الآن...", isArabic)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Absolute.Left
-                    ) {
-                        TypingIndicator(label = typingActor)
-                    }
-                }
-            }
             }
         }
     }
@@ -870,20 +848,7 @@ fun ChatRoomScreen(
             participantUser = participantUser,
             groupMembers = groupMembers,
             sharedMediaCount = sharedMediaCount,
-            isMuted = isMuted,
             isArabic = isArabic,
-            onToggleMute = { muted ->
-                isMuted = muted
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        if (muted) {
-                            bi("Notifications muted for this chat.", "تم كتم إشعارات هذه المحادثة.", isArabic)
-                        } else {
-                            bi("Notifications unmuted.", "تم تفعيل إشعارات هذه المحادثة.", isArabic)
-                        }
-                    )
-                }
-            },
             onOpenSharedMedia = {
                 showInfoSheet = false
                 onOpenSharedMedia(conversation.id)
@@ -1521,9 +1486,7 @@ private fun ConversationInfoModalSheet(
     participantUser: User?,
     groupMembers: List<User>,
     sharedMediaCount: Int,
-    isMuted: Boolean,
     isArabic: Boolean,
-    onToggleMute: (Boolean) -> Unit,
     onOpenSharedMedia: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1575,37 +1538,6 @@ private fun ConversationInfoModalSheet(
                 border = BorderStroke(1.dp, glass.borderSubtle)
             ) {
                 Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 56.dp)
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.NotificationsOff,
-                                contentDescription = null,
-                                tint = glass.textSecondary
-                            )
-                            Text(
-                                text = bi("Mute notifications", "كتم الإشعارات"),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = glass.textPrimary
-                            )
-                        }
-                        Switch(
-                            checked = isMuted,
-                            onCheckedChange = onToggleMute
-                        )
-                    }
-
-                    HorizontalDivider(color = glass.borderSubtle)
-
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

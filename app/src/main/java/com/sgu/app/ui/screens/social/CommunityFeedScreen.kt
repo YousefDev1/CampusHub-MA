@@ -1,5 +1,6 @@
 package com.sgu.app.ui.screens.social
 
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -64,12 +65,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -129,9 +133,12 @@ fun CommunityFeedScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val glass = GlassTheme.colors
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    var feedTopicIndex by rememberSaveable { mutableIntStateOf(0) }
+    var feedFilterIndex by rememberSaveable { mutableIntStateOf(0) }
+    var feedQuery by rememberSaveable { mutableStateOf("") }
     var peopleQuery by rememberSaveable { mutableStateOf("") }
     var peopleFilterIndex by rememberSaveable { mutableIntStateOf(0) }
     var groupsQuery by rememberSaveable { mutableStateOf("") }
@@ -149,32 +156,27 @@ fun CommunityFeedScreen(
         bi("People", "الطلاب")
     )
 
-    val feedTopics = listOf(
+    val feedFilters = listOf(
         bi("All", "الكل"),
-        bi("Research", "الأبحاث"),
-        bi("Study tips", "نصائح الدراسة"),
-        bi("Projects", "المشاريع"),
-        bi("Campus life", "الحياة الجامعية")
+        bi("Saved", "المحفوظة"),
+        bi("My posts", "منشوراتي")
     )
 
-
-
-    val filteredPosts = remember(uiState.data.socialPosts, feedTopicIndex) {
+    val filteredPosts = remember(uiState.data.socialPosts, feedFilterIndex, feedQuery, uiState.currentUser.id) {
+        val q = feedQuery.trim().lowercase()
         uiState.data.socialPosts.filter { post ->
-            when (feedTopicIndex) {
-                0 -> true
-                1 -> post.categoryEn.contains("Research", true) ||
-                    post.categoryEn.contains("Academic", true) ||
-                    post.tags.any { it.contains("AI", true) || it.contains("Research", true) }
-                2 -> post.categoryEn.contains("Study", true) ||
-                    post.categoryEn.contains("Academic", true) ||
-                    post.tags.any { it.contains("Study", true) || it.contains("OfficeHours", true) }
-                3 -> post.categoryEn.contains("Project", true) ||
-                    post.tags.any { it.contains("CS", true) || it.contains("Android", true) || it.contains("Kotlin", true) }
-                else -> post.categoryEn.contains("Campus", true) ||
-                    post.categoryEn.contains("Club", true) ||
-                    post.categoryEn.contains("Event", true)
+            val matchesChip = when (feedFilterIndex) {
+                1 -> post.isSaved
+                2 -> post.authorId == uiState.currentUser.id
+                else -> true
             }
+            val matchesQuery = q.isEmpty() ||
+                post.contentEn.lowercase().contains(q) ||
+                post.contentAr.lowercase().contains(q) ||
+                post.authorNameEn.lowercase().contains(q) ||
+                post.authorNameAr.lowercase().contains(q) ||
+                post.tags.any { it.lowercase().contains(q) }
+            matchesChip && matchesQuery
         }
     }
 
@@ -362,12 +364,20 @@ fun CommunityFeedScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
+                                    CampusSearchBar(
+                                        query = feedQuery,
+                                        onQueryChange = { feedQuery = it },
+                                        placeholder = bi(
+                                            "Search posts or authors...",
+                                            "ابحث في المنشورات أو المؤلفين..."
+                                        )
+                                    )
                                     CampusFilterChipRow(
-                                        options = feedTopics,
-                                        selectedIndex = feedTopicIndex,
-                                        onSelected = { feedTopicIndex = it }
+                                        options = feedFilters,
+                                        selectedIndex = feedFilterIndex,
+                                        onSelected = { feedFilterIndex = it }
                                     )
                                 }
                             }
@@ -380,10 +390,10 @@ fun CommunityFeedScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     EmptyStateView(
-                                        title = bi("No posts in this topic", "لا توجد منشورات في هذا التصنيف"),
+                                        title = bi("No matching posts", "لا توجد منشورات مطابقة"),
                                         description = bi(
-                                            "Be the first to start a discussion in this academic topic.",
-                                            "كن أول من يبدأ نقاشاً في هذا الموضوع الأكاديمي."
+                                            "Try clearing your filter or start a new discussion.",
+                                            "جرّب مسح عامل التصفية أو ابدأ نقاشاً جديداً."
                                         ),
                                         icon = Icons.Default.Forum,
                                         actionLabel = bi("Write a post", "كتابة منشور"),
@@ -422,11 +432,37 @@ fun CommunityFeedScreen(
                                             onToggleLike = { appState.togglePostLike(post.id) },
                                             onToggleSave = { appState.togglePostSave(post.id) },
                                             onShare = {
+                                                val authorLabel = bi(post.authorNameEn, post.authorNameAr, isArabic)
+                                                val bodyLabel = bi(post.contentEn, post.contentAr, isArabic)
+                                                val shareText = buildString {
+                                                    if (authorLabel.isNotBlank()) {
+                                                        append(authorLabel)
+                                                        append(":\n")
+                                                    }
+                                                    append(bodyLabel)
+                                                    if (post.id.isNotBlank()) {
+                                                        append("\n\nsgu://community/posts/${post.id}")
+                                                    }
+                                                }
+                                                clipboardManager.setText(AnnotatedString(shareText))
+                                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "text/plain"
+                                                    putExtra(
+                                                        Intent.EXTRA_SUBJECT,
+                                                        bi("SGU Community Post", "منشور من مجتمع جامعة SGU", isArabic)
+                                                    )
+                                                    putExtra(Intent.EXTRA_TEXT, shareText)
+                                                }
+                                                val chooser = Intent.createChooser(
+                                                    sendIntent,
+                                                    bi("Share post", "مشاركة المنشور", isArabic)
+                                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                runCatching { context.startActivity(chooser) }
                                                 scope.launch {
                                                     snackbarHostState.showSnackbar(
                                                         bi(
-                                                            "Post link copied for sharing.",
-                                                            "تم نسخ رابط المنشور للمشاركة.",
+                                                            "Post copied to clipboard.",
+                                                            "تم نسخ نص المنشور إلى الحافظة.",
                                                             isArabic
                                                         )
                                                     )
