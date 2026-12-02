@@ -780,4 +780,47 @@ class StateAndActionsAuditTest {
             newAvatarFile.delete()
         }
     }
+
+    @Test
+    fun courseRegistration_syncsCoursesAndEnrollmentsAndRejectsBlankOfferingEnroll() {
+        val enrollPostCalls = AtomicInteger(0)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.requestUrl?.encodedPath.orEmpty()
+                return when {
+                    path.endsWith("/courses") -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":[{"id":"c-open","code":"CS101","title":"Intro CS","credits":3},{"id":"c-no-off","code":"CS499","title":"Seminar","credits":2}]}"""
+                    )
+                    path.endsWith("/offerings") -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":[{"id":"off-101","course_id":"c-open","term_id":"t-1","capacity":30,"enrolled_count":10,"status":"open"}]}"""
+                    )
+                    path.endsWith("/enrollments") && request.method == "POST" -> {
+                        enrollPostCalls.incrementAndGet()
+                        MockResponse().setResponseCode(201).setBody("""{"data":{"id":"enr-new","student_id":"1","course_offering_id":"off-101","status":"enrolled"}}""")
+                    }
+                    path.endsWith("/enrollments") -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":[{"id":"enr-101","student_id":"1","course_offering_id":"off-101","status":"enrolled"}]}"""
+                    )
+                    path.endsWith("/terms") -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":[{"id":"t-1","name":"Fall 2026","code":"F26","is_current":true}]}"""
+                    )
+                    else -> MockResponse().setResponseCode(200).setBody("""{"data":[]}""")
+                }
+            }
+        }
+
+        val state = newConnectedAppState()
+        val student = sampleUser(role = UserRole.STUDENT).copy(studentNumericId = "1")
+        state.updateDataSnapshot(
+            updateUi = { s, snap -> s.copy(isAuthenticated = true, currentUser = student, data = snap) }
+        ) { CampusDataSnapshot() }
+
+        assertTrue(state.navigateTo(CampusRoute.CourseRegistration))
+        awaitCondition { state.uiState.value.data.courses.size == 2 && state.uiState.value.data.enrollmentRecords.size == 1 }
+
+        // Course with blank offeringId must be rejected cleanly without calling POST /enrollments
+        state.enrollInCourse("c-no-off")
+        assertTrue(state.uiState.value.isBannerError)
+        assertEquals(0, enrollPostCalls.get())
+    }
 }

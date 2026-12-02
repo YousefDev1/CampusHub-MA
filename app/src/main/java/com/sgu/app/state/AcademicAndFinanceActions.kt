@@ -27,7 +27,15 @@ internal fun CampusAppState.execEnrollInCourse(courseId: String) {
     val state = _uiState.value
     val target = state.data.courses.firstOrNull { it.id == courseId } ?: return
     if (target.isEnrolled) return
-    val offeringId = target.offeringId.ifBlank { target.id }
+    val offeringId = target.offeringId.takeIf { it.isNotBlank() }
+    if (offeringId == null) {
+        setBanner(
+            en = "No open offering is available for this course.",
+            ar = "لا توجد شعبة مفتوحة للتسجيل في هذا المقرر حالياً.",
+            isError = true
+        )
+        return
+    }
     val instId = target.institutionNumericId.ifBlank { resolveInstitutionNumericId() }
     val studentId = resolveStudentNumericId()
     viewModelScope.launch {

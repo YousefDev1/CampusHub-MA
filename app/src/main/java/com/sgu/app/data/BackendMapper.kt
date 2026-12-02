@@ -219,19 +219,50 @@ object BackendMapper {
         hasAnyActiveEnrollment: Boolean = false,
         courseNumericId: String? = null,
         offeringNumericIdsByOfferingId: Map<String, String> = emptyMap(),
+        classSessions: List<ClassSessionDto> = emptyList(),
+        sectionToOfferingId: Map<String, String> = emptyMap(),
+        currentTermId: String? = null,
     ): Course {
         val directOfferings = offerings.filter { offering ->
             offering.course_id == dto.id ||
                 offering.course_id == dto.public_id ||
                 (!courseNumericId.isNullOrBlank() && offering.course_id == courseNumericId)
         }
-        val primaryOffering = directOfferings.firstOrNull()
+        val primaryOffering = directOfferings.firstOrNull { offering ->
+            offering.status.equals("open", ignoreCase = true) &&
+                (currentTermId.isNullOrBlank() || offering.term_id == currentTermId)
+        } ?: directOfferings.firstOrNull { offering ->
+            offering.status.equals("open", ignoreCase = true)
+        } ?: directOfferings.firstOrNull()
+
         val isEnrolled = directOfferings.any { offering ->
             val numericOffId = offeringNumericIdsByOfferingId[offering.effectiveId]
             offering.id in enrolledOfferingIds ||
                 offering.effectiveId in enrolledOfferingIds ||
                 (numericOffId != null && numericOffId in enrolledOfferingIds)
         }
+
+        val offeringMatchKeys = buildSet {
+            directOfferings.forEach { offering ->
+                add(offering.id)
+                add(offering.effectiveId)
+                offeringNumericIdsByOfferingId[offering.effectiveId]?.let { add(it) }
+            }
+        }
+        val offeringSessions = if (offeringMatchKeys.isEmpty() || classSessions.isEmpty()) {
+            emptyList()
+        } else {
+            classSessions.filter { session ->
+                val resolvedOfferingKey = session.course_offering_id
+                    ?: session.course_section_id?.let { sectionToOfferingId[it] }
+                resolvedOfferingKey != null && resolvedOfferingKey in offeringMatchKeys
+            }
+        }
+        val instructorName = offeringSessions
+            .map { resolveClassSessionInstructor(it) }
+            .firstOrNull { it.isNotBlank() }
+            .orEmpty()
+        val (scheduleEn, scheduleAr) = buildCourseScheduleSummary(offeringSessions)
 
         val deptName = dto.department_id?.let { departmentsById[it]?.name }?.takeIf { it.isNotBlank() }.orEmpty()
         val termName = primaryOffering?.term_id?.let { termsById[it]?.name }?.takeIf { it.isNotBlank() }.orEmpty()
@@ -242,8 +273,8 @@ object BackendMapper {
             nameEn = dto.title.ifBlank { dto.code },
             nameAr = dto.title.ifBlank { dto.code },
             credits = dto.credits.roundToInt(),
-            instructorEn = "",
-            instructorAr = "",
+            instructorEn = instructorName,
+            instructorAr = instructorName,
             departmentEn = deptName,
             departmentAr = deptName,
             semesterEn = termName,
@@ -252,10 +283,31 @@ object BackendMapper {
             capacity = primaryOffering?.capacity ?: 0,
             progress = 0f,
             isEnrolled = isEnrolled,
+            scheduleSummaryEn = scheduleEn,
+            scheduleSummaryAr = scheduleAr,
             offeringId = primaryOffering?.effectiveId.orEmpty(),
             institutionNumericId = dto.institution_id.orEmpty(),
             departmentNumericId = dto.department_id.orEmpty(),
         )
+    }
+
+    private fun resolveClassSessionInstructor(dto: ClassSessionDto): String =
+        dto.instructor_name?.takeIf { it.isNotBlank() }
+            ?: extractJsonLabel(dto.instructor, "name", "full_name", "title").orEmpty()
+
+    private fun buildCourseScheduleSummary(sessions: List<ClassSessionDto>): Pair<String, String> {
+        if (sessions.isEmpty()) return "" to ""
+        val parts = sessions.mapNotNull { session ->
+            val start = extractTime(session.starts_at)
+            val end = extractTime(session.ends_at)
+            if (start.isBlank()) return@mapNotNull null
+            val dayIndex = (session.day_of_week ?: 0).coerceIn(0, 6)
+            val (dayEn, dayAr) = dayOfWeekLabels(dayIndex)
+            val timeRange = if (end.isNotBlank()) "$start–$end" else start
+            "${dayEn.take(3)} $timeRange" to "$dayAr $timeRange"
+        }.distinct().take(2)
+        if (parts.isEmpty()) return "" to ""
+        return parts.joinToString(" · ") { it.first } to parts.joinToString(" · ") { it.second }
     }
 
     fun mapCourseMaterial(dto: CourseMaterialDto, courseId: String): CourseMaterial {
@@ -500,8 +552,7 @@ object BackendMapper {
         val buildingLabel = dto.building?.takeIf { it.isNotBlank() }
             ?: extractJsonLabel(dto.room, "building", "building_name")
             ?: matchedRoom?.building.orEmpty()
-        val instructorLabel = dto.instructor_name?.takeIf { it.isNotBlank() }
-            ?: extractJsonLabel(dto.instructor, "name", "full_name", "title").orEmpty()
+        val instructorLabel = resolveClassSessionInstructor(dto)
         val title = dto.course_title?.takeIf { it.isNotBlank() }
             ?: dto.title?.takeIf { it.isNotBlank() }
             ?: course?.title.orEmpty()

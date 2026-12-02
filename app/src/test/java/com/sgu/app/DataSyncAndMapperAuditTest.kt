@@ -447,4 +447,59 @@ class DataSyncAndMapperAuditTest {
         assertEquals("Youssef Karim", gradeRow.studentNameEn)
         assertEquals("CS201", gradeRow.courseCode)
     }
+
+    @Test
+    fun fetchCourseRegistrationBundle_scopesEnrollmentsToCurrentStudentAndMapsInstructorAndSchedule() = runBlocking {
+        val studentUser = testUser(
+            id = "01STU1",
+            nameEn = "Omar Ahmed",
+            nameAr = "عمر أحمد",
+            role = UserRole.STUDENT,
+        ).copy(studentNumericId = "1", universityId = "20230001")
+
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.requestUrl?.encodedPath.orEmpty()
+                return when {
+                    path.endsWith("/courses") -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":[{"id":"crs-1","department_id":"dep-1","code":"CS301","title":"Algorithms","credits":3},{"id":"crs-2","department_id":"dep-1","code":"CS302","title":"Networks","credits":3}]}"""
+                    )
+                    path.endsWith("/offerings") -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":[{"id":"off-closed","course_id":"crs-1","term_id":"trm-old","capacity":30,"enrolled_count":30,"status":"closed"},{"id":"off-open","course_id":"crs-1","term_id":"trm-cur","capacity":40,"enrolled_count":12,"status":"open"},{"id":"off-2","course_id":"crs-2","term_id":"trm-cur","capacity":50,"enrolled_count":10,"status":"open"}]}"""
+                    )
+                    path.endsWith("/enrollments") -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":[{"id":"enr-1","student_id":"1","course_offering_id":"off-open","status":"enrolled","enrolled_at":"2026-09-01T08:00:00Z"},{"id":"enr-99","student_id":"99","course_offering_id":"off-2","status":"enrolled","enrolled_at":"2026-09-01T08:00:00Z"}]}"""
+                    )
+                    path.endsWith("/class-sessions") -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":[{"id":"cls-1","course_offering_id":"off-open","day_of_week":1,"starts_at":"09:00:00","ends_at":"10:30:00","instructor_name":"Dr. Salma"}]}"""
+                    )
+                    path.endsWith("/departments") -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":[{"id":"dep-1","name":"Computer Science","code":"CS"}]}"""
+                    )
+                    path.endsWith("/terms") -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":[{"id":"trm-old","name":"Spring 2026","code":"S26","is_current":false},{"id":"trm-cur","name":"Fall 2026","code":"F26","is_current":true}]}"""
+                    )
+                    else -> MockResponse().setResponseCode(200).setBody("""{"data":[]}""")
+                }
+            }
+        }
+
+        val res = syncService.fetchCourseRegistrationBundle(studentUser)
+        assertTrue(res is ApiResult.Success)
+        val (courses, enrollments) = (res as ApiResult.Success).data
+
+        val cs301 = courses.first { it.code == "CS301" }
+        assertTrue(cs301.isEnrolled)
+        assertEquals("off-open", cs301.offeringId)
+        assertEquals("Fall 2026", cs301.semesterEn)
+        assertEquals("Dr. Salma", cs301.instructorEn)
+        assertTrue(cs301.scheduleSummaryEn.contains("09:00"))
+
+        val cs302 = courses.first { it.code == "CS302" }
+        assertFalse("Other student's enrollment must not mark CS302 as enrolled", cs302.isEnrolled)
+
+        assertEquals(1, enrollments.size)
+        assertEquals("enr-1", enrollments.single().id)
+        assertEquals("1", enrollments.single().studentId)
+    }
 }

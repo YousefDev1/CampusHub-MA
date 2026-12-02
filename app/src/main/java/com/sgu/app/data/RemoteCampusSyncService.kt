@@ -1490,6 +1490,13 @@ class RemoteCampusSyncService(
         val mappedEnrollments = scopedEnrollmentDtos.map {
             BackendMapper.mapEnrollment(it, coursesById, offeringsById, enrichedUser, termsById, usersById)
         }
+        val sectionToOfferingId = buildMap {
+            acad.enrollments.forEach { enr ->
+                val sec = enr.course_section_id
+                val off = enr.course_offering_id
+                if (!sec.isNullOrBlank() && !off.isNullOrBlank()) put(sec, off)
+            }
+        }
         val mappedCourses = acad.courses.map { cDto ->
             BackendMapper.mapCourse(
                 dto = cDto,
@@ -1497,6 +1504,9 @@ class RemoteCampusSyncService(
                 enrolledOfferingIds = enrolledOfferingIds,
                 departmentsById = departmentsById,
                 termsById = termsById,
+                classSessions = acad.classSessions,
+                sectionToOfferingId = sectionToOfferingId,
+                currentTermId = currentTerm?.id,
             )
         }
 
@@ -1525,13 +1535,6 @@ class RemoteCampusSyncService(
             BackendMapper.mapTranscriptEntry(grade, credits, pts)
         }
 
-        val sectionToOfferingId = buildMap {
-            acad.enrollments.forEach { enr ->
-                val sec = enr.course_section_id
-                val off = enr.course_offering_id
-                if (!sec.isNullOrBlank() && !off.isNullOrBlank()) put(sec, off)
-            }
-        }
         val activeStudentSectionIds = scopedEnrollmentDtos
             .filter { !it.status.equals("dropped", ignoreCase = true) }
             .mapNotNull { it.course_section_id?.takeIf { sid -> sid.isNotBlank() } }
@@ -1798,49 +1801,95 @@ class RemoteCampusSyncService(
         Triple(users, facs, anns)
     }
 
-    suspend fun fetchCoursesOnly(): ApiResult<List<Course>> = coroutineScope {
+    suspend fun fetchCoursesOnly(currentUser: User? = null): ApiResult<List<Course>> =
+        fetchCourseRegistrationBundle(currentUser).map { it.first }
+
+    suspend fun fetchCourseRegistrationBundle(
+        currentUser: User? = null,
+    ): ApiResult<Pair<List<Course>, List<EnrollmentRecord>>> = coroutineScope {
         val coursesD = async { apiClient.getCourses(page = 1, perPage = 100) }
         val offeringsD = async { apiClient.getOfferings(page = 1, perPage = 100) }
         val enrollmentsD = async { apiClient.getEnrollments(page = 1, perPage = 100) }
+        val classSessionsD = async { apiClient.getClassSessions(page = 1, perPage = 100) }
         val departmentsD = async { apiClient.getDepartments(page = 1, perPage = 50) }
         val termsD = async { apiClient.getTerms(page = 1, perPage = 50) }
 
         val coursesRes = coursesD.await()
         if (coursesRes !is ApiResult.Success) {
-            return@coroutineScope coursesRes.map { emptyList() }
+            return@coroutineScope coursesRes.map { emptyList<Course>() to emptyList() }
         }
 
+        val courses = coursesRes.data.data
         val offerings = (offeringsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.offerings
-        val enrollments = (enrollmentsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.enrollments
+        val rawEnrollments = (enrollmentsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.enrollments
+        val classSessions = (classSessionsD.await() as? ApiResult.Success)?.data?.data.orEmpty()
         val departments = (departmentsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.departments
         val terms = (termsD.await() as? ApiResult.Success)?.data?.data ?: cachedLookups.terms
 
+        val studentKeys = if (currentUser != null && currentUser.role == UserRole.STUDENT) {
+            setOf(currentUser.id, currentUser.studentNumericId, currentUser.universityId)
+                .filter { it.isNotBlank() }
+                .toSet()
+        } else {
+            emptySet()
+        }
+        val scopedEnrollments = if (studentKeys.isNotEmpty()) {
+            rawEnrollments.filter { dto ->
+                val sid = dto.student_id
+                sid.isNullOrBlank() || sid in studentKeys
+            }
+        } else {
+            rawEnrollments
+        }
+
         cachedLookups = cachedLookups.copy(
-            courses = coursesRes.data.data,
+            courses = courses,
             offerings = offerings,
-            enrollments = enrollments,
+            enrollments = scopedEnrollments,
             departments = departments,
             terms = terms,
         )
 
+        val coursesById = MapperUtils.buildIndexedMap(courses, { it.id }, { it.effectiveId })
+        val offeringsById = MapperUtils.buildIndexedMap(offerings, { it.id }, { it.effectiveId })
         val departmentsById = MapperUtils.buildIndexedMap(departments, { it.id })
         val termsById = MapperUtils.buildIndexedMap(terms, { it.id })
-        val enrolledOfferingIds = enrollments
+        val currentTerm = terms.firstOrNull { it.is_current } ?: terms.firstOrNull()
+        val sectionToOfferingId = buildMap {
+            scopedEnrollments.forEach { enr ->
+                val sec = enr.course_section_id
+                val off = enr.course_offering_id
+                if (!sec.isNullOrBlank() && !off.isNullOrBlank()) put(sec, off)
+            }
+        }
+        val enrolledOfferingIds = scopedEnrollments
             .filter { !it.status.equals("dropped", ignoreCase = true) }
             .mapNotNull { it.course_offering_id }
             .toSet()
 
-        coursesRes.map { res ->
-            res.data.map { dto ->
-                BackendMapper.mapCourse(
-                    dto = dto,
-                    offerings = offerings,
-                    enrolledOfferingIds = enrolledOfferingIds,
-                    departmentsById = departmentsById,
-                    termsById = termsById,
-                )
-            }
+        val mappedCourses = courses.map { dto ->
+            BackendMapper.mapCourse(
+                dto = dto,
+                offerings = offerings,
+                enrolledOfferingIds = enrolledOfferingIds,
+                departmentsById = departmentsById,
+                termsById = termsById,
+                classSessions = classSessions,
+                sectionToOfferingId = sectionToOfferingId,
+                currentTermId = currentTerm?.id,
+            )
         }
+        val mappedEnrollments = scopedEnrollments.map { dto ->
+            BackendMapper.mapEnrollment(
+                dto = dto,
+                coursesById = coursesById,
+                offeringsById = offeringsById,
+                currentUser = currentUser,
+                termsById = termsById,
+            )
+        }
+
+        ApiResult.Success(mappedCourses to mappedEnrollments)
     }
 
     suspend fun fetchGradesOnly(currentUser: User): ApiResult<Pair<List<GradeItem>, List<StudentGradeRow>>> = coroutineScope {

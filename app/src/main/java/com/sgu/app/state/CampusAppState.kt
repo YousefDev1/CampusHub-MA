@@ -1158,8 +1158,10 @@ class CampusAppState @JvmOverloads constructor(
             is CampusRoute.CourseDetail,
             CampusRoute.CourseRegistration -> {
                 executeScopedRefresh(silent = silent,
-                    call = { service.fetchCoursesOnly() },
-                    reduce = { data, courses -> data.copy(courses = courses) }
+                    call = { service.fetchCourseRegistrationBundle(_uiState.value.currentUser) },
+                    reduce = { data, (courses, enrollments) ->
+                        data.copy(courses = courses, enrollmentRecords = enrollments)
+                    }
                 )
             }
             CampusRoute.GradesOverview,

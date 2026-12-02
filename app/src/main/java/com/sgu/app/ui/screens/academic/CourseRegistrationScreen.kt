@@ -106,9 +106,21 @@ fun CourseRegistrationScreen(
         }
     }
 
-    val historyRecords = remember(uiState.data.enrollmentRecords, uiState.currentUser.universityId, uiState.currentUser.id) {
-        uiState.data.enrollmentRecords.filter {
-            it.studentId == uiState.currentUser.universityId || it.studentId == uiState.currentUser.id
+    val historyRecords = remember(
+        uiState.data.enrollmentRecords,
+        uiState.currentUser.universityId,
+        uiState.currentUser.studentNumericId,
+        uiState.currentUser.id
+    ) {
+        val studentKeys = setOf(
+            uiState.currentUser.universityId,
+            uiState.currentUser.studentNumericId,
+            uiState.currentUser.id
+        ).filter { it.isNotBlank() }
+        if (studentKeys.isEmpty()) {
+            uiState.data.enrollmentRecords
+        } else {
+            uiState.data.enrollmentRecords.filter { it.studentId.isBlank() || it.studentId in studentKeys }
         }
     }
 
@@ -183,9 +195,14 @@ fun CourseRegistrationScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
+                            val remainingCredits = (maxCredits - enrolledCredits).coerceAtLeast(0)
                             StatusBadge(
-                                status = CampusStatus.Approved,
-                                label = bi("Eligible", "مؤهل للتسجيل")
+                                status = if (remainingCredits > 0) CampusStatus.Approved else CampusStatus.Pending,
+                                label = if (remainingCredits > 0) {
+                                    bi("$remainingCredits cr remaining", "متاح $remainingCredits ساعة")
+                                } else {
+                                    bi("Credit limit reached", "اكتمل الحد الأقصى")
+                                }
                             )
                         }
                         Spacer(modifier = Modifier.height(CampusSpacing.sm))
@@ -263,6 +280,7 @@ fun CourseRegistrationScreen(
                                 RegistrationCourseCard(
                                     course = course,
                                     isArabic = isArabic,
+                                    canAffordCredits = enrolledCredits + course.credits <= maxCredits,
                                     onOpenDetails = { appState.navigateTo(CampusRoute.CourseDetail(course.id)) },
                                     onRequestEnroll = { pendingEnrollCourse = course },
                                     onRequestDrop = { pendingDropCourse = course }
@@ -328,11 +346,13 @@ fun CourseRegistrationScreen(
 private fun RegistrationCourseCard(
     course: Course,
     isArabic: Boolean,
+    canAffordCredits: Boolean,
     onOpenDetails: () -> Unit,
     onRequestEnroll: () -> Unit,
     onRequestDrop: () -> Unit
 ) {
     val seatsRemaining = (course.capacity - course.enrolledCount).coerceAtLeast(0)
+    val hasOffering = course.offeringId.isNotBlank()
 
     CampusCard(
         modifier = Modifier.fillMaxWidth(),
@@ -354,7 +374,11 @@ private fun RegistrationCourseCard(
             }
             StatusBadge(
                 status = if (course.isEnrolled) CampusStatus.Approved else CampusStatus.Pending,
-                label = if (course.isEnrolled) bi("Enrolled", "مسجل") else bi("$seatsRemaining seats left", "$seatsRemaining مقعد متاح")
+                label = when {
+                    course.isEnrolled -> bi("Enrolled", "مسجل")
+                    !hasOffering -> bi("Not offered", "غير مطروح")
+                    else -> bi("$seatsRemaining seats left", "$seatsRemaining مقعد متاح")
+                }
             )
         }
         Spacer(modifier = Modifier.height(CampusSpacing.sm))
@@ -363,12 +387,17 @@ private fun RegistrationCourseCard(
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = "${if (isArabic) course.instructorAr else course.instructorEn} · ${if (isArabic) course.semesterAr else course.semesterEn}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        val instructorText = if (isArabic) course.instructorAr else course.instructorEn
+        val semesterText = if (isArabic) course.semesterAr else course.semesterEn
+        val metaLine = listOf(instructorText, semesterText).filter { it.isNotBlank() }.joinToString(" · ")
+        if (metaLine.isNotBlank()) {
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = metaLine,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         if (course.scheduleSummaryEn.isNotBlank()) {
             Spacer(modifier = Modifier.height(4.dp))
             Text(
@@ -388,7 +417,7 @@ private fun RegistrationCourseCard(
             CampusPrimaryButton(
                 text = bi("Enroll in course", "تسجيل في المقرر"),
                 onClick = onRequestEnroll,
-                enabled = seatsRemaining > 0,
+                enabled = hasOffering && seatsRemaining > 0 && canAffordCredits,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -430,10 +459,14 @@ private fun EnrollmentHistoryCard(
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = bi(
-                "${record.credits} credits · Enrolled on ${record.enrolledAt}",
-                "${record.credits} ساعات معتمدة · تاريخ التسجيل ${record.enrolledAt}"
-            ),
+            text = if (record.enrolledAt.isNotBlank()) {
+                bi(
+                    "${record.credits} credits · Enrolled on ${record.enrolledAt}",
+                    "${record.credits} ساعات معتمدة · تاريخ التسجيل ${record.enrolledAt}"
+                )
+            } else {
+                bi("${record.credits} credits", "${record.credits} ساعات معتمدة")
+            },
             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
