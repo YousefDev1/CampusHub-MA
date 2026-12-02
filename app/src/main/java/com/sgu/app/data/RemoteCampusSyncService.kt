@@ -2032,7 +2032,7 @@ class RemoteCampusSyncService(
             ?.mapNotNull { r -> r.book_id?.let { it to r } }?.toMap().orEmpty()
         booksD.await().map { page ->
             page.data.map { dto ->
-                BackendMapper.mapLibraryBook(dto, reservation = dto.effectiveId?.let { reservationsByBook[it] })
+                BackendMapper.mapLibraryBook(dto, reservation = reservationsByBook[dto.effectiveId])
             }
         }
     }

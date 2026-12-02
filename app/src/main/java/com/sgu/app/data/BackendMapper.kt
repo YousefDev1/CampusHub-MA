@@ -1014,8 +1014,8 @@ object BackendMapper {
             updatedAt = formatTimestamp(dto.updated_at).ifBlank { ts },
             assignedToEn = "",
             assignedToAr = "",
-            requesterNameEn = if (isStudentViewer) currentUser?.nameEn.orEmpty() else "",
-            requesterNameAr = if (isStudentViewer) currentUser?.nameAr.orEmpty() else "",
+            requesterNameEn = if (isStudentViewer) currentUser.nameEn else "",
+            requesterNameAr = if (isStudentViewer) currentUser.nameAr else "",
         )
     }
 
@@ -1130,14 +1130,14 @@ object BackendMapper {
         val matchedUser = payloadRequesterId?.let { usersById[it] }
         val isStudentViewer = currentUser?.role == UserRole.STUDENT
         val resolvedRequesterId = payloadRequesterId
-            ?: if (isStudentViewer) currentUser?.id.orEmpty() else ""
+            ?: if (isStudentViewer) currentUser.id else ""
         val resolvedRequesterNameEn = payloadRequesterName
             ?: matchedUser?.nameEn
-            ?: if (isStudentViewer) currentUser?.nameEn.orEmpty() else ""
+            ?: if (isStudentViewer) currentUser.nameEn else ""
         val resolvedRequesterNameAr = payloadRequesterNameAr
             ?: matchedUser?.nameAr
             ?: payloadRequesterName
-            ?: if (isStudentViewer) currentUser?.nameAr.orEmpty() else ""
+            ?: if (isStudentViewer) currentUser.nameAr else ""
         return AdminRequest(
             id = dto.effectiveId,
             titleEn = title,
@@ -1425,9 +1425,9 @@ object BackendMapper {
         val studentId = cleanId
             ?: if (currentUser?.role == UserRole.STUDENT) currentUser.universityId else ""
         val nameEn = matchedUser?.nameEn
-            ?: if (matchesCurrentUser) currentUser?.nameEn.orEmpty() else cleanId?.let { "Student #$it" }.orEmpty()
+            ?: if (matchesCurrentUser) currentUser.nameEn else cleanId?.let { "Student #$it" }.orEmpty()
         val nameAr = matchedUser?.nameAr
-            ?: if (matchesCurrentUser) currentUser?.nameAr.orEmpty() else cleanId?.let { "طالب #$it" }.orEmpty()
+            ?: if (matchesCurrentUser) currentUser.nameAr else cleanId?.let { "طالب #$it" }.orEmpty()
         return ResolvedStudentIdentity(studentId = studentId, nameEn = nameEn, nameAr = nameAr)
     }
 

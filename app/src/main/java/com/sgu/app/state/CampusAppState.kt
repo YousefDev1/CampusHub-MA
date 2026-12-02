@@ -1781,7 +1781,7 @@ class CampusAppState @JvmOverloads constructor(
 
     override fun onCleared() {
         super.onCleared()
-        pusherChatClient.disconnect()
+        pusherChatClient.close()
     }
 
 
@@ -2162,7 +2162,11 @@ fun adminToggleUserActive(userId: String) = execAdminToggleUserActive(userId)
     ): CampusDataSnapshot {
         if (syncWarnings.isEmpty()) return incoming
         fun failed(vararg prefixes: String): Boolean =
-            syncWarnings.any { warning -> prefixes.any { prefix -> warning.startsWith("$prefix:") } }
+            syncWarnings.any { warning ->
+                prefixes.any { prefix ->
+                    warning.startsWith("$prefix:") || warning.startsWith("$prefix?")
+                }
+            }
 
         return incoming.copy(
             users = if (failed("/users")) incoming.users.ifEmpty { existing.users } else incoming.users,
