@@ -4,13 +4,15 @@ import com.sgu.app.network.*
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.json.Json
+import org.junit.Assert.assertNull
 import org.junit.Assert.fail
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
 /**
- * Feeds REAL live production JSON payloads captured from https://ro2ya-tech.com/api/v1
- * directly into every Android Kotlinx Serialization DTO to expose any real-world
+ * Feeds sanitized live-like JSON payloads (and optional local live dumps)
+ * directly into every Android Kotlinx Serialization DTO to expose any
  * type, nullability, PHP empty-array-vs-object, or field mismatch.
  */
 class LivePayloadContractAuditTest {
@@ -23,19 +25,53 @@ class LivePayloadContractAuditTest {
     }
 
     @Test
-    fun auditAll40LiveProductionJsonPayloadsAgainstAndroidDtos() {
-        val dir = File("/tmp/sgu_live_full")
-        if (!dir.exists()) return // Skip gracefully on CI where live dump isn't present
+    fun auditAll40BundledContractFixturesAgainstAndroidDtos() {
+        val loader = javaClass.classLoader
+            ?: error("Test ClassLoader unavailable")
+        val failures = auditAll40Contracts { name ->
+            loader.getResourceAsStream("contracts/$name.json")
+                ?.bufferedReader(Charsets.UTF_8)
+                ?.use { it.readText() }
+        }
+        if (failures.isNotEmpty()) {
+            fail("BUNDLED CONTRACT JSON DESERIALIZATION FAILURES (${failures.size}):\n" + failures.joinToString("\n"))
+        }
 
+        // Also verify nullable personal_details contract when backend returns {"data": null}
+        val nullPersonal = json.decodeFromString(
+            ApiResponse.serializer(StudentPersonalDetailsDto.serializer().nullable),
+            """{"data": null}""",
+        )
+        assertNull(nullPersonal.data)
+    }
+
+    @Test
+    fun auditOptionalLocalLiveDumpAgainstAndroidDtos() {
+        val overridePath = System.getenv("SGU_LIVE_CONTRACTS_DIR")?.takeIf { it.isNotBlank() }
+        val dir = overridePath?.let(::File) ?: File("/tmp/sgu_live_full")
+        assumeTrue(
+            "Optional local live payload dump not found at ${dir.path}; skipping live override audit.",
+            dir.exists() && dir.isDirectory,
+        )
+
+        val failures = auditAll40Contracts { name ->
+            val file = File(dir, "$name.json")
+            if (file.exists()) file.readText(Charsets.UTF_8) else null
+        }
+        if (failures.isNotEmpty()) {
+            fail("LIVE PRODUCTION JSON DESERIALIZATION FAILURES (${failures.size}):\n" + failures.joinToString("\n"))
+        }
+    }
+
+    private fun auditAll40Contracts(loadPayload: (String) -> String?): List<String> {
         val failures = mutableListOf<String>()
 
         fun <T> check(name: String, block: (String) -> T) {
-            val file = File(dir, "$name.json")
-            if (!file.exists()) {
-                failures += "$name: file missing"
+            val raw = loadPayload(name)
+            if (raw == null) {
+                failures += "$name: fixture missing"
                 return
             }
-            val raw = file.readText()
             runCatching { block(raw) }.onFailure { err ->
                 failures += "$name -> ${err::class.simpleName}: ${err.message?.take(220)}"
             }
@@ -82,8 +118,6 @@ class LivePayloadContractAuditTest {
         check("admin_outbox_dl") { json.decodeFromString(ApiResponse.serializer(ListSerializer(OutboxDeadLetterDto.serializer())), it) }
         check("admin_security_incidents") { json.decodeFromString(ApiResponse.serializer(ListSerializer(SecurityIncidentDto.serializer())), it) }
 
-        if (failures.isNotEmpty()) {
-            fail("LIVE PRODUCTION JSON DESERIALIZATION FAILURES (${failures.size}):\n" + failures.joinToString("\n"))
-        }
+        return failures
     }
 }

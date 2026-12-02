@@ -20,6 +20,28 @@ android {
     buildConfigField("String", "APP_DISPLAY_NAME", "\"SGU\"")
   }
 
+  val releaseKeystorePath = providers.environmentVariable("RELEASE_KEYSTORE_PATH").orNull?.takeIf { it.isNotBlank() }
+  val releaseKeystoreFile = releaseKeystorePath?.let { file(it) }?.takeIf { it.exists() }
+  val releaseStorePassword = providers.environmentVariable("RELEASE_KEYSTORE_PASSWORD").orNull
+    ?: providers.environmentVariable("RELEASE_STORE_PASSWORD").orNull
+  val releaseKeyAlias = providers.environmentVariable("RELEASE_KEY_ALIAS").orNull
+  val releaseKeyPassword = providers.environmentVariable("RELEASE_KEY_PASSWORD").orNull ?: releaseStorePassword
+  val hasReleaseSigning = releaseKeystoreFile != null &&
+    !releaseStorePassword.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
+
+  signingConfigs {
+    if (hasReleaseSigning) {
+      create("release") {
+        storeFile = releaseKeystoreFile
+        storePassword = releaseStorePassword
+        keyAlias = releaseKeyAlias
+        keyPassword = releaseKeyPassword
+      }
+    }
+  }
+
   buildTypes {
     debug {
       enableUnitTestCoverage = true
@@ -27,7 +49,14 @@ android {
     release {
       isMinifyEnabled = true
       isShrinkResources = true
-      signingConfig = signingConfigs.getByName("debug")
+      // NOTE: Uses debug signing for local verification when RELEASE_KEYSTORE_* env vars are absent.
+      // Store/production CI builds must supply RELEASE_KEYSTORE_PATH, RELEASE_KEYSTORE_PASSWORD,
+      // RELEASE_KEY_ALIAS, and RELEASE_KEY_PASSWORD.
+      signingConfig = if (hasReleaseSigning) {
+        signingConfigs.getByName("release")
+      } else {
+        signingConfigs.getByName("debug")
+      }
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
   }
@@ -36,8 +65,9 @@ android {
     targetCompatibility = JavaVersion.VERSION_17
   }
   lint {
-    checkReleaseBuilds = false
-    abortOnError = false
+    checkReleaseBuilds = true
+    abortOnError = true
+    warningsAsErrors = false
   }
   buildFeatures {
     compose = true
@@ -102,6 +132,7 @@ dependencies {
   implementation(libs.okhttp.logging)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.androidx.security.crypto)
+  implementation(libs.zxing.core)
 
   implementation(platform("com.google.firebase:firebase-bom:33.12.0"))
   implementation("com.google.firebase:firebase-messaging")

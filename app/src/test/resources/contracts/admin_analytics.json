@@ -1,0 +1,11 @@
+{
+  "data": {
+    "total_users": 4200,
+    "total_courses": 185,
+    "total_enrollments": 12450,
+    "announcements_published": 42,
+    "open_support_tickets": 17,
+    "events_total": 19,
+    "system_timestamp": "2026-12-01T10:00:00Z"
+  }
+}

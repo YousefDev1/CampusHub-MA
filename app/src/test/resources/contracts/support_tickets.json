@@ -1,0 +1,26 @@
+{
+  "data": [
+    {
+      "id": 1401,
+      "public_id": "01JTKT00000000000000001401",
+      "category": "it_support",
+      "subject": "Campus Wi-Fi Portal Reset",
+      "description": "Unable to authenticate on Eduroam after password reset.",
+      "status": "open",
+      "priority": "normal",
+      "rating": null,
+      "feedback": null,
+      "created_at": "2026-11-30T14:20:00Z"
+    }
+  ],
+  "meta": {
+    "request_id": "req_01JCONTRACT0000000000001",
+    "timestamp": "2026-12-01T10:00:00Z",
+    "pagination": {
+      "current_page": 1,
+      "per_page": 20,
+      "total": 1,
+      "last_page": 1
+    }
+  }
+}

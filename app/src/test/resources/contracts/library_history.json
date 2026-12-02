@@ -1,0 +1,32 @@
+{
+  "data": [
+    {
+      "id": 1901,
+      "public_id": "01JLON00000000000000001901",
+      "book_id": 1701,
+      "book_copy_id": 3,
+      "book_title": "Effective Java",
+      "book": {
+        "id": 1701,
+        "title": "Effective Java",
+        "author": "Joshua Bloch",
+        "total_copies": 5,
+        "available_copies": 3
+      },
+      "status": "returned",
+      "due_at": "2026-11-15T16:00:00Z",
+      "borrowed_at": "2026-11-01T10:00:00Z",
+      "returned_at": "2026-11-14T12:00:00Z"
+    }
+  ],
+  "meta": {
+    "request_id": "req_01JCONTRACT0000000000001",
+    "timestamp": "2026-12-01T10:00:00Z",
+    "pagination": {
+      "current_page": 1,
+      "per_page": 20,
+      "total": 1,
+      "last_page": 1
+    }
+  }
+}

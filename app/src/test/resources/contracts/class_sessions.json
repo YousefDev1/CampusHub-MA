@@ -1,0 +1,42 @@
+{
+  "data": [
+    {
+      "id": 401,
+      "public_id": "01JSES00000000000000000401",
+      "institution_id": 1,
+      "course_offering_id": 101,
+      "course_section_id": 301,
+      "room_id": 15,
+      "instructor_employee_id": 88,
+      "day_of_week": 2,
+      "starts_at": "09:00:00",
+      "ends_at": "10:30:00",
+      "course_code": "CS301",
+      "course_title": "Operating Systems",
+      "section_code": "S1",
+      "instructor_name": "Dr. Sara El-Sayed",
+      "room_code": "B2-204",
+      "building": "Engineering Building",
+      "room": {
+        "id": 15,
+        "code": "B2-204",
+        "building": "Engineering Building"
+      },
+      "instructor": {
+        "id": 88,
+        "name": "Dr. Sara El-Sayed"
+      },
+      "title": "Lecture"
+    }
+  ],
+  "meta": {
+    "request_id": "req_01JCONTRACT0000000000001",
+    "timestamp": "2026-12-01T10:00:00Z",
+    "pagination": {
+      "current_page": 1,
+      "per_page": 20,
+      "total": 1,
+      "last_page": 1
+    }
+  }
+}

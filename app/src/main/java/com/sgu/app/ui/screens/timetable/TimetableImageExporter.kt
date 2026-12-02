@@ -1,17 +1,24 @@
 package com.sgu.app.ui.screens.timetable
 
+import android.Manifest
+import android.app.Activity
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.sgu.app.model.TimetableEntry
 import java.io.File
 import java.io.FileOutputStream
@@ -101,35 +108,54 @@ internal data class GroupedDaySchedule(
     val entries: List<TimetableEntry>,
 )
 
+internal fun normalizeArabicDayName(raw: String): String {
+    return raw.trim()
+        .replace('أ', 'ا')
+        .replace('إ', 'ا')
+        .replace('آ', 'ا')
+        .replace('ة', 'ه')
+        .replace('ى', 'ي')
+}
+
+internal fun resolveTimetableDayOrder(entry: TimetableEntry): Int {
+    val en = entry.dayOfWeekEn.trim().lowercase(Locale.US)
+    when {
+        en.startsWith("sat") -> return 0
+        en.startsWith("sun") -> return 1
+        en.startsWith("mon") -> return 2
+        en.startsWith("tue") -> return 3
+        en.startsWith("wed") -> return 4
+        en.startsWith("thu") -> return 5
+        en.startsWith("fri") -> return 6
+    }
+    val ar = normalizeArabicDayName(entry.dayOfWeekAr)
+    when {
+        ar.contains("السبت") || ar == "سبت" -> return 0
+        ar.contains("الاحد") || ar == "احد" -> return 1
+        ar.contains("الاثنين") || ar == "اثنين" -> return 2
+        ar.contains("الثلاثاء") || ar == "ثلاثاء" -> return 3
+        ar.contains("الاربعاء") || ar == "اربعاء" -> return 4
+        ar.contains("الخميس") || ar == "خميس" -> return 5
+        ar.contains("الجمعه") || ar == "جمعه" -> return 6
+    }
+    return entry.dayIndex.takeIf { it in 0..6 } ?: 0
+}
+
 internal fun groupTimetableByDay(entries: List<TimetableEntry>): List<GroupedDaySchedule> {
     data class DayMeta(val order: Int, val shortEn: String, val shortAr: String, val fullEn: String, val fullAr: String)
     val dayTable = listOf(
         DayMeta(0, "sat", "السبت", "Saturday", "السبت"),
         DayMeta(1, "sun", "الأحد", "Sunday", "الأحد"),
-        DayMeta(2, "mon", "الإثنين", "Monday", "الإثنين"),
+        DayMeta(2, "mon", "الاثنين", "Monday", "الاثنين"),
         DayMeta(3, "tue", "الثلاثاء", "Tuesday", "الثلاثاء"),
         DayMeta(4, "wed", "الأربعاء", "Wednesday", "الأربعاء"),
         DayMeta(5, "thu", "الخميس", "Thursday", "الخميس"),
         DayMeta(6, "fri", "الجمعة", "Friday", "الجمعة"),
     )
 
-    fun resolveOrder(entry: TimetableEntry): Int {
-        val raw = entry.dayOfWeekEn.trim().lowercase(Locale.US)
-        return when {
-            raw.startsWith("sat") -> 0
-            raw.startsWith("sun") -> 1
-            raw.startsWith("mon") -> 2
-            raw.startsWith("tue") -> 3
-            raw.startsWith("wed") -> 4
-            raw.startsWith("thu") -> 5
-            raw.startsWith("fri") -> 6
-            else -> 0
-        }
-    }
-
     val grouped = entries
-        .sortedWith(compareBy<TimetableEntry>({ resolveOrder(it) }, { it.startTime }))
-        .groupBy { resolveOrder(it) }
+        .sortedWith(compareBy<TimetableEntry>({ resolveTimetableDayOrder(it) }, { it.startTime }))
+        .groupBy { resolveTimetableDayOrder(it) }
 
     return dayTable.mapNotNull { meta ->
         val dayEntries = grouped[meta.order].orEmpty()
@@ -170,14 +196,51 @@ internal object TimetableImageExporter {
         }
     }
 
+    fun exportForShare(
+        context: Context,
+        groupedDays: List<GroupedDaySchedule>,
+        studentName: String,
+        termLabel: String,
+        isArabic: Boolean,
+        isDark: Boolean,
+    ): Result<Uri> {
+        return runCatching {
+            val bitmap = renderTimetableBitmap(
+                groupedDays = groupedDays,
+                studentName = studentName,
+                termLabel = termLabel,
+                isArabic = isArabic,
+                isDark = isDark,
+            )
+            try {
+                saveBitmapToShareCache(context, bitmap)
+            } finally {
+                bitmap.recycle()
+            }
+        }
+    }
+
     fun shareExportedImage(context: Context, uri: Uri, isArabic: Boolean) {
+        val shareUri = if (uri.scheme == "file") {
+            val path = uri.path ?: error("Invalid file URI for sharing.")
+            FileProvider.getUriForFile(context, fileProviderAuthority(context), File(path))
+        } else {
+            uri
+        }
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
-            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_STREAM, shareUri)
+            clipData = ClipData.newRawUri("", shareUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         val chooserTitle = if (isArabic) "مشاركة الجدول الدراسي" else "Share Weekly Timetable"
-        context.startActivity(Intent.createChooser(intent, chooserTitle))
+        val chooser = Intent.createChooser(intent, chooserTitle).apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (context !is Activity) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+        context.startActivity(chooser)
     }
 
     private fun renderTimetableBitmap(
@@ -321,6 +384,21 @@ internal object TimetableImageExporter {
         return bitmap
     }
 
+    private fun fileProviderAuthority(context: Context): String = "${context.packageName}.fileprovider"
+
+    private fun saveBitmapToShareCache(context: Context, bitmap: Bitmap): Uri {
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val filename = "SGU_Timetable_$stamp.png"
+        val shareDir = File(context.cacheDir, "shared_timetables").apply {
+            if (!exists()) mkdirs()
+        }
+        val file = File(shareDir, filename)
+        FileOutputStream(file).use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+        return FileProvider.getUriForFile(context, fileProviderAuthority(context), file)
+    }
+
     private fun saveBitmapToGallery(context: Context, bitmap: Bitmap): Uri {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val filename = "SGU_Timetable_$stamp.png"
@@ -335,25 +413,56 @@ internal object TimetableImageExporter {
             val resolver = context.contentResolver
             val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                 ?: error("Failed to create MediaStore entry for timetable image.")
-            resolver.openOutputStream(uri)?.use { out ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-            } ?: error("Failed to open output stream for timetable image.")
-            values.clear()
-            values.put(MediaStore.Images.Media.IS_PENDING, 0)
-            resolver.update(uri, values, null, null)
-            return uri
+            try {
+                resolver.openOutputStream(uri)?.use { out ->
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                } ?: error("Failed to open output stream for timetable image.")
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+                return uri
+            } catch (t: Throwable) {
+                runCatching { resolver.delete(uri, null, null) }
+                throw t
+            }
         } else {
-            @Suppress("DEPRECATION")
-            val dir = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
-                "SGU"
-            )
-            if (!dir.exists()) dir.mkdirs()
-            val file = File(dir, filename)
-            FileOutputStream(file).use { out ->
+            val hasWritePermission = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            ) == PackageManager.PERMISSION_GRANTED
+
+            if (hasWritePermission) {
+                @Suppress("DEPRECATION")
+                val publicDir = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                    "SGU",
+                )
+                if (publicDir.exists() || publicDir.mkdirs()) {
+                    val file = File(publicDir, filename)
+                    FileOutputStream(file).use { out ->
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                    }
+                    MediaScannerConnection.scanFile(
+                        context,
+                        arrayOf(file.absolutePath),
+                        arrayOf("image/png"),
+                        null,
+                    )
+                    return FileProvider.getUriForFile(context, fileProviderAuthority(context), file)
+                }
+            }
+
+            // Fallback when WRITE_EXTERNAL_STORAGE is absent/denied on Android < Q:
+            // save to app-specific Pictures or share cache and expose via FileProvider.
+            val fallbackDir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+                ?.let { File(it, "SGU") }
+                ?: File(context.cacheDir, "shared_timetables")
+            if (!fallbackDir.exists()) fallbackDir.mkdirs()
+            val fallbackFile = File(fallbackDir, filename)
+            FileOutputStream(fallbackFile).use { out ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
             }
-            return Uri.fromFile(file)
+            return FileProvider.getUriForFile(context, fileProviderAuthority(context), fallbackFile)
         }
     }
 }

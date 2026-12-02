@@ -1,0 +1,16 @@
+{
+  "data": [
+    {
+      "id": 3,
+      "institution_id": 1,
+      "faculty_id": 1,
+      "name": "Computer Science",
+      "code": "CS",
+      "is_active": true,
+      "phone": "+20550000003",
+      "email": "cs.dept@sgu.edu.eg",
+      "office_location": "Building B, Floor 2",
+      "head_name": "Prof. Ahmed Nabil"
+    }
+  ]
+}

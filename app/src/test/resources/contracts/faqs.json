@@ -1,0 +1,13 @@
+{
+  "data": [
+    {
+      "id": 1,
+      "category": "registration",
+      "question": "When does add/drop close?",
+      "answer": "Add/drop closes at the end of the second instructional week.",
+      "order": 1,
+      "helpful_count": 34,
+      "not_helpful_count": 2
+    }
+  ]
+}

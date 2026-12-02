@@ -1,0 +1,29 @@
+{
+  "data": [
+    {
+      "id": 601,
+      "public_id": "01JGRD00000000000000000601",
+      "enrollment_id": 2001,
+      "course_offering_id": 101,
+      "student_id": 501,
+      "grading_scheme_id": 1,
+      "numeric_score": "92.50",
+      "total_score": 92.5,
+      "letter_grade": "A",
+      "grade_points": "4.00",
+      "gpa": "4.00",
+      "status": "published",
+      "published_at": "2026-11-20T12:00:00Z"
+    }
+  ],
+  "meta": {
+    "request_id": "req_01JCONTRACT0000000000001",
+    "timestamp": "2026-12-01T10:00:00Z",
+    "pagination": {
+      "current_page": 1,
+      "per_page": 20,
+      "total": 1,
+      "last_page": 1
+    }
+  }
+}

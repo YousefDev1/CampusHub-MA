@@ -1,0 +1,35 @@
+{
+  "data": [
+    {
+      "id": 1601,
+      "public_id": "01JPST00000000000000001601",
+      "group_id": 10,
+      "author_id": 501,
+      "content": "Anyone forming a team for the December Hackathon?",
+      "body": "Anyone forming a team for the December Hackathon?",
+      "status": "published",
+      "visibility": "public",
+      "likes_count": 12,
+      "comments_count": 3,
+      "is_liked": false,
+      "is_saved": true,
+      "author": {
+        "id": 501,
+        "name": "Nour El-Din Hassan",
+        "name_ar": "نور الدين حسن",
+        "role": "student"
+      },
+      "created_at": "2026-12-01T07:00:00Z"
+    }
+  ],
+  "meta": {
+    "request_id": "req_01JCONTRACT0000000000001",
+    "timestamp": "2026-12-01T10:00:00Z",
+    "pagination": {
+      "current_page": 1,
+      "per_page": 20,
+      "total": 1,
+      "last_page": 1
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "data": [
+    {
+      "id": 1201,
+      "public_id": "01JSRV00000000000000001201",
+      "service_catalogue_id": 12,
+      "service_name": "Enrollment Verification Certificate",
+      "title": "Official Arabic Certificate",
+      "status": "submitted",
+      "notes": "Needed for scholarship renewal",
+      "staff_note": null,
+      "documents": [],
+      "payload": {
+        "copies": 1,
+        "language": "ar"
+      },
+      "submitted_at": "2026-11-29T11:30:00Z"
+    }
+  ],
+  "meta": {
+    "request_id": "req_01JCONTRACT0000000000001",
+    "timestamp": "2026-12-01T10:00:00Z",
+    "pagination": {
+      "current_page": 1,
+      "per_page": 20,
+      "total": 1,
+      "last_page": 1
+    }
+  }
+}

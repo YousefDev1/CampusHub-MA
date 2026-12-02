@@ -1,0 +1,15 @@
+{
+  "data": {
+    "student_id": 501,
+    "university_id": "SGU-2024-0001",
+    "academic_level": "Level 3",
+    "gpa": "3.78",
+    "completed_credits": "84",
+    "total_required_credits": 132,
+    "advisor_name": "Dr. Kareem Mansour",
+    "faculty_name": "Faculty of Computers and Information",
+    "department_name": "Computer Science",
+    "program_name": "B.Sc. Computer Science",
+    "standing": "good_standing"
+  }
+}

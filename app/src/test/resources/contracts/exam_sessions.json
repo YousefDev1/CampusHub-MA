@@ -1,0 +1,31 @@
+{
+  "data": [
+    {
+      "id": 501,
+      "public_id": "01JEXM00000000000000000501",
+      "institution_id": 1,
+      "course_offering_id": 101,
+      "course_offering_public_id": "01JOFF00000000000000000101",
+      "course_code": "CS301",
+      "course_title": "Operating Systems",
+      "room_id": 15,
+      "room_code": "H-101",
+      "building": "Main Exam Hall",
+      "exam_type": "final",
+      "title": "Operating Systems Final Exam",
+      "starts_at": "2027-01-12T09:00:00Z",
+      "ends_at": "2027-01-12T12:00:00Z",
+      "seat_number": "A-18"
+    }
+  ],
+  "meta": {
+    "request_id": "req_01JCONTRACT0000000000001",
+    "timestamp": "2026-12-01T10:00:00Z",
+    "pagination": {
+      "current_page": 1,
+      "per_page": 20,
+      "total": 1,
+      "last_page": 1
+    }
+  }
+}

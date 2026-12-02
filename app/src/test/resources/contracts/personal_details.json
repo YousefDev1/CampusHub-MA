@@ -1,0 +1,31 @@
+{
+  "data": {
+    "id": 42,
+    "student_id": 501,
+    "national_id": "30201011200000",
+    "passport_number": null,
+    "date_of_birth": "2004-05-14",
+    "gender": "male",
+    "nationality": "Egyptian",
+    "governorate": "Sharqia",
+    "city": "El Saleheya El Gadida",
+    "address": "Sample University District, Block 4",
+    "housing_type": "campus_dorm",
+    "emergency_contact_name": "Hassan Ibrahim",
+    "emergency_contact_relation": "Father",
+    "emergency_contact_phone": "+201000000099",
+    "blood_type": "O+",
+    "medical_notes": null,
+    "accessibility_needs": null,
+    "previous_school": "El Saleheya Secondary School",
+    "graduation_year": 2022,
+    "high_school_score": "94.50",
+    "scholarship_type": "merit",
+    "military_status": "postponed",
+    "military_education_status": "completed",
+    "military_education_batch": "2025-B2",
+    "military_education_grade": "Excellent",
+    "military_education_certificate_number": "MIL-2025-0001",
+    "military_education_completed_at": "2025-07-20"
+  }
+}

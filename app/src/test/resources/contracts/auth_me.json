@@ -1,0 +1,71 @@
+{
+  "data": {
+    "id": 1001,
+    "public_id": "01JUSER0000000000000000001",
+    "user_code": "20240001",
+    "name": "Nour El-Din Hassan",
+    "name_ar": "نور الدين حسن",
+    "email": "student.sample@sgu.edu.eg",
+    "phone": "+201000000001",
+    "avatar_media_id": null,
+    "bio": "Computer Science undergraduate",
+    "preferred_locale": "ar",
+    "timezone": "Africa/Cairo",
+    "status": "active",
+    "two_factor_enabled": false,
+    "privacy_settings": {
+      "show_email": false,
+      "show_phone": false,
+      "allow_direct_messages": true
+    },
+    "institution": {
+      "id": 1,
+      "name": "El Saleheya El Gadida University",
+      "code": "SGU",
+      "status": "active",
+      "timezone": "Africa/Cairo",
+      "default_locale": "ar",
+      "settings": []
+    },
+    "roles": [
+      {
+        "id": 9,
+        "slug": "student",
+        "name": "Student",
+        "scope_level": "institution",
+        "is_system": true
+      }
+    ],
+    "student_id": 501,
+    "university_id": "SGU-2024-0001",
+    "academic_level": "Level 3",
+    "gpa": "3.78",
+    "completed_credits": "84",
+    "total_required_credits": "132",
+    "advisor_name": "Dr. Kareem Mansour",
+    "faculty_name": "Faculty of Computers and Information",
+    "department_name": "Computer Science",
+    "program_name": "B.Sc. Computer Science",
+    "standing": "good_standing",
+    "academic_profile": {
+      "student_id": 501,
+      "university_id": "SGU-2024-0001",
+      "academic_level": "Level 3",
+      "gpa": "3.78",
+      "completed_credits": 84,
+      "total_required_credits": 132,
+      "advisor_name": "Dr. Kareem Mansour",
+      "faculty_name": "Faculty of Computers and Information",
+      "department_name": "Computer Science",
+      "program_name": "B.Sc. Computer Science",
+      "standing": "good_standing"
+    },
+    "last_login_at": "2026-12-01T08:15:00Z",
+    "created_at": "2024-09-01T00:00:00Z",
+    "updated_at": "2026-12-01T08:15:00Z"
+  },
+  "meta": {
+    "request_id": "req_auth_me",
+    "timestamp": "2026-12-01T10:00:00Z"
+  }
+}

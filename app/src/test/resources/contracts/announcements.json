@@ -1,0 +1,26 @@
+{
+  "data": [
+    {
+      "id": 901,
+      "public_id": "01JANN00000000000000000901",
+      "institution_id": 1,
+      "author_id": 2,
+      "title": "Final Exam Timetables Published",
+      "body": "Please review your exam hall and seat assignments before January 5.",
+      "priority": "high",
+      "status": "published",
+      "is_pinned": true,
+      "published_at": "2026-11-30T10:00:00Z"
+    }
+  ],
+  "meta": {
+    "request_id": "req_01JCONTRACT0000000000001",
+    "timestamp": "2026-12-01T10:00:00Z",
+    "pagination": {
+      "current_page": 1,
+      "per_page": 20,
+      "total": 1,
+      "last_page": 1
+    }
+  }
+}
