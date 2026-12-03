@@ -194,6 +194,7 @@ data class AttendanceExcuseRequest(
     val attendance_record_id: String,
     val student_id: String? = null,
     val reason: String,
+    val attachment_media_id: String? = null,
 )
 
 @Serializable
@@ -202,6 +203,7 @@ data class AttendanceExcuseDto(
     val attendance_record_id: FlexibleId? = null,
     val student_id: FlexibleId? = null,
     val reason: String = "",
+    val attachment_media_id: FlexibleId? = null,
     val status: String? = null,
     val created_at: String? = null,
 )
@@ -220,6 +222,8 @@ data class GradeDto(
     val grade_points: FlexibleDouble? = null,
     val gpa: FlexibleDouble? = null,
     val status: String? = null,
+    val reason: String? = null,
+    val feedback: String? = null,
     val published_at: String? = null,
     val created_at: String? = null,
     val updated_at: String? = null,
@@ -247,6 +251,7 @@ data class UpdateGradeRequest(
     val letter_grade: String? = null,
     val grade_points: Double? = null,
     val status: String? = null,
+    val reason: String? = null,
 )
 
 @Serializable

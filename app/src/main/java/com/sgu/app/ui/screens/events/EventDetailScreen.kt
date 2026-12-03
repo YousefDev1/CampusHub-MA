@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.events
+﻿package com.sgu.app.ui.screens.events
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.AnnouncementsEventsViewModel
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -37,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,12 +72,17 @@ import com.sgu.app.ui.theme.bi
 fun EventDetailScreen(
     eventId: String,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
-    val event = uiState.data.campusEvents.firstOrNull { it.id == eventId }
-    val feedbacks = uiState.data.eventFeedbacks.filter { it.eventId == eventId }
+    val event = remember(uiState.data.campusEvents, eventId) {
+        uiState.data.campusEvents.firstOrNull { it.id == eventId }
+    }
+    val feedbacks = remember(uiState.data.eventFeedbacks, eventId) {
+        uiState.data.eventFeedbacks.filter { it.eventId == eventId }
+    }
     val role = uiState.currentUser.role
     val isOrganizer = role == UserRole.STAFF_STUDENT_AFFAIRS ||
         role == UserRole.TEACHING_ASSISTANT ||
@@ -233,7 +242,7 @@ fun EventDetailScreen(
                     if (!event.isRegistered) {
                         CampusPrimaryButton(
                             text = bi("Register for event", "تأكيد التسجيل في الفعالية"),
-                            onClick = { appState.toggleEventRsvp(event.id) },
+                            onClick = { communicationViewModel.toggleEventRsvp(event.id) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Filled.CheckCircle,
@@ -264,7 +273,7 @@ fun EventDetailScreen(
                                 if (!event.isCheckedIn && !isOrganizer) {
                                     CampusSecondaryButton(
                                         text = bi("Self check-in", "تسجيل الحضور"),
-                                        onClick = { appState.checkInEvent(event.id) },
+                                        onClick = { communicationViewModel.checkInEvent(event.id) },
                                         leadingIcon = {
                                             Icon(
                                                 imageVector = Icons.Filled.QrCodeScanner,
@@ -418,7 +427,7 @@ fun EventDetailScreen(
             dismissLabel = bi("Keep seat", "الاحتفاظ بالمقعد"),
             isDestructive = true,
             onConfirm = {
-                appState.toggleEventRsvp(event.id)
+                communicationViewModel.toggleEventRsvp(event.id)
                 showCancelRsvpDialog = false
             },
             onDismiss = { showCancelRsvpDialog = false }

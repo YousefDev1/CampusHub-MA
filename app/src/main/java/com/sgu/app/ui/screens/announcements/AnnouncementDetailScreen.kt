@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.announcements
+﻿package com.sgu.app.ui.screens.announcements
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.AnnouncementsEventsViewModel
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -59,7 +62,8 @@ import com.sgu.app.ui.theme.bi
 fun AnnouncementDetailScreen(
     announcementId: String,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val canManage = uiState.currentUser.role.canPostOfficialAnnouncements
@@ -70,7 +74,7 @@ fun AnnouncementDetailScreen(
 
     androidx.compose.runtime.LaunchedEffect(announcementId, announcement?.isRead) {
         if (announcement != null && !announcement.isRead) {
-            appState.markAnnouncementRead(announcementId)
+            communicationViewModel.markAnnouncementRead(announcementId)
         }
     }
 
@@ -351,7 +355,7 @@ fun AnnouncementDetailScreen(
             dismissLabel = bi("Cancel", "إلغاء"),
             isDestructive = true,
             onConfirm = {
-                appState.deleteAnnouncement(announcement.id)
+                communicationViewModel.deleteAnnouncement(announcement.id)
                 showDeleteDialog = false
                 appState.navigateBack()
             },

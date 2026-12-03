@@ -56,6 +56,7 @@ class PusherChatClient(
     baseClient: OkHttpClient = SharedHttpClient.baseClient,
     private val reconnectBaseDelayMs: Long = DEFAULT_RECONNECT_BASE_DELAY_MS,
     private val reconnectMaxDelayMs: Long = DEFAULT_RECONNECT_MAX_DELAY_MS,
+    private val isNetworkAvailable: () -> Boolean = { true },
 ) {
     private data class ChannelSubscription(
         val conversationPublicId: String,
@@ -65,9 +66,17 @@ class PusherChatClient(
     )
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
-    private val client = baseClient.newBuilder()
+    private val wsClient = baseClient.newBuilder()
         .readTimeout(0, TimeUnit.MILLISECONDS) // Required for persistent WebSocket
         .pingInterval(30, TimeUnit.SECONDS)
+        .build()
+
+    // Bounded HTTP client for /broadcasting/auth so channel auth cannot hang indefinitely on weak networks.
+    private val authHttpClient = baseClient.newBuilder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(20, TimeUnit.SECONDS)
         .build()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -84,8 +93,8 @@ class PusherChatClient(
 
     private var shouldStayConnected: Boolean = false
     private var reconnectAttempt: Int = 0
+    private var currentSocketId: String? = null
     private var webSocket: WebSocket? = null
-    private var heartbeatJob: Job? = null
     private var reconnectJob: Job? = null
     private val activeSubscriptions = LinkedHashMap<String, ChannelSubscription>()
 
@@ -139,22 +148,71 @@ class PusherChatClient(
         onMessage: (PusherIncomingMessage) -> Unit,
     ) {
         if (closed || conversationPublicId.isBlank() || accessToken.isBlank()) {
-            disconnect()
             return
         }
         val channelName = "private-conversation.$conversationPublicId"
+        val sub = ChannelSubscription(
+            conversationPublicId = conversationPublicId,
+            channelName = channelName,
+            accessToken = accessToken,
+            onMessage = onMessage,
+        )
+        var existingOpenSocket: WebSocket? = null
+        var openSocketId: String? = null
         synchronized(stateLock) {
-            disconnectLocked()
             if (closed) return
-            activeSubscriptions[channelName] = ChannelSubscription(
-                conversationPublicId = conversationPublicId,
-                channelName = channelName,
-                accessToken = accessToken,
-                onMessage = onMessage,
-            )
+            activeSubscriptions[channelName] = sub
             shouldStayConnected = true
             reconnectAttempt = 0
-            connectLocked()
+            val ws = webSocket
+            val sid = currentSocketId
+            if (ws != null && !sid.isNullOrBlank()) {
+                existingOpenSocket = ws
+                openSocketId = sid
+            } else if (ws == null) {
+                connectLocked()
+            }
+        }
+        val wsToSub = existingOpenSocket
+        val sidToSub = openSocketId
+        if (wsToSub != null && !sidToSub.isNullOrBlank()) {
+            scope.launch {
+                authorizeAndSubscribeChannel(wsToSub, sidToSub, sub)
+            }
+        }
+    }
+
+    fun unsubscribe(conversationPublicId: String) {
+        if (conversationPublicId.isBlank()) return
+        val channelName = "private-conversation.$conversationPublicId"
+        var socketToSend: WebSocket? = null
+        synchronized(stateLock) {
+            activeSubscriptions.remove(channelName)
+            if (activeSubscriptions.isEmpty()) {
+                disconnectLocked()
+            } else {
+                socketToSend = webSocket
+            }
+        }
+        socketToSend?.let { ws ->
+            val unsubFrame = buildJsonObject {
+                put("event", "pusher:unsubscribe")
+                put("data", buildJsonObject {
+                    put("channel", channelName)
+                })
+            }.toString()
+            runCatching { ws.send(unsubFrame) }
+        }
+    }
+
+    fun onNetworkRestored() {
+        synchronized(stateLock) {
+            if (!closed && shouldStayConnected && activeSubscriptions.isNotEmpty() && webSocket == null && isNetworkAvailable()) {
+                reconnectAttempt = 0
+                reconnectJob?.cancel()
+                reconnectJob = null
+                connectLocked()
+            }
         }
     }
 
@@ -178,10 +236,9 @@ class PusherChatClient(
     private fun disconnectLocked() {
         shouldStayConnected = false
         reconnectAttempt = 0
+        currentSocketId = null
         reconnectJob?.cancel()
         reconnectJob = null
-        heartbeatJob?.cancel()
-        heartbeatJob = null
         activeSubscriptions.clear()
         val existingSocket = webSocket
         webSocket = null
@@ -191,12 +248,11 @@ class PusherChatClient(
     }
 
     private fun connectLocked() {
-        if (closed || !shouldStayConnected || activeSubscriptions.isEmpty()) return
+        if (closed || !shouldStayConnected || activeSubscriptions.isEmpty() || !isNetworkAvailable()) return
 
         reconnectJob?.cancel()
         reconnectJob = null
-        heartbeatJob?.cancel()
-        heartbeatJob = null
+        currentSocketId = null
 
         val previousSocket = webSocket
         webSocket = null
@@ -206,7 +262,7 @@ class PusherChatClient(
 
         val wsUrl = buildWebSocketUrl()
         val request = Request.Builder().url(wsUrl).build()
-        val createdSocket = client.newWebSocket(request, object : WebSocketListener() {
+        val createdSocket = wsClient.newWebSocket(request, object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val isCurrent = synchronized(stateLock) { webSocket === this@PusherChatClient.webSocket && !closed }
                 if (!isCurrent) return
@@ -217,8 +273,7 @@ class PusherChatClient(
                 val channelSummary: String
                 synchronized(stateLock) {
                     if (webSocket !== this@PusherChatClient.webSocket) return
-                    heartbeatJob?.cancel()
-                    heartbeatJob = null
+                    currentSocketId = null
                     this@PusherChatClient.webSocket = null
                     channelSummary = activeSubscriptions.keys.joinToString(",")
                     if (!closed && shouldStayConnected && activeSubscriptions.isNotEmpty()) {
@@ -236,8 +291,7 @@ class PusherChatClient(
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 synchronized(stateLock) {
                     if (webSocket !== this@PusherChatClient.webSocket) return
-                    heartbeatJob?.cancel()
-                    heartbeatJob = null
+                    currentSocketId = null
                     this@PusherChatClient.webSocket = null
                     if (!closed && shouldStayConnected && activeSubscriptions.isNotEmpty()) {
                         scheduleReconnectLocked()
@@ -246,29 +300,18 @@ class PusherChatClient(
             }
         })
         webSocket = createdSocket
-
-        heartbeatJob = scope.launch {
-            while (isActive) {
-                delay(HEARTBEAT_INTERVAL_MS)
-                val targetSocket = synchronized(stateLock) {
-                    if (!closed && shouldStayConnected) webSocket else null
-                } ?: break
-                runCatching {
-                    targetSocket.send("""{"event":"pusher:ping","data":{}}""")
-                }
-            }
-        }
     }
 
     private fun scheduleReconnectLocked() {
-        if (closed || !shouldStayConnected || activeSubscriptions.isEmpty()) return
+        if (closed || !shouldStayConnected || activeSubscriptions.isEmpty() || !isNetworkAvailable()) return
         if (reconnectJob?.isActive == true) return
-        val delayMs = computeBackoffDelayMs(reconnectAttempt)
+        val baseDelayMs = computeBackoffDelayMs(reconnectAttempt)
+        val jitterMs = (baseDelayMs * 0.2 * Math.random()).toLong()
         reconnectAttempt++
         reconnectJob = scope.launch {
-            delay(delayMs)
+            delay(baseDelayMs + jitterMs)
             synchronized(stateLock) {
-                if (!closed && shouldStayConnected && activeSubscriptions.isNotEmpty() && webSocket == null) {
+                if (!closed && shouldStayConnected && activeSubscriptions.isNotEmpty() && webSocket == null && isNetworkAvailable()) {
                     connectLocked()
                 }
             }
@@ -299,30 +342,17 @@ class PusherChatClient(
                 if (!socketId.isNullOrBlank()) {
                     val subscriptions = synchronized(stateLock) {
                         if (ws !== webSocket || closed || !shouldStayConnected) emptyList()
-                        else activeSubscriptions.values.toList()
+                        else {
+                            currentSocketId = socketId
+                            activeSubscriptions.values.toList()
+                        }
                     }
                     if (subscriptions.isNotEmpty()) {
                         scope.launch {
                             var subscribedAny = false
                             for (sub in subscriptions) {
-                                val stillValid = synchronized(stateLock) {
-                                    ws === webSocket && !closed && shouldStayConnected &&
-                                        activeSubscriptions.containsKey(sub.channelName)
-                                }
-                                if (!stillValid) continue
-                                val authSignature = authorizeChannel(socketId, sub.channelName, sub.accessToken)
-                                if (!authSignature.isNullOrBlank()) {
-                                    val subFrame = buildJsonObject {
-                                        put("event", "pusher:subscribe")
-                                        put("data", buildJsonObject {
-                                            put("auth", authSignature)
-                                            put("channel", sub.channelName)
-                                        })
-                                    }.toString()
-                                    if (ws.send(subFrame)) {
-                                        subscribedAny = true
-                                        logDebug("Subscribed to Pusher channel ${sub.channelName}")
-                                    }
+                                if (authorizeAndSubscribeChannel(ws, socketId, sub)) {
+                                    subscribedAny = true
                                 }
                             }
                             if (subscribedAny) {
@@ -365,6 +395,33 @@ class PusherChatClient(
         }
     }
 
+    private fun authorizeAndSubscribeChannel(
+        ws: WebSocket,
+        socketId: String,
+        sub: ChannelSubscription,
+    ): Boolean {
+        val stillValid = synchronized(stateLock) {
+            ws === webSocket && !closed && shouldStayConnected &&
+                activeSubscriptions.containsKey(sub.channelName)
+        }
+        if (!stillValid) return false
+        val authSignature = authorizeChannel(socketId, sub.channelName, sub.accessToken) ?: return false
+        if (authSignature.isBlank()) return false
+        val subFrame = buildJsonObject {
+            put("event", "pusher:subscribe")
+            put("data", buildJsonObject {
+                put("auth", authSignature)
+                put("channel", sub.channelName)
+            })
+        }.toString()
+        return if (ws.send(subFrame)) {
+            logDebug("Subscribed to Pusher channel ${sub.channelName}")
+            true
+        } else {
+            false
+        }
+    }
+
     private fun authorizeChannel(
         socketId: String,
         channelName: String,
@@ -381,7 +438,7 @@ class PusherChatClient(
                 .header("Authorization", "Bearer $accessToken")
                 .header("Accept", "application/json")
                 .build()
-            client.newCall(req).execute().use { resp ->
+            authHttpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
                     logWarn("Broadcasting auth failed (${resp.code}) for $channelName")
                     return@use null
@@ -404,7 +461,6 @@ class PusherChatClient(
 
     companion object {
         private const val TAG = "SGU_PUSHER"
-        private const val HEARTBEAT_INTERVAL_MS = 50_000L
         const val DEFAULT_RECONNECT_BASE_DELAY_MS = 1_000L
         const val DEFAULT_RECONNECT_MAX_DELAY_MS = 30_000L
         const val PUSHER_APP_KEY = "88321de31184cf847d98"

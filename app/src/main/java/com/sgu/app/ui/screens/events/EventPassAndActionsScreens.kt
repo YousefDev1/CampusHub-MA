@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.events
+﻿package com.sgu.app.ui.screens.events
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.AnnouncementsEventsViewModel
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -97,10 +100,13 @@ import com.sgu.app.ui.theme.bi
 fun EventTicketScreen(
     eventId: String,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
-    val event = uiState.data.campusEvents.firstOrNull { it.id == eventId }
+    val event = remember(uiState.data.campusEvents, eventId) {
+        uiState.data.campusEvents.firstOrNull { it.id == eventId }
+    }
     val user = uiState.currentUser
 
     Scaffold(
@@ -313,7 +319,7 @@ fun EventTicketScreen(
                     if (!event.isRegistered) {
                         CampusPrimaryButton(
                             text = bi("Register for event", "التسجيل في الفعالية"),
-                            onClick = { appState.toggleEventRsvp(event.id) },
+                            onClick = { communicationViewModel.toggleEventRsvp(event.id) },
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else if (canCheckInAttendees) {
@@ -390,7 +396,8 @@ internal fun encodeQrBitMatrix(payload: String): List<List<Boolean>> {
 @Composable
 private fun EventQrCodeCanvas(
     payload: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
     val matrix = remember(payload) { encodeQrBitMatrix(payload) }
     if (matrix.isEmpty()) {
@@ -432,10 +439,13 @@ private fun EventQrCodeCanvas(
 fun EventCheckInScreen(
     eventId: String,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
-    val event = uiState.data.campusEvents.firstOrNull { it.id == eventId }
+    val event = remember(uiState.data.campusEvents, eventId) {
+        uiState.data.campusEvents.firstOrNull { it.id == eventId }
+    }
     val role = uiState.currentUser.role
     val isOrganizer = CampusRbac.canPerform(role, CampusPermission.CHECK_IN_EVENTS)
 
@@ -567,7 +577,7 @@ fun EventCheckInScreen(
                     } else {
                         CampusPrimaryButton(
                             text = bi("Register for event", "التسجيل في الفعالية"),
-                            onClick = { appState.toggleEventRsvp(event.id) },
+                            onClick = { communicationViewModel.toggleEventRsvp(event.id) },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -636,7 +646,7 @@ fun EventCheckInScreen(
                                     )
                                 } else {
                                     deskErrorMessage = null
-                                    appState.checkInEvent(event.id, trimmedCode)
+                                    communicationViewModel.checkInEvent(event.id, trimmedCode)
                                     passCodeInput = ""
                                     refreshNonce++
                                 }
@@ -734,7 +744,7 @@ fun EventCheckInScreen(
                                                 enabled = regId != null,
                                                 onClick = {
                                                     if (regId != null) {
-                                                        appState.checkInEvent(event.id, regId)
+                                                        communicationViewModel.checkInEvent(event.id, regId)
                                                         refreshNonce++
                                                     }
                                                 }
@@ -757,11 +767,16 @@ fun EventCheckInScreen(
 fun EventFeedbackScreen(
     eventId: String,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
-    val event = uiState.data.campusEvents.firstOrNull { it.id == eventId }
-    val existingReviews = uiState.data.eventFeedbacks.filter { it.eventId == eventId }
+    val event = remember(uiState.data.campusEvents, eventId) {
+        uiState.data.campusEvents.firstOrNull { it.id == eventId }
+    }
+    val existingReviews = remember(uiState.data.eventFeedbacks, eventId) {
+        uiState.data.eventFeedbacks.filter { it.eventId == eventId }
+    }
 
     var rating by rememberSaveable(eventId) { mutableIntStateOf(5) }
     var comment by rememberSaveable(eventId) { mutableStateOf("") }
@@ -887,7 +902,7 @@ fun EventFeedbackScreen(
                                 attemptedSubmit = true
                                 if (comment.trim().length >= 5) {
                                     submittedNow = false
-                                    appState.submitEventFeedback(
+                                    communicationViewModel.submitEventFeedback(
                                         eventId = event.id,
                                         rating = rating,
                                         commentEn = comment.trim(),

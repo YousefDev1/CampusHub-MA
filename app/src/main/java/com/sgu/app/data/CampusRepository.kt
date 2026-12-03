@@ -2,11 +2,11 @@ package com.sgu.app.data
 
 import androidx.compose.runtime.Immutable
 
+import com.sgu.app.domain.academic.AcademicGradingRules
 import com.sgu.app.model.*
-import com.sgu.app.network.FinanceAssessmentDto
-import com.sgu.app.network.ProgramDto
-import com.sgu.app.network.TermDto
-import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Immutable data snapshot backing [CampusRepository] and [com.sgu.app.state.CampusAppState].
@@ -57,10 +57,10 @@ data class CampusDataSnapshot(
     val auditLogs: List<AuditLogEntry> = emptyList(),
     val analyticsSummary: AnalyticsSummary? = null,
     val systemSettings: List<SystemSettingItem> = emptyList(),
-    val financeAssessments: List<FinanceAssessmentDto> = emptyList(),
+    val financeAssessments: List<FinanceAssessment> = emptyList(),
     val paymentTransactions: List<PaymentTransactionItem> = emptyList(),
-    val programs: List<ProgramDto> = emptyList(),
-    val terms: List<TermDto> = emptyList(),
+    val programs: List<AcademicProgram> = emptyList(),
+    val terms: List<AcademicTerm> = emptyList(),
     val currentTermLabel: String = "",
     val institutionId: String = "",
     val institutionName: String = "",
@@ -69,85 +69,58 @@ data class CampusDataSnapshot(
 )
 
 /**
+ * Abstraction for in-memory snapshot state, enabling test fakes and decoupled ViewModels.
+ */
+interface CampusSnapshotStore {
+    val snapshotFlow: StateFlow<CampusDataSnapshot>
+    fun current(): CampusDataSnapshot
+    fun update(transform: (CampusDataSnapshot) -> CampusDataSnapshot): CampusDataSnapshot
+    fun clear()
+}
+
+/**
  * In-memory snapshot holder & academic domain helpers for SGU.
  */
 class CampusRepository(
     initialData: CampusDataSnapshot = CampusDataSnapshot()
-) {
+) : CampusSnapshotStore {
+    private val lock = Any()
+
+    @Volatile
     private var snapshot: CampusDataSnapshot = initialData
+    private val _snapshotFlow = MutableStateFlow(initialData)
+    override val snapshotFlow: StateFlow<CampusDataSnapshot> = _snapshotFlow.asStateFlow()
 
-    fun current(): CampusDataSnapshot = snapshot
+    override fun current(): CampusDataSnapshot = snapshot
 
-    fun update(transform: (CampusDataSnapshot) -> CampusDataSnapshot): CampusDataSnapshot {
-        snapshot = transform(snapshot)
-        return snapshot
-    }
+    override fun update(transform: (CampusDataSnapshot) -> CampusDataSnapshot): CampusDataSnapshot =
+        synchronized(lock) {
+            val next = transform(snapshot)
+            snapshot = next
+            _snapshotFlow.value = next
+            next
+        }
 
-    fun clear() {
-        snapshot = CampusDataSnapshot()
+    override fun clear(): Unit = synchronized(lock) {
+        val empty = CampusDataSnapshot()
+        snapshot = empty
+        _snapshotFlow.value = empty
     }
 
     companion object {
-        /**
-         * Converts a percentage score (0..100) into the SGU standard letter grade.
-         */
-        fun scoreToLetterGrade(percent: Double): String = when {
-            percent >= 95.0 -> "A+"
-            percent >= 90.0 -> "A"
-            percent >= 85.0 -> "A-"
-            percent >= 80.0 -> "B+"
-            percent >= 75.0 -> "B"
-            percent >= 70.0 -> "B-"
-            percent >= 65.0 -> "C+"
-            percent >= 60.0 -> "C"
-            percent >= 55.0 -> "D+"
-            percent >= 50.0 -> "D"
-            else -> "F"
-        }
+        fun scoreToLetterGrade(percent: Double): String =
+            AcademicGradingRules.scoreToLetterGrade(percent)
 
-        fun letterToGradePoints(letter: String): Double = when (letter.uppercase()) {
-            "A+", "A" -> 4.0
-            "A-" -> 3.7
-            "B+" -> 3.3
-            "B" -> 3.0
-            "B-" -> 2.7
-            "C+" -> 2.3
-            "C" -> 2.0
-            "D+" -> 1.7
-            "D" -> 1.0
-            else -> 0.0
-        }
+        fun letterToGradePoints(letter: String): Double =
+            AcademicGradingRules.letterToGradePoints(letter)
 
-        /**
-         * Computes weighted GPA from course credit/grade pairs, rounded to 2 decimal places.
-         */
-        fun calculateGpa(entries: List<Pair<Int, Double>>): Double {
-            val totalCredits = entries.sumOf { it.first }
-            if (totalCredits <= 0) return 0.0
-            val weighted = entries.sumOf { it.first * it.second }
-            return ((weighted / totalCredits) * 100.0).roundToInt() / 100.0
-        }
+        fun calculateGpa(entries: List<Pair<Int, Double>>): Double =
+            AcademicGradingRules.calculateGpa(entries)
 
-        /**
-         * Enforces SGU grade governance lifecycle:
-         * - Draft -> Submitted: TA, Dept Head, Academic Affairs, Admin
-         * - Submitted -> Approved / Draft (return): Dept Head, Academic Affairs, Admin
-         * - Approved -> Published: Academic Affairs, Admin
-         */
         fun canTransitionGradeStatus(
             role: UserRole,
             from: GradeStatus,
             to: GradeStatus
-        ): Boolean = when {
-            from == GradeStatus.DRAFT && to == GradeStatus.SUBMITTED ->
-                role.canManageGrades
-            from == GradeStatus.SUBMITTED && to == GradeStatus.APPROVED ->
-                role.canApproveGrades
-            from == GradeStatus.SUBMITTED && to == GradeStatus.DRAFT ->
-                role.canApproveGrades
-            from == GradeStatus.APPROVED && to == GradeStatus.PUBLISHED ->
-                role.canPublishGrades
-            else -> false
-        }
+        ): Boolean = AcademicGradingRules.canTransitionGradeStatus(role, from, to)
     }
 }

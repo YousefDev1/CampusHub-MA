@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.chat
+﻿package com.sgu.app.ui.screens.chat
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.ChatViewModel
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -75,7 +78,8 @@ fun NewConversationScreen(
     appState: CampusAppState,
     onBack: () -> Unit,
     onConversationStarted: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: ChatViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -217,7 +221,7 @@ fun NewConversationScreen(
                                     showOfficeDetails = false,
                                     onClick = {
                                         errorMessage = null
-                                        appState.startNewConversation(user.id, "") { convId ->
+                                        communicationViewModel.startNewConversation(user.id, "") { convId ->
                                             if (!convId.isNullOrBlank()) {
                                                 onConversationStarted(convId)
                                             }
@@ -249,7 +253,7 @@ fun NewConversationScreen(
                                     showOfficeDetails = true,
                                     onClick = {
                                         errorMessage = null
-                                        appState.startNewConversation(instructor.id, "") { convId ->
+                                        communicationViewModel.startNewConversation(instructor.id, "") { convId ->
                                             if (!convId.isNullOrBlank()) {
                                                 onConversationStarted(convId)
                                             }
@@ -291,7 +295,7 @@ fun NewConversationScreen(
                                             )
                                         } else {
                                             errorMessage = null
-                                            appState.startNewConversation(matchedUser.id, "") { convId ->
+                                            communicationViewModel.startNewConversation(matchedUser.id, "") { convId ->
                                                 if (!convId.isNullOrBlank()) {
                                                     onConversationStarted(convId)
                                                 }
@@ -314,7 +318,8 @@ internal fun ChatFrostedTabRow(
     tabs: List<String>,
     selectedIndex: Int,
     onTabSelected: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: ChatViewModel = viewModel()
 ) {
     val glass = GlassTheme.colors
     val itemShape = RoundedCornerShape(12.dp)

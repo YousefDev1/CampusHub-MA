@@ -2,7 +2,10 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
+  alias(libs.plugins.hilt.android)
+  alias(libs.plugins.ksp)
   id("com.google.gms.google-services")
+  id("com.google.firebase.crashlytics")
 }
 
 android {
@@ -49,15 +52,26 @@ android {
     release {
       isMinifyEnabled = true
       isShrinkResources = true
-      // NOTE: Uses debug signing for local verification when RELEASE_KEYSTORE_* env vars are absent.
-      // Store/production CI builds must supply RELEASE_KEYSTORE_PATH, RELEASE_KEYSTORE_PASSWORD,
-      // RELEASE_KEY_ALIAS, and RELEASE_KEY_PASSWORD.
       signingConfig = if (hasReleaseSigning) {
         signingConfigs.getByName("release")
       } else {
-        signingConfigs.getByName("debug")
+        null
       }
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
+  }
+
+  if (!hasReleaseSigning) {
+    tasks.matching {
+      it.name.contains("Release") &&
+        (it.name.startsWith("assemble") || it.name.startsWith("bundle") || it.name.startsWith("package"))
+    }.configureEach {
+      doFirst {
+        throw GradleException(
+          "Release signing credentials are missing. Set RELEASE_KEYSTORE_PATH, " +
+            "RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, and RELEASE_KEY_PASSWORD."
+        )
+      }
     }
   }
   compileOptions {
@@ -132,9 +146,13 @@ dependencies {
   implementation(libs.okhttp.logging)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.androidx.security.crypto)
+  implementation("com.google.dagger:hilt-android:2.59.2")
+  ksp("com.google.dagger:hilt-android-compiler:2.59.2")
+  ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:2.3.20")
   implementation(libs.zxing.core)
 
   implementation(platform("com.google.firebase:firebase-bom:33.12.0"))
   implementation("com.google.firebase:firebase-messaging")
   implementation("com.google.firebase:firebase-analytics")
+  implementation("com.google.firebase:firebase-crashlytics")
 }

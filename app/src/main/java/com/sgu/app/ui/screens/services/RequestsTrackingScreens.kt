@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.services
+﻿package com.sgu.app.ui.screens.services
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.services.ServicesViewModel
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -94,7 +97,8 @@ import com.sgu.app.ui.theme.bi
 @Composable
 fun MyRequestsScreen(
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    servicesViewModel: ServicesViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -434,7 +438,8 @@ private fun AdminRequestCard(
 fun RequestDetailScreen(
     requestId: String,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    servicesViewModel: ServicesViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -614,7 +619,7 @@ fun RequestDetailScreen(
                                 text = bi("Send response", "إرسال الاستكمال"),
                                 enabled = additionalResponse.trim().length >= 3,
                                 onClick = {
-                                    appState.updateServiceRequestInfo(
+                                    servicesViewModel.updateServiceRequestInfo(
                                         requestId = request.id,
                                         notes = additionalResponse.trim()
                                     )
@@ -691,7 +696,8 @@ fun RequestDetailScreen(
 fun StaffRequestReviewScreen(
     requestId: String,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    servicesViewModel: ServicesViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -851,7 +857,7 @@ fun StaffRequestReviewScreen(
                                         "Specify what extra information the student needs to provide."
                                     }
                                 } else {
-                                    appState.updateRequestStatus(
+                                    servicesViewModel.updateRequestStatus(
                                         requestId = request.id,
                                         newStatus = RequestStatus.INFO_REQUESTED,
                                         note = staffNote.trim()
@@ -915,7 +921,7 @@ fun StaffRequestReviewScreen(
                     },
                     dismissLabel = bi("Cancel", "إلغاء"),
                     onConfirm = {
-                        appState.updateRequestStatus(
+                        servicesViewModel.updateRequestStatus(
                             requestId = request.id,
                             newStatus = nextApproveStatus,
                             note = staffNote.trim().ifBlank { null }
@@ -938,7 +944,7 @@ fun StaffRequestReviewScreen(
                     dismissLabel = bi("Cancel", "إلغاء"),
                     isDestructive = true,
                     onConfirm = {
-                        appState.updateRequestStatus(
+                        servicesViewModel.updateRequestStatus(
                             requestId = request.id,
                             newStatus = RequestStatus.REJECTED,
                             note = staffNote.trim()

@@ -59,10 +59,16 @@ data class AnnouncementDto(
     val institution_id: FlexibleId? = null,
     val author_id: FlexibleId? = null,
     val title: String = "",
+    val title_ar: String? = null,
     val body: String = "",
+    val body_ar: String? = null,
+    val scope: String? = null,
+    val course_offering_id: FlexibleId? = null,
+    val course_code: String? = null,
     val priority: String? = null,
     val status: String? = null,
     val is_pinned: Boolean = false,
+    val is_read: Boolean? = null,
     val published_at: String? = null,
     val created_at: String? = null,
     val updated_at: String? = null,
@@ -75,6 +81,10 @@ data class CreateAnnouncementRequest(
     val title: String,
     val body: String,
     val priority: String = "normal",
+    val title_ar: String? = null,
+    val body_ar: String? = null,
+    val scope: String? = null,
+    val course_offering_id: String? = null,
 )
 
 @Serializable
@@ -83,6 +93,10 @@ data class UpdateAnnouncementRequest(
     val body: String? = null,
     val priority: String? = null,
     val is_pinned: Boolean? = null,
+    val title_ar: String? = null,
+    val body_ar: String? = null,
+    val scope: String? = null,
+    val course_offering_id: String? = null,
 )
 
 @Serializable
@@ -488,6 +502,8 @@ data class PaymentTransactionDto(
 data class CreatePaymentIntentRequest(
     val assessment_id: String,
     val provider: String = "stripe",
+    val amount: Double? = null,
+    val currency: String? = null,
 )
 
 @Serializable
@@ -572,6 +588,7 @@ data class DirectoryUserDto(
     val phone: String? = null,
     val avatar_media_id: String? = null,
     val bio: String? = null,
+    val bio_ar: String? = null,
     val preferred_locale: String? = null,
     val timezone: String? = null,
     val status: String? = null,

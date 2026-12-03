@@ -1,4 +1,13 @@
-package com.sgu.app.ui.screens.roles
+﻿package com.sgu.app.ui.screens.roles
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.AnnouncementsEventsViewModel
+
+import com.sgu.app.feature.services.ServicesViewModel
+import com.sgu.app.feature.admin.AdminViewModel
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.academic.AcademicViewModel
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,6 +65,8 @@ import com.sgu.app.ui.components.feedback.CampusInputDialog
 import com.sgu.app.ui.components.feedback.CampusFilterChipRow
 import com.sgu.app.ui.components.feedback.CampusConfirmDialog
 import com.sgu.app.ui.components.feedback.EmptyStateView
+import com.sgu.app.ui.components.feedback.OfflineBanner
+import com.sgu.app.ui.components.feedback.OfflineStateView
 import com.sgu.app.ui.components.inputs.CampusSearchBar
 import com.sgu.app.ui.theme.CampusSpacing
 import com.sgu.app.ui.theme.CampusTheme
@@ -71,7 +82,11 @@ import com.sgu.app.ui.theme.bi
 fun RoleCrudWorkspaceScreen(
     appState: CampusAppState,
     uiState: CampusUiState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    academicViewModel: AcademicViewModel = viewModel(),
+    servicesViewModel: ServicesViewModel = viewModel(),
+    adminViewModel: AdminViewModel = viewModel(),
+    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
     val role = uiState.currentUser.role
     when (role) {
@@ -92,13 +107,41 @@ fun RoleCrudWorkspaceScreen(
 private fun AdminSimpleCrudContent(
     appState: CampusAppState,
     uiState: CampusUiState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    academicViewModel: AcademicViewModel = viewModel(),
+    servicesViewModel: ServicesViewModel = viewModel(),
+    adminViewModel: AdminViewModel = viewModel(),
+    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
     var selectedTab by remember { mutableIntStateOf(0) } // 0=Users, 1=Faculties, 2=Announcements
     var query by remember { mutableStateOf("") }
     var showCreateUser by remember { mutableStateOf(false) }
     var showCreateFaculty by remember { mutableStateOf(false) }
     val bottomPadding = LocalBottomBarHeight.current + CampusSpacing.xl
+    val filteredUsers = remember(uiState.data.users, query) {
+        val trimmed = query.trim()
+        val q = trimmed.lowercase()
+        if (q.isEmpty()) uiState.data.users
+        else uiState.data.users.filter {
+            it.nameEn.lowercase().contains(q) || it.nameAr.contains(trimmed) || it.email.lowercase().contains(q)
+        }
+    }
+    val filteredFaculties = remember(uiState.data.faculties, query) {
+        val trimmed = query.trim()
+        val q = trimmed.lowercase()
+        if (q.isEmpty()) uiState.data.faculties
+        else uiState.data.faculties.filter {
+            it.nameEn.lowercase().contains(q) || it.nameAr.contains(trimmed) || it.code.lowercase().contains(q)
+        }
+    }
+    val filteredAnnouncements = remember(uiState.data.announcements, query) {
+        val trimmed = query.trim()
+        val q = trimmed.lowercase()
+        if (q.isEmpty()) uiState.data.announcements
+        else uiState.data.announcements.filter {
+            it.titleEn.lowercase().contains(q) || it.titleAr.contains(trimmed)
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize().statusBarsPadding(),
@@ -136,6 +179,11 @@ private fun AdminSimpleCrudContent(
                     fontWeight = FontWeight.Bold
                 )
             }
+            if (uiState.isOffline) {
+                item(key = "offline_banner") {
+                    OfflineBanner()
+                }
+            }
             item(key = "tabs") {
                 val usersTotal = uiState.data.analyticsSummary?.totalUsers?.takeIf { it > 0 } ?: uiState.data.users.size
                 val noticesTotal = uiState.data.analyticsSummary?.announcementsPublished?.takeIf { it > 0 } ?: uiState.data.announcements.size
@@ -159,19 +207,19 @@ private fun AdminSimpleCrudContent(
 
             when (selectedTab) {
                 0 -> {
-                    val filtered = uiState.data.users.filter {
-                        val q = query.trim().lowercase()
-                        q.isEmpty() || it.nameEn.lowercase().contains(q) || it.nameAr.contains(query.trim()) || it.email.lowercase().contains(q)
-                    }
-                    if (filtered.isEmpty()) {
+                    if (filteredUsers.isEmpty()) {
                         item(key = "empty_users") {
-                            EmptyStateView(
-                                title = bi("No users found", "لا يوجد مستخدمون"),
-                                description = bi("Tap + to create a user or pull down to refresh.", "اضغط + لإضافة مستخدم أو اسحب للتحديث.")
-                            )
+                            if (uiState.isOffline && query.isBlank()) {
+                                OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
+                            } else {
+                                EmptyStateView(
+                                    title = bi("No users found", "لا يوجد مستخدمون"),
+                                    description = bi("Tap + to create a user or pull down to refresh.", "اضغط + لإضافة مستخدم أو اسحب للتحديث.")
+                                )
+                            }
                         }
                     } else {
-                        items(filtered, key = { it.id }) { user ->
+                        items(filteredUsers, key = { it.id }) { user ->
                             CampusCard(variant = CampusCardVariant.Outlined) {
                                 Row(
                                     modifier = Modifier
@@ -197,14 +245,14 @@ private fun AdminSimpleCrudContent(
                                         )
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        TextButton(onClick = { appState.adminToggleUserActive(user.id) }) {
+                                        TextButton(onClick = { adminViewModel.adminToggleUserActive(user.id) }) {
                                             Text(
                                                 text = if (user.isActive) bi("Disable", "تعطيل") else bi("Enable", "تفعيل"),
                                                 style = MaterialTheme.typography.labelMedium
                                             )
                                         }
                                         if (user.id != uiState.currentUser.id) {
-                                            IconButton(onClick = { appState.adminDeleteUser(user.id) }) {
+                                            IconButton(onClick = { adminViewModel.adminDeleteUser(user.id) }) {
                                                 Icon(
                                                     imageVector = Icons.Filled.Delete,
                                                     contentDescription = bi("Delete", "حذف"),
@@ -225,7 +273,7 @@ private fun AdminSimpleCrudContent(
                                         bi("Load more users", "تحميل المزيد من المستخدمين")
                                     },
                                     enabled = !uiState.isLoadingMoreUsers,
-                                    onClick = { appState.loadMoreUsers() },
+                                    onClick = { adminViewModel.loadMoreUsers() },
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -233,19 +281,19 @@ private fun AdminSimpleCrudContent(
                     }
                 }
                 1 -> {
-                    val filtered = uiState.data.faculties.filter {
-                        val q = query.trim().lowercase()
-                        q.isEmpty() || it.nameEn.lowercase().contains(q) || it.nameAr.contains(query.trim()) || it.code.lowercase().contains(q)
-                    }
-                    if (filtered.isEmpty()) {
+                    if (filteredFaculties.isEmpty()) {
                         item(key = "empty_fac") {
-                            EmptyStateView(
-                                title = bi("No faculties found", "لا توجد كليات"),
-                                description = bi("Tap + to add a faculty.", "اضغط + لإضافة كلية.")
-                            )
+                            if (uiState.isOffline && query.isBlank()) {
+                                OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
+                            } else {
+                                EmptyStateView(
+                                    title = bi("No faculties found", "لا توجد كليات"),
+                                    description = bi("Tap + to add a faculty.", "اضغط + لإضافة كلية.")
+                                )
+                            }
                         }
                     } else {
-                        items(filtered, key = { it.id }) { fac ->
+                        items(filteredFaculties, key = { it.id }) { fac ->
                             CampusCard(variant = CampusCardVariant.Outlined) {
                                 Row(
                                     modifier = Modifier
@@ -261,7 +309,7 @@ private fun AdminSimpleCrudContent(
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
-                                    IconButton(onClick = { appState.adminDeleteFaculty(fac.id) }) {
+                                    IconButton(onClick = { adminViewModel.adminDeleteFaculty(fac.id) }) {
                                         Icon(
                                             imageVector = Icons.Filled.Delete,
                                             contentDescription = bi("Delete", "حذف"),
@@ -274,19 +322,19 @@ private fun AdminSimpleCrudContent(
                     }
                 }
                 else -> {
-                    val filtered = uiState.data.announcements.filter {
-                        val q = query.trim().lowercase()
-                        q.isEmpty() || it.titleEn.lowercase().contains(q) || it.titleAr.contains(query.trim())
-                    }
-                    if (filtered.isEmpty()) {
+                    if (filteredAnnouncements.isEmpty()) {
                         item(key = "empty_ann") {
-                            EmptyStateView(
-                                title = bi("No announcements", "لا توجد إعلانات"),
-                                description = bi("Tap + to publish an announcement.", "اضغط + لنشر إعلان جديد.")
-                            )
+                            if (uiState.isOffline && query.isBlank()) {
+                                OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
+                            } else {
+                                EmptyStateView(
+                                    title = bi("No announcements", "لا توجد إعلانات"),
+                                    description = bi("Tap + to publish an announcement.", "اضغط + لنشر إعلان جديد.")
+                                )
+                            }
                         }
                     } else {
-                        items(filtered, key = { it.id }) { ann ->
+                        items(filteredAnnouncements, key = { it.id }) { ann ->
                             CampusCard(variant = CampusCardVariant.Outlined) {
                                 Row(
                                     modifier = Modifier
@@ -309,7 +357,7 @@ private fun AdminSimpleCrudContent(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    IconButton(onClick = { appState.deleteAnnouncement(ann.id) }) {
+                                    IconButton(onClick = { communicationViewModel.deleteAnnouncement(ann.id) }) {
                                         Icon(
                                             imageVector = Icons.Filled.Delete,
                                             contentDescription = bi("Delete", "حذف"),
@@ -328,7 +376,7 @@ private fun AdminSimpleCrudContent(
                                         bi("Load more notices", "تحميل المزيد من الإعلانات")
                                     },
                                     enabled = !uiState.isLoadingMoreAnnouncements,
-                                    onClick = { appState.loadMoreAnnouncements() },
+                                    onClick = { communicationViewModel.loadMoreAnnouncements() },
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -349,7 +397,7 @@ private fun AdminSimpleCrudContent(
             confirmLabel = bi("Create", "إنشاء"),
             confirmEnabled = name.isNotBlank() && email.contains("@") && password.length >= 6,
             onConfirm = {
-                appState.adminCreateUser(name.trim(), email.trim(), password, role)
+                adminViewModel.adminCreateUser(name.trim(), email.trim(), password, role)
                 showCreateUser = false
             },
             onDismiss = { showCreateUser = false }
@@ -377,7 +425,7 @@ private fun AdminSimpleCrudContent(
             confirmLabel = bi("Create", "إنشاء"),
             confirmEnabled = code.isNotBlank() && name.isNotBlank(),
             onConfirm = {
-                appState.adminCreateFaculty(code.trim().uppercase(), name.trim())
+                adminViewModel.adminCreateFaculty(code.trim().uppercase(), name.trim())
                 showCreateFaculty = false
             },
             onDismiss = { showCreateFaculty = false }
@@ -395,7 +443,11 @@ private fun AdminSimpleCrudContent(
 private fun InstructorSimpleCrudContent(
     appState: CampusAppState,
     uiState: CampusUiState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    academicViewModel: AcademicViewModel = viewModel(),
+    servicesViewModel: ServicesViewModel = viewModel(),
+    adminViewModel: AdminViewModel = viewModel(),
+    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
     val bottomPadding = LocalBottomBarHeight.current + CampusSpacing.xl
     var showAddGrade by remember { mutableStateOf(false) }
@@ -430,12 +482,21 @@ private fun InstructorSimpleCrudContent(
                     fontWeight = FontWeight.Bold
                 )
             }
+            if (uiState.isOffline) {
+                item(key = "offline_banner") {
+                    OfflineBanner()
+                }
+            }
             if (uiState.data.studentGradeRows.isEmpty()) {
                 item(key = "empty_grades") {
-                    EmptyStateView(
-                        title = bi("No grade records yet", "لا توجد سجلات درجات حالياً"),
-                        description = bi("Tap + to add a grade or pull down to refresh.", "اضغط + لإضافة درجة أو اسحب للتحديث.")
-                    )
+                    if (uiState.isOffline) {
+                        OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
+                    } else {
+                        EmptyStateView(
+                            title = bi("No grade records yet", "لا توجد سجلات درجات حالياً"),
+                            description = bi("Tap + to add a grade or pull down to refresh.", "اضغط + لإضافة درجة أو اسحب للتحديث.")
+                        )
+                    }
                 }
             } else {
                 items(uiState.data.studentGradeRows, key = { it.id }) { row ->
@@ -462,7 +523,7 @@ private fun InstructorSimpleCrudContent(
                                 )
                             }
                             if (row.status == GradeStatus.DRAFT) {
-                                TextButton(onClick = { appState.submitGradeForApproval(row.id) }) {
+                                TextButton(onClick = { academicViewModel.submitGradeForApproval(row.id) }) {
                                     Text(bi("Submit", "إرسال"))
                                 }
                             }
@@ -483,7 +544,7 @@ private fun InstructorSimpleCrudContent(
             confirmLabel = bi("Save", "حفظ"),
             confirmEnabled = courseId.isNotBlank() && studentId.isNotBlank() && parsed != null && parsed in 0.0..100.0,
             onConfirm = {
-                appState.createGrade(courseId.trim(), studentId.trim(), parsed!!)
+                academicViewModel.createGrade(courseId.trim(), studentId.trim(), parsed!!)
                 showAddGrade = false
             },
             onDismiss = { showAddGrade = false }
@@ -502,7 +563,11 @@ private fun InstructorSimpleCrudContent(
 private fun StudentAffairsSimpleCrudContent(
     appState: CampusAppState,
     uiState: CampusUiState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    academicViewModel: AcademicViewModel = viewModel(),
+    servicesViewModel: ServicesViewModel = viewModel(),
+    adminViewModel: AdminViewModel = viewModel(),
+    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
     var selectedTab by remember { mutableIntStateOf(0) } // 0=Requests, 1=Complaints
     val bottomPadding = LocalBottomBarHeight.current + CampusSpacing.xl
@@ -524,6 +589,11 @@ private fun StudentAffairsSimpleCrudContent(
                 fontWeight = FontWeight.Bold
             )
         }
+        if (uiState.isOffline) {
+            item(key = "offline_banner") {
+                OfflineBanner()
+            }
+        }
         item(key = "tabs") {
             CampusFilterChipRow(
                 labels = listOf(
@@ -537,10 +607,14 @@ private fun StudentAffairsSimpleCrudContent(
         if (selectedTab == 0) {
             if (uiState.data.adminRequests.isEmpty()) {
                 item(key = "empty_req") {
-                    EmptyStateView(
-                        title = bi("No requests", "لا توجد طلبات"),
-                        description = bi("Pull down to refresh requests.", "اسحب لتحت لتحديث الطلبات.")
-                    )
+                    if (uiState.isOffline) {
+                        OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
+                    } else {
+                        EmptyStateView(
+                            title = bi("No requests", "لا توجد طلبات"),
+                            description = bi("Pull down to refresh requests.", "اسحب لتحت لتحديث الطلبات.")
+                        )
+                    }
                 }
             } else {
                 items(uiState.data.adminRequests, key = { it.id }) { req ->
@@ -573,16 +647,16 @@ private fun StudentAffairsSimpleCrudContent(
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(CampusSpacing.xs)) {
                                 if (req.status == RequestStatus.PENDING || req.status == RequestStatus.IN_REVIEW) {
-                                    TextButton(onClick = { appState.updateRequestStatus(req.id, RequestStatus.APPROVED) }) {
+                                    TextButton(onClick = { servicesViewModel.updateRequestStatus(req.id, RequestStatus.APPROVED) }) {
                                         Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Text(" " + bi("Approve", "قبول"))
                                     }
-                                    TextButton(onClick = { appState.updateRequestStatus(req.id, RequestStatus.REJECTED) }) {
+                                    TextButton(onClick = { servicesViewModel.updateRequestStatus(req.id, RequestStatus.REJECTED) }) {
                                         Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Text(" " + bi("Reject", "رفض"))
                                     }
                                 } else if (req.status == RequestStatus.APPROVED) {
-                                    TextButton(onClick = { appState.updateRequestStatus(req.id, RequestStatus.COMPLETED) }) {
+                                    TextButton(onClick = { servicesViewModel.updateRequestStatus(req.id, RequestStatus.COMPLETED) }) {
                                         Text(bi("Mark Completed", "إكمال الطلب"))
                                     }
                                 }
@@ -594,10 +668,14 @@ private fun StudentAffairsSimpleCrudContent(
         } else {
             if (uiState.data.complaints.isEmpty()) {
                 item(key = "empty_comp") {
-                    EmptyStateView(
-                        title = bi("No complaints", "لا توجد شكاوى"),
-                        description = bi("Pull down to refresh.", "اسحب لتحت للتحديث.")
-                    )
+                    if (uiState.isOffline) {
+                        OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
+                    } else {
+                        EmptyStateView(
+                            title = bi("No complaints", "لا توجد شكاوى"),
+                            description = bi("Pull down to refresh.", "اسحب لتحت للتحديث.")
+                        )
+                    }
                 }
             } else {
                 items(uiState.data.complaints, key = { it.id }) { comp ->
@@ -625,10 +703,10 @@ private fun StudentAffairsSimpleCrudContent(
                             }
                             if (comp.status != RequestStatus.COMPLETED && comp.status != RequestStatus.REJECTED) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(CampusSpacing.xs)) {
-                                    TextButton(onClick = { appState.updateComplaintStatus(comp.id, RequestStatus.COMPLETED, null) }) {
+                                    TextButton(onClick = { servicesViewModel.updateComplaintStatus(comp.id, RequestStatus.COMPLETED, null) }) {
                                         Text(bi("Resolve", "تم الحل"))
                                     }
-                                    TextButton(onClick = { appState.updateComplaintStatus(comp.id, RequestStatus.REJECTED, null) }) {
+                                    TextButton(onClick = { servicesViewModel.updateComplaintStatus(comp.id, RequestStatus.REJECTED, null) }) {
                                         Text(bi("Reject", "رفض"))
                                     }
                                 }
@@ -648,10 +726,16 @@ private fun StudentAffairsSimpleCrudContent(
 private fun AcademicAffairsSimpleCrudContent(
     appState: CampusAppState,
     uiState: CampusUiState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    academicViewModel: AcademicViewModel = viewModel(),
+    servicesViewModel: ServicesViewModel = viewModel(),
+    adminViewModel: AdminViewModel = viewModel(),
+    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
     val bottomPadding = LocalBottomBarHeight.current + CampusSpacing.xl
-    val publishable = uiState.data.studentGradeRows.filter { it.status == GradeStatus.APPROVED || it.status == GradeStatus.PUBLISHED }
+    val publishable = remember(uiState.data.studentGradeRows) {
+        uiState.data.studentGradeRows.filter { it.status == GradeStatus.APPROVED || it.status == GradeStatus.PUBLISHED }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize().statusBarsPadding(),
@@ -670,12 +754,21 @@ private fun AcademicAffairsSimpleCrudContent(
                 fontWeight = FontWeight.Bold
             )
         }
+        if (uiState.isOffline) {
+            item(key = "offline_banner") {
+                OfflineBanner()
+            }
+        }
         if (publishable.isEmpty()) {
             item(key = "empty_pub") {
-                EmptyStateView(
-                    title = bi("No grades ready to publish", "لا توجد درجات جاهزة للنشر"),
-                    description = bi("Pull down to refresh.", "اسحب لتحت للتحديث.")
-                )
+                if (uiState.isOffline) {
+                    OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
+                } else {
+                    EmptyStateView(
+                        title = bi("No grades ready to publish", "لا توجد درجات جاهزة للنشر"),
+                        description = bi("Pull down to refresh.", "اسحب لتحت للتحديث.")
+                    )
+                }
             }
         } else {
             items(publishable, key = { it.id }) { row ->
@@ -702,7 +795,7 @@ private fun AcademicAffairsSimpleCrudContent(
                             )
                         }
                         if (row.status == GradeStatus.APPROVED) {
-                            TextButton(onClick = { appState.publishGrade(row.id) }) {
+                            TextButton(onClick = { academicViewModel.publishGrade(row.id) }) {
                                 Icon(Icons.Filled.Publish, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Text(" " + bi("Publish", "نشر"))
                             }
@@ -721,10 +814,16 @@ private fun AcademicAffairsSimpleCrudContent(
 private fun DeptHeadSimpleCrudContent(
     appState: CampusAppState,
     uiState: CampusUiState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    academicViewModel: AcademicViewModel = viewModel(),
+    servicesViewModel: ServicesViewModel = viewModel(),
+    adminViewModel: AdminViewModel = viewModel(),
+    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
     val bottomPadding = LocalBottomBarHeight.current + CampusSpacing.xl
-    val queue = uiState.data.studentGradeRows.filter { it.status == GradeStatus.SUBMITTED || it.status == GradeStatus.APPROVED }
+    val queue = remember(uiState.data.studentGradeRows) {
+        uiState.data.studentGradeRows.filter { it.status == GradeStatus.SUBMITTED || it.status == GradeStatus.APPROVED }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize().statusBarsPadding(),
@@ -743,12 +842,21 @@ private fun DeptHeadSimpleCrudContent(
                 fontWeight = FontWeight.Bold
             )
         }
+        if (uiState.isOffline) {
+            item(key = "offline_banner") {
+                OfflineBanner()
+            }
+        }
         if (queue.isEmpty()) {
             item(key = "empty_app") {
-                EmptyStateView(
-                    title = bi("No pending grade approvals", "لا توجد درجات بانتظار الاعتماد"),
-                    description = bi("Pull down to refresh.", "اسحب لتحت للتحديث.")
-                )
+                if (uiState.isOffline) {
+                    OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
+                } else {
+                    EmptyStateView(
+                        title = bi("No pending grade approvals", "لا توجد درجات بانتظار الاعتماد"),
+                        description = bi("Pull down to refresh.", "اسحب لتحت للتحديث.")
+                    )
+                }
             }
         } else {
             items(queue, key = { it.id }) { row ->
@@ -771,10 +879,10 @@ private fun DeptHeadSimpleCrudContent(
                         )
                         if (row.status == GradeStatus.SUBMITTED) {
                             Row(horizontalArrangement = Arrangement.spacedBy(CampusSpacing.xs)) {
-                                TextButton(onClick = { appState.approveGrade(row.id) }) {
+                                TextButton(onClick = { academicViewModel.approveGrade(row.id) }) {
                                     Text(bi("Approve", "اعتماد"))
                                 }
-                                TextButton(onClick = { appState.rejectGradeToDraft(row.id, "Returned for review") }) {
+                                TextButton(onClick = { academicViewModel.rejectGradeToDraft(row.id, "Returned for review") }) {
                                     Text(bi("Return", "إرجاع"))
                                 }
                             }
@@ -793,7 +901,11 @@ private fun DeptHeadSimpleCrudContent(
 private fun SupportSimpleCrudContent(
     appState: CampusAppState,
     uiState: CampusUiState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    academicViewModel: AcademicViewModel = viewModel(),
+    servicesViewModel: ServicesViewModel = viewModel(),
+    adminViewModel: AdminViewModel = viewModel(),
+    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
     val bottomPadding = LocalBottomBarHeight.current + CampusSpacing.xl
     var replyTicketId by remember { mutableStateOf<String?>(null) }
@@ -815,12 +927,21 @@ private fun SupportSimpleCrudContent(
                 fontWeight = FontWeight.Bold
             )
         }
+        if (uiState.isOffline) {
+            item(key = "offline_banner") {
+                OfflineBanner()
+            }
+        }
         if (uiState.data.supportTickets.isEmpty()) {
             item(key = "empty_tkt") {
-                EmptyStateView(
-                    title = bi("No support tickets", "لا توجد تذاكر دعم"),
-                    description = bi("Pull down to refresh.", "اسحب لتحت للتحديث.")
-                )
+                if (uiState.isOffline) {
+                    OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
+                } else {
+                    EmptyStateView(
+                        title = bi("No support tickets", "لا توجد تذاكر دعم"),
+                        description = bi("Pull down to refresh.", "اسحب لتحت للتحديث.")
+                    )
+                }
             }
         } else {
             items(uiState.data.supportTickets, key = { it.id }) { ticket ->
@@ -857,12 +978,12 @@ private fun SupportSimpleCrudContent(
                                 Text(" " + bi("Reply", "رد"))
                             }
                             if (ticket.status == TicketStatus.OPEN) {
-                                TextButton(onClick = { appState.updateTicketStatus(ticket.id, TicketStatus.IN_PROGRESS) }) {
+                                TextButton(onClick = { servicesViewModel.updateTicketStatus(ticket.id, TicketStatus.IN_PROGRESS) }) {
                                     Text(bi("In Progress", "قيد المعالجة"))
                                 }
                             }
                             if (ticket.status != TicketStatus.RESOLVED && ticket.status != TicketStatus.CLOSED) {
-                                TextButton(onClick = { appState.updateTicketStatus(ticket.id, TicketStatus.RESOLVED) }) {
+                                TextButton(onClick = { servicesViewModel.updateTicketStatus(ticket.id, TicketStatus.RESOLVED) }) {
                                     Text(bi("Resolve", "تم الحل"))
                                 }
                             }
@@ -882,7 +1003,7 @@ private fun SupportSimpleCrudContent(
             label = bi("Your reply", "اكتب ردك"),
             confirmLabel = bi("Send", "إرسال"),
             onConfirm = {
-                appState.replyToSupportTicket(tid, replyText.trim())
+                servicesViewModel.replyToSupportTicket(tid, replyText.trim())
                 replyTicketId = null
             },
             onDismiss = { replyTicketId = null }

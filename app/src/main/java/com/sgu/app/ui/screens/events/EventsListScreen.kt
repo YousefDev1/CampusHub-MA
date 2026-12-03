@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.events
+﻿package com.sgu.app.ui.screens.events
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.AnnouncementsEventsViewModel
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -88,7 +91,8 @@ import com.sgu.app.ui.theme.bi
 @Composable
 fun EventsListScreen(
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -314,7 +318,7 @@ fun EventsListScreen(
                                         onOpenTicket = {
                                             appState.navigateTo(CampusRoute.EventTicket(featuredEvent.id))
                                         },
-                                        onToggleRsvp = { appState.toggleEventRsvp(featuredEvent.id) }
+                                        onToggleRsvp = { communicationViewModel.toggleEventRsvp(featuredEvent.id) }
                                     )
                                 }
                             }
@@ -402,7 +406,7 @@ fun EventsListScreen(
                                             event = ev,
                                             onOpenDetails = { appState.navigateTo(CampusRoute.EventDetail(ev.id)) },
                                             onOpenTicket = { appState.navigateTo(CampusRoute.EventTicket(ev.id)) },
-                                            onQuickRsvp = { appState.toggleEventRsvp(ev.id) }
+                                            onQuickRsvp = { communicationViewModel.toggleEventRsvp(ev.id) }
                                         )
                                     }
                                 }
@@ -412,7 +416,7 @@ fun EventsListScreen(
                                         event = ev,
                                         onOpenDetails = { appState.navigateTo(CampusRoute.EventDetail(ev.id)) },
                                         onOpenTicket = { appState.navigateTo(CampusRoute.EventTicket(ev.id)) },
-                                        onQuickRsvp = { appState.toggleEventRsvp(ev.id) }
+                                        onQuickRsvp = { communicationViewModel.toggleEventRsvp(ev.id) }
                                     )
                                 }
                             }

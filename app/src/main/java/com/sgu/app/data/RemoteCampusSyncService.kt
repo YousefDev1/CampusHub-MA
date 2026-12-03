@@ -1,6 +1,7 @@
 package com.sgu.app.data
 
 import com.sgu.app.data.mapper.MapperUtils
+import com.sgu.app.data.mapper.toDomain
 import com.sgu.app.model.*
 import com.sgu.app.network.*
 import kotlinx.coroutines.async
@@ -164,6 +165,11 @@ class RemoteCampusSyncService(
     fun hasSavedSession(): Boolean =
         !tokenStorage.getAccessToken().isNullOrBlank() || !tokenStorage.getRefreshToken().isNullOrBlank()
 
+    fun clearSessionTokens() {
+        tokenStorage.clear()
+        apiClient.clearResponseCache()
+    }
+
     suspend fun restoreSession(currentDeviceUuid: String? = null): ApiResult<SyncHydrationResult>? {
         val access = tokenStorage.getAccessToken()
         val refresh = tokenStorage.getRefreshToken()
@@ -217,24 +223,67 @@ class RemoteCampusSyncService(
         )
     }
 
+    fun isNetworkAvailable(): Boolean = apiClient.checkNetworkAvailable()
+
     suspend fun syncDelta(currentSnapshot: CampusDataSnapshot): ApiResult<CampusDataSnapshot> {
         val deltaResult = apiClient.syncDelta(tokenStorage.getLastSyncTimestamp())
-        return deltaResult.map { deltaData ->
-            if (deltaResult is ApiResult.Success && deltaResult.statusCode == 304) {
-                return@map currentSnapshot
-            }
-            deltaData.effectiveSyncTimestamp?.let { tokenStorage.saveLastSyncTimestamp(it) }
-            val lookups = cachedLookups
-            val coursesById = MapperUtils.buildIndexedMap(lookups.courses, { it.id }, { it.effectiveId })
-            val offeringsById = MapperUtils.buildIndexedMap(lookups.offerings, { it.id }, { it.effectiveId })
-            val merged = BackendMapper.mergeDeltaEntities(
-                current = currentSnapshot,
-                delta = deltaData.entities,
-                coursesById = coursesById,
-                offeringsById = offeringsById,
-            )
-            applyDeltaDeletions(merged, deltaData.deletions as? JsonObject)
+        if (deltaResult !is ApiResult.Success) {
+            return deltaResult.map { currentSnapshot }
         }
+        if (deltaResult.statusCode == 304) {
+            return ApiResult.Success(currentSnapshot, statusCode = 304, requestId = deltaResult.requestId)
+        }
+        val deltaData = deltaResult.data
+        deltaData.effectiveSyncTimestamp?.let { tokenStorage.saveLastSyncTimestamp(it) }
+
+        var lookups = cachedLookups
+        if (lookups.courses.isEmpty() && currentSnapshot.courses.isNotEmpty()) {
+            val fallbackCourses = currentSnapshot.courses.map { c ->
+                CourseDto(
+                    id = c.numericId.ifBlank { c.id },
+                    public_id = c.id,
+                    code = c.code,
+                    title = c.nameEn.ifBlank { c.nameAr },
+                    credits = c.credits.toDouble(),
+                )
+            }
+            val fallbackOfferings = currentSnapshot.courses.mapNotNull { c ->
+                val offId = c.offeringId.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                CourseOfferingDto(
+                    id = offId,
+                    public_id = offId,
+                    course_id = c.id,
+                    capacity = c.capacity,
+                    enrolled_count = c.enrolledCount,
+                )
+            }
+            lookups = lookups.copy(courses = fallbackCourses, offerings = fallbackOfferings)
+            cachedLookups = lookups
+        } else if (lookups.courses.isEmpty() && lookups.offerings.isEmpty()) {
+            val (fetchedCourses, fetchedOfferings) = coroutineScope {
+                val cDeferred = async { (apiClient.getCourses(perPage = 100) as? ApiResult.Success)?.data?.data.orEmpty() }
+                val oDeferred = async { (apiClient.getOfferings(perPage = 100) as? ApiResult.Success)?.data?.data.orEmpty() }
+                cDeferred.await() to oDeferred.await()
+            }
+            if (fetchedCourses.isNotEmpty() || fetchedOfferings.isNotEmpty()) {
+                lookups = lookups.copy(courses = fetchedCourses, offerings = fetchedOfferings)
+                cachedLookups = lookups
+            }
+        }
+
+        val coursesById = MapperUtils.buildIndexedMap(lookups.courses, { it.id }, { it.effectiveId })
+        val offeringsById = MapperUtils.buildIndexedMap(lookups.offerings, { it.id }, { it.effectiveId })
+        val merged = BackendMapper.mergeDeltaEntities(
+            current = currentSnapshot,
+            delta = deltaData.entities,
+            coursesById = coursesById,
+            offeringsById = offeringsById,
+        )
+        return ApiResult.Success(
+            applyDeltaDeletions(merged, deltaData.deletions as? JsonObject),
+            statusCode = deltaResult.statusCode,
+            requestId = deltaResult.requestId,
+        )
     }
 
     fun clearCache() {
@@ -259,6 +308,9 @@ class RemoteCampusSyncService(
         password: String,
         phone: String?,
         institutionId: Int?,
+        facultyId: String? = null,
+        departmentId: String? = null,
+        universityId: String? = null,
     ): ApiResult<LoginResponseData> {
         return apiClient.register(
             RegisterRequest(
@@ -268,6 +320,9 @@ class RemoteCampusSyncService(
                 password = password,
                 phone = phone,
                 institution_id = institutionId,
+                faculty_id = facultyId,
+                department_id = departmentId,
+                university_id = universityId,
             )
         )
     }
@@ -285,6 +340,7 @@ class RemoteCampusSyncService(
         nameAr: String?,
         phone: String?,
         bio: String?,
+        bioAr: String? = null,
         preferredLocale: String? = null,
         timezone: String? = null,
         avatarMediaId: String? = null,
@@ -295,6 +351,7 @@ class RemoteCampusSyncService(
                 name_ar = nameAr,
                 phone = phone,
                 bio = bio,
+                bio_ar = bioAr,
                 preferred_locale = preferredLocale,
                 timezone = timezone,
                 avatar_media_id = avatarMediaId,
@@ -439,12 +496,14 @@ class RemoteCampusSyncService(
         attendanceRecordId: String,
         studentId: String?,
         reason: String,
+        attachmentMediaId: String? = null,
     ): ApiResult<Unit> {
         return apiClient.submitAttendanceExcuse(
             AttendanceExcuseRequest(
                 attendance_record_id = attendanceRecordId,
                 student_id = studentId,
                 reason = reason,
+                attachment_media_id = attachmentMediaId,
             )
         )
     }
@@ -540,6 +599,7 @@ class RemoteCampusSyncService(
         numericScore: Double? = null,
         letterGrade: String? = null,
         status: String? = null,
+        reason: String? = null,
     ): ApiResult<GradeItem> {
         return apiClient.updateGrade(
             gradeId,
@@ -548,6 +608,7 @@ class RemoteCampusSyncService(
                 numeric_score = numericScore,
                 letter_grade = letterGrade,
                 status = status,
+                reason = reason,
             ),
         ).map { BackendMapper.mapGrade(it) }
     }
@@ -577,8 +638,22 @@ class RemoteCampusSyncService(
         body: String,
         priority: String,
         publishImmediately: Boolean = true,
+        titleAr: String? = null,
+        bodyAr: String? = null,
+        scope: String? = null,
+        courseOfferingId: String? = null,
     ): ApiResult<Announcement> {
-        val created = apiClient.createAnnouncement(CreateAnnouncementRequest(title, body, priority))
+        val created = apiClient.createAnnouncement(
+            CreateAnnouncementRequest(
+                title = title,
+                body = body,
+                priority = priority,
+                title_ar = titleAr,
+                body_ar = bodyAr,
+                scope = scope,
+                course_offering_id = courseOfferingId,
+            )
+        )
         if (created !is ApiResult.Success) return created.map { BackendMapper.mapAnnouncement(it) }
         val finalDto = if (publishImmediately) {
             val id = created.data.effectiveId.orEmpty()
@@ -599,10 +674,23 @@ class RemoteCampusSyncService(
         body: String?,
         priority: String?,
         isPinned: Boolean? = null,
+        titleAr: String? = null,
+        bodyAr: String? = null,
+        scope: String? = null,
+        courseOfferingId: String? = null,
     ): ApiResult<Announcement> {
         return apiClient.editAnnouncement(
             id,
-            UpdateAnnouncementRequest(title, body, priority, isPinned),
+            UpdateAnnouncementRequest(
+                title = title,
+                body = body,
+                priority = priority,
+                is_pinned = isPinned,
+                title_ar = titleAr,
+                body_ar = bodyAr,
+                scope = scope,
+                course_offering_id = courseOfferingId,
+            ),
         ).map { BackendMapper.mapAnnouncement(it) }
     }
 
@@ -669,11 +757,15 @@ class RemoteCampusSyncService(
     suspend fun createPaymentIntent(
         assessmentId: String,
         provider: String = "stripe",
+        amount: Double? = null,
+        currency: String? = null,
     ): ApiResult<PaymentIntentDto> {
         return apiClient.createPaymentIntent(
             CreatePaymentIntentRequest(
                 assessment_id = assessmentId,
                 provider = provider,
+                amount = amount,
+                currency = currency,
             )
         )
     }
@@ -1601,10 +1693,10 @@ class RemoteCampusSyncService(
             auditLogs = svc.auditLogs.map { BackendMapper.mapAuditLog(it) },
             analyticsSummary = svc.analytics?.let { BackendMapper.mapAnalytics(it) },
             systemSettings = svc.settings.map { BackendMapper.mapSystemSetting(it) },
-            financeAssessments = comm.finance,
+            financeAssessments = comm.finance.map { it.toDomain() },
             paymentTransactions = comm.financeTx.map { BackendMapper.mapPaymentTransaction(it) },
-            programs = svc.programs,
-            terms = svc.terms,
+            programs = svc.programs.map { it.toDomain() },
+            terms = svc.terms.map { it.toDomain() },
             currentTermLabel = currentTerm?.name.orEmpty(),
             institutionId = institutionId,
             institutionName = institutionName,

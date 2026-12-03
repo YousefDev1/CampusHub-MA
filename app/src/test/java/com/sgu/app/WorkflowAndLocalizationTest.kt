@@ -1,4 +1,6 @@
-package com.sgu.app
+﻿package com.sgu.app
+
+import com.sgu.app.feature.academic.AcademicViewModel
 
 import com.sgu.app.data.CampusRepository
 import com.sgu.app.data.RemoteCampusSyncService
@@ -35,6 +37,14 @@ import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WorkflowAndLocalizationTest {
+
+    private fun servicesVm(s: CampusAppState) =
+        com.sgu.app.feature.services.ServicesViewModel(s.syncService, s.repository, s.userSessionStore)
+
+    private fun adminVm(s: CampusAppState) =
+        com.sgu.app.feature.admin.AdminViewModel(s.syncService, s.repository, s.userSessionStore)
+    private fun academicVm(s: CampusAppState) =
+        AcademicViewModel(s.syncService, s.repository, s.userSessionStore)
 
     private val mainDispatcher = UnconfinedTestDispatcher()
     private lateinit var server: MockWebServer
@@ -160,20 +170,21 @@ class WorkflowAndLocalizationTest {
 
         var createdRequest: AdminRequest? = null
         var requestCallbackCalled = false
-        state.submitServiceRequest("svc-cert", "Need letter") { req ->
+        val srvVm1 = servicesVm(state)
+        srvVm1.submitServiceRequest("svc-cert", "Need letter") { req ->
             requestCallbackCalled = true
             createdRequest = req
         }
         assertTrue(requestCallbackCalled)
         assertNull(createdRequest)
-        assertTrue(state.uiState.value.isBannerError)
+        assertTrue(srvVm1.uiState.value.isBannerError)
 
         var assignmentSubmitted: Boolean? = null
-        state.submitAssignment("a-1", "Submission note") { ok -> assignmentSubmitted = ok }
+        academicVm(state).submitAssignment("a-1", "Submission note") { ok -> assignmentSubmitted = ok }
         assertEquals(false, assignmentSubmitted)
 
         var adminCreated: Any? = Unit
-        state.adminCreateUser("Test", "test@sgu.edu.eg", "Pass123!", UserRole.STUDENT) { u ->
+        adminVm(state).adminCreateUser("Test", "test@sgu.edu.eg", "Pass123!", UserRole.STUDENT) { u ->
             adminCreated = u
         }
         assertNull(adminCreated)
@@ -194,12 +205,13 @@ class WorkflowAndLocalizationTest {
 
         val latch = CountDownLatch(1)
         var submitted: AdminRequest? = null
-        state.submitServiceRequest("svc-cert", "Embassy visa") { req ->
+        servicesVm(state).submitServiceRequest("svc-cert", "Embassy visa") { req ->
             submitted = req
             latch.countDown()
         }
         assertTrue("Service request callback timed out", latch.await(5, TimeUnit.SECONDS))
         assertNotNull(submitted)
+        awaitCondition { state.uiState.value.data.adminRequests.size == 1 }
         assertEquals(1, state.uiState.value.data.adminRequests.size)
         assertFalse(state.uiState.value.isBannerError)
 
@@ -238,14 +250,15 @@ class WorkflowAndLocalizationTest {
             descriptionAr = "",
             timeline = emptyList()
         )
-        state.submitServiceRequest("bad-id", "Embassy visa") { req ->
+        val srvVm2 = servicesVm(state)
+        srvVm2.submitServiceRequest("bad-id", "Embassy visa") { req ->
             submitted = req
             latch.countDown()
         }
         assertTrue("Failure callback timed out", latch.await(5, TimeUnit.SECONDS))
         assertNull(submitted)
-        assertTrue(state.uiState.value.isBannerError)
-        assertEquals("Service catalogue item is invalid.", state.uiState.value.lastBannerMessageEn)
+        assertTrue(srvVm2.uiState.value.isBannerError)
+        assertEquals("Service catalogue item is invalid.", srvVm2.uiState.value.bannerMessageEn)
         assertTrue(state.uiState.value.data.adminRequests.isEmpty())
     }
 

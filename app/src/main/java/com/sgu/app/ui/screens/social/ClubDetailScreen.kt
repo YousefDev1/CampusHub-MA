@@ -1,4 +1,8 @@
-package com.sgu.app.ui.screens.social
+﻿package com.sgu.app.ui.screens.social
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.ChatViewModel
+import com.sgu.app.feature.communication.CommunityViewModel
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,7 +69,9 @@ fun ClubDetailScreen(
     appState: CampusAppState,
     onBack: () -> Unit,
     onStartChat: ((String) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: CommunityViewModel = viewModel(),
+    chatViewModel: ChatViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -158,7 +164,7 @@ fun ClubDetailScreen(
                                 text = bi("Join club", "الانضمام للنادي"),
                                 prominent = true,
                                 onClick = {
-                                    appState.toggleJoinClub(club.id)
+                                    communicationViewModel.toggleJoinClub(club.id)
                                     scope.launch {
                                         snackbarHostState.showSnackbar(
                                             bi(
@@ -395,7 +401,7 @@ fun ClubDetailScreen(
                             text = bi("Message", "مراسلة"),
                             prominent = false,
                             onClick = {
-                                appState.startNewConversation(presidentUser.id, "") { convId ->
+                                chatViewModel.startNewConversation(presidentUser.id, "") { convId ->
                                     if (!convId.isNullOrBlank()) {
                                         onStartChat(convId)
                                     }
@@ -423,7 +429,7 @@ fun ClubDetailScreen(
             dismissLabel = bi("Cancel", "إلغاء"),
             isDestructive = true,
             onConfirm = {
-                appState.toggleJoinClub(club.id)
+                communicationViewModel.toggleJoinClub(club.id)
                 showLeaveDialog = false
             },
             onDismiss = { showLeaveDialog = false }

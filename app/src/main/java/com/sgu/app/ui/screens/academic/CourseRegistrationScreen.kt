@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.academic
+﻿package com.sgu.app.ui.screens.academic
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.academic.AcademicViewModel
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -64,7 +67,8 @@ import com.sgu.app.ui.theme.bi
 fun CourseRegistrationScreen(
     uiState: CampusUiState,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    academicViewModel: AcademicViewModel = viewModel(),
 ) {
     val isArabic = uiState.isArabic
     val glass = GlassTheme.colors
@@ -316,7 +320,7 @@ fun CourseRegistrationScreen(
             confirmLabel = bi("Enroll course", "تأكيد التسجيل"),
             dismissLabel = bi("Cancel", "إلغاء"),
             onConfirm = {
-                appState.enrollInCourse(course.id)
+                academicViewModel.enrollInCourse(course.id)
                 pendingEnrollCourse = null
             },
             onDismiss = { pendingEnrollCourse = null }
@@ -334,7 +338,7 @@ fun CourseRegistrationScreen(
             dismissLabel = bi("Keep course", "إبقاء المقرر"),
             isDestructive = true,
             onConfirm = {
-                appState.dropCourse(course.id)
+                academicViewModel.dropCourse(course.id)
                 pendingDropCourse = null
             },
             onDismiss = { pendingDropCourse = null }

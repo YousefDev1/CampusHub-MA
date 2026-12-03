@@ -1,4 +1,8 @@
-package com.sgu.app
+﻿package com.sgu.app
+
+import com.sgu.app.feature.academic.AcademicViewModel
+
+import com.sgu.app.feature.profile.ProfileViewModel
 
 import com.sgu.app.data.CampusDataSnapshot
 import com.sgu.app.data.CampusRepository
@@ -50,6 +54,19 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StateAndActionsAuditTest {
+
+    private fun commVm(s: CampusAppState) =
+        com.sgu.app.feature.communication.NotificationsViewModel(s.syncService, s.repository, s.userSessionStore)
+    private fun servicesVm(s: CampusAppState) =
+        com.sgu.app.feature.services.ServicesViewModel(s.syncService, s.repository, s.userSessionStore)
+
+    private fun adminVm(s: CampusAppState) =
+        com.sgu.app.feature.admin.AdminViewModel(s.syncService, s.repository, s.userSessionStore)
+    private fun academicVm(s: CampusAppState) =
+        AcademicViewModel(s.syncService, s.repository, s.userSessionStore)
+
+    private fun profileVm(s: CampusAppState) =
+        ProfileViewModel(s.syncService!!, s.repository, s.appPreferences, s.userSessionStore)
 
     private val mainDispatcher = UnconfinedTestDispatcher()
     private lateinit var server: MockWebServer
@@ -206,33 +223,33 @@ class StateAndActionsAuditTest {
         assertEquals(state.repository.current(), state.uiState.value.data)
 
         // 1. updateRequestStatus(INFO_REQUESTED)
-        state.updateRequestStatus("sr-1", RequestStatus.INFO_REQUESTED, "Attach ID")
+        servicesVm(state).updateRequestStatus("sr-1", RequestStatus.INFO_REQUESTED, "Attach ID")
         awaitCondition { state.uiState.value.data.adminRequests.first().status == RequestStatus.INFO_REQUESTED }
         val reqPatchBody = capturedRequestBodies.first { it.first.endsWith("/service-requests/sr-1/status") }.second
         assertTrue("Expected info_requested slug, got $reqPatchBody", reqPatchBody.contains("info_requested"))
         assertFalse("Must not send payment_pending", reqPatchBody.contains("payment_pending"))
 
         // 2. updateComplaintStatus
-        state.updateComplaintStatus("cmp-1", RequestStatus.APPROVED, "Resolved now")
+        servicesVm(state).updateComplaintStatus("cmp-1", RequestStatus.APPROVED, "Resolved now")
         awaitCondition { state.uiState.value.data.complaints.first().status == RequestStatus.APPROVED }
         assertEquals("Resolved now", state.uiState.value.data.complaints.first().resolutionNoteEn)
 
         // 3. updateTicketStatus
-        state.updateTicketStatus("tkt-1", TicketStatus.RESOLVED)
+        servicesVm(state).updateTicketStatus("tkt-1", TicketStatus.RESOLVED)
         awaitCondition { state.uiState.value.data.supportTickets.first().status == TicketStatus.RESOLVED }
 
         // 4. rateSupportTicket
-        state.rateSupportTicket("tkt-1", 5, "Fast help")
+        servicesVm(state).rateSupportTicket("tkt-1", 5, "Fast help")
         awaitCondition { state.uiState.value.data.supportTickets.first().rating == 5 }
         assertEquals("Fast help", state.uiState.value.data.supportTickets.first().ratingFeedbackEn)
 
         // 5. toggleFaqHelpful
-        state.toggleFaqHelpful("faq-1")
+        servicesVm(state).toggleFaqHelpful("faq-1")
         awaitCondition { state.uiState.value.data.faqs.first().isMarkedHelpful }
         assertEquals(42, state.uiState.value.data.faqs.first().helpfulCount)
 
         // 6. deleteNotification
-        state.deleteNotification("notif-1")
+        commVm(state).deleteNotification("notif-1")
         awaitCondition { state.uiState.value.data.notifications.isEmpty() }
 
         // Repository and uiState.data remain strictly identical
@@ -323,7 +340,7 @@ class StateAndActionsAuditTest {
     }
 
     // -----------------------------------------------------------------------
-    // 3. T-006: execChangePassword supports 2FA challenge and refreshes currentUser
+    // 3. T-006: ProfileViewModel.changePassword supports 2FA challenge and refreshes currentUser
     // -----------------------------------------------------------------------
 
     @Test
@@ -363,7 +380,7 @@ class StateAndActionsAuditTest {
         awaitCondition { state.uiState.value.isAuthenticated }
 
         var completed = false
-        state.changePassword("OldPass123!", "NewPass456!") { completed = it }
+        com.sgu.app.feature.profile.SecurityViewModel(state.syncService!!, state.repository, state.appPreferences, state.userSessionStore).changePassword("OldPass123!", "NewPass456!") { completed = it }
         awaitCondition { completed && state.uiState.value.pendingTwoFactorChallengeToken == "chk-2fa-99" }
 
         assertEquals(0, logoutCalls.get())
@@ -407,7 +424,7 @@ class StateAndActionsAuditTest {
         awaitCondition { state.uiState.value.currentUser.nameEn == "Omar Old" }
 
         var okResult = false
-        state.changePassword("OldPass123!", "NewPass456!") { okResult = it }
+        com.sgu.app.feature.profile.SecurityViewModel(state.syncService!!, state.repository, state.appPreferences, state.userSessionStore).changePassword("OldPass123!", "NewPass456!") { okResult = it }
         awaitCondition { okResult && state.uiState.value.currentUser.nameEn == "Omar Refreshed" }
 
         assertEquals("tok-fresh", storage.getAccessToken())
@@ -594,14 +611,15 @@ class StateAndActionsAuditTest {
         awaitCondition { !state.uiState.value.isSyncing }
         state.refreshCurrentScreen(silent = false)
         awaitCondition { requestedPages.any { it.first == "1" } && !state.uiState.value.isSyncing }
-        state.loadMoreNotifications()
+        val cVm = commVm(state)
+        cVm.loadMoreNotifications()
         awaitCondition { state.uiState.value.data.notifications.any { it.id == "n-51" } }
 
         val p1 = requestedPages.first { it.first == "1" }
         val p2 = requestedPages.first { it.first == "2" }
         assertEquals(p1.second, p2.second)
         assertEquals("50", p2.second)
-        assertFalse(state.uiState.value.notificationsHasMore)
+        assertFalse(cVm.uiState.value.notificationsHasMore)
     }
 
     // -----------------------------------------------------------------------
@@ -636,20 +654,21 @@ class StateAndActionsAuditTest {
         recordedCalls.clear()
 
         // Drop course without enrollmentRecord must fail closed without DELETE /enrollments/c-missing
-        state.dropCourse("c-missing")
-        assertTrue(state.uiState.value.isBannerError)
+        val dropVm = academicVm(state)
+        dropVm.dropCourse("c-missing")
+        assertTrue(dropVm.uiState.value.isBannerError)
         assertFalse(recordedCalls.any { it.first.contains("/enrollments/") })
 
         // Create grade without enrollmentRecord and without roster match must fail closed
         var failedOk: Boolean? = null
-        state.createGrade("off-missing", "stu-1", 90.0) { failedOk = it }
+        academicVm(state).createGrade("off-missing", "stu-1", 90.0) { failedOk = it }
         awaitCondition { failedOk != null }
         assertEquals(false, failedOk)
         assertFalse(recordedCalls.any { it.first.startsWith("POST ") && it.first.endsWith("/grades") })
 
         // Create grade resolves real enrollment_id from /offerings/off-1/roster
         var createdOk: Boolean? = null
-        state.createGrade("off-1", "stu-1", 91.0) { createdOk = it }
+        academicVm(state).createGrade("off-1", "stu-1", 91.0) { createdOk = it }
         awaitCondition { createdOk == true }
         val gradePost = recordedCalls.first { it.first.startsWith("POST ") && it.first.endsWith("/grades") }
         assertTrue(gradePost.second.contains("enr-real-1"))
@@ -663,9 +682,10 @@ class StateAndActionsAuditTest {
             updateUi = { s, snap -> s.copy(currentUser = sampleUser(UserRole.STUDENT), data = snap) }
         ) { it }
         var attOk: Boolean? = null
-        studentState.saveAttendanceSession("cls-1", listOf("stu-1" to AttendanceStatus.PRESENT)) { attOk = it }
+        val attVm = academicVm(studentState)
+        attVm.saveAttendanceSession("cls-1", listOf("stu-1" to AttendanceStatus.PRESENT)) { attOk = it }
         assertEquals(false, attOk)
-        assertTrue(studentState.uiState.value.isBannerError)
+        assertTrue(attVm.uiState.value.isBannerError)
     }
 
     // -----------------------------------------------------------------------
@@ -745,16 +765,17 @@ class StateAndActionsAuditTest {
                 updateUi = { s, snap -> s.copy(currentUser = s.currentUser.copy(avatarLocalPath = oldAvatarFile.absolutePath), data = snap) }
             ) { seed }
 
+            state.userSessionStore.update { it.copy(currentUser = it.currentUser.copy(avatarLocalPath = oldAvatarFile.absolutePath)) }
             // 1. submitAssignment uses formatted timestamp (not "Just now")
             var subOk = false
-            state.submitAssignment("a-1", "Done") { subOk = it }
+            academicVm(state).submitAssignment("a-1", "Done") { subOk = it }
             awaitCondition { subOk }
             val submittedAt = state.uiState.value.data.assignments.first().submittedAt.orEmpty()
             assertFalse("Must not use hardcoded Just now", submittedAt.contains("Just now", ignoreCase = true))
             assertTrue(submittedAt.isNotBlank())
 
             // 2. replyToSupportTicket uses formatted local timestamp (not "Just now")
-            state.replyToSupportTicket("t-1", "Hello")
+            servicesVm(state).replyToSupportTicket("t-1", "Hello")
             awaitCondition { state.uiState.value.data.supportTickets.first().messages.isNotEmpty() }
             val replyTs = state.uiState.value.data.supportTickets.first().messages.first().timestamp
             assertFalse("Must not use hardcoded Just now", replyTs.contains("Just now", ignoreCase = true))
@@ -762,7 +783,7 @@ class StateAndActionsAuditTest {
 
             // 3. updateProfileAvatar deletes oldAvatarFile and keeps newAvatarFile
             var avatarOk = false
-            state.updateProfileAvatar(
+            profileVm(state).updateProfileAvatar(
                 localPath = newAvatarFile.absolutePath,
                 bytes = byteArrayOf(1, 2, 3, 4),
                 filename = "avatar.png",
@@ -819,8 +840,9 @@ class StateAndActionsAuditTest {
         awaitCondition { state.uiState.value.data.courses.size == 2 && state.uiState.value.data.enrollmentRecords.size == 1 }
 
         // Course with blank offeringId must be rejected cleanly without calling POST /enrollments
-        state.enrollInCourse("c-no-off")
-        assertTrue(state.uiState.value.isBannerError)
+        val enrollVm = academicVm(state)
+        enrollVm.enrollInCourse("c-no-off")
+        assertTrue(enrollVm.uiState.value.isBannerError)
         assertEquals(0, enrollPostCalls.get())
     }
 }

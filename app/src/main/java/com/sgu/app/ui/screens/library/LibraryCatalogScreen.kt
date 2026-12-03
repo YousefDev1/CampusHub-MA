@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.library
+﻿package com.sgu.app.ui.screens.library
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.LibraryViewModel
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -84,7 +87,8 @@ import com.sgu.app.ui.theme.bi
 @Composable
 fun LibraryCatalogScreen(
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: LibraryViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -330,7 +334,7 @@ fun LibraryCatalogScreen(
                                     reservedBooks = reservedBooks,
                                     onOpenBook = { appState.navigateTo(CampusRoute.BookDetail(it.id)) },
                                     onRequestReturn = { pendingReturnBook = it },
-                                    onCancelReserve = { appState.reserveBook(it.id) },
+                                    onCancelReserve = { communicationViewModel.reserveBook(it.id) },
                                     onBrowseCatalog = { selectedTab = 0 }
                                 )
                             }
@@ -441,7 +445,7 @@ fun LibraryCatalogScreen(
             confirmLabel = bi("Return book", "إرجاع الكتاب"),
             dismissLabel = bi("Cancel", "إلغاء"),
             onConfirm = {
-                appState.returnBook(target.id)
+                communicationViewModel.returnBook(target.id)
                 pendingReturnBook = null
             },
             onDismiss = { pendingReturnBook = null }
@@ -452,7 +456,8 @@ fun LibraryCatalogScreen(
 @Composable
 fun MyBorrowedBooksScreen(
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: LibraryViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val books = uiState.data.libraryBooks
@@ -485,7 +490,7 @@ fun MyBorrowedBooksScreen(
                 reservedBooks = reservedBooks,
                 onOpenBook = { appState.navigateTo(CampusRoute.BookDetail(it.id)) },
                 onRequestReturn = { pendingReturnBook = it },
-                onCancelReserve = { appState.reserveBook(it.id) },
+                onCancelReserve = { communicationViewModel.reserveBook(it.id) },
                 onBrowseCatalog = { appState.navigateTo(CampusRoute.LibraryCatalog) }
             )
         }
@@ -501,7 +506,7 @@ fun MyBorrowedBooksScreen(
             confirmLabel = bi("Return book", "إرجاع الكتاب"),
             dismissLabel = bi("Cancel", "إلغاء"),
             onConfirm = {
-                appState.returnBook(target.id)
+                communicationViewModel.returnBook(target.id)
                 pendingReturnBook = null
             },
             onDismiss = { pendingReturnBook = null }

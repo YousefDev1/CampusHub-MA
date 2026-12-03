@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.social
+﻿package com.sgu.app.ui.screens.social
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.CommunityViewModel
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -62,7 +65,8 @@ fun CreatePostScreen(
     appState: CampusAppState,
     onBack: () -> Unit,
     onPostCreated: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: CommunityViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -239,7 +243,7 @@ fun CreatePostScreen(
                             onClick = {
                                 hasTouchedContent = true
                                 if (isContentValid) {
-                                    appState.createSocialPost(
+                                    communicationViewModel.createSocialPost(
                                         content = contentText.trim(),
                                         groupId = null,
                                         mediaPublicId = attachedMediaId,

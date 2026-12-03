@@ -1,4 +1,4 @@
-package com.sgu.app.ui.screens.auth
+﻿package com.sgu.app.ui.screens.auth
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -49,6 +49,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.profile.PersonalDossierViewModel
 import com.sgu.app.network.ApiResult
 import com.sgu.app.network.UpsertStudentPersonalDetailsRequest
 import com.sgu.app.state.CampusAppState
@@ -65,8 +68,10 @@ fun PersonalDossierScreen(
     appState: CampusAppState,
     onBack: () -> Unit = { appState.navigateBack() },
     modifier: Modifier = Modifier,
+    profileViewModel: PersonalDossierViewModel = viewModel(),
 ) {
-    val uiState by appState.uiState.collectAsState()
+    val uiState by appState.uiState.collectAsStateWithLifecycle()
+    val profileUiState by profileViewModel.uiState.collectAsStateWithLifecycle()
     val isArabic = uiState.isArabic
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val pageBg = if (isDark) Color(0xFF0A0F1C) else Color(0xFFF5F7FA)
@@ -116,8 +121,19 @@ fun PersonalDossierScreen(
     var militaryCertNumber by remember { mutableStateOf("") }
     var militaryCompletedAt by remember { mutableStateOf("") }
 
-    LaunchedEffect(Unit) {
-        appState.loadPersonalDetails { res ->
+    var loadAttempt by remember { mutableStateOf(0) }
+    val loadError = if (isArabic) profileUiState.personalDetailsErrorAr else profileUiState.personalDetailsErrorEn
+
+    LaunchedEffect(profileUiState.user.id, loadAttempt) {
+        isLoadingDossier = true
+        nationalId = ""; passportNumber = ""; dateOfBirth = ""; gender = ""; nationality = ""
+        governorate = ""; city = ""; address = ""; housingType = ""
+        emergencyName = ""; emergencyRelation = ""; emergencyPhone = ""
+        bloodType = ""; medicalNotes = ""; accessibilityNeeds = ""
+        previousSchool = ""; graduationYear = ""; highSchoolScore = ""; scholarshipType = ""
+        militaryStatus = ""; militaryEduStatus = ""; militaryBatch = ""
+        militaryGrade = ""; militaryCertNumber = ""; militaryCompletedAt = ""
+        profileViewModel.loadPersonalDetails { res ->
             isLoadingDossier = false
             if (res is ApiResult.Success) {
                 val d = res.data
@@ -189,6 +205,21 @@ fun PersonalDossierScreen(
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator(color = primaryBlue)
+            }
+        } else if (loadError != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(text = loadError, color = MaterialTheme.colorScheme.error)
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(onClick = { loadAttempt++ }) {
+                    Text(bi("Retry", "إعادة المحاولة", isArabic))
+                }
             }
         } else {
             LazyColumn(
@@ -358,7 +389,7 @@ fun PersonalDossierScreen(
                                 military_education_certificate_number = opt(militaryCertNumber),
                                 military_education_completed_at = opt(militaryCompletedAt),
                             )
-                            appState.savePersonalDetails(req) { res ->
+                            profileViewModel.savePersonalDetails(req) { res ->
                                 isSaving = false
                                 scope.launch {
                                     when (res) {

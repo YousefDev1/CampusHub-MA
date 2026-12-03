@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.services
+﻿package com.sgu.app.ui.screens.services
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.services.ServicesViewModel
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,7 +62,8 @@ import com.sgu.app.ui.theme.bi
 fun ServiceDetailScreen(
     serviceId: String,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    servicesViewModel: ServicesViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -244,7 +248,8 @@ fun ServiceDetailScreen(
 fun SubmitServiceRequestScreen(
     appState: CampusAppState,
     serviceId: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    servicesViewModel: ServicesViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -456,7 +461,7 @@ fun SubmitServiceRequestScreen(
                             val targetService = selectedService
                             if (targetService != null && title.trim().length >= 4 && details.trim().length >= 10) {
                                 val combinedNotes = "${title.trim()}\n${details.trim()}"
-                                appState.submitServiceRequest(
+                                servicesViewModel.submitServiceRequest(
                                     serviceId = targetService.id,
                                     notes = combinedNotes
                                 ) { created ->

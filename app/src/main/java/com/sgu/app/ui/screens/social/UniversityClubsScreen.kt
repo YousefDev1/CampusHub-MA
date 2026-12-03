@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.social
+﻿package com.sgu.app.ui.screens.social
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.CommunityViewModel
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,7 +52,8 @@ fun UniversityClubsScreen(
     appState: CampusAppState,
     onBack: () -> Unit,
     onOpenClub: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: CommunityViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -253,7 +257,7 @@ fun UniversityClubsScreen(
                                         if (club.isMember) {
                                             pendingLeaveClub = club
                                         } else {
-                                            appState.toggleJoinClub(club.id)
+                                            communicationViewModel.toggleJoinClub(club.id)
                                         }
                                     }
                                 )
@@ -277,7 +281,7 @@ fun UniversityClubsScreen(
             dismissLabel = bi("Cancel", "إلغاء"),
             isDestructive = true,
             onConfirm = {
-                appState.toggleJoinClub(club.id)
+                communicationViewModel.toggleJoinClub(club.id)
                 pendingLeaveClub = null
             },
             onDismiss = { pendingLeaveClub = null }

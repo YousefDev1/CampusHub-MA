@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.announcements
+﻿package com.sgu.app.ui.screens.announcements
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.AnnouncementsEventsViewModel
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -87,7 +90,8 @@ import com.sgu.app.ui.theme.bi
 @Composable
 fun AnnouncementsFeedScreen(
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -419,7 +423,7 @@ fun AnnouncementsFeedScreen(
                                         onOpen = {
                                             appState.navigateTo(CampusRoute.AnnouncementDetail(item.id))
                                         },
-                                        onTogglePin = { appState.togglePinAnnouncement(item.id) },
+                                        onTogglePin = { communicationViewModel.togglePinAnnouncement(item.id) },
                                         onEdit = {
                                             appState.navigateTo(CampusRoute.CreateAnnouncement(item.id))
                                         },
@@ -445,7 +449,7 @@ fun AnnouncementsFeedScreen(
             dismissLabel = bi("Cancel", "إلغاء"),
             isDestructive = true,
             onConfirm = {
-                appState.deleteAnnouncement(target.id)
+                communicationViewModel.deleteAnnouncement(target.id)
                 pendingDelete = null
             },
             onDismiss = { pendingDelete = null }

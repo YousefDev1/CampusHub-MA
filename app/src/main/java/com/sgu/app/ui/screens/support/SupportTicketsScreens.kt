@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.support
+﻿package com.sgu.app.ui.screens.support
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.services.ServicesViewModel
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -95,7 +98,8 @@ import com.sgu.app.ui.theme.bi
 @Composable
 fun SupportTicketsScreen(
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    servicesViewModel: ServicesViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -382,7 +386,8 @@ internal fun SupportTicketCard(
 fun TicketDetailScreen(
     ticketId: String,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    servicesViewModel: ServicesViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -395,7 +400,7 @@ fun TicketDetailScreen(
     var editingRating by rememberSaveable(ticketId) { mutableStateOf(ticket?.rating == null) }
 
     androidx.compose.runtime.LaunchedEffect(ticketId) {
-        appState.loadSupportTicketDetail(ticketId)
+        servicesViewModel.loadSupportTicketDetail(ticketId)
     }
 
     val bannerText = if (isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
@@ -469,7 +474,7 @@ fun TicketDetailScreen(
                                     IconButton(
                                         onClick = {
                                             if (replyInput.trim().isNotEmpty()) {
-                                                appState.replyToSupportTicket(ticket.id, replyInput.trim())
+                                                servicesViewModel.replyToSupportTicket(ticket.id, replyInput.trim())
                                                 replyInput = ""
                                             }
                                         },
@@ -580,7 +585,7 @@ fun TicketDetailScreen(
                                 TicketStatus.entries.forEach { st ->
                                     FilterChip(
                                         selected = ticket.status == st,
-                                        onClick = { appState.updateTicketStatus(ticket.id, st) },
+                                        onClick = { servicesViewModel.updateTicketStatus(ticket.id, st) },
                                         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                         colors = FilterChipDefaults.filterChipColors(
                                             containerColor = GlassTheme.colors.fillUltraThin,
@@ -684,7 +689,7 @@ fun TicketDetailScreen(
                                     CampusPrimaryButton(
                                         text = bi("Save rating", "حفظ التقييم"),
                                         onClick = {
-                                            appState.rateSupportTicket(
+                                            servicesViewModel.rateSupportTicket(
                                                 ticketId = ticket.id,
                                                 rating = ratingValue,
                                                 feedback = ratingNote.trim()
@@ -752,7 +757,8 @@ fun TicketDetailScreen(
 @Composable
 fun CreateTicketScreen(
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    servicesViewModel: ServicesViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -918,7 +924,7 @@ fun CreateTicketScreen(
                             } else {
                                 description.trim()
                             }
-                            appState.createSupportTicket(
+                            servicesViewModel.createSupportTicket(
                                 subject = subject.trim(),
                                 category = catEn,
                                 description = descText,

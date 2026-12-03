@@ -1,4 +1,9 @@
-package com.sgu.app.ui.screens.notifications
+﻿package com.sgu.app.ui.screens.notifications
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.NotificationsViewModel
+
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
@@ -240,11 +245,12 @@ private fun notificationVisualStyle(item: NotificationItem): NotificationVisualS
 fun NotificationsCenterScreen(
     appState: CampusAppState,
     modifier: Modifier = Modifier,
+    communicationViewModel: NotificationsViewModel = viewModel(),
     onBack: (() -> Unit)? = null,
     onOpenPreferences: () -> Unit = { appState.navigateTo(CampusRoute.NotificationSettings) },
     onNavigateDeepLink: (CampusRoute) -> Unit = { appState.navigateTo(it) }
 ) {
-    val uiState by appState.uiState.collectAsState()
+    val uiState by appState.uiState.collectAsStateWithLifecycle()
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf(NotificationCategoryFilter.ALL) }
     var selectedNotification by remember { mutableStateOf<NotificationItem?>(null) }
@@ -279,7 +285,7 @@ fun NotificationsCenterScreen(
             dismissLabel = bi("Cancel", "إلغاء"),
             isDestructive = true,
             onConfirm = {
-                appState.deleteNotification(target.id)
+                communicationViewModel.deleteNotification(target.id)
                 if (selectedNotification?.id == target.id) {
                     selectedNotification = null
                 }
@@ -325,7 +331,7 @@ fun NotificationsCenterScreen(
                     actions = {
                         if (unreadCount > 0) {
                             GlassIconButton(
-                                onClick = { appState.markAllNotificationsRead() },
+                                onClick = { communicationViewModel.markAllNotificationsRead() },
                                 icon = Icons.Default.DoneAll,
                                 tint = MaterialTheme.colorScheme.primary,
                                 contentDescription = bi(
@@ -511,7 +517,7 @@ fun NotificationsCenterScreen(
                                 }
                                 LaunchedEffect(shouldLoadMore) {
                                     if (shouldLoadMore) {
-                                        appState.loadMoreNotifications()
+                                        communicationViewModel.loadMoreNotifications()
                                     }
                                 }
                                 LazyColumn(
@@ -528,11 +534,11 @@ fun NotificationsCenterScreen(
                                         NotificationRichCard(
                                             item = item,
                                             onClick = {
-                                                appState.markNotificationRead(item.id)
+                                                communicationViewModel.markNotificationRead(item.id)
                                                 selectedNotification = item.copy(isRead = true)
                                             },
                                             onMarkRead = {
-                                                appState.markNotificationRead(item.id)
+                                                communicationViewModel.markNotificationRead(item.id)
                                             }
                                         )
                                     }
@@ -559,7 +565,7 @@ fun NotificationsCenterScreen(
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 OutlinedButton(
-                                                    onClick = { appState.loadMoreNotifications() }
+                                                    onClick = { communicationViewModel.loadMoreNotifications() }
                                                 ) {
                                                     Text(text = bi("Load older notifications", "تحميل إشعارات أقدم"))
                                                 }

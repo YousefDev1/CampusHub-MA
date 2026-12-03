@@ -26,11 +26,13 @@ import com.sgu.app.network.BackendConfig
 import android.content.Intent
 import com.sgu.app.notifications.SguFirebaseMessagingService
 import com.sgu.app.notifications.SguNotificationDeepLinkRouter
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     private var splashDone = false

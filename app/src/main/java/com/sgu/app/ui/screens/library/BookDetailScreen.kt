@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.library
+﻿package com.sgu.app.ui.screens.library
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.LibraryViewModel
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -69,7 +72,8 @@ import com.sgu.app.ui.theme.bi
 fun BookDetailScreen(
     bookId: String,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: LibraryViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -258,7 +262,7 @@ fun BookDetailScreen(
                             CampusPrimaryButton(
                                 text = bi("Borrow book (14 days)", "استعارة الكتاب (١٤ يوماً)"),
                                 onClick = {
-                                    appState.borrowBook(book.id)
+                                    communicationViewModel.borrowBook(book.id)
                                 },
                                 leadingIcon = {
                                     Icon(
@@ -275,7 +279,7 @@ fun BookDetailScreen(
                                 } else {
                                     bi("Reserve for pickup", "حجز للاستلام")
                                 },
-                                onClick = { appState.reserveBook(book.id) },
+                                onClick = { communicationViewModel.reserveBook(book.id) },
                                 leadingIcon = {
                                     Icon(
                                         imageVector = if (book.isReserved) Icons.Filled.BookmarkAdded else Icons.Filled.Bookmark,
@@ -300,7 +304,7 @@ fun BookDetailScreen(
                                 } else {
                                     bi("Reserve when available", "حجز عند التوفر")
                                 },
-                                onClick = { appState.reserveBook(book.id) },
+                                onClick = { communicationViewModel.reserveBook(book.id) },
                                 leadingIcon = {
                                     Icon(
                                         imageVector = if (book.isReserved) Icons.Filled.BookmarkAdded else Icons.Filled.Bookmark,
@@ -385,7 +389,7 @@ fun BookDetailScreen(
             confirmLabel = bi("Return book", "إرجاع الكتاب"),
             dismissLabel = bi("Cancel", "إلغاء"),
             onConfirm = {
-                appState.returnBook(book.id)
+                communicationViewModel.returnBook(book.id)
                 showReturnDialog = false
             },
             onDismiss = { showReturnDialog = false }

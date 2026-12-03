@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.chat
+﻿package com.sgu.app.ui.screens.chat
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.ChatViewModel
 
 import android.net.Uri
 import com.sgu.app.notifications.ActiveChatTracker
@@ -159,7 +162,8 @@ fun ChatRoomScreen(
     appState: CampusAppState,
     onBack: () -> Unit,
     onOpenSharedMedia: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: ChatViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -318,7 +322,7 @@ fun ChatRoomScreen(
                 Lifecycle.Event.ON_RESUME -> {
                     ActiveChatTracker.activeConversationId = conversationId
                     if (!uiState.isOffline) {
-                        appState.markConversationRead(conversationId)
+                        communicationViewModel.markConversationRead(conversationId)
                     }
                 }
                 Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
@@ -343,13 +347,13 @@ fun ChatRoomScreen(
             appState.subscribeConversationRealtime(conversationId)
         }
         onDispose {
-            appState.unsubscribeConversationRealtime()
+            appState.unsubscribeConversationRealtime(conversationId)
         }
     }
 
     LaunchedEffect(conversationId) {
         if (!uiState.isOffline) {
-            appState.loadConversationMessages(conversationId, silent = false)
+            communicationViewModel.loadConversationMessages(conversationId, silent = false)
         }
     }
 
@@ -643,7 +647,7 @@ fun ChatRoomScreen(
                     }
                 },
                 onSend = {
-                    appState.sendMessage(
+                    communicationViewModel.sendMessage(
                         conversationId = conversation.id,
                         text = draftText,
                         mediaPublicId = stagedMediaPublicId,

@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.social
+﻿package com.sgu.app.ui.screens.social
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.CommunityViewModel
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,7 +52,8 @@ fun StudentGroupsScreen(
     appState: CampusAppState,
     onBack: () -> Unit,
     onOpenGroup: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: CommunityViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -246,7 +250,7 @@ fun StudentGroupsScreen(
                                         if (group.isJoined) {
                                             pendingLeaveGroup = group
                                         } else {
-                                            appState.toggleJoinGroup(group.id)
+                                            communicationViewModel.toggleJoinGroup(group.id)
                                         }
                                     }
                                 )
@@ -270,7 +274,7 @@ fun StudentGroupsScreen(
             dismissLabel = bi("Cancel", "إلغاء"),
             isDestructive = true,
             onConfirm = {
-                appState.toggleJoinGroup(group.id)
+                communicationViewModel.toggleJoinGroup(group.id)
                 pendingLeaveGroup = null
             },
             onDismiss = { pendingLeaveGroup = null }

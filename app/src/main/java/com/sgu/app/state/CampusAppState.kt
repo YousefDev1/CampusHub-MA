@@ -1,4 +1,4 @@
-package com.sgu.app.state
+﻿package com.sgu.app.state
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -6,7 +6,10 @@ import com.sgu.app.data.BackendMapper
 import com.sgu.app.data.CampusDataSnapshot
 import com.sgu.app.data.CampusRepository
 import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.SessionLifecycleSignal
 import com.sgu.app.data.SnapshotDiskCacheCodec
+import com.sgu.app.data.UserSessionStore
+import com.sgu.app.di.SessionExpiryNotifier
 import com.sgu.app.model.*
 import com.sgu.app.navigation.CampusPermission
 import com.sgu.app.navigation.CampusRbac
@@ -26,10 +29,14 @@ import com.sgu.app.network.TwoFactorSetupDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -42,6 +49,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 internal const val NOTIFICATIONS_PAGE_SIZE = 50
@@ -50,123 +59,97 @@ internal const val NOTIFICATIONS_PAGE_SIZE = 50
  * Single source of truth reactive state holder (ViewModel) for SGU.
  * Pure-JVM friendly (no Android Context required) so unit tests run directly on JUnit.
  */
+@HiltViewModel
 class CampusAppState @JvmOverloads constructor(
     internal val repository: CampusRepository = CampusRepository(),
     internal val syncService: RemoteCampusSyncService? = null,
     internal val appPreferences: AppPreferencesStorage = InMemoryAppPreferences(),
     initialDeviceId: String? = null,
+    internal val userSessionStore: UserSessionStore = UserSessionStore(initialDeviceId),
 ) : ViewModel() {
-    private val pusherChatClient = PusherChatClient()
+
+    @Inject
+    constructor(
+        repository: CampusRepository,
+        syncService: RemoteCampusSyncService,
+        appPreferences: AppPreferencesStorage,
+        sessionExpiryNotifier: SessionExpiryNotifier,
+        userSessionStore: UserSessionStore,
+    ) : this(
+        repository = repository,
+        syncService = syncService,
+        appPreferences = appPreferences,
+        initialDeviceId = null,
+        userSessionStore = userSessionStore,
+    ) {
+        viewModelScope.launch {
+            sessionExpiryNotifier.events.collect {
+                onSessionExpired()
+            }
+        }
+    }
+    private val pusherChatClient = PusherChatClient(
+        isNetworkAvailable = { !isCurrentlyOffline() }
+    )
 
     @PublishedApi
     internal val snapshotLock = Any()
 
     @PublishedApi
-    internal val authSessionGeneration = AtomicLong(0L)
+    internal val authSessionGeneration: AtomicLong
+        get() = userSessionStore.authSessionGeneration
+
+    @Volatile
+    private var isHardwareOffline: Boolean = false
+
+    @PublishedApi
+    internal val inFlightActionKeys = ConcurrentHashMap.newKeySet<String>()
+
+    @PublishedApi
+    internal val activeMutationCount = AtomicInteger(0)
+
+    @PublishedApi
+    internal val activeSyncCount = AtomicInteger(0)
 
     @Volatile
     private var pendingLogoutJob: Job? = null
 
+    internal var sessionDeviceId: String
+        get() = userSessionStore.sessionDeviceId
+        private set(value) { userSessionStore.sessionDeviceId = value }
+
+    private fun loadCachedUser(): User? = userSessionStore.loadCachedUser(appPreferences)
+
+    internal fun persistCachedUser(user: User?, expectedGeneration: Long? = null) =
+        userSessionStore.persistCachedUser(appPreferences, user, expectedGeneration)
+
+    private val snapshotPersistLock: Any
+        get() = userSessionStore.persistLock
+
     @Volatile
-    internal var sessionDeviceId: String = initialDeviceId?.takeIf { it.isNotBlank() } ?: "android-${UUID.randomUUID()}"
-        private set
+    private var pendingSnapshotPersistJob: Job? = null
 
-    @Serializable
-    private data class CachedUserProfile(
-        val id: String,
-        val nameEn: String,
-        val nameAr: String,
-        val email: String,
-        val roleName: String,
-        val universityId: String,
-        val facultyEn: String,
-        val facultyAr: String,
-        val departmentEn: String,
-        val departmentAr: String,
-        val avatarInitials: String,
-        val gpa: Double? = null,
-        val completedCredits: Int = 0,
-        val totalRequiredCredits: Int = 0,
-        val avatarUrl: String? = null,
-        val avatarMediaId: String? = null,
-        val twoFactorEnabled: Boolean = false,
-        val institutionNumericId: String = "",
-        val studentNumericId: String = "",
-    )
-
-    private val cachedUserJsonCodec = Json { ignoreUnknownKeys = true; isLenient = true }
-
-    private fun loadCachedUser(): User? {
-        val raw = appPreferences.getCachedUserJson() ?: return null
-        return runCatching {
-            val c = cachedUserJsonCodec.decodeFromString(CachedUserProfile.serializer(), raw)
-            val role = UserRole.entries.firstOrNull { it.name == c.roleName } ?: UserRole.STUDENT
-            User(
-                id = c.id,
-                nameEn = c.nameEn,
-                nameAr = c.nameAr,
-                email = c.email,
-                role = role,
-                universityId = c.universityId,
-                facultyEn = c.facultyEn,
-                facultyAr = c.facultyAr,
-                departmentEn = c.departmentEn,
-                departmentAr = c.departmentAr,
-                avatarInitials = c.avatarInitials,
-                gpa = c.gpa,
-                completedCredits = c.completedCredits,
-                totalRequiredCredits = c.totalRequiredCredits,
-                avatarUrl = c.avatarUrl,
-                avatarMediaId = c.avatarMediaId,
-                twoFactorEnabled = c.twoFactorEnabled,
-                isActive = true,
-                institutionNumericId = c.institutionNumericId,
-                studentNumericId = c.studentNumericId,
-            )
-        }.getOrNull()
-    }
-
-    internal fun persistCachedUser(user: User?) {
-        if (user == null || user.id.isBlank()) {
-            appPreferences.setCachedUserJson(null)
-            return
-        }
-        val payload = CachedUserProfile(
-            id = user.id,
-            nameEn = user.nameEn,
-            nameAr = user.nameAr,
-            email = user.email,
-            roleName = user.role.name,
-            universityId = user.universityId,
-            facultyEn = user.facultyEn,
-            facultyAr = user.facultyAr,
-            departmentEn = user.departmentEn,
-            departmentAr = user.departmentAr,
-            avatarInitials = user.avatarInitials,
-            gpa = user.gpa,
-            completedCredits = user.completedCredits,
-            totalRequiredCredits = user.totalRequiredCredits,
-            avatarUrl = user.avatarUrl,
-            avatarMediaId = user.avatarMediaId,
-            twoFactorEnabled = user.twoFactorEnabled,
-            institutionNumericId = user.institutionNumericId,
-            studentNumericId = user.studentNumericId,
-        )
-        runCatching {
-            appPreferences.setCachedUserJson(
-                cachedUserJsonCodec.encodeToString(CachedUserProfile.serializer(), payload)
-            )
-        }
-    }
-
-    internal fun persistCachedSnapshot(snapshot: CampusDataSnapshot?) {
+    internal fun persistCachedSnapshot(
+        snapshot: CampusDataSnapshot?,
+        expectedGeneration: Long? = null,
+    ) {
         if (snapshot == null) {
-            appPreferences.setCachedSnapshotJson(null)
+            pendingSnapshotPersistJob?.cancel()
+            pendingSnapshotPersistJob = null
+            synchronized(snapshotPersistLock) {
+                appPreferences.setCachedSnapshotJson(null)
+            }
             return
         }
-        viewModelScope.launch(Dispatchers.IO) {
-            SnapshotDiskCacheCodec.encode(snapshot)?.let { encoded ->
-                appPreferences.setCachedSnapshotJson(encoded)
+        val opGeneration = expectedGeneration ?: authSessionGeneration.get()
+        if (authSessionGeneration.get() != opGeneration) return
+        pendingSnapshotPersistJob?.cancel()
+        pendingSnapshotPersistJob = viewModelScope.launch(Dispatchers.IO) {
+            val encoded = SnapshotDiskCacheCodec.encode(snapshot) ?: return@launch
+            synchronized(snapshotPersistLock) {
+                if (authSessionGeneration.get() == opGeneration) {
+                    appPreferences.setCachedSnapshotJson(encoded)
+                }
             }
         }
     }
@@ -175,8 +158,17 @@ class CampusAppState @JvmOverloads constructor(
     private val initialHasToken = syncService?.hasSavedSession() == true
     private val initialCachedUser = if (initialHasToken) loadCachedUser() else null
     private val initialCachedSnapshot = if (initialCachedUser != null) {
-        SnapshotDiskCacheCodec.decode(appPreferences.getCachedSnapshotJson())?.also { snap ->
-            repository.update { snap }
+        val rawSnapshot = appPreferences.getCachedSnapshotJson()
+        if (rawSnapshot.isNullOrBlank()) {
+            null
+        } else {
+            SnapshotDiskCacheCodec.decode(rawSnapshot)?.also { snap ->
+                repository.update { snap }
+            } ?: run {
+                // Corrupt disk cache: remove immediately so we don't re-fail on every launch.
+                appPreferences.setCachedSnapshotJson(null)
+                null
+            }
         }
     } else null
     private val initialHome = initialCachedUser?.let { homeRouteForRole(it.role) }
@@ -184,7 +176,7 @@ class CampusAppState @JvmOverloads constructor(
     internal val _uiState = MutableStateFlow(
         CampusUiState(
             isAuthenticated = initialCachedUser != null,
-            hasCompletedOnboarding = initialCachedUser != null,
+            hasCompletedOnboarding = initialCachedUser != null || appPreferences.getHasCompletedOnboarding(),
             currentUser = initialCachedUser ?: User.empty(),
             data = repository.current(),
             currentRoute = initialHome ?: CampusRoute.Splash,
@@ -199,6 +191,102 @@ class CampusAppState @JvmOverloads constructor(
     val uiState: StateFlow<CampusUiState> = _uiState.asStateFlow()
 
     init {
+        userSessionStore.update {
+            val s = _uiState.value
+            it.copy(
+                isAuthenticated = s.isAuthenticated,
+                currentUser = s.currentUser,
+                notificationPreferences = s.notificationPreferences,
+                privacySettings = s.privacySettings,
+                pendingTwoFactorSetup = s.pendingTwoFactorSetup,
+                isOffline = s.isOffline,
+            )
+        }
+        viewModelScope.launch {
+            _uiState.map { it.isOffline }.distinctUntilChanged().collect { offline ->
+                userSessionStore.update { it.copy(isOffline = offline) }
+            }
+        }
+        viewModelScope.launch {
+            userSessionStore.state.collect { session ->
+                _uiState.update { s ->
+                    if (s.currentUser == session.currentUser &&
+                        s.notificationPreferences == session.notificationPreferences &&
+                        s.privacySettings == session.privacySettings &&
+                        s.pendingTwoFactorSetup == session.pendingTwoFactorSetup
+                    ) {
+                        s
+                    } else {
+                        s.copy(
+                            currentUser = session.currentUser,
+                            notificationPreferences = session.notificationPreferences,
+                            privacySettings = session.privacySettings,
+                            pendingTwoFactorSetup = session.pendingTwoFactorSetup,
+                        )
+                    }
+                }
+            }
+        }
+        viewModelScope.launch {
+            repository.snapshotFlow.collect { snap ->
+                _uiState.update { s -> if (s.data === snap) s else s.copy(data = snap) }
+            }
+        }
+        viewModelScope.launch {
+            userSessionStore.signals.collect { signal ->
+                if (signal.authGeneration != authSessionGeneration.get()) return@collect
+                when (signal) {
+                    is SessionLifecycleSignal.RequireTwoFactorChallenge ->
+                        clearLocalSessionForTwoFactorChallenge(signal.challengeToken)
+                    is SessionLifecycleSignal.RequestLogout -> {
+                        logout(signal.allDevices)
+                        if (signal.bannerEn != null && signal.bannerAr != null) {
+                            setBanner(signal.bannerEn, signal.bannerAr, isError = signal.isError)
+                        }
+                    }
+                    is SessionLifecycleSignal.RefreshFullSnapshot -> {
+                        val opGen = signal.authGeneration
+                        val currentUser = _uiState.value.currentUser
+                        val nextUser = if (
+                            signal.user.avatarLocalPath.isNullOrBlank() &&
+                            currentUser.id == signal.user.id &&
+                            !currentUser.avatarLocalPath.isNullOrBlank()
+                        ) {
+                            signal.user.copy(avatarLocalPath = currentUser.avatarLocalPath)
+                        } else {
+                            signal.user
+                        }
+                        persistCachedUser(nextUser, expectedGeneration = opGen)
+                        userSessionStore.update {
+                            it.copy(
+                                isAuthenticated = true,
+                                currentUser = nextUser,
+                                privacySettings = signal.privacySettings,
+                                notificationPreferences = signal.notificationPreferences,
+                                pendingTwoFactorSetup = null,
+                                isOffline = false,
+                            )
+                        }
+                        val merged = updateDataSnapshot(
+                            updateUi = { ui, snap ->
+                                ui.copy(
+                                    isAuthenticated = true,
+                                    currentUser = nextUser,
+                                    data = snap,
+                                    privacySettings = signal.privacySettings,
+                                    notificationPreferences = signal.notificationPreferences,
+                                    syncWarnings = signal.syncWarnings,
+                                    isOffline = false,
+                                )
+                            }
+                        ) { current ->
+                            mergePreservingLoadedData(current, signal.snapshot, signal.syncWarnings)
+                        }
+                        persistCachedSnapshot(merged, expectedGeneration = opGen)
+                    }
+                }
+            }
+        }
         if (syncService != null) {
             restoreSession()
             viewModelScope.launch {
@@ -333,41 +421,26 @@ class CampusAppState @JvmOverloads constructor(
     }
 
     fun setArabic(isArabic: Boolean) {
-        val service = syncService
-        if (!_uiState.value.isAuthenticated || service == null) {
-            // Pre-login (or unit test without backend): apply & save locally
-            appPreferences.setIsArabic(isArabic)
-            _uiState.update { it.copy(isArabic = isArabic) }
-            return
-        }
+        appPreferences.setIsArabic(isArabic)
         val locale = if (isArabic) "ar" else "en"
-        viewModelScope.launch {
-            when (
-                val res = service.updateProfile(
-                    name = null,
-                    nameAr = null,
-                    phone = null,
-                    bio = null,
-                    preferredLocale = locale,
-                    timezone = null,
-                )
-            ) {
-                is ApiResult.Success -> {
-                    appPreferences.setIsArabic(isArabic)
-                    val updatedUser = _uiState.value.currentUser.copy(preferredLocale = locale)
-                    persistCachedUser(updatedUser)
-                    _uiState.update {
-                        it.copy(
-                            isArabic = isArabic,
-                            currentUser = updatedUser,
-                            lastBannerMessageEn = "Language saved.",
-                            lastBannerMessageAr = "تم حفظ اللغة بنجاح.",
-                            isBannerError = false
-                        )
-                    }
+        val opGen = authSessionGeneration.get()
+        val current = _uiState.value.currentUser
+        val updatedUser = if (current.id.isNotBlank()) current.copy(preferredLocale = locale) else current
+        if (current.id.isNotBlank()) {
+            persistCachedUser(updatedUser, expectedGeneration = opGen)
+            userSessionStore.update { s ->
+                if (s.currentUser.id.isNotBlank()) {
+                    s.copy(currentUser = s.currentUser.copy(preferredLocale = locale))
+                } else {
+                    s
                 }
-                else -> handleBackendFailure(res)
             }
+        }
+        _uiState.update {
+            it.copy(
+                isArabic = isArabic,
+                currentUser = updatedUser,
+            )
         }
     }
 
@@ -375,29 +448,53 @@ class CampusAppState @JvmOverloads constructor(
         setArabic(!_uiState.value.isArabic)
     }
 
+    fun setSimulationMode(mode: UiSimulationMode) {
+        _uiState.update { it.copy(simulationMode = mode) }
+    }
+
+    internal fun isCurrentlyOffline(): Boolean =
+        isHardwareOffline || (syncService?.isNetworkAvailable() == false)
 
     fun updateNetworkStatus(isOnline: Boolean) {
-        val wasOffline = _uiState.value.isOffline
+        val wasOffline = isHardwareOffline || _uiState.value.isOffline
         if (!isOnline) {
-            if (!wasOffline) {
+            isHardwareOffline = true
+            if (!_uiState.value.isOffline) {
                 _uiState.update {
                     it.copy(
                         isOffline = true,
-                        isLoading = false,
-                        isSyncing = false,
+                        isLoading = if (activeMutationCount.get() == 0) false else it.isLoading,
+                        isSyncing = if (activeSyncCount.get() == 0) false else it.isSyncing,
                     )
                 }
             }
-        } else if (wasOffline) {
-            _uiState.update {
-                it.copy(
-                    isOffline = false,
-                    lastBannerMessageEn = "Back online — syncing latest data...",
-                    lastBannerMessageAr = "عاد الاتصال بالإنترنت — جارٍ تحديث البيانات...",
-                    isBannerError = false,
-                )
+        } else {
+            isHardwareOffline = false
+            if (wasOffline) {
+                pusherChatClient.onNetworkRestored()
+                if (_uiState.value.isAuthenticated && syncService != null) {
+                    _uiState.update {
+                        it.copy(
+                            isOffline = false,
+                            screenErrorEn = null,
+                            screenErrorAr = null,
+                            lastBannerMessageEn = "Back online — syncing latest data...",
+                            lastBannerMessageAr = "عاد الاتصال بالإنترنت — جارٍ تحديث البيانات...",
+                            isBannerError = false,
+                        )
+                    }
+                    runDeltaSync(silent = true)
+                    refreshCurrentScreen(silent = true)
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isOffline = false,
+                            screenErrorEn = null,
+                            screenErrorAr = null,
+                        )
+                    }
+                }
             }
-            // Manual pull-to-refresh only — no automatic background sync on reconnect
         }
     }
 
@@ -445,7 +542,7 @@ class CampusAppState @JvmOverloads constructor(
         _uiState.update { it.copy(isLoading = true, authError = null) }
         viewModelScope.launch {
             pendingLogoutJob?.join()
-            val opGeneration = authSessionGeneration.get()
+            val opGeneration = userSessionStore.incrementGeneration()
             when (val result = service.completeTwoFactorLogin(challengeToken, cleanCode, deviceId, deviceName)) {
                 is ApiResult.Success -> {
                     if (authSessionGeneration.get() != opGeneration) return@launch
@@ -459,7 +556,18 @@ class CampusAppState @JvmOverloads constructor(
                         hydration.user
                     }
                     if (authSessionGeneration.get() != opGeneration) return@launch
-                    persistCachedUser(userWithAvatar)
+                    appPreferences.setHasCompletedOnboarding(true)
+                    persistCachedUser(userWithAvatar, expectedGeneration = opGeneration)
+                    userSessionStore.update {
+                        it.copy(
+                            isAuthenticated = true,
+                            currentUser = userWithAvatar,
+                            privacySettings = hydration.privacySettings,
+                            notificationPreferences = hydration.notificationPreferences,
+                            pendingTwoFactorSetup = null,
+                            isOffline = false,
+                        )
+                    }
                     val home = homeRouteForRole(userWithAvatar.role)
                     val merged = updateDataSnapshot(
                         updateUi = { it, mergedSnap ->
@@ -488,9 +596,10 @@ class CampusAppState @JvmOverloads constructor(
                     ) { existing ->
                         mergePreservingLoadedData(existing, hydration.snapshot, hydration.syncWarnings)
                     }
-                    persistCachedSnapshot(merged)
+                    persistCachedSnapshot(merged, expectedGeneration = opGeneration)
                 }
                 is ApiResult.HttpError -> {
+                    if (authSessionGeneration.get() != opGeneration) return@launch
                     val msgEn = result.message.ifBlank { "Invalid verification code. Please try again." }
                     val msgAr = if (result.statusCode in listOf(401, 422)) {
                         "رمز التحقق غير صحيح أو منتهي الصلاحية. حاول مرة أخرى."
@@ -505,6 +614,7 @@ class CampusAppState @JvmOverloads constructor(
                     }
                 }
                 is ApiResult.NetworkError -> {
+                    if (authSessionGeneration.get() != opGeneration) return@launch
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -552,24 +662,76 @@ class CampusAppState @JvmOverloads constructor(
     }
 
     /**
-     * Reusable backend mutation executor: launches on [viewModelScope], checks
+     * Guarded backend action launcher: enforces pre-flight offline check, prevents rapid double-tap
+     * duplicate execution via [actionKey], optionally tracks [CampusUiState.isLoading], and passes
+     * the captured [authSessionGeneration] so stale responses after logout never mutate state.
+     */
+    internal inline fun launchGuardedAction(
+        actionKey: String,
+        showLoading: Boolean = true,
+        crossinline onRejected: () -> Unit = {},
+        crossinline block: suspend (RemoteCampusSyncService, Long) -> Unit,
+    ) {
+        val service = requireBackendService() ?: run {
+            onRejected()
+            return
+        }
+        if (isCurrentlyOffline()) {
+            setBanner(
+                en = "No internet connection. Check your network and try again.",
+                ar = "لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى.",
+                isError = true,
+            )
+            _uiState.update { it.copy(isOffline = true) }
+            onRejected()
+            return
+        }
+        if (!inFlightActionKeys.add(actionKey)) {
+            return
+        }
+        val opGeneration = authSessionGeneration.get()
+        if (showLoading) {
+            activeMutationCount.incrementAndGet()
+            _uiState.update { it.copy(isLoading = true) }
+        }
+        viewModelScope.launch {
+            try {
+                block(service, opGeneration)
+            } finally {
+                inFlightActionKeys.remove(actionKey)
+                if (showLoading && activeMutationCount.decrementAndGet() <= 0) {
+                    activeMutationCount.set(0)
+                    _uiState.update { it.copy(isLoading = false) }
+                }
+            }
+        }
+    }
+
+    /**
+     * Reusable backend mutation executor: enforces offline/in-flight guards, checks
      * [ApiResult.Success], updates [repository] + [_uiState] atomically, optionally sets a
      * success banner, and routes any failure through [handleBackendFailure].
      */
     internal inline fun <T> executeMutation(
+        actionKey: String? = null,
+        showLoading: Boolean = true,
         crossinline call: suspend () -> ApiResult<T>,
         crossinline reduce: (CampusDataSnapshot, T) -> CampusDataSnapshot,
         successEn: String? = null,
         successAr: String? = null,
         crossinline onComplete: (Boolean) -> Unit = {},
     ) {
-        val opGeneration = authSessionGeneration.get()
-        viewModelScope.launch {
+        val resolvedKey = actionKey ?: "mutation_${UUID.randomUUID()}"
+        launchGuardedAction(
+            actionKey = resolvedKey,
+            showLoading = showLoading,
+            onRejected = { onComplete(false) },
+        ) { _, opGeneration ->
             when (val res = call()) {
                 is ApiResult.Success -> {
                     if (authSessionGeneration.get() != opGeneration) {
                         onComplete(false)
-                        return@launch
+                        return@launchGuardedAction
                     }
                     updateDataSnapshot(
                         bannerEn = successEn,
@@ -687,7 +849,7 @@ class CampusAppState @JvmOverloads constructor(
         val hasInstantSession = _uiState.value.isAuthenticated && _uiState.value.currentUser.id.isNotBlank()
         viewModelScope.launch {
             pendingLogoutJob?.join()
-            val opGeneration = authSessionGeneration.get()
+            val opGeneration = userSessionStore.incrementGeneration()
             _uiState.update {
                 it.copy(
                     isRestoringSession = !hasInstantSession,
@@ -721,7 +883,18 @@ class CampusAppState @JvmOverloads constructor(
                         hydration.user
                     }
                     if (authSessionGeneration.get() != opGeneration) return@launch
-                    persistCachedUser(userWithAvatar)
+                    appPreferences.setHasCompletedOnboarding(true)
+                    persistCachedUser(userWithAvatar, expectedGeneration = opGeneration)
+                    userSessionStore.update {
+                        it.copy(
+                            isAuthenticated = true,
+                            currentUser = userWithAvatar,
+                            privacySettings = hydration.privacySettings,
+                            notificationPreferences = hydration.notificationPreferences,
+                            pendingTwoFactorSetup = null,
+                            isOffline = false,
+                        )
+                    }
                     val home = homeRouteForRole(userWithAvatar.role)
                     val merged = updateDataSnapshot(
                         updateUi = { it, mergedSnap ->
@@ -749,19 +922,32 @@ class CampusAppState @JvmOverloads constructor(
                     ) { existing ->
                         mergePreservingLoadedData(existing, hydration.snapshot, hydration.syncWarnings)
                     }
-                    persistCachedSnapshot(merged)
+                    persistCachedSnapshot(merged, expectedGeneration = opGeneration)
                 }
                 is ApiResult.HttpError -> {
                     if (authSessionGeneration.get() != opGeneration) return@launch
                     val unauthorized = result.statusCode == 401 || result.statusCode == 403
                     if (unauthorized) {
+                        userSessionStore.incrementGeneration()
                         sessionLoadedRouteKeys.clear()
                         persistCachedUser(null)
                         persistCachedSnapshot(null)
+                        userSessionStore.update {
+                            it.copy(
+                                isAuthenticated = false,
+                                currentUser = User.empty(),
+                                notificationPreferences = NotificationPreferences(),
+                                privacySettings = PrivacySettings(),
+                                pendingTwoFactorSetup = null,
+                            )
+                        }
                         synchronized(snapshotLock) {
                             repository.clear()
                             _uiState.update {
                                 it.copy(
+                                    notificationPreferences = NotificationPreferences(),
+                                    privacySettings = PrivacySettings(),
+                                    pendingTwoFactorSetup = null,
                                     isLoading = false,
                                     isRestoringSession = false,
                                     isAuthenticated = false,
@@ -792,6 +978,7 @@ class CampusAppState @JvmOverloads constructor(
                     }
                 }
                 is ApiResult.NetworkError -> {
+                    if (authSessionGeneration.get() != opGeneration) return@launch
                     val msg = result.message.ifBlank { "Network error. Please check your connection." }
                     _uiState.update {
                         it.copy(
@@ -892,7 +1079,7 @@ class CampusAppState @JvmOverloads constructor(
      */
     private fun ensureRouteDataLoaded(route: CampusRoute) {
         val state = _uiState.value
-        if (!state.isAuthenticated || state.isOffline) return
+        if (!state.isAuthenticated || isCurrentlyOffline()) return
         val key = routeDomainKey(route) ?: return
         val needsLoad = isRouteDataEmpty(route, state.data) || key !in sessionLoadedRouteKeys
         if (!needsLoad) return
@@ -900,472 +1087,30 @@ class CampusAppState @JvmOverloads constructor(
         refreshCurrentScreen(silent = true)
     }
 
-    fun refreshCurrentScreen(silent: Boolean = false) {
-        if (!silent && _uiState.value.isSyncing) return
-        val service = requireBackendService() ?: return
-        val route = _uiState.value.currentRoute
-        val role = _uiState.value.currentUser.role
-        if (!silent) {
-            service.clearCache()
-        }
-        val showManualSpinner = !silent
-        val opGeneration = authSessionGeneration.get()
-
-        when (route) {
-            CampusRoute.StudentHome -> {
-                viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = showManualSpinner) }
-                    val user = _uiState.value.currentUser
-                    val usersById = _uiState.value.data.users.associateBy { it.id }
-                    when (val res = service.fetchStudentHomeSummary(user, usersById)) {
-                        is ApiResult.Success -> {
-                            if (authSessionGeneration.get() != opGeneration) return@launch
-                            val summary = res.data
-                            val nextUser = summary.updatedUser ?: user
-                            val snap = updateDataSnapshot(
-                                updateUi = { it, mergedSnap ->
-                                    it.copy(
-                                        currentUser = nextUser,
-                                        data = mergedSnap,
-                                        isSyncing = false, isManualRefreshing = false,
-                                        isOffline = false
-                                    )
-                                }
-                            ) { data ->
-                                data.copy(
-                                    timetable = summary.timetable,
-                                    conversations = summary.conversations,
-                                    notifications = summary.notifications
-                                )
-                            }
-                            persistCachedUser(nextUser)
-                            persistCachedSnapshot(snap)
-                        }
-                        else -> {
-                            if (authSessionGeneration.get() != opGeneration) return@launch
-                            _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
-                            handleBackendFailure(res)
-                        }
-                    }
-                }
-            }
-            CampusRoute.AdminDashboard,
-            CampusRoute.AdminHome -> {
-                viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = showManualSpinner) }
-                    when (val res = service.fetchAdminDashboardSummary()) {
-                        is ApiResult.Success -> {
-                            if (authSessionGeneration.get() != opGeneration) return@launch
-                            val (analytics, faculties) = res.data
-                            val snap = updateDataSnapshot(
-                                updateUi = { it, mergedSnap ->
-                                    it.copy(data = mergedSnap, isSyncing = false, isManualRefreshing = false, isOffline = false)
-                                }
-                            ) { data ->
-                                data.copy(
-                                    analyticsSummary = analytics ?: data.analyticsSummary,
-                                    faculties = faculties
-                                )
-                            }
-                            persistCachedSnapshot(snap)
-                        }
-                        else -> {
-                            if (authSessionGeneration.get() != opGeneration) return@launch
-                            _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
-                            handleBackendFailure(res)
-                        }
-                    }
-                }
-            }
-            CampusRoute.RoleManage -> {
-                viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = showManualSpinner) }
-                    when (role) {
-                        UserRole.ADMIN -> {
-                            val (users, facs, anns) = service.fetchAdminManageBundle()
-                            if (authSessionGeneration.get() != opGeneration) return@launch
-                            val snap = updateDataSnapshot(
-                                updateUi = { it, mergedSnap ->
-                                    it.copy(data = mergedSnap, usersPage = 1, announcementsPage = 1, isSyncing = false, isManualRefreshing = false, isOffline = false)
-                                }
-                            ) { data ->
-                                data.copy(
-                                    users = users,
-                                    faculties = facs,
-                                    announcements = anns
-                                )
-                            }
-                            persistCachedSnapshot(snap)
-                        }
-                        UserRole.TEACHING_ASSISTANT,
-                        UserRole.STAFF_DEPT_HEAD,
-                        UserRole.STAFF_ACADEMIC_AFFAIRS -> {
-                            val res = service.fetchGradesOnly(_uiState.value.currentUser)
-                            if (authSessionGeneration.get() != opGeneration) return@launch
-                            if (res is ApiResult.Success) {
-                                val (items, rows) = res.data
-                                val snap = updateDataSnapshot(
-                                    updateUi = { it, mergedSnap ->
-                                        it.copy(data = mergedSnap, isSyncing = false, isManualRefreshing = false, isOffline = false)
-                                    }
-                                ) { it.copy(grades = items, studentGradeRows = rows) }
-                                persistCachedSnapshot(snap)
-                            } else {
-                                _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
-                                handleBackendFailure(res)
-                            }
-                        }
-                        UserRole.STAFF_STUDENT_AFFAIRS -> {
-                            val res = service.fetchServicesOnly(_uiState.value.currentUser)
-                            if (authSessionGeneration.get() != opGeneration) return@launch
-                            if (res is ApiResult.Success) {
-                                val (svcs, reqs) = res.data
-                                val snap = updateDataSnapshot(
-                                    updateUi = { it, mergedSnap ->
-                                        it.copy(data = mergedSnap, isSyncing = false, isManualRefreshing = false, isOffline = false)
-                                    }
-                                ) { it.copy(universityServices = svcs, adminRequests = reqs) }
-                                persistCachedSnapshot(snap)
-                            } else {
-                                _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
-                                handleBackendFailure(res)
-                            }
-                        }
-                        UserRole.STAFF_SUPPORT -> {
-                            val res = service.fetchSupportOnly(_uiState.value.currentUser)
-                            if (authSessionGeneration.get() != opGeneration) return@launch
-                            if (res is ApiResult.Success) {
-                                val (tkts, cmps) = res.data
-                                val snap = updateDataSnapshot(
-                                    updateUi = { it, mergedSnap ->
-                                        it.copy(data = mergedSnap, isSyncing = false, isManualRefreshing = false, isOffline = false)
-                                    }
-                                ) { it.copy(supportTickets = tkts, complaints = cmps) }
-                                persistCachedSnapshot(snap)
-                            } else {
-                                _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
-                                handleBackendFailure(res)
-                            }
-                        }
-                        UserRole.STUDENT -> _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
-                    }
-                }
-            }
-            CampusRoute.ChatList -> {
-                viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = showManualSpinner) }
-                    val user = _uiState.value.currentUser
-                    val usersById = _uiState.value.data.users.associateBy { it.id }
-                    when (val res = service.getConversations(user, usersById)) {
-                        is ApiResult.Success -> {
-                            if (authSessionGeneration.get() != opGeneration) return@launch
-                            val snap = updateDataSnapshot(
-                                updateUi = { it, mergedSnap ->
-                                    it.copy(data = mergedSnap, isSyncing = false, isManualRefreshing = false, isOffline = false)
-                                }
-                            ) { it.copy(conversations = res.data) }
-                            persistCachedSnapshot(snap)
-                        }
-                        else -> {
-                            if (authSessionGeneration.get() != opGeneration) return@launch
-                            _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
-                            handleBackendFailure(res)
-                        }
-                    }
-                }
-            }
-            CampusRoute.NotificationsCenter -> {
-                viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = showManualSpinner) }
-                    when (val res = service.getNotificationsPage(page = 1, perPage = NOTIFICATIONS_PAGE_SIZE)) {
-                        is ApiResult.Success -> {
-                            if (authSessionGeneration.get() != opGeneration) return@launch
-                            val snap = updateDataSnapshot(
-                                updateUi = { it, mergedSnap ->
-                                    it.copy(
-                                        data = mergedSnap,
-                                        notificationsPage = 1,
-                                        notificationsHasMore = res.data.hasMore && res.data.items.isNotEmpty(),
-                                        isSyncing = false, isManualRefreshing = false,
-                                        isOffline = false
-                                    )
-                                }
-                            ) { it.copy(notifications = res.data.items) }
-                            persistCachedSnapshot(snap)
-                        }
-                        else -> {
-                            if (authSessionGeneration.get() != opGeneration) return@launch
-                            _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
-                            handleBackendFailure(res)
-                        }
-                    }
-                }
-            }
-            CampusRoute.AnnouncementsFeed -> {
-                viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = showManualSpinner) }
-                    when (val res = service.getAnnouncementsPage(page = 1, perPage = 25)) {
-                        is ApiResult.Success -> {
-                            if (authSessionGeneration.get() != opGeneration) return@launch
-                            val (items, hasMore) = res.data
-                            val snap = updateDataSnapshot(
-                                updateUi = { it, mergedSnap ->
-                                    it.copy(
-                                        data = mergedSnap,
-                                        announcementsPage = 1,
-                                        announcementsHasMore = hasMore,
-                                        isSyncing = false, isManualRefreshing = false,
-                                        isOffline = false
-                                    )
-                                }
-                            ) { it.copy(announcements = items) }
-                            persistCachedSnapshot(snap)
-                        }
-                        else -> {
-                            if (authSessionGeneration.get() != opGeneration) return@launch
-                            _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
-                            handleBackendFailure(res)
-                        }
-                    }
-                }
-            }
-            CampusRoute.CommunityFeed,
-            CampusRoute.StudentGroups,
-            CampusRoute.UniversityClubs -> {
-                viewModelScope.launch {
-                    _uiState.update { it.copy(isSyncing = true, isManualRefreshing = showManualSpinner) }
-                    val usersById = _uiState.value.data.users.associateBy { it.id }
-                    val savedIds = _uiState.value.data.savedPostIds
-                    when (val res = service.getCommunityPostsMapped(usersById, savedIds)) {
-                        is ApiResult.Success -> {
-                            if (authSessionGeneration.get() != opGeneration) return@launch
-                            val snap = updateDataSnapshot(
-                                updateUi = { it, mergedSnap ->
-                                    it.copy(data = mergedSnap, isSyncing = false, isManualRefreshing = false, isOffline = false)
-                                }
-                            ) { it.copy(socialPosts = res.data) }
-                            persistCachedSnapshot(snap)
-                        }
-                        else -> {
-                            if (authSessionGeneration.get() != opGeneration) return@launch
-                            _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
-                            handleBackendFailure(res)
-                        }
-                    }
-                }
-            }
-            CampusRoute.CoursesList,
-            is CampusRoute.CourseDetail,
-            CampusRoute.CourseRegistration -> {
-                executeScopedRefresh(silent = silent,
-                    call = { service.fetchCourseRegistrationBundle(_uiState.value.currentUser) },
-                    reduce = { data, (courses, enrollments) ->
-                        data.copy(courses = courses, enrollmentRecords = enrollments)
-                    }
-                )
-            }
-            CampusRoute.GradesOverview,
-            is CampusRoute.CourseGradesDetail,
-            CampusRoute.TranscriptView -> {
-                executeScopedRefresh(silent = silent, 
-                    call = { service.fetchGradesOnly(_uiState.value.currentUser) },
-                    reduce = { data, (grades, rows) -> data.copy(grades = grades, studentGradeRows = rows) }
-                )
-            }
-            CampusRoute.Timetable -> {
-                executeScopedRefresh(silent = silent, 
-                    call = { service.fetchTimetableOnly() },
-                    reduce = { data, entries -> data.copy(timetable = entries) }
-                )
-            }
-            CampusRoute.ExamsSchedule,
-            is CampusRoute.ExamDetail -> {
-                executeScopedRefresh(silent = silent, 
-                    call = { service.fetchExamsOnly() },
-                    reduce = { data, exams -> data.copy(exams = exams) }
-                )
-            }
-            CampusRoute.AttendanceOverview -> {
-                executeScopedRefresh(silent = silent, 
-                    call = { service.fetchAttendanceOnly() },
-                    reduce = { data, att -> data.copy(attendanceRecords = att) }
-                )
-            }
-            CampusRoute.EventsList,
-            is CampusRoute.EventDetail -> {
-                executeScopedRefresh(silent = silent, 
-                    call = { service.fetchEventsOnly(_uiState.value.currentUser) },
-                    reduce = { data, events -> data.copy(campusEvents = events) }
-                )
-            }
-            CampusRoute.LibraryCatalog,
-            CampusRoute.MyBorrowedBooks,
-            is CampusRoute.BookDetail -> {
-                executeScopedRefresh(silent = silent, 
-                    call = { service.fetchLibraryBooksOnly() },
-                    reduce = { data, books -> data.copy(libraryBooks = books) }
-                )
-            }
-            CampusRoute.ServiceCatalog,
-            CampusRoute.MyRequests,
-            is CampusRoute.RequestDetail -> {
-                executeScopedRefresh(silent = silent,
-                    call = { service.fetchServicesOnly(_uiState.value.currentUser) },
-                    reduce = { data, (svcs, reqs) ->
-                        data.copy(universityServices = svcs, adminRequests = reqs)
-                    }
-                )
-            }
-            CampusRoute.SupportHome,
-            CampusRoute.SupportTickets,
-            CampusRoute.ComplaintsList -> {
-                executeScopedRefresh(silent = silent, 
-                    call = { service.fetchSupportOnly(_uiState.value.currentUser) },
-                    reduce = { data, (tkts, cmps) -> data.copy(supportTickets = tkts, complaints = cmps) }
-                )
-            }
-            CampusRoute.ActiveSessions -> {
-                executeScopedRefresh(silent = silent, 
-                    call = { service.fetchSessionsOnly(sessionDeviceId) },
-                    reduce = { data, sessions -> data.copy(activeSessions = sessions) }
-                )
-            }
-            else -> refreshFromBackend()
+    internal fun beginSync(showManualSpinner: Boolean) {
+        activeSyncCount.incrementAndGet()
+        _uiState.update {
+            it.copy(
+                isSyncing = true,
+                isManualRefreshing = it.isManualRefreshing || showManualSpinner,
+            )
         }
     }
 
-    private inline fun <T> executeScopedRefresh(
-        silent: Boolean = false,
-        crossinline call: suspend () -> ApiResult<T>,
-        crossinline reduce: (CampusDataSnapshot, T) -> CampusDataSnapshot,
-    ) {
-        val opGeneration = authSessionGeneration.get()
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSyncing = true, isManualRefreshing = !silent) }
-            when (val res = call()) {
-                is ApiResult.Success -> {
-                    if (authSessionGeneration.get() != opGeneration) return@launch
-                    val snap = updateDataSnapshot(
-                        updateUi = { it, mergedSnap ->
-                            it.copy(data = mergedSnap, isSyncing = false, isManualRefreshing = false, isOffline = false)
-                        }
-                    ) { data -> reduce(data, res.data) }
-                    persistCachedSnapshot(snap)
-                }
-                else -> {
-                    if (authSessionGeneration.get() != opGeneration) return@launch
-                    _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
-                    handleBackendFailure(res)
-                }
-            }
-        }
-    }
-    fun refreshFromBackend() {
-        if (_uiState.value.isSyncing) return
-        val service = requireBackendService() ?: return
-        service.clearCache()
-        val opGeneration = authSessionGeneration.get()
-        viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isSyncing = true, isManualRefreshing = true,
-                    screenErrorEn = null,
-                    screenErrorAr = null,
-                    isOffline = false
-                )
-            }
-            when (val result = service.restoreSession(sessionDeviceId)) {
-                is ApiResult.Success -> {
-                    if (authSessionGeneration.get() != opGeneration) return@launch
-                    val hydration = result.data
-                    val avatarUrl = hydration.user.avatarMediaId?.let { mediaId ->
-                        (service.getMediaDownloadUrl(mediaId) as? ApiResult.Success)?.data
-                    }
-                    val userWithAvatar = if (!avatarUrl.isNullOrBlank()) {
-                        hydration.user.copy(avatarUrl = avatarUrl)
-                    } else {
-                        hydration.user
-                    }
-                    if (authSessionGeneration.get() != opGeneration) return@launch
-                    val mergedSnapshot = updateDataSnapshot(
-                        updateUi = { it, mergedSnap ->
-                            it.copy(
-                                currentUser = userWithAvatar,
-                                data = mergedSnap,
-                                privacySettings = hydration.privacySettings,
-                                notificationPreferences = hydration.notificationPreferences,
-                                syncWarnings = hydration.syncWarnings,
-                                isSyncing = false, isManualRefreshing = false,
-                                isOffline = false,
-                                screenErrorEn = null,
-                                screenErrorAr = null
-                            )
-                        }
-                    ) { existing ->
-                        mergePreservingLoadedData(
-                            existing = existing,
-                            incoming = hydration.snapshot,
-                            syncWarnings = hydration.syncWarnings
-                        )
-                    }
-                    persistCachedUser(userWithAvatar)
-                    persistCachedSnapshot(mergedSnapshot)
-                }
-                is ApiResult.HttpError, is ApiResult.NetworkError -> {
-                    _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
-                    handleBackendFailure(result)
-                }
-                null -> {
-                    _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
-                    onSessionExpired()
-                }
-            }
+    internal fun finishSync(showManualSpinner: Boolean) {
+        val remaining = activeSyncCount.decrementAndGet().coerceAtLeast(0)
+        if (remaining == 0) activeSyncCount.set(0)
+        _uiState.update {
+            it.copy(
+                isSyncing = remaining > 0,
+                isManualRefreshing = if (remaining == 0) false else if (showManualSpinner) false else it.isManualRefreshing,
+            )
         }
     }
 
-    fun syncDelta() {
-        runDeltaSync(silent = false)
-    }
-
-    private fun runDeltaSync(silent: Boolean) {
-        val service = if (silent) (syncService ?: return) else (requireBackendService() ?: return)
-        val opGeneration = authSessionGeneration.get()
-        viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    isSyncing = true,
-                    isManualRefreshing = !silent,
-                    screenErrorEn = if (silent) it.screenErrorEn else null,
-                    screenErrorAr = if (silent) it.screenErrorAr else null
-                )
-            }
-            when (val result = service.syncDelta(repository.current())) {
-                is ApiResult.Success -> {
-                    if (authSessionGeneration.get() != opGeneration) return@launch
-                    val snap = updateDataSnapshot(
-                        updateUi = { it, mergedSnap ->
-                            it.copy(
-                                data = mergedSnap,
-                                isSyncing = false,
-                                isManualRefreshing = false,
-                                isOffline = false,
-                                screenErrorEn = null,
-                                screenErrorAr = null
-                            )
-                        }
-                    ) { result.data }
-                    persistCachedSnapshot(snap)
-                }
-                is ApiResult.HttpError, is ApiResult.NetworkError -> {
-                    _uiState.update { it.copy(isSyncing = false, isManualRefreshing = false) }
-                    if (!silent) {
-                        handleBackendFailure(result)
-                    }
-                }
-            }
-        }
-    }
-
+    fun refreshCurrentScreen(silent: Boolean = false) = execRefreshCurrentScreen(silent)
+    fun refreshFromBackend() = execRefreshFromBackend()
+    fun syncDelta() = execSyncDelta()
     fun onSessionExpired() {
         val current = _uiState.value
         if (!current.isAuthenticated &&
@@ -1373,11 +1118,23 @@ class CampusAppState @JvmOverloads constructor(
         ) {
             return
         }
-        authSessionGeneration.incrementAndGet()
+        userSessionStore.incrementGeneration()
+        inFlightActionKeys.clear()
+        activeMutationCount.set(0)
+        activeSyncCount.set(0)
         pusherChatClient.disconnect()
         persistCachedUser(null)
         sessionLoadedRouteKeys.clear()
         persistCachedSnapshot(null)
+        userSessionStore.update {
+            it.copy(
+                isAuthenticated = false,
+                currentUser = User.empty(),
+                notificationPreferences = NotificationPreferences(),
+                privacySettings = PrivacySettings(),
+                pendingTwoFactorSetup = null,
+            )
+        }
         synchronized(snapshotLock) {
             repository.clear()
             _uiState.update {
@@ -1388,6 +1145,9 @@ class CampusAppState @JvmOverloads constructor(
                     isSyncing = false,
                     isManualRefreshing = false,
                     currentUser = User.empty(),
+                    notificationPreferences = NotificationPreferences(),
+                    privacySettings = PrivacySettings(),
+                    pendingTwoFactorSetup = null,
                     data = CampusDataSnapshot(),
                     authError = null,
                     pendingTwoFactorChallengeToken = null,
@@ -1403,6 +1163,7 @@ class CampusAppState @JvmOverloads constructor(
     }
 
     fun completeOnboarding() {
+        appPreferences.setHasCompletedOnboarding(true)
         _uiState.update {
             it.copy(
                 hasCompletedOnboarding = true,
@@ -1430,9 +1191,10 @@ class CampusAppState @JvmOverloads constructor(
             }
             return false
         }
-        if (_uiState.value.isOffline) {
+        if (isCurrentlyOffline()) {
             _uiState.update {
                 it.copy(
+                    isOffline = true,
                     authError = if (it.isArabic) {
                         "لا يوجد اتصال بالإنترنت. تحقق من الواي فاي أو بيانات الهاتف وحاول مجدداً."
                     } else {
@@ -1468,7 +1230,7 @@ class CampusAppState @JvmOverloads constructor(
         }
         viewModelScope.launch {
             pendingLogoutJob?.join()
-            val opGeneration = authSessionGeneration.get()
+            val opGeneration = userSessionStore.incrementGeneration()
             when (val result = service.login(cleanId, password, deviceId, deviceName)) {
                 is ApiResult.Success -> {
                     if (authSessionGeneration.get() != opGeneration) return@launch
@@ -1482,7 +1244,18 @@ class CampusAppState @JvmOverloads constructor(
                         hydration.user
                     }
                     if (authSessionGeneration.get() != opGeneration) return@launch
-                    persistCachedUser(userWithAvatar)
+                    appPreferences.setHasCompletedOnboarding(true)
+                    persistCachedUser(userWithAvatar, expectedGeneration = opGeneration)
+                    userSessionStore.update {
+                        it.copy(
+                            isAuthenticated = true,
+                            currentUser = userWithAvatar,
+                            privacySettings = hydration.privacySettings,
+                            notificationPreferences = hydration.notificationPreferences,
+                            pendingTwoFactorSetup = null,
+                            isOffline = false,
+                        )
+                    }
                     val home = homeRouteForRole(userWithAvatar.role)
                     updateDataSnapshot(
                         updateUi = { it, snap ->
@@ -1508,9 +1281,10 @@ class CampusAppState @JvmOverloads constructor(
                             )
                         }
                     ) { hydration.snapshot }
-                    persistCachedSnapshot(hydration.snapshot)
+                    persistCachedSnapshot(hydration.snapshot, expectedGeneration = opGeneration)
                 }
                 is ApiResult.HttpError -> {
+                    if (authSessionGeneration.get() != opGeneration) return@launch
                     if (result.code == "TWO_FACTOR_REQUIRED") {
                         _uiState.update {
                             it.copy(
@@ -1549,6 +1323,7 @@ class CampusAppState @JvmOverloads constructor(
                     }
                 }
                 is ApiResult.NetworkError -> {
+                    if (authSessionGeneration.get() != opGeneration) return@launch
                     val msg = result.message.ifBlank { "Network error. Please check your connection." }
                     _uiState.update {
                         it.copy(
@@ -1581,11 +1356,21 @@ class CampusAppState @JvmOverloads constructor(
             onResult(false)
             return
         }
+        if (isCurrentlyOffline()) {
+            setBanner(
+                en = "No internet connection. Check your network and try again.",
+                ar = "لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى.",
+                isError = true,
+            )
+            _uiState.update { it.copy(isOffline = true) }
+            onResult(false)
+            return
+        }
         _uiState.update { it.copy(isLoading = true, authError = null) }
         viewModelScope.launch {
             pendingLogoutJob?.join()
+            val opGeneration = userSessionStore.incrementGeneration()
             val instInt = universityId?.trim()?.toIntOrNull()
-            // Note: RegisterRequest in AuthApiModels currently does not carry faculty_id or department_id.
             when (
                 val res = service.register(
                     name = name.trim(),
@@ -1593,10 +1378,17 @@ class CampusAppState @JvmOverloads constructor(
                     email = email.trim(),
                     password = password,
                     phone = phone?.trim()?.takeIf { it.isNotBlank() },
-                    institutionId = instInt
+                    institutionId = instInt,
+                    facultyId = facultyId?.trim()?.takeIf { it.isNotBlank() },
+                    departmentId = departmentId?.trim()?.takeIf { it.isNotBlank() },
+                    universityId = universityId?.trim()?.takeIf { it.isNotBlank() },
                 )
             ) {
                 is ApiResult.Success -> {
+                    if (authSessionGeneration.get() != opGeneration) {
+                        onResult(false)
+                        return@launch
+                    }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -1609,12 +1401,14 @@ class CampusAppState @JvmOverloads constructor(
                     onResult(true)
                 }
                 is ApiResult.HttpError -> {
+                    if (authSessionGeneration.get() != opGeneration) return@launch
                     val msg = res.message.ifBlank { "Registration failed (${res.statusCode})." }
                     _uiState.update { it.copy(isLoading = false, authError = msg) }
                     handleBackendFailure(res)
                     onResult(false)
                 }
                 is ApiResult.NetworkError -> {
+                    if (authSessionGeneration.get() != opGeneration) return@launch
                     val msg = res.message.ifBlank { "Registration failed." }
                     _uiState.update { it.copy(isLoading = false, authError = msg) }
                     handleBackendFailure(res)
@@ -1630,14 +1424,12 @@ class CampusAppState @JvmOverloads constructor(
             setBanner("Enter a valid email address.", "أدخل بريداً إلكترونياً صحيحاً.", isError = true)
             return
         }
-        val service = requireBackendService() ?: return
-        _uiState.update { it.copy(isLoading = true, authError = null) }
-        viewModelScope.launch {
+        launchGuardedAction(actionKey = "forgot_pw_$trimmed") { service, opGeneration ->
             when (val res = service.forgotPassword(trimmed)) {
                 is ApiResult.Success -> {
+                    if (opGeneration != authSessionGeneration.get()) return@launchGuardedAction
                     _uiState.update {
                         it.copy(
-                            isLoading = false,
                             pendingResetEmail = trimmed,
                             pendingResetToken = "",
                             currentRoute = CampusRoute.OtpVerification,
@@ -1649,10 +1441,7 @@ class CampusAppState @JvmOverloads constructor(
                     }
                     onSuccess()
                 }
-                else -> {
-                    _uiState.update { it.copy(isLoading = false) }
-                    handleBackendFailure(res)
-                }
+                else -> if (opGeneration == authSessionGeneration.get()) handleBackendFailure(res)
             }
         }
     }
@@ -1664,14 +1453,12 @@ class CampusAppState @JvmOverloads constructor(
             return
         }
         val email = _uiState.value.pendingResetEmail
-        val service = requireBackendService() ?: return
-        _uiState.update { it.copy(isLoading = true, authError = null) }
-        viewModelScope.launch {
+        launchGuardedAction(actionKey = "verify_otp_$email") { service, opGeneration ->
             when (val res = service.verifyOtp(email, trimmedCode)) {
                 is ApiResult.Success -> {
+                    if (opGeneration != authSessionGeneration.get()) return@launchGuardedAction
                     _uiState.update {
                         it.copy(
-                            isLoading = false,
                             pendingResetOtp = trimmedCode,
                             pendingResetToken = res.data.reset_token.orEmpty(),
                             currentRoute = CampusRoute.ResetPassword,
@@ -1681,10 +1468,7 @@ class CampusAppState @JvmOverloads constructor(
                     }
                     onSuccess()
                 }
-                else -> {
-                    _uiState.update { it.copy(isLoading = false) }
-                    handleBackendFailure(res)
-                }
+                else -> if (opGeneration == authSessionGeneration.get()) handleBackendFailure(res)
             }
         }
     }
@@ -1694,15 +1478,13 @@ class CampusAppState @JvmOverloads constructor(
             setBanner("Password must be at least 8 characters.", "يجب أن تكون كلمة المرور 8 أحرف على الأقل.", isError = true)
             return
         }
-        val service = requireBackendService() ?: return
         val resetToken = _uiState.value.pendingResetToken.ifBlank { _uiState.value.pendingResetOtp }
-        _uiState.update { it.copy(isLoading = true, authError = null) }
-        viewModelScope.launch {
+        launchGuardedAction(actionKey = "reset_pw") { service, opGeneration ->
             when (val res = service.resetPassword(resetToken, newPassword)) {
                 is ApiResult.Success -> {
+                    if (opGeneration != authSessionGeneration.get()) return@launchGuardedAction
                     _uiState.update {
                         it.copy(
-                            isLoading = false,
                             pendingResetOtp = "",
                             pendingResetToken = "",
                             currentRoute = CampusRoute.Login,
@@ -1714,22 +1496,31 @@ class CampusAppState @JvmOverloads constructor(
                     }
                     onSuccess()
                 }
-                else -> {
-                    _uiState.update { it.copy(isLoading = false) }
-                    handleBackendFailure(res)
-                }
+                else -> if (opGeneration == authSessionGeneration.get()) handleBackendFailure(res)
             }
         }
     }
 
     fun logout(allDevices: Boolean = false) {
         val oldAvatarPath = _uiState.value.currentUser.avatarLocalPath
-        authSessionGeneration.incrementAndGet()
+        userSessionStore.incrementGeneration()
+        inFlightActionKeys.clear()
+        activeMutationCount.set(0)
+        activeSyncCount.set(0)
         pusherChatClient.disconnect()
         sessionLoadedRouteKeys.clear()
         persistCachedUser(null)
         persistCachedSnapshot(null)
         syncService?.clearCache()
+        userSessionStore.update {
+            it.copy(
+                isAuthenticated = false,
+                currentUser = User.empty(),
+                notificationPreferences = NotificationPreferences(),
+                privacySettings = PrivacySettings(),
+                pendingTwoFactorSetup = null,
+            )
+        }
         if (!oldAvatarPath.isNullOrBlank()) {
             runCatching { File(oldAvatarPath).delete() }
         }
@@ -1744,6 +1535,8 @@ class CampusAppState @JvmOverloads constructor(
                     isSyncing = false,
                     isManualRefreshing = false,
                     currentUser = User.empty(),
+                    notificationPreferences = NotificationPreferences(),
+                    privacySettings = PrivacySettings(),
                     data = CampusDataSnapshot(),
                     notificationsPage = 1,
                     notificationsHasMore = true,
@@ -1769,35 +1562,9 @@ class CampusAppState @JvmOverloads constructor(
         }
     }
 
-    fun loadPersonalDetails(onResult: (ApiResult<StudentPersonalDetailsDto?>) -> Unit) {
-        val service = requireBackendService() ?: run {
-            onResult(ApiResult.NetworkError(IllegalStateException("Backend connection is not configured.")))
-            return
-        }
-        viewModelScope.launch {
-            onResult(service.getPersonalDetails())
-        }
-    }
-
-    fun initiateTwoFactorSetup(onResult: (TwoFactorSetupDto?) -> Unit = {}) = execInitiateTwoFactorSetup(onResult)
-
     override fun onCleared() {
         super.onCleared()
         pusherChatClient.close()
-    }
-
-
-    fun savePersonalDetails(
-        request: UpsertStudentPersonalDetailsRequest,
-        onResult: (ApiResult<StudentPersonalDetailsDto?>) -> Unit,
-    ) {
-        val service = requireBackendService() ?: run {
-            onResult(ApiResult.NetworkError(IllegalStateException("Backend connection is not configured.")))
-            return
-        }
-        viewModelScope.launch {
-            onResult(service.upsertPersonalDetails(request))
-        }
     }
 
     fun resolveMediaUrl(mediaId: String, onResult: (String?) -> Unit) {
@@ -1820,6 +1587,16 @@ class CampusAppState @JvmOverloads constructor(
             onResult(ApiResult.NetworkError(IllegalStateException("Backend connection is not configured.")))
             return
         }
+        if (isCurrentlyOffline()) {
+            setBanner(
+                en = "No internet connection. Check your network and try again.",
+                ar = "لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى.",
+                isError = true,
+            )
+            _uiState.update { it.copy(isOffline = true) }
+            onResult(ApiResult.NetworkError(java.io.IOException("No internet connection.")))
+            return
+        }
         viewModelScope.launch {
             val result = service.uploadMediaToR2(filename, mimeType, bytes, category)
             if (result !is ApiResult.Success) {
@@ -1840,49 +1617,27 @@ class CampusAppState @JvmOverloads constructor(
     }
 
 
+    // Compatibility bridges for legacy integration tests (UI callers migrated to ProfileViewModel)
     // Domain Action Delegates (SRP coordinators in state/*Actions.kt)
-    fun updateProfile(nameEn: String, nameAr: String, phone: String, bioEn: String, bioAr: String, onComplete: (Boolean) -> Unit = {}) = execUpdateProfile(nameEn, nameAr, phone, bioEn, bioAr, onComplete)
-    fun updateProfileAvatar(localPath: String, bytes: ByteArray? = null, filename: String = "avatar.jpg", mimeType: String = "image/jpeg", onComplete: (Boolean) -> Unit = {}) = execUpdateProfileAvatar(localPath, bytes, filename, mimeType, onComplete)
-    fun changePassword(currentPassword: String, newPassword: String, onComplete: (Boolean) -> Unit = {}) = execChangePassword(currentPassword, newPassword, onComplete)
-    fun updateNotificationPreferences(preferences: NotificationPreferences) = execUpdateNotificationPreferences(preferences)
-    fun updatePrivacySettings(settings: PrivacySettings) = execUpdatePrivacySettings(settings)
-fun confirmTwoFactorSetup(code: String, onComplete: (Boolean) -> Unit = {}) = execConfirmTwoFactorSetup(code, onComplete)
-    fun disableTwoFactor(password: String, onComplete: (Boolean) -> Unit = {}) = execDisableTwoFactor(password, onComplete)
-    fun requestDataExport() = execRequestDataExport()
-    fun requestAccountDeactivation(password: String = "") = execRequestAccountDeactivation(password)
-    fun revokeSession(sessionId: String) = execRevokeSession(sessionId)
-    fun revokeAllOtherSessions() = execRevokeAllOtherSessions()
-    fun enrollInCourse(courseId: String) = execEnrollInCourse(courseId)
-    fun dropCourse(courseId: String) = execDropCourse(courseId)
-fun fetchCourseMaterialDownloadUrl(courseId: String, materialId: String, onResult: (String?) -> Unit) = execFetchCourseMaterialDownloadUrl(courseId, materialId, onResult)
-    fun submitAssignment(assignmentId: String, note: String, mediaPublicId: String? = null, attachmentName: String? = null, onComplete: (Boolean) -> Unit = {}) = execSubmitAssignment(assignmentId, note, mediaPublicId, attachmentName, onComplete)
-    fun submitAttendanceExcuse(attendanceRecordId: String?, reason: String, mediaPublicId: String? = null, onComplete: (Boolean) -> Unit = {}) = execSubmitAttendanceExcuse(attendanceRecordId, reason, mediaPublicId, onComplete)
-    fun approveAttendanceExcuse(excuseId: String) = execApproveAttendanceExcuse(excuseId)
-    fun rejectAttendanceExcuse(excuseId: String) = execRejectAttendanceExcuse(excuseId)
-    fun saveAttendanceSession(classSessionId: String, records: List<Pair<String, AttendanceStatus>>, remarks: String? = null, onComplete: (Boolean) -> Unit = {}) = execSaveAttendanceSession(classSessionId, records, remarks, onComplete)
-    fun createPaymentIntent(assessmentId: String, amount: Double, currency: String = "EGP", onResult: (PaymentIntentDto?) -> Unit = {}) = execCreatePaymentIntent(assessmentId, amount, currency, onResult)
-    fun requestRefund(transactionId: String, amount: Double?, reason: String, onComplete: (Boolean) -> Unit = {}) = execRequestRefund(transactionId, amount, reason, onComplete)
-    fun createGrade(courseId: String, studentId: String, numericScore: Double, onComplete: (Boolean) -> Unit = {}) = execCreateGrade(courseId, studentId, numericScore, onComplete)
-    fun submitGradeForApproval(gradeId: String) = execSubmitGradeForApproval(gradeId)
-    fun approveGrade(gradeId: String) = execApproveGrade(gradeId)
-    fun rejectGradeToDraft(gradeId: String, reason: String) = execRejectGradeToDraft(gradeId, reason)
-    fun publishGrade(gradeId: String) = execPublishGrade(gradeId)
-    fun batchUpdateGrades(courseId: String, targetStatus: GradeStatus) = execBatchUpdateGrades(courseId, targetStatus)
-fun createAnnouncement(titleEn: String, titleAr: String, bodyEn: String, bodyAr: String, scope: AnnouncementScope, courseId: String? = null, priority: String = "normal", onComplete: (Boolean) -> Unit = {}) = execCreateAnnouncement(titleEn, titleAr, bodyEn, bodyAr, scope, courseId, priority, onComplete)
-    fun editAnnouncement(announcementId: String, titleEn: String, titleAr: String, bodyEn: String, bodyAr: String, scope: AnnouncementScope, onComplete: (Boolean) -> Unit = {}) = execEditAnnouncement(announcementId, titleEn, titleAr, bodyEn, bodyAr, scope, onComplete)
-    fun deleteAnnouncement(announcementId: String) = execDeleteAnnouncement(announcementId)
-    fun markAnnouncementRead(announcementId: String) = execMarkAnnouncementRead(announcementId)
-    fun togglePinAnnouncement(announcementId: String) = execTogglePinAnnouncement(announcementId)
-    fun toggleEventRsvp(eventId: String) = execToggleEventRsvp(eventId)
-    fun checkInEvent(eventId: String, registrationOrQrCode: String? = null) = execCheckInEvent(eventId, registrationOrQrCode)
-    fun submitEventFeedback(eventId: String, rating: Int, commentEn: String, commentAr: String, onComplete: (Boolean) -> Unit = {}) = execSubmitEventFeedback(eventId, rating, commentEn, commentAr, onComplete)
     internal fun clearLocalSessionForTwoFactorChallenge(challengeToken: String) {
-        authSessionGeneration.incrementAndGet()
+        userSessionStore.incrementGeneration()
+        inFlightActionKeys.clear()
+        activeMutationCount.set(0)
+        activeSyncCount.set(0)
         pusherChatClient.disconnect()
         sessionLoadedRouteKeys.clear()
         persistCachedUser(null)
         persistCachedSnapshot(null)
-        syncService?.clearCache()
+        syncService?.clearSessionTokens()
+        userSessionStore.update {
+            it.copy(
+                isAuthenticated = false,
+                currentUser = User.empty(),
+                notificationPreferences = NotificationPreferences(),
+                privacySettings = PrivacySettings(),
+                pendingTwoFactorSetup = null,
+            )
+        }
         synchronized(snapshotLock) {
             repository.clear()
             _uiState.update {
@@ -1893,6 +1648,8 @@ fun createAnnouncement(titleEn: String, titleAr: String, bodyEn: String, bodyAr:
                     isSyncing = false,
                     isManualRefreshing = false,
                     currentUser = User.empty(),
+                    notificationPreferences = NotificationPreferences(),
+                    privacySettings = PrivacySettings(),
                     data = CampusDataSnapshot(),
                     pendingTwoFactorChallengeToken = challengeToken,
                     pendingTwoFactorSetup = null,
@@ -1918,12 +1675,12 @@ fun createAnnouncement(titleEn: String, titleAr: String, bodyEn: String, bodyAr:
         if (raw.isNullOrBlank()) return ""
         val trimmed = raw.trim()
         val normalized = trimmed
-            .replace(Regex("\\.\\d+"), "")
+            .replace(ISO_FRACTION_REGEX, "")
             .replace(' ', 'T')
             .let { s ->
                 when {
                     s.endsWith("Z", ignoreCase = true) -> s.dropLast(1) + "+0000"
-                    Regex(".*[+-]\\d{2}:\\d{2}$").matches(s) -> s.dropLast(3) + s.takeLast(2)
+                    ISO_TZ_OFFSET_REGEX.matches(s) -> s.dropLast(3) + s.takeLast(2)
                     else -> s
                 }
             }
@@ -2007,37 +1764,28 @@ fun createAnnouncement(titleEn: String, titleAr: String, bodyEn: String, bodyAr:
                 }
                 // Fetch full message payload when non-text (media/attachments) so attachments appear immediately.
                 if (!incoming.message_type.equals("text", ignoreCase = true) || text.isBlank()) {
-                    execLoadConversationMessages(mapped.conversationId, silent = true)
+                    val service = syncService
+                    val user = _uiState.value.currentUser
+                    val usersById = _uiState.value.data.users.associateBy { it.id }
+                    val res = service?.getConversationMessages(mapped.conversationId, user, usersById)
+                    if (res is ApiResult.Success) {
+                        updateDataSnapshot { d ->
+                            d.copy(chatMessages = d.chatMessages.filterNot { it.conversationId == mapped.conversationId } + res.data)
+                        }
+                    }
                 }
             }
         }
     }
 
-    fun unsubscribeConversationRealtime() {
-        pusherChatClient.disconnect()
+    fun unsubscribeConversationRealtime(conversationId: String? = null) {
+        if (!conversationId.isNullOrBlank()) {
+            pusherChatClient.unsubscribe(conversationId)
+        } else {
+            pusherChatClient.disconnect()
+        }
     }
 
-    fun loadConversationMessages(conversationId: String, silent: Boolean = false) = execLoadConversationMessages(conversationId, silent)
-    fun markConversationRead(conversationId: String) = execMarkConversationRead(conversationId)
-    fun sendMessage(conversationId: String, text: String, mediaPublicId: String? = null, replyToMessageId: String? = null, onComplete: (Boolean) -> Unit = {}) = execSendMessage(conversationId, text, mediaPublicId, replyToMessageId, onComplete)
-    fun startNewConversation(targetUserId: String, initialMessage: String, onResult: (String?) -> Unit = {}) = execStartNewConversation(targetUserId, initialMessage, onResult)
-    fun createGroupConversation(title: String, memberIds: List<String>, onResult: (String?) -> Unit = {}) = execCreateGroupConversation(title, memberIds, onResult)
-    fun toggleMessageReaction(messageId: String, emoji: String) = execToggleMessageReaction(messageId, emoji)
-    fun editMessage(messageId: String, newBody: String) = execEditMessage(messageId, newBody)
-    fun deleteMessage(messageId: String) = execDeleteMessage(messageId)
-    fun blockUser(userId: String) = execBlockUser(userId)
-    fun reportContent(targetType: String, targetId: String, reason: String, details: String? = null) = execReportContent(targetType, targetId, reason, details)
-    fun createSocialPost(content: String, groupId: String? = null, mediaPublicId: String? = null, onComplete: (Boolean) -> Unit = {}) = execCreateSocialPost(content, groupId, mediaPublicId, onComplete)
-    fun togglePostLike(postId: String) = execTogglePostLike(postId)
-    fun togglePostSave(postId: String) = execTogglePostSave(postId)
-    fun loadPostComments(postId: String) = execLoadPostComments(postId)
-    fun addPostComment(postId: String, text: String, onComplete: (Boolean) -> Unit = {}) = execAddPostComment(postId, text, onComplete)
-    fun deleteSocialPost(postId: String) = execDeleteSocialPost(postId)
-    fun toggleJoinGroup(groupId: String) = execToggleJoinGroup(groupId)
-    fun toggleJoinClub(clubId: String) = execToggleJoinClub(clubId)
-    fun borrowBook(bookId: String) = execBorrowBook(bookId)
-    fun returnBook(bookId: String) = execReturnBook(bookId)
-    fun reserveBook(bookId: String) = execReserveBook(bookId)
     fun registerPushToken(pushToken: String, deviceUuid: String = sessionDeviceId, deviceName: String = "SGU Android") {
         if (deviceUuid.isNotBlank()) {
             sessionDeviceId = deviceUuid
@@ -2082,6 +1830,15 @@ fun createAnnouncement(titleEn: String, titleAr: String, bodyEn: String, bodyAr:
     ) {
         if (isLoading || !hasMore) return
         val service = requireBackendService() ?: return
+        if (isCurrentlyOffline()) {
+            setBanner(
+                en = "No internet connection. Check your network and try again.",
+                ar = "لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى.",
+                isError = true,
+            )
+            _uiState.update { it.copy(isOffline = true) }
+            return
+        }
         val opGeneration = authSessionGeneration.get()
         _uiState.update { setLoading(it, true) }
         viewModelScope.launch {
@@ -2101,57 +1858,7 @@ fun createAnnouncement(titleEn: String, titleAr: String, bodyEn: String, bodyAr:
         }
     }
 
-    fun loadMoreUsers() {
-        val state = _uiState.value
-        if (state.currentUser.role != UserRole.ADMIN && !state.currentUser.role.isStaff) return
-        val nextPage = state.usersPage + 1
-        executePagination(
-            isLoading = state.isLoadingMoreUsers,
-            hasMore = state.usersHasMore,
-            setLoading = { s, loading -> s.copy(isLoadingMoreUsers = loading) },
-            fetch = { it.getUsersPage(page = nextPage, perPage = 50) },
-            reduceData = { data, (items, _) -> data.copy(users = BackendMapper.upsertById(data.users, items) { it.id }) },
-            applySuccess = { s, snap, (_, hasMore) ->
-                s.copy(data = snap, usersPage = nextPage, usersHasMore = hasMore, isLoadingMoreUsers = false)
-            }
-        )
-    }
 
-    fun loadMoreAnnouncements() {
-        val state = _uiState.value
-        val nextPage = state.announcementsPage + 1
-        executePagination(
-            isLoading = state.isLoadingMoreAnnouncements,
-            hasMore = state.announcementsHasMore,
-            setLoading = { s, loading -> s.copy(isLoadingMoreAnnouncements = loading) },
-            fetch = { it.getAnnouncementsPage(page = nextPage, perPage = 25) },
-            reduceData = { data, (items, _) -> data.copy(announcements = BackendMapper.upsertById(data.announcements, items) { it.id }) },
-            applySuccess = { s, snap, (_, hasMore) ->
-                s.copy(data = snap, announcementsPage = nextPage, announcementsHasMore = hasMore, isLoadingMoreAnnouncements = false)
-            }
-        )
-    }
-
-    fun loadMoreNotifications() = execLoadMoreNotifications()
-    fun markNotificationRead(notificationId: String) = execMarkNotificationRead(notificationId)
-    fun markAllNotificationsRead() = execMarkAllNotificationsRead()
-    fun deleteNotification(notificationId: String) = execDeleteNotification(notificationId)
-    fun submitServiceRequest(serviceId: String, notes: String, onResult: (AdminRequest?) -> Unit = {}) = execSubmitServiceRequest(serviceId, notes, onResult)
-    fun updateServiceRequestInfo(requestId: String, notes: String, mediaFileId: String? = null, onComplete: (Boolean) -> Unit = {}) = execUpdateServiceRequestInfo(requestId, notes, mediaFileId, onComplete)
-    fun updateRequestStatus(requestId: String, newStatus: RequestStatus, note: String? = null) = execUpdateRequestStatus(requestId, newStatus, note)
-    fun submitComplaint(subject: String, category: String, description: String, isAnonymous: Boolean, onResult: (ComplaintItem?) -> Unit = {}) = execSubmitComplaint(subject, category, description, isAnonymous, onResult)
-    fun updateComplaintStatus(complaintId: String, status: RequestStatus, note: String?) = execUpdateComplaintStatus(complaintId, status, note)
-    fun loadSupportTicketDetail(ticketId: String) = execLoadSupportTicketDetail(ticketId)
-    fun createSupportTicket(subject: String, category: String, description: String, priority: TicketPriority, onResult: (SupportTicket?) -> Unit = {}) = execCreateSupportTicket(subject, category, description, priority, onResult)
-    fun replyToSupportTicket(ticketId: String, messageText: String) = execReplyToSupportTicket(ticketId, messageText)
-    fun updateTicketStatus(ticketId: String, status: TicketStatus) = execUpdateTicketStatus(ticketId, status)
-    fun rateSupportTicket(ticketId: String, rating: Int, feedback: String) = execRateSupportTicket(ticketId, rating, feedback)
-    fun toggleFaqHelpful(faqId: String) = execToggleFaqHelpful(faqId)
-    fun adminCreateUser(name: String, email: String, password: String, role: UserRole, nameAr: String? = null, phone: String? = null, onResult: (User?) -> Unit = {}) = execAdminCreateUser(name, email, password, role, nameAr, phone, onResult)
-fun adminToggleUserActive(userId: String) = execAdminToggleUserActive(userId)
-    fun adminDeleteUser(userId: String) = execAdminDeleteUser(userId)
-    fun adminCreateFaculty(code: String, name: String, onResult: (FacultyItem?) -> Unit = {}) = execAdminCreateFaculty(code, name, onResult)
-    fun adminDeleteFaculty(facultyId: String) = execAdminDeleteFaculty(facultyId)
 
     /**
      * Prevents transient partial-refresh endpoint failures from wiping out previously loaded data,
@@ -2195,5 +1902,10 @@ fun adminToggleUserActive(userId: String) = execAdminToggleUserActive(userId)
             studentGradeRows = if (failed("/grades")) incoming.studentGradeRows.ifEmpty { existing.studentGradeRows } else incoming.studentGradeRows,
             analyticsSummary = incoming.analyticsSummary ?: if (failed("/analytics")) existing.analyticsSummary else null,
         )
+    }
+
+    private companion object {
+        val ISO_FRACTION_REGEX = Regex("\\.\\d+")
+        val ISO_TZ_OFFSET_REGEX = Regex(".*[+-]\\d{2}:\\d{2}$")
     }
 }

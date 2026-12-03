@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.auth
+﻿package com.sgu.app.ui.screens.auth
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.services.ServicesViewModel
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -63,6 +66,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.profile.ProfileViewModel
+import com.sgu.app.feature.profile.SecurityViewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -102,11 +109,13 @@ import com.sgu.app.ui.theme.bi
 fun SecuritySettingsScreen(
     appState: CampusAppState,
     modifier: Modifier = Modifier,
+    profileViewModel: SecurityViewModel = viewModel(),
     onBack: () -> Unit = { appState.navigateBack() },
     onOpenActiveSessions: () -> Unit = { appState.navigateTo(CampusRoute.ActiveSessions) }
 ) {
-    val uiState by appState.uiState.collectAsState()
-    val user = uiState.currentUser
+    val uiState by appState.uiState.collectAsStateWithLifecycle()
+    val profileUiState by profileViewModel.uiState.collectAsStateWithLifecycle()
+    val user = profileUiState.user
     val glass = GlassTheme.colors
 
     var currentPassword by remember { mutableStateOf("") }
@@ -114,6 +123,11 @@ fun SecuritySettingsScreen(
     var confirmPassword by remember { mutableStateOf("") }
     var attempted by remember { mutableStateOf(false) }
     var passwordUpdated by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        profileViewModel.clearBanner()
+        onDispose { profileViewModel.clearBanner() }
+    }
 
     val currentError = if (attempted && currentPassword.length < 4) {
         bi("Enter your current password to verify your identity.", "أدخل كلمة المرور الحالية للتحقق من هويتك.")
@@ -150,6 +164,14 @@ fun SecuritySettingsScreen(
                     .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                val secBanner = if (uiState.isArabic) profileUiState.bannerMessageAr else profileUiState.bannerMessageEn
+                if (!secBanner.isNullOrBlank()) {
+                    InlineFeedbackBanner(
+                        message = secBanner,
+                        isError = profileUiState.isBannerError,
+                        isSuccess = !profileUiState.isBannerError
+                    )
+                }
                 // Security posture banner
                 val extended = CampusTheme.extendedColors
                 GlassCard(
@@ -187,8 +209,8 @@ fun SecuritySettingsScreen(
                             Text(
                                 text = if (user.twoFactorEnabled) {
                                     bi(
-                                        "Two-factor verification protects your SGU account across ${uiState.data.activeSessions.size} active sessions.",
-                                        "يحمي التحقق بخطوتين حسابك الجامعي عبر ${uiState.data.activeSessions.size} جلسات نشطة."
+                                        "Two-factor verification protects your SGU account across ${profileUiState.activeSessions.size} active sessions.",
+                                        "يحمي التحقق بخطوتين حسابك الجامعي عبر ${profileUiState.activeSessions.size} جلسات نشطة."
                                     )
                                 } else {
                                     bi(
@@ -204,10 +226,10 @@ fun SecuritySettingsScreen(
                 }
 
                 // Two-Factor Authentication frosted group
-                var pending2FaSetup by remember { mutableStateOf<com.sgu.app.network.TwoFactorSetupDto?>(null) }
                 var twoFaOtpCode by remember { mutableStateOf("") }
                 var showDisable2FaDialog by remember { mutableStateOf(false) }
                 var disable2FaPassword by remember { mutableStateOf("") }
+                val pending2FaSetup = profileUiState.pendingTwoFactorSetup
 
                 pending2FaSetup?.let { setup ->
                     CampusConfirmDialog(
@@ -217,18 +239,17 @@ fun SecuritySettingsScreen(
                             "أضف مفتاح المصادقة التالي إلى تطبيق المصادقة، ثم أدخل الرمز المكوّن من ٦ أرقام:"
                         ),
                         confirmLabel = bi("Verify & Enable", "تحقق وتفعيل"),
-                        confirmEnabled = twoFaOtpCode.trim().length == 6,
+                        confirmEnabled = twoFaOtpCode.trim().length == 6 && !profileUiState.isMutatingSecurityOrAccount,
                         onConfirm = {
                             val code = twoFaOtpCode.trim()
-                            appState.confirmTwoFactorSetup(code) { ok ->
+                            profileViewModel.confirmTwoFactorSetup(code) { ok ->
                                 if (ok) {
-                                    pending2FaSetup = null
                                     twoFaOtpCode = ""
                                 }
                             }
                         },
                         onDismiss = {
-                            pending2FaSetup = null
+                            profileViewModel.dismissTwoFactorSetup()
                             twoFaOtpCode = ""
                         }
                     ) {
@@ -256,7 +277,7 @@ fun SecuritySettingsScreen(
                         isDestructive = true,
                         onConfirm = {
                             val pw = disable2FaPassword
-                            appState.disableTwoFactor(pw) { ok ->
+                            profileViewModel.disableTwoFactor(pw) { ok ->
                                 if (ok) {
                                     showDisable2FaDialog = false
                                     disable2FaPassword = ""
@@ -290,11 +311,7 @@ fun SecuritySettingsScreen(
                         checked = user.twoFactorEnabled,
                         onCheckedChange = { enable ->
                             if (enable) {
-                                appState.initiateTwoFactorSetup { setup ->
-                                    if (setup != null) {
-                                        pending2FaSetup = setup
-                                    }
-                                }
+                                profileViewModel.initiateTwoFactorSetup()
                             } else {
                                 showDisable2FaDialog = true
                             }
@@ -394,8 +411,9 @@ fun SecuritySettingsScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
+                    val isSecurityBusy = profileUiState.isChangingPassword || profileUiState.isMutatingSecurityOrAccount
                     GlassButton(
-                        text = if (uiState.isLoading) bi("Updating...", "جاري التحديث...") else bi("Update password", "تحديث كلمة المرور"),
+                        text = if (isSecurityBusy) bi("Updating...", "جاري التحديث...") else bi("Update password", "تحديث كلمة المرور"),
                         onClick = {
                             attempted = true
                             if (
@@ -404,7 +422,7 @@ fun SecuritySettingsScreen(
                                 newPassword != currentPassword &&
                                 confirmPassword == newPassword
                             ) {
-                                appState.changePassword(currentPassword, newPassword) { ok ->
+                                profileViewModel.changePassword(currentPassword, newPassword) { ok ->
                                     if (ok) {
                                         currentPassword = ""
                                         newPassword = ""
@@ -415,7 +433,7 @@ fun SecuritySettingsScreen(
                                 }
                             }
                         },
-                        enabled = !uiState.isLoading,
+                        enabled = !isSecurityBusy,
                         prominent = true,
                         modifier = Modifier.fillMaxWidth(),
                         leadingIcon = {
@@ -438,7 +456,7 @@ fun SecuritySettingsScreen(
                             "Inspect devices and sign out sessions you don't recognize",
                             "مراجعة الأجهزة وإنهاء أي جلسة غير معروفة"
                         ),
-                        trailingText = uiState.data.activeSessions.size.toString(),
+                        trailingText = profileUiState.activeSessions.size.toString(),
                         onClick = onOpenActiveSessions
                     )
                 }
@@ -457,11 +475,13 @@ fun SecuritySettingsScreen(
 fun AccountSettingsScreen(
     appState: CampusAppState,
     modifier: Modifier = Modifier,
+    profileViewModel: SecurityViewModel = viewModel(),
     onBack: () -> Unit = { appState.navigateBack() },
     onNavigate: (CampusRoute) -> Unit = { appState.navigateTo(it) }
 ) {
-    val uiState by appState.uiState.collectAsState()
-    val user = uiState.currentUser
+    val uiState by appState.uiState.collectAsStateWithLifecycle()
+    val profileUiState by profileViewModel.uiState.collectAsStateWithLifecycle()
+    val user = profileUiState.user
     val glass = GlassTheme.colors
     var showActionFeedback by remember { mutableStateOf(false) }
     var showDeactivateDialog by remember { mutableStateOf(false) }
@@ -475,14 +495,14 @@ fun AccountSettingsScreen(
                 "يحتفظ مكتب التسجيل بسجلات الدرجات والقيد وفق لوائح الجامعة. أدخل كلمة المرور الحالية لتأكيد إيقاف الحساب."
             ),
             confirmLabel = bi("Confirm deactivation", "تأكيد الإيقاف"),
-            confirmEnabled = deactivatePassword.isNotBlank() && !uiState.isLoading,
+            confirmEnabled = deactivatePassword.isNotBlank() && !profileUiState.isMutatingSecurityOrAccount,
             isDestructive = true,
             onConfirm = {
                 val pw = deactivatePassword
                 showDeactivateDialog = false
                 deactivatePassword = ""
                 showActionFeedback = true
-                appState.requestAccountDeactivation(pw)
+                profileViewModel.requestAccountDeactivation(pw)
             },
             onDismiss = {
                 showDeactivateDialog = false
@@ -523,12 +543,12 @@ fun AccountSettingsScreen(
                     .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                val bannerMsg = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
-                if (!bannerMsg.isNullOrBlank() && (showActionFeedback || uiState.isBannerError)) {
+                val bannerMsg = if (uiState.isArabic) profileUiState.bannerMessageAr else profileUiState.bannerMessageEn
+                if (!bannerMsg.isNullOrBlank() && (showActionFeedback || profileUiState.isBannerError)) {
                     InlineFeedbackBanner(
                         message = bannerMsg,
-                        isSuccess = !uiState.isBannerError,
-                        isError = uiState.isBannerError
+                        isSuccess = !profileUiState.isBannerError,
+                        isError = profileUiState.isBannerError
                     )
                 }
 
@@ -604,7 +624,7 @@ fun AccountSettingsScreen(
                     CampusSettingsRow(
                         icon = Icons.Default.Devices,
                         title = bi("Active sessions", "الجلسات النشطة"),
-                        trailingText = uiState.data.activeSessions.size.toString(),
+                        trailingText = profileUiState.activeSessions.size.toString(),
                         onClick = { onNavigate(CampusRoute.ActiveSessions) }
                     )
                 }
@@ -619,10 +639,10 @@ fun AccountSettingsScreen(
                 ) {
                     CampusOutlinedButton(
                         text = bi("Request personal data export", "طلب تصدير بياناتي"),
-                        enabled = !uiState.isLoading,
+                        enabled = !profileUiState.isMutatingSecurityOrAccount,
                         onClick = {
                             showActionFeedback = true
-                            appState.requestDataExport()
+                            profileViewModel.requestDataExport()
                         },
                         modifier = Modifier.fillMaxWidth(),
                         leadingIcon = {
@@ -632,7 +652,7 @@ fun AccountSettingsScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     CampusDestructiveButton(
                         text = bi("Request account deactivation", "طلب إيقاف الحساب"),
-                        enabled = !uiState.isLoading,
+                        enabled = !profileUiState.isMutatingSecurityOrAccount,
                         onClick = { showDeactivateDialog = true },
                         modifier = Modifier.fillMaxWidth(),
                         leadingIcon = {
@@ -658,7 +678,7 @@ fun LanguageAppearanceScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit = { appState.navigateBack() }
 ) {
-    val uiState by appState.uiState.collectAsState()
+    val uiState by appState.uiState.collectAsStateWithLifecycle()
     val glass = GlassTheme.colors
 
     GradientBackground(
@@ -835,16 +855,22 @@ private fun SelectablePreferenceCard(
 
 /**
  * Module C – Privacy Settings Screen.
- * Transparent controls wired to [CampusAppState.updatePrivacySettings].
+ * Transparent controls wired to [ProfileViewModel.updatePrivacySettings].
  */
 @Composable
 fun PrivacySettingsScreen(
     appState: CampusAppState,
     modifier: Modifier = Modifier,
+    profileViewModel: ProfileViewModel = viewModel(),
     onBack: () -> Unit = { appState.navigateBack() }
 ) {
-    val uiState by appState.uiState.collectAsState()
-    val privacy = uiState.privacySettings
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        profileViewModel.clearBanner()
+        onDispose { profileViewModel.clearBanner() }
+    }
+    val uiState by appState.uiState.collectAsStateWithLifecycle()
+    val profileUiState by profileViewModel.uiState.collectAsStateWithLifecycle()
+    val privacy = profileUiState.privacySettings
     val glass = GlassTheme.colors
 
     GradientBackground(
@@ -870,6 +896,14 @@ fun PrivacySettingsScreen(
                     .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                val privBanner = if (uiState.isArabic) profileUiState.bannerMessageAr else profileUiState.bannerMessageEn
+                if (!privBanner.isNullOrBlank()) {
+                    InlineFeedbackBanner(
+                        message = privBanner,
+                        isError = profileUiState.isBannerError,
+                        isSuccess = !profileUiState.isBannerError
+                    )
+                }
                 InlineFeedbackBanner(
                     message = bi(
                         "Your academic grades and official requests are always private to you and authorized SGU registrars. Controls below govern campus directory visibility.",
@@ -887,7 +921,7 @@ fun PrivacySettingsScreen(
                         icon = Icons.Default.Visibility,
                         checked = privacy.showProfileToStudents,
                         onCheckedChange = {
-                            appState.updatePrivacySettings(privacy.copy(showProfileToStudents = it))
+                            profileViewModel.updatePrivacySettings(privacy.copy(showProfileToStudents = it))
                         }
                     )
                     HorizontalDivider(color = glass.borderSubtle)
@@ -900,7 +934,7 @@ fun PrivacySettingsScreen(
                         icon = Icons.Default.Email,
                         checked = privacy.showEmail,
                         onCheckedChange = {
-                            appState.updatePrivacySettings(privacy.copy(showEmail = it))
+                            profileViewModel.updatePrivacySettings(privacy.copy(showEmail = it))
                         }
                     )
                     HorizontalDivider(color = glass.borderSubtle)
@@ -913,7 +947,7 @@ fun PrivacySettingsScreen(
                         icon = Icons.Default.Phone,
                         checked = privacy.showPhone,
                         onCheckedChange = {
-                            appState.updatePrivacySettings(privacy.copy(showPhone = it))
+                            profileViewModel.updatePrivacySettings(privacy.copy(showPhone = it))
                         }
                     )
                 }
@@ -928,7 +962,7 @@ fun PrivacySettingsScreen(
                         icon = Icons.AutoMirrored.Filled.Chat,
                         checked = privacy.allowDirectMessages,
                         onCheckedChange = {
-                            appState.updatePrivacySettings(privacy.copy(allowDirectMessages = it))
+                            profileViewModel.updatePrivacySettings(privacy.copy(allowDirectMessages = it))
                         }
                     )
                     HorizontalDivider(color = glass.borderSubtle)
@@ -941,7 +975,7 @@ fun PrivacySettingsScreen(
                         icon = Icons.Default.VerifiedUser,
                         checked = privacy.showOnlineStatus,
                         onCheckedChange = {
-                            appState.updatePrivacySettings(privacy.copy(showOnlineStatus = it))
+                            profileViewModel.updatePrivacySettings(privacy.copy(showOnlineStatus = it))
                         }
                     )
                     HorizontalDivider(color = glass.borderSubtle)
@@ -954,7 +988,7 @@ fun PrivacySettingsScreen(
                         icon = Icons.Default.WorkspacePremium,
                         checked = privacy.shareAcademicBadges,
                         onCheckedChange = {
-                            appState.updatePrivacySettings(privacy.copy(shareAcademicBadges = it))
+                            profileViewModel.updatePrivacySettings(privacy.copy(shareAcademicBadges = it))
                         }
                     )
                 }
@@ -973,12 +1007,19 @@ fun PrivacySettingsScreen(
 fun ActiveSessionsScreen(
     appState: CampusAppState,
     modifier: Modifier = Modifier,
+    profileViewModel: SecurityViewModel = viewModel(),
     onBack: () -> Unit = { appState.navigateBack() }
 ) {
-    val uiState by appState.uiState.collectAsState()
+    val uiState by appState.uiState.collectAsStateWithLifecycle()
+    val profileUiState by profileViewModel.uiState.collectAsStateWithLifecycle()
     val glass = GlassTheme.colors
-    val sessions = uiState.data.activeSessions
+    val sessions = profileUiState.activeSessions
     val otherSessionsCount = sessions.count { !it.isCurrent }
+
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        profileViewModel.clearBanner()
+        onDispose { profileViewModel.clearBanner() }
+    }
 
     var pendingRevokeSession by remember { mutableStateOf<ActiveSession?>(null) }
     var showRevokeAllDialog by remember { mutableStateOf(false) }
@@ -994,7 +1035,7 @@ fun ActiveSessionsScreen(
             dismissLabel = bi("Cancel", "إلغاء"),
             isDestructive = true,
             onConfirm = {
-                appState.revokeSession(target.id)
+                profileViewModel.revokeSession(target.id)
                 pendingRevokeSession = null
             },
             onDismiss = { pendingRevokeSession = null }
@@ -1012,7 +1053,7 @@ fun ActiveSessionsScreen(
             dismissLabel = bi("Cancel", "إلغاء"),
             isDestructive = true,
             onConfirm = {
-                appState.revokeAllOtherSessions()
+                profileViewModel.revokeAllOtherSessions()
                 showRevokeAllDialog = false
             },
             onDismiss = { showRevokeAllDialog = false }
@@ -1046,12 +1087,12 @@ fun ActiveSessionsScreen(
                     .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                val banner = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
+                val banner = if (uiState.isArabic) profileUiState.bannerMessageAr else profileUiState.bannerMessageEn
                 if (!banner.isNullOrBlank()) {
                     InlineFeedbackBanner(
                         message = banner,
-                        isError = uiState.isBannerError,
-                        isSuccess = !uiState.isBannerError
+                        isError = profileUiState.isBannerError,
+                        isSuccess = !profileUiState.isBannerError
                     )
                 }
 
@@ -1200,9 +1241,10 @@ fun HelpAboutScreen(
     appState: CampusAppState,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = { appState.navigateBack() },
+    servicesViewModel: ServicesViewModel = viewModel(),
     onOpenSupport: () -> Unit = { appState.navigateTo(CampusRoute.SupportHome) }
 ) {
-    val uiState by appState.uiState.collectAsState()
+    val uiState by appState.uiState.collectAsStateWithLifecycle()
     val glass = GlassTheme.colors
     var expandedFaqId by remember { mutableStateOf<String?>(uiState.data.faqs.firstOrNull()?.id) }
 
@@ -1329,7 +1371,7 @@ fun HelpAboutScreen(
                                                     } else {
                                                         bi("Mark helpful (${faq.helpfulCount})", "تحديد كمفيد (${faq.helpfulCount})")
                                                     },
-                                                    onClick = { appState.toggleFaqHelpful(faq.id) },
+                                                    onClick = { servicesViewModel.toggleFaqHelpful(faq.id) },
                                                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                                 )
                                             }

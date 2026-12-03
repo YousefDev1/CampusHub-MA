@@ -1,4 +1,6 @@
-package com.sgu.app
+﻿package com.sgu.app
+
+import com.sgu.app.feature.academic.AcademicViewModel
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +45,14 @@ import kotlin.math.pow
  * 6. Fail-closed CampusAppState & live RemoteCampusSyncService HTTP integration.
  */
 class FoundationAndDesignAuditTest {
+
+    private fun servicesVm(s: CampusAppState) =
+        com.sgu.app.feature.services.ServicesViewModel(s.syncService, s.repository, s.userSessionStore)
+
+    private fun adminVm(s: CampusAppState) =
+        com.sgu.app.feature.admin.AdminViewModel(s.syncService, s.repository, s.userSessionStore)
+    private fun academicVm(s: CampusAppState) =
+        AcademicViewModel(s.syncService, s.repository, s.userSessionStore)
 
     // ========================================================================
     // WCAG 2.1 Relative Luminance & Contrast Math
@@ -548,13 +558,13 @@ class FoundationAndDesignAuditTest {
         assertTrue(state.uiState.value.isBannerError)
 
         var createdUser: User? = User.empty()
-        state.adminCreateUser("Test", "test@sgu.edu.eg", "Pass123!", UserRole.STUDENT) { created ->
+        adminVm(state).adminCreateUser("Test", "test@sgu.edu.eg", "Pass123!", UserRole.STUDENT) { created ->
             createdUser = created
         }
         assertNull(createdUser)
 
         var assignmentOk: Boolean? = null
-        state.submitAssignment("a-1", "Homework note") { ok -> assignmentOk = ok }
+        academicVm(state).submitAssignment("a-1", "Homework note") { ok -> assignmentOk = ok }
         assertEquals(false, assignmentOk)
     }
 
@@ -793,25 +803,25 @@ class FoundationAndDesignAuditTest {
 
             // Grade lifecycle (Draft -> Submitted -> Rejected -> Draft -> Submitted -> Approved -> Published)
             var createdOk = false
-            state.createGrade(courseId = "off-1", studentId = "stu-1", numericScore = 94.0) { ok ->
+            academicVm(state).createGrade(courseId = "off-1", studentId = "stu-1", numericScore = 94.0) { ok ->
                 createdOk = ok
             }
             awaitUntil { createdOk && state.uiState.value.data.grades.any { it.id == "gr-99" } }
             assertEquals(GradeStatus.DRAFT, state.uiState.value.data.grades.first { it.id == "gr-99" }.status)
 
-            state.submitGradeForApproval("gr-99")
+            academicVm(state).submitGradeForApproval("gr-99")
             awaitUntil { state.uiState.value.data.grades.first { it.id == "gr-99" }.status == GradeStatus.SUBMITTED }
 
-            state.rejectGradeToDraft("gr-99", "Verify rubric curve")
+            academicVm(state).rejectGradeToDraft("gr-99", "Verify rubric curve")
             awaitUntil { state.uiState.value.data.grades.first { it.id == "gr-99" }.status == GradeStatus.DRAFT }
 
-            state.submitGradeForApproval("gr-99")
+            academicVm(state).submitGradeForApproval("gr-99")
             awaitUntil { state.uiState.value.data.grades.first { it.id == "gr-99" }.status == GradeStatus.SUBMITTED }
 
-            state.approveGrade("gr-99")
+            academicVm(state).approveGrade("gr-99")
             awaitUntil { state.uiState.value.data.grades.first { it.id == "gr-99" }.status == GradeStatus.APPROVED }
 
-            state.publishGrade("gr-99")
+            academicVm(state).publishGrade("gr-99")
             awaitUntil { state.uiState.value.data.grades.first { it.id == "gr-99" }.status == GradeStatus.PUBLISHED }
 
             state.logout()

@@ -13,6 +13,8 @@ interface AppPreferencesStorage {
     fun setIsArabic(isArabic: Boolean)
     fun getIsDarkTheme(): Boolean?
     fun setIsDarkTheme(isDarkTheme: Boolean)
+    fun getHasCompletedOnboarding(): Boolean = false
+    fun setHasCompletedOnboarding(completed: Boolean) {}
     fun getCachedUserJson(): String?
     fun setCachedUserJson(json: String?)
     fun getCachedSnapshotJson(): String? = null
@@ -25,6 +27,7 @@ interface AppPreferencesStorage {
 class InMemoryAppPreferences(
     initialIsArabic: Boolean? = null,
     initialIsDarkTheme: Boolean? = null,
+    initialHasCompletedOnboarding: Boolean = false,
     initialCachedUserJson: String? = null,
     initialCachedSnapshotJson: String? = null,
 ) : AppPreferencesStorage {
@@ -33,6 +36,9 @@ class InMemoryAppPreferences(
 
     @Volatile
     private var isDarkTheme: Boolean? = initialIsDarkTheme
+
+    @Volatile
+    private var hasCompletedOnboarding: Boolean = initialHasCompletedOnboarding
 
     @Volatile
     private var cachedUserJson: String? = initialCachedUserJson
@@ -44,6 +50,8 @@ class InMemoryAppPreferences(
     override fun setIsArabic(isArabic: Boolean) { this.isArabic = isArabic }
     override fun getIsDarkTheme(): Boolean? = isDarkTheme
     override fun setIsDarkTheme(isDarkTheme: Boolean) { this.isDarkTheme = isDarkTheme }
+    override fun getHasCompletedOnboarding(): Boolean = hasCompletedOnboarding
+    override fun setHasCompletedOnboarding(completed: Boolean) { this.hasCompletedOnboarding = completed }
     override fun getCachedUserJson(): String? = cachedUserJson
     override fun setCachedUserJson(json: String?) { this.cachedUserJson = json }
     override fun getCachedSnapshotJson(): String? = cachedSnapshotJson
@@ -59,7 +67,10 @@ class SharedPreferencesAppPreferences(context: Context) : AppPreferencesStorage 
     private val appContext = context.applicationContext
     private val prefs: SharedPreferences =
         appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    private val snapshotCacheFile: File = File(appContext.filesDir, SNAPSHOT_CACHE_FILENAME)
+    private val snapshotStore: EncryptedSnapshotStore = EncryptedSnapshotStore(
+        directory = appContext.filesDir,
+        cipher = AndroidKeystoreSnapshotCipher(),
+    )
 
     override fun getIsArabic(): Boolean? =
         if (prefs.contains(KEY_IS_ARABIC)) prefs.getBoolean(KEY_IS_ARABIC, false) else null
@@ -75,6 +86,13 @@ class SharedPreferencesAppPreferences(context: Context) : AppPreferencesStorage 
         prefs.edit().putBoolean(KEY_IS_DARK_THEME, isDarkTheme).apply()
     }
 
+    override fun getHasCompletedOnboarding(): Boolean =
+        prefs.getBoolean(KEY_HAS_COMPLETED_ONBOARDING, false)
+
+    override fun setHasCompletedOnboarding(completed: Boolean) {
+        prefs.edit().putBoolean(KEY_HAS_COMPLETED_ONBOARDING, completed).apply()
+    }
+
     override fun getCachedUserJson(): String? = prefs.getString(KEY_CACHED_USER, null)
 
     override fun setCachedUserJson(json: String?) {
@@ -83,25 +101,17 @@ class SharedPreferencesAppPreferences(context: Context) : AppPreferencesStorage 
         editor.apply()
     }
 
-    override fun getCachedSnapshotJson(): String? = runCatching {
-        if (snapshotCacheFile.exists()) snapshotCacheFile.readText() else null
-    }.getOrNull()
+    override fun getCachedSnapshotJson(): String? = snapshotStore.readSnapshotJson()
 
     override fun setCachedSnapshotJson(json: String?) {
-        runCatching {
-            if (json.isNullOrBlank()) {
-                if (snapshotCacheFile.exists()) snapshotCacheFile.delete()
-            } else {
-                snapshotCacheFile.writeText(json)
-            }
-        }
+        snapshotStore.writeSnapshotJson(json)
     }
 
     private companion object {
         const val PREFS_NAME = "sgu_app_preferences"
         const val KEY_IS_ARABIC = "pref_is_arabic"
         const val KEY_IS_DARK_THEME = "pref_is_dark_theme"
+        const val KEY_HAS_COMPLETED_ONBOARDING = "pref_has_completed_onboarding"
         const val KEY_CACHED_USER = "pref_cached_user_v1"
-        const val SNAPSHOT_CACHE_FILENAME = "sgu_snapshot_cache_v1.json"
     }
 }

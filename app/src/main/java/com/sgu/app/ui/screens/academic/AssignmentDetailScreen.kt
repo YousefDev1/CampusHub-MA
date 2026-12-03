@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.academic
+﻿package com.sgu.app.ui.screens.academic
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.academic.AcademicViewModel
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -79,7 +82,8 @@ fun AssignmentDetailScreen(
     assignmentId: String,
     uiState: CampusUiState,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    academicViewModel: AcademicViewModel = viewModel(),
 ) {
     val isArabic = uiState.isArabic
     val glass = GlassTheme.colors
@@ -539,7 +543,7 @@ fun AssignmentDetailScreen(
                                                 "Attach a file or add a brief submission note (at least 5 characters)."
                                             }
                                         } else {
-                                            appState.submitAssignment(
+                                            academicViewModel.submitAssignment(
                                                 assignmentId = assignment.id,
                                                 note = submissionNote.trim(),
                                                 mediaPublicId = selectedMediaPublicId,

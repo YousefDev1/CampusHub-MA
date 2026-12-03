@@ -40,6 +40,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.profile.ProfileViewModel
 import com.sgu.app.model.NotificationPreferences
 import com.sgu.app.state.CampusAppState
 import com.sgu.app.ui.components.buttons.CampusOutlinedButton
@@ -68,12 +71,14 @@ import com.sgu.app.ui.theme.bi
 fun NotificationPreferencesScreen(
     appState: CampusAppState,
     modifier: Modifier = Modifier,
+    profileViewModel: ProfileViewModel = viewModel(),
     onBack: () -> Unit = { appState.navigateBack() }
 ) {
-    val uiState by appState.uiState.collectAsState()
-    val prefs = uiState.notificationPreferences
+    val uiState by appState.uiState.collectAsStateWithLifecycle()
+    val profileUiState by profileViewModel.uiState.collectAsStateWithLifecycle()
+    val prefs = profileUiState.notificationPreferences
     val glass = GlassTheme.colors
-    val bannerMsg = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
+    val bannerMsg = if (uiState.isArabic) profileUiState.bannerMessageAr else profileUiState.bannerMessageEn
 
     val anyPushEnabled = prefs.academicUpdates ||
         prefs.gradePublished ||
@@ -85,8 +90,8 @@ fun NotificationPreferencesScreen(
         prefs.socialActivity
 
     fun update(transform: (NotificationPreferences) -> NotificationPreferences) {
-        appState.clearBannerMessage()
-        appState.updateNotificationPreferences(transform(prefs))
+        profileViewModel.clearBanner()
+        profileViewModel.updateNotificationPreferences(transform(prefs))
     }
 
     GradientBackground(
@@ -116,7 +121,8 @@ fun NotificationPreferencesScreen(
                 if (!bannerMsg.isNullOrBlank()) {
                     InlineFeedbackBanner(
                         message = bannerMsg,
-                        isSuccess = !uiState.isBannerError
+                        isSuccess = !profileUiState.isBannerError,
+                        isError = profileUiState.isBannerError
                     )
                 }
 
@@ -330,8 +336,8 @@ fun NotificationPreferencesScreen(
                 CampusOutlinedButton(
                     text = bi("Restore default preferences", "استعادة الإعدادات الافتراضية"),
                     onClick = {
-                        appState.clearBannerMessage()
-                        appState.updateNotificationPreferences(NotificationPreferences())
+                        profileViewModel.clearBanner()
+                        profileViewModel.updateNotificationPreferences(NotificationPreferences())
                     },
                     modifier = Modifier.fillMaxWidth(),
                     leadingIcon = {

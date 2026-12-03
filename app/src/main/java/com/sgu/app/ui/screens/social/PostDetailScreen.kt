@@ -1,4 +1,8 @@
-package com.sgu.app.ui.screens.social
+﻿package com.sgu.app.ui.screens.social
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.ChatViewModel
+import com.sgu.app.feature.communication.CommunityViewModel
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -80,7 +84,9 @@ fun PostDetailScreen(
     appState: CampusAppState,
     onBack: () -> Unit,
     onStartChat: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: CommunityViewModel = viewModel(),
+    chatViewModel: ChatViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -94,7 +100,7 @@ fun PostDetailScreen(
     var inspectedUser by remember { mutableStateOf<User?>(null) }
 
     androidx.compose.runtime.LaunchedEffect(postId) {
-        appState.loadPostComments(postId)
+        communicationViewModel.loadPostComments(postId)
     }
 
     if (post == null) {
@@ -202,7 +208,7 @@ fun PostDetailScreen(
                                 }
                                 .clickable(enabled = canSend) {
                                     if (commentDraft.isNotBlank()) {
-                                        appState.addPostComment(post.id, commentDraft.trim()) { ok ->
+                                        communicationViewModel.addPostComment(post.id, commentDraft.trim()) { ok ->
                                             if (ok) commentDraft = ""
                                         }
                                     }
@@ -247,8 +253,8 @@ fun PostDetailScreen(
                             initials = post.authorAvatarInitials
                         )
                     },
-                    onToggleLike = { appState.togglePostLike(post.id) },
-                    onToggleSave = { appState.togglePostSave(post.id) },
+                    onToggleLike = { communicationViewModel.togglePostLike(post.id) },
+                    onToggleSave = { communicationViewModel.togglePostSave(post.id) },
                     onShare = {
                         scope.launch {
                             snackbarHostState.showSnackbar(
@@ -328,7 +334,7 @@ fun PostDetailScreen(
             isDestructive = true,
             onConfirm = {
                 showDeleteDialog = false
-                appState.deleteSocialPost(post.id)
+                communicationViewModel.deleteSocialPost(post.id)
                 onBack()
             },
             onDismiss = { showDeleteDialog = false }
@@ -343,7 +349,7 @@ fun PostDetailScreen(
             isArabic = isArabic,
             onSendMessage = {
                 inspectedUser = null
-                appState.startNewConversation(profileUser.id, "") { convId ->
+                chatViewModel.startNewConversation(profileUser.id, "") { convId ->
                     if (!convId.isNullOrBlank()) {
                         onStartChat(convId)
                     }

@@ -15,7 +15,8 @@ object BackendConfig {
     const val CONNECT_TIMEOUT_SECONDS: Long = 15L
     const val READ_TIMEOUT_SECONDS: Long = 30L
     const val WRITE_TIMEOUT_SECONDS: Long = 30L
-    const val CALL_TIMEOUT_SECONDS: Long = 45L
+    const val CALL_TIMEOUT_SECONDS: Long = 90L
+    const val MAX_TRANSIENT_GET_RETRIES: Int = 2
     const val MAX_CONCURRENT_REQUESTS: Int = 16
     const val MAX_REQUESTS_PER_HOST: Int = 6
 

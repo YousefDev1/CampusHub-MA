@@ -86,7 +86,9 @@ fun SharedMediaScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
-    val conversation = uiState.data.conversations.firstOrNull { it.id == conversationId }
+    val conversation = remember(uiState.data.conversations, conversationId) {
+        uiState.data.conversations.firstOrNull { it.id == conversationId }
+    }
     val allItems = remember(uiState.data.sharedMediaItems, conversationId) {
         uiState.data.sharedMediaItems.filter { it.conversationId == conversationId }
     }
@@ -99,8 +101,10 @@ fun SharedMediaScreen(
                 it.fileType.equals("Link", ignoreCase = true)
         }
     }
-    val linkItems = remember(conversation, uiState.data.chatMessages, allItems) {
-        val convMessages = uiState.data.chatMessages.filter { it.conversationId == conversationId }
+    val convMessages = remember(uiState.data.chatMessages, conversationId) {
+        uiState.data.chatMessages.filter { it.conversationId == conversationId }
+    }
+    val linkItems = remember(convMessages, allItems) {
         buildConversationLinks(convMessages, allItems)
     }
 
@@ -467,6 +471,8 @@ private fun SharedLinkCard(
     }
 }
 
+private val CHAT_URL_REGEX = Regex("""https?://[^\s)]+""")
+
 private fun buildConversationLinks(
     messages: List<com.sgu.app.model.ChatMessage>,
     sharedLinkItems: List<SharedMediaItem>
@@ -486,9 +492,8 @@ private fun buildConversationLinks(
                 timestamp = item.timestamp
             )
         }
-    val urlRegex = Regex("""https?://[^\s)]+""")
     val fromMessages = messages.flatMap { msg ->
-        urlRegex.findAll(msg.textEn).mapIndexed { idx, match ->
+        CHAT_URL_REGEX.findAll(msg.textEn).mapIndexed { idx, match ->
             val url = match.value
             val domain = url.substringAfter("://").substringBefore("/")
             SharedLinkItem(

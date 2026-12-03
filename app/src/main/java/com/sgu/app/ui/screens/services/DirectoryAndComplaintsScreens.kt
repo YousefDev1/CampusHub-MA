@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.services
+﻿package com.sgu.app.ui.screens.services
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.services.ServicesViewModel
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -93,7 +96,8 @@ import com.sgu.app.ui.theme.bi
 @Composable
 fun DepartmentDirectoryScreen(
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    servicesViewModel: ServicesViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val contacts = uiState.data.departmentContacts
@@ -384,7 +388,8 @@ private fun DirectoryDetailLine(
 @Composable
 fun ComplaintsListScreen(
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    servicesViewModel: ServicesViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -644,7 +649,7 @@ fun ComplaintsListScreen(
                     CampusPrimaryButton(
                         text = bi("Mark resolved", "تحديد كمحلول"),
                         onClick = {
-                            appState.updateComplaintStatus(
+                            servicesViewModel.updateComplaintStatus(
                                 complaintId = activeDetail.id,
                                 status = RequestStatus.COMPLETED,
                                 note = staffResolutionNote.trim().ifBlank {
@@ -747,7 +752,8 @@ private fun ComplaintCard(
 @Composable
 fun SubmitComplaintScreen(
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    servicesViewModel: ServicesViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -932,7 +938,7 @@ fun SubmitComplaintScreen(
                             attemptedSubmit = true
                             if (subject.trim().length >= 5 && description.trim().length >= 15) {
                                 val (catEn, _) = categories[selectedCategoryIdx]
-                                appState.submitComplaint(
+                                servicesViewModel.submitComplaint(
                                     subject = subject.trim(),
                                     category = catEn,
                                     description = description.trim(),

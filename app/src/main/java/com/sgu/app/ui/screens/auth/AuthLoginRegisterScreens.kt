@@ -1241,8 +1241,12 @@ fun RegisterScreen(
     var acceptedTerms by remember { mutableStateOf(false) }
     var attemptedSubmit by remember { mutableStateOf(false) }
 
-    val selectedFaculty = faculties.firstOrNull { it.id == selectedFacultyId }
-    val selectedDepartment = matchingDepartments.firstOrNull { it.id == selectedDepartmentId }
+    val selectedFaculty = remember(faculties, selectedFacultyId) {
+        faculties.firstOrNull { it.id == selectedFacultyId }
+    }
+    val selectedDepartment = remember(matchingDepartments, selectedDepartmentId) {
+        matchingDepartments.firstOrNull { it.id == selectedDepartmentId }
+    }
 
     val nameEnError = if (attemptedSubmit && fullNameEn.trim().length < 3) {
         bi("Enter your full name in English (at least 3 letters).", "أدخل اسمك الكامل بالإنجليزية (٣ أحرف على الأقل).")

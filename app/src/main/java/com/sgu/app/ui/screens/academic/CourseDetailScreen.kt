@@ -1,4 +1,10 @@
-package com.sgu.app.ui.screens.academic
+﻿package com.sgu.app.ui.screens.academic
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.ChatViewModel
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.academic.AcademicViewModel
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -90,7 +96,9 @@ fun CourseDetailScreen(
     uiState: CampusUiState,
     appState: CampusAppState,
     initialTab: Int = 0,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    academicViewModel: AcademicViewModel = viewModel(),
+    communicationViewModel: ChatViewModel = viewModel()
 ) {
     val isArabic = uiState.isArabic
     val glass = GlassTheme.colors
@@ -225,7 +233,7 @@ fun CourseDetailScreen(
                                         course = course,
                                         uiState = uiState,
                                         onMessageUser = { userId ->
-                                            appState.startNewConversation(userId, "") { convId ->
+                                            communicationViewModel.startNewConversation(userId, "") { convId ->
                                                 if (!convId.isNullOrBlank()) {
                                                     appState.navigateTo(CampusRoute.ChatRoom(convId))
                                                 }
@@ -374,7 +382,7 @@ fun CourseDetailScreen(
                         runCatching { uriHandler.openUri(directUrl) }
                         selectedMaterial = null
                     } else {
-                        appState.fetchCourseMaterialDownloadUrl(courseId, liveMaterial.id) { url ->
+                        academicViewModel.fetchCourseMaterialDownloadUrl(courseId, liveMaterial.id) { url ->
                             if (!url.isNullOrBlank()) {
                                 runCatching { uriHandler.openUri(url) }
                             } else {
@@ -399,7 +407,8 @@ fun CourseMaterialsScreen(
     courseId: String,
     uiState: CampusUiState,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: ChatViewModel = viewModel()
 ) = CourseDetailScreen(courseId = courseId, uiState = uiState, appState = appState, initialTab = 3, modifier = modifier)
 
 @Composable
@@ -407,7 +416,8 @@ fun CourseAssignmentsScreen(
     courseId: String,
     uiState: CampusUiState,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: ChatViewModel = viewModel()
 ) = CourseDetailScreen(courseId = courseId, uiState = uiState, appState = appState, initialTab = 4, modifier = modifier)
 
 @Composable
@@ -415,7 +425,8 @@ fun CourseRosterScreen(
     courseId: String,
     uiState: CampusUiState,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: ChatViewModel = viewModel()
 ) = CourseDetailScreen(courseId = courseId, uiState = uiState, appState = appState, initialTab = 2, modifier = modifier)
 
 @Composable

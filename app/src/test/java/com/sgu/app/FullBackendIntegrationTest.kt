@@ -1,4 +1,6 @@
-package com.sgu.app
+﻿package com.sgu.app
+
+import com.sgu.app.feature.profile.ProfileViewModel
 
 import com.sgu.app.data.BackendMapper
 import com.sgu.app.data.CampusRepository
@@ -37,6 +39,14 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FullBackendIntegrationTest {
+
+    private fun servicesVm(s: CampusAppState) =
+        com.sgu.app.feature.services.ServicesViewModel(s.syncService, s.repository, s.userSessionStore)
+
+    private fun adminVm(s: CampusAppState) =
+        com.sgu.app.feature.admin.AdminViewModel(s.syncService, s.repository, s.userSessionStore)
+    private fun profileVm(s: CampusAppState) =
+        ProfileViewModel(s.syncService!!, s.repository, s.appPreferences, s.userSessionStore)
 
     private val mainDispatcher = UnconfinedTestDispatcher()
     private lateinit var server: MockWebServer
@@ -245,7 +255,7 @@ class FullBackendIntegrationTest {
         // 2) Edit profile immediately after login
         val latch = CountDownLatch(1)
         var profileSaved = false
-        appState.updateProfile(
+        profileVm(appState).updateProfile(
             nameEn = "Omar Updated",
             nameAr = "عمر محدث",
             phone = "+201099887766",
@@ -261,6 +271,10 @@ class FullBackendIntegrationTest {
         assertEquals(1, patchProfileCount.get())
         assertEquals(0, sessionExpiredCount.get())
         assertTrue("User must remain authenticated", appState.uiState.value.isAuthenticated)
+        val propagateDeadline = System.currentTimeMillis() + 3000
+        while (appState.uiState.value.currentUser.nameEn != "Omar Updated" && System.currentTimeMillis() < propagateDeadline) {
+            Thread.sleep(25)
+        }
         assertEquals("Omar Updated", appState.uiState.value.currentUser.nameEn)
         assertEquals("عمر محدث", appState.uiState.value.currentUser.nameAr)
         assertEquals("+201099887766", appState.uiState.value.currentUser.phone)
@@ -408,7 +422,7 @@ class FullBackendIntegrationTest {
 
         val latch = CountDownLatch(1)
         var changed = false
-        appState.changePassword("Secret123!", "NewSecret456!") { ok ->
+        com.sgu.app.feature.profile.SecurityViewModel(appState.syncService!!, appState.repository, appState.appPreferences, appState.userSessionStore).changePassword("Secret123!", "NewSecret456!") { ok ->
             changed = ok
             latch.countDown()
         }
@@ -489,15 +503,15 @@ class FullBackendIntegrationTest {
         appState.loginWithCredentials("student@cu.edu.eg", "Secret123!")
         awaitCondition { appState.uiState.value.isAuthenticated }
 
-        appState.updatePrivacySettings(PrivacySettings(showEmail = false))
+        profileVm(appState).updatePrivacySettings(PrivacySettings(showEmail = false))
         awaitCondition { !appState.uiState.value.privacySettings.showEmail }
 
-        appState.updateNotificationPreferences(NotificationPreferences(academicUpdates = false, quietHoursEnabled = true))
+        profileVm(appState).updateNotificationPreferences(NotificationPreferences(academicUpdates = false, quietHoursEnabled = true))
         awaitCondition { !appState.uiState.value.notificationPreferences.academicUpdates }
 
         val ticketLatch = CountDownLatch(1)
         var createdTicketId: String? = null
-        appState.createSupportTicket("Wifi issue", "IT", "Cannot connect", TicketPriority.HIGH) { ticket ->
+        servicesVm(appState).createSupportTicket("Wifi issue", "IT", "Cannot connect", TicketPriority.HIGH) { ticket ->
             createdTicketId = ticket?.id
             ticketLatch.countDown()
         }

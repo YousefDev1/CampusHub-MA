@@ -1,4 +1,8 @@
-package com.sgu.app.ui.screens.social
+﻿package com.sgu.app.ui.screens.social
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.ChatViewModel
+import com.sgu.app.feature.communication.CommunityViewModel
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -126,7 +130,9 @@ fun CommunityFeedScreen(
     onOpenAllClubs: () -> Unit,
     onStartChat: (String) -> Unit,
     onBack: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: CommunityViewModel = viewModel(),
+    chatViewModel: ChatViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -428,8 +434,8 @@ fun CommunityFeedScreen(
                                                     initials = post.authorAvatarInitials
                                                 )
                                             },
-                                            onToggleLike = { appState.togglePostLike(post.id) },
-                                            onToggleSave = { appState.togglePostSave(post.id) },
+                                            onToggleLike = { communicationViewModel.togglePostLike(post.id) },
+                                            onToggleSave = { communicationViewModel.togglePostSave(post.id) },
                                             onShare = {
                                                 val authorLabel = bi(post.authorNameEn, post.authorNameAr, isArabic)
                                                 val bodyLabel = bi(post.contentEn, post.contentAr, isArabic)
@@ -535,7 +541,7 @@ fun CommunityFeedScreen(
                                                 if (group.isJoined) {
                                                     pendingLeaveGroup = group
                                                 } else {
-                                                    appState.toggleJoinGroup(group.id)
+                                                    communicationViewModel.toggleJoinGroup(group.id)
                                                 }
                                             }
                                         )
@@ -605,7 +611,7 @@ fun CommunityFeedScreen(
                                                 if (club.isMember) {
                                                     pendingLeaveClub = club
                                                 } else {
-                                                    appState.toggleJoinClub(club.id)
+                                                    communicationViewModel.toggleJoinClub(club.id)
                                                 }
                                             }
                                         )
@@ -703,7 +709,7 @@ fun CommunityFeedScreen(
             dismissLabel = bi("Cancel", "إلغاء"),
             isDestructive = true,
             onConfirm = {
-                appState.deleteSocialPost(post.id)
+                communicationViewModel.deleteSocialPost(post.id)
                 pendingDeletePost = null
             },
             onDismiss = { pendingDeletePost = null }
@@ -721,7 +727,7 @@ fun CommunityFeedScreen(
             dismissLabel = bi("Cancel", "إلغاء"),
             isDestructive = true,
             onConfirm = {
-                appState.toggleJoinGroup(group.id)
+                communicationViewModel.toggleJoinGroup(group.id)
                 pendingLeaveGroup = null
             },
             onDismiss = { pendingLeaveGroup = null }
@@ -739,7 +745,7 @@ fun CommunityFeedScreen(
             dismissLabel = bi("Cancel", "إلغاء"),
             isDestructive = true,
             onConfirm = {
-                appState.toggleJoinClub(club.id)
+                communicationViewModel.toggleJoinClub(club.id)
                 pendingLeaveClub = null
             },
             onDismiss = { pendingLeaveClub = null }
@@ -754,7 +760,7 @@ fun CommunityFeedScreen(
             isArabic = isArabic,
             onSendMessage = {
                 inspectedUser = null
-                appState.startNewConversation(profileUser.id, "") { convId ->
+                chatViewModel.startNewConversation(profileUser.id, "") { convId ->
                     if (!convId.isNullOrBlank()) {
                         onStartChat(convId)
                     }
@@ -770,7 +776,9 @@ private fun SocialFrostedTabRow(
     tabs: List<String>,
     selectedIndex: Int,
     onTabSelected: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: CommunityViewModel = viewModel(),
+    chatViewModel: ChatViewModel = viewModel()
 ) {
     val glass = GlassTheme.colors
     val itemShape = RoundedCornerShape(12.dp)
@@ -836,7 +844,9 @@ internal fun AcademicPostCard(
     onToggleSave: (() -> Unit)? = null,
     onShare: () -> Unit,
     onDeleteRequest: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: CommunityViewModel = viewModel(),
+    chatViewModel: ChatViewModel = viewModel()
 ) {
     val glass = GlassTheme.colors
     val authorName = bi(post.authorNameEn, post.authorNameAr, isArabic)
@@ -1253,7 +1263,9 @@ internal fun StudyGroupSummaryCard(
     isArabic: Boolean,
     onOpen: () -> Unit,
     onJoinOrLeave: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: CommunityViewModel = viewModel(),
+    chatViewModel: ChatViewModel = viewModel()
 ) {
     val extended = CampusTheme.extendedColors
     val glass = GlassTheme.colors
@@ -1379,7 +1391,9 @@ internal fun UniversityClubSummaryCard(
     isArabic: Boolean,
     onOpen: () -> Unit,
     onJoinOrLeave: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: CommunityViewModel = viewModel(),
+    chatViewModel: ChatViewModel = viewModel()
 ) {
     val extended = CampusTheme.extendedColors
     val glass = GlassTheme.colors

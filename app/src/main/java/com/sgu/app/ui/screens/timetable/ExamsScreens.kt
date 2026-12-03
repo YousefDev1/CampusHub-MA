@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.timetable
+﻿package com.sgu.app.ui.screens.timetable
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.NotificationsViewModel
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -76,7 +79,8 @@ import com.sgu.app.ui.theme.bi
 fun ExamsScheduleScreen(
     uiState: CampusUiState,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: NotificationsViewModel = viewModel()
 ) {
     val isArabic = uiState.isArabic
     val glass = GlassTheme.colors
@@ -385,7 +389,8 @@ fun ExamDetailScreen(
     examId: String,
     uiState: CampusUiState,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: NotificationsViewModel = viewModel()
 ) {
     val isArabic = uiState.isArabic
     val glass = GlassTheme.colors
@@ -714,7 +719,8 @@ private fun ExamAdmitSpecCell(
 fun ExamNotificationsScreen(
     uiState: CampusUiState,
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: NotificationsViewModel = viewModel()
 ) {
     val isArabic = uiState.isArabic
 
@@ -765,7 +771,7 @@ fun ExamNotificationsScreen(
                             notification = alert,
                             isArabic = isArabic,
                             onClick = {
-                                appState.markNotificationRead(alert.id)
+                                communicationViewModel.markNotificationRead(alert.id)
                                 appState.navigateTo(CampusRoute.ExamDetail(alert.examId))
                             }
                         )

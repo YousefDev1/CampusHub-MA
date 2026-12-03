@@ -1,4 +1,7 @@
-package com.sgu.app.navigation
+﻿package com.sgu.app.navigation
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.ChatViewModel
 
 import android.content.Context
 import android.content.ContextWrapper
@@ -165,6 +168,7 @@ fun SguApp(
     isVisible: Boolean = true
 ) {
     val uiState by appState.uiState.collectAsState()
+    val communicationViewModel: ChatViewModel = viewModel()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(skipSplash) {
@@ -241,7 +245,7 @@ fun SguApp(
                 val target = SguNotificationDeepLinkRouter.consumePendingRoute() ?: return@LaunchedEffect
                 appState.navigateTo(target)
                 if (target is CampusRoute.ChatRoom) {
-                    appState.loadConversationMessages(target.conversationId)
+                    communicationViewModel.loadConversationMessages(target.conversationId)
                 }
             }
         }
@@ -511,6 +515,7 @@ private fun SguRouteContent(
     uiState: CampusUiState,
     appState: CampusAppState
 ) {
+    val communicationViewModel: ChatViewModel = viewModel()
     val role = uiState.currentUser.role
 
     when (route) {
@@ -744,7 +749,7 @@ private fun SguRouteContent(
             onOpenAllGroups = { appState.navigateTo(CampusRoute.StudentGroups) },
             onOpenAllClubs = { appState.navigateTo(CampusRoute.UniversityClubs) },
             onStartChat = { userId ->
-                appState.startNewConversation(userId, "") { convId ->
+                communicationViewModel.startNewConversation(userId, "") { convId ->
                     if (!convId.isNullOrBlank()) {
                         appState.navigateTo(CampusRoute.ChatRoom(convId))
                     }
@@ -766,7 +771,7 @@ private fun SguRouteContent(
             appState = appState,
             onBack = { appState.navigateBack() },
             onStartChat = { userId ->
-                appState.startNewConversation(userId, "") { convId ->
+                communicationViewModel.startNewConversation(userId, "") { convId ->
                     if (!convId.isNullOrBlank()) {
                         appState.navigateTo(CampusRoute.ChatRoom(convId))
                     }
@@ -793,7 +798,7 @@ private fun SguRouteContent(
             appState = appState,
             onBack = { appState.navigateBack() },
             onStartChat = { userId ->
-                appState.startNewConversation(userId, "") { convId ->
+                communicationViewModel.startNewConversation(userId, "") { convId ->
                     if (!convId.isNullOrBlank()) {
                         appState.navigateTo(CampusRoute.ChatRoom(convId))
                     }

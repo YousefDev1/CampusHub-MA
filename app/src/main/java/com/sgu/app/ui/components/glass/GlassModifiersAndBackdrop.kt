@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -114,9 +115,17 @@ fun buildSmoothGlassStyle(
     tint: Color,
     blurRadius: Dp = 22.dp,
     specularIntensity: Float = 0.28f,
-    useClearPreset: Boolean = false
+    useClearPreset: Boolean = false,
+    reducedEffects: Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
 ): GlassStyle {
     val base = if (useClearPreset) GlassStyle.clear else GlassStyle.regular
+    val effectiveBlur = if (reducedEffects) minOf(blurRadius, 10.dp) else blurRadius
+    val effectiveRefractionStrength = when {
+        reducedEffects -> 0f
+        useClearPreset -> 0.42f
+        else -> 0.34f
+    }
+    val effectiveDisplacement = if (reducedEffects) 0.dp else 14.dp
     return base.then {
         shape(shape)
         tint(tint)
@@ -132,10 +141,10 @@ fun buildSmoothGlassStyle(
         fresnelExponent(2.5f)
         optics {
             copy(
-                blurRadius = OpticalSizeValue.Fixed(blurRadius),
-                refractionStrength = if (useClearPreset) 0.42f else 0.34f,
-                refractionDisplacement = 14.dp,
-                refractionHeightFraction = 0.14f,
+                blurRadius = OpticalSizeValue.Fixed(effectiveBlur),
+                refractionStrength = effectiveRefractionStrength,
+                refractionDisplacement = effectiveDisplacement,
+                refractionHeightFraction = if (reducedEffects) 0f else 0.14f,
                 refractionDetailIntensity = 0f,
                 refractionProfile = RefractionProfile.Edge(10.dp),
                 depth = OpticalSizeValue.Fixed(0.45f)
@@ -154,9 +163,10 @@ fun Modifier.innerFrostedGlow(
     glowColor: Color,
     strokeWidth: Dp = 18.dp,
     blurRadius: Dp = 14.dp
-): Modifier = this.drawWithContent {
-    drawContent()
-    if (size.width <= 0f || size.height <= 0f || glowColor.alpha <= 0f) return@drawWithContent
+): Modifier = this.drawWithCache {
+    if (size.width <= 0f || size.height <= 0f || glowColor.alpha <= 0f) {
+        return@drawWithCache onDrawWithContent { drawContent() }
+    }
     val outline = shape.createOutline(size, layoutDirection, this)
     val basePath = Path().apply {
         when (outline) {
@@ -165,21 +175,33 @@ fun Modifier.innerFrostedGlow(
             is Outline.Generic -> addPath(outline.path)
         }
     }
-    clipPath(basePath, clipOp = ClipOp.Intersect) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                this.strokeWidth = strokeWidth.toPx()
-                color = glowColor.toArgb()
-                maskFilter = BlurMaskFilter(blurRadius.toPx().coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
+    val strokePx = strokeWidth.toPx()
+    val androidPaint = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            this.strokeWidth = strokePx
+            color = glowColor.toArgb()
+            maskFilter = BlurMaskFilter(blurRadius.toPx().coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
+        }
+    } else {
+        null
+    }
+    val androidPath = if (androidPaint != null) basePath.asAndroidPath() else null
+    val fallbackColor = glowColor.copy(alpha = glowColor.alpha * 0.35f)
+    val fallbackStroke = Stroke(width = strokePx * 0.35f)
+
+    onDrawWithContent {
+        drawContent()
+        clipPath(basePath, clipOp = ClipOp.Intersect) {
+            if (androidPaint != null && androidPath != null) {
+                drawContext.canvas.nativeCanvas.drawPath(androidPath, androidPaint)
+            } else {
+                drawPath(
+                    path = basePath,
+                    color = fallbackColor,
+                    style = fallbackStroke
+                )
             }
-            drawContext.canvas.nativeCanvas.drawPath(basePath.asAndroidPath(), paint)
-        } else {
-            drawPath(
-                path = basePath,
-                color = glowColor.copy(alpha = glowColor.alpha * 0.35f),
-                style = Stroke(width = (strokeWidth * 0.35f).toPx())
-            )
         }
     }
 }
@@ -193,9 +215,11 @@ fun Modifier.outwardAmbientShadow(
     shape: Shape,
     elevation: Dp = GlassElevation.card,
     color: Color = Color(0x102563EB)
-): Modifier = this.drawBehind {
+): Modifier = this.drawWithCache {
     val maxSpread = elevation.toPx()
-    if (maxSpread <= 0f || size.width <= 0f || size.height <= 0f) return@drawBehind
+    if (maxSpread <= 0f || size.width <= 0f || size.height <= 0f) {
+        return@drawWithCache onDrawBehind { }
+    }
     val outline = shape.createOutline(size, layoutDirection, this)
     val basePath = Path().apply {
         when (outline) {
@@ -204,42 +228,55 @@ fun Modifier.outwardAmbientShadow(
             is Outline.Generic -> addPath(outline.path)
         }
     }
-    clipPath(basePath, clipOp = ClipOp.Difference) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val yOffset = maxSpread * 0.24f
-            val shadowPath = Path().apply {
-                when (outline) {
-                    is Outline.Rounded -> {
-                        val rr = outline.roundRect
-                        addRoundRect(
-                            RoundRect(
-                                left = 0f,
-                                top = yOffset,
-                                right = size.width,
-                                bottom = size.height + yOffset,
-                                topLeftCornerRadius = rr.topLeftCornerRadius,
-                                topRightCornerRadius = rr.topRightCornerRadius,
-                                bottomRightCornerRadius = rr.bottomRightCornerRadius,
-                                bottomLeftCornerRadius = rr.bottomLeftCornerRadius
-                            )
+    val androidPaint = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val blurPx = (maxSpread * 1.35f).coerceAtLeast(1f)
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color.toArgb()
+            maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+        }
+    } else {
+        null
+    }
+    val androidShadowPath = if (androidPaint != null) {
+        val yOffset = maxSpread * 0.24f
+        Path().apply {
+            when (outline) {
+                is Outline.Rounded -> {
+                    val rr = outline.roundRect
+                    addRoundRect(
+                        RoundRect(
+                            left = 0f,
+                            top = yOffset,
+                            right = size.width,
+                            bottom = size.height + yOffset,
+                            topLeftCornerRadius = rr.topLeftCornerRadius,
+                            topRightCornerRadius = rr.topRightCornerRadius,
+                            bottomRightCornerRadius = rr.bottomRightCornerRadius,
+                            bottomLeftCornerRadius = rr.bottomLeftCornerRadius
                         )
-                    }
-                    else -> addPath(basePath)
+                    )
                 }
+                else -> addPath(basePath)
             }
-            val blurPx = (maxSpread * 1.35f).coerceAtLeast(1f)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = color.toArgb()
-                maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
+        }.asAndroidPath()
+    } else {
+        null
+    }
+    val fallbackColor = color.copy(alpha = color.alpha * 0.28f)
+    val fallbackTopLeft = Offset(-maxSpread * 0.4f, -maxSpread * 0.1f)
+    val fallbackSize = Size(size.width + maxSpread * 0.8f, size.height + maxSpread * 0.8f)
+
+    onDrawBehind {
+        clipPath(basePath, clipOp = ClipOp.Difference) {
+            if (androidPaint != null && androidShadowPath != null) {
+                drawContext.canvas.nativeCanvas.drawPath(androidShadowPath, androidPaint)
+            } else {
+                drawRect(
+                    color = fallbackColor,
+                    topLeft = fallbackTopLeft,
+                    size = fallbackSize
+                )
             }
-            drawContext.canvas.nativeCanvas.drawPath(shadowPath.asAndroidPath(), paint)
-        } else {
-            val fallbackColor = color.copy(alpha = color.alpha * 0.28f)
-            drawRect(
-                color = fallbackColor,
-                topLeft = Offset(-maxSpread * 0.4f, -maxSpread * 0.1f),
-                size = Size(size.width + maxSpread * 0.8f, size.height + maxSpread * 0.8f)
-            )
         }
     }
 }

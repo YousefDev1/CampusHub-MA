@@ -2,6 +2,9 @@ package com.sgu.app.ui.screens.auth
 
 import android.content.Context
 import android.net.Uri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.profile.ProfileViewModel
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -141,6 +144,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
+private val SAFE_USER_ID_REGEX = Regex("[^A-Za-z0-9_-]")
+
 /**
  * Module C – Profile Hub Screen.
  * Editorial centered glass identity card with SGU brand pill CTA and clean grouped
@@ -150,10 +155,12 @@ import java.util.Locale
 fun ProfileScreen(
     appState: CampusAppState,
     modifier: Modifier = Modifier,
+    profileViewModel: ProfileViewModel = viewModel(),
     onNavigate: (CampusRoute) -> Unit = { appState.navigateTo(it) }
 ) {
-    val uiState by appState.uiState.collectAsState()
-    val user = uiState.currentUser
+    val uiState by appState.uiState.collectAsStateWithLifecycle()
+    val profileUiState by profileViewModel.uiState.collectAsStateWithLifecycle()
+    val user = profileUiState.user
     val glass = GlassTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -169,7 +176,7 @@ fun ProfileScreen(
                     context = context,
                     uri = uri,
                     userId = user.id,
-                    appState = appState,
+                    profileViewModel = profileViewModel,
                     isArabic = uiState.isArabic
                 )
                 if (err != null) avatarError = err
@@ -590,7 +597,7 @@ fun ProfileScreen(
                             ProfileBentoTile(
                                 icon = Icons.Outlined.Devices,
                                 title = bi("Active Devices", "إدارة الأجهزة"),
-                                subtitle = bi("${uiState.data.activeSessions.size} active", "${uiState.data.activeSessions.size} نشط"),
+                                subtitle = bi("${profileUiState.activeSessions.size} active", "${profileUiState.activeSessions.size} نشط"),
                                 onClick = { onNavigate(CampusRoute.ActiveSessions) },
                                 modifier = Modifier.weight(1f)
                             )
@@ -784,10 +791,12 @@ private fun ProfileOptionCard(
 fun EditProfileScreen(
     appState: CampusAppState,
     modifier: Modifier = Modifier,
+    profileViewModel: ProfileViewModel = viewModel(),
     onBack: () -> Unit = { appState.navigateBack() }
 ) {
-    val uiState by appState.uiState.collectAsState()
-    val user = uiState.currentUser
+    val uiState by appState.uiState.collectAsStateWithLifecycle()
+    val profileUiState by profileViewModel.uiState.collectAsStateWithLifecycle()
+    val user = profileUiState.user
     val glass = GlassTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -803,7 +812,7 @@ fun EditProfileScreen(
                     context = context,
                     uri = uri,
                     userId = user.id,
-                    appState = appState,
+                    profileViewModel = profileViewModel,
                     isArabic = uiState.isArabic
                 )
                 if (err != null) avatarError = err
@@ -852,21 +861,22 @@ fun EditProfileScreen(
                     .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                val feedbackMsg = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
+                val feedbackMsg = if (uiState.isArabic) profileUiState.bannerMessageAr else profileUiState.bannerMessageEn
                 if (!avatarError.isNullOrBlank()) {
                     InlineFeedbackBanner(
                         message = avatarError!!,
                         isError = true
                     )
-                } else if (savedBanner && !uiState.isBannerError) {
+                } else if (!feedbackMsg.isNullOrBlank()) {
+                    InlineFeedbackBanner(
+                        message = feedbackMsg,
+                        isError = profileUiState.isBannerError,
+                        isSuccess = !profileUiState.isBannerError
+                    )
+                } else if (savedBanner) {
                     InlineFeedbackBanner(
                         message = bi("Profile changes saved on server.", "تم حفظ تعديلات الملف الشخصي على الخادم."),
                         isSuccess = true
-                    )
-                } else if (!feedbackMsg.isNullOrBlank() && uiState.isBannerError) {
-                    InlineFeedbackBanner(
-                        message = feedbackMsg,
-                        isError = true
                     )
                 }
 
@@ -882,7 +892,7 @@ fun EditProfileScreen(
                         Box(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .clickable {
+                                .clickable(enabled = !profileUiState.isUploadingAvatar) {
                                     photoPickerLauncher.launch(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                     )
@@ -919,6 +929,7 @@ fun EditProfileScreen(
                             Spacer(modifier = Modifier.height(6.dp))
                             CampusOutlinedButton(
                                 text = bi("Change photo", "تغيير الصورة"),
+                                enabled = !profileUiState.isUploadingAvatar,
                                 onClick = {
                                     photoPickerLauncher.launch(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
@@ -1016,15 +1027,16 @@ fun EditProfileScreen(
                         onClick = onBack,
                         modifier = Modifier.weight(1f)
                     )
+                    val isBusy = profileUiState.isSavingProfile || profileUiState.isUploadingAvatar
                     GlassButton(
-                        text = if (uiState.isLoading) bi("Saving...", "جاري الحفظ...") else bi("Save changes", "حفظ التغييرات"),
+                        text = if (isBusy) bi("Saving...", "جاري الحفظ...") else bi("Save changes", "حفظ التغييرات"),
                         onClick = {
                             attemptedSave = true
                             val validAr = nameAr.isBlank() || nameAr.trim().length >= 2
                             val validPhone = phone.isBlank() || phone.trim().length >= 8
                             if (nameEn.trim().length >= 2 && validAr && validPhone) {
                                 savedBanner = false
-                                appState.updateProfile(
+                                profileViewModel.updateProfile(
                                     nameEn = nameEn.trim(),
                                     nameAr = nameAr.trim(),
                                     phone = phone.trim(),
@@ -1035,7 +1047,7 @@ fun EditProfileScreen(
                                 }
                             }
                         },
-                        enabled = !uiState.isLoading,
+                        enabled = !isBusy,
                         prominent = true,
                         modifier = Modifier.weight(1.4f),
                         leadingIcon = {
@@ -1068,11 +1080,15 @@ fun AcademicProfileScreen(
     onOpenTranscript: () -> Unit = { appState.navigateTo(CampusRoute.TranscriptView) },
     onOpenCourses: () -> Unit = { appState.navigateTo(CampusRoute.CoursesList) }
 ) {
-    val uiState by appState.uiState.collectAsState()
+    val uiState by appState.uiState.collectAsStateWithLifecycle()
     val user = uiState.currentUser
     val glass = GlassTheme.colors
-    val enrolledCourses = uiState.data.courses.filter { it.isEnrolled }
-    val visibleGrades = uiState.visibleGradesForCurrentUser.take(3)
+    val enrolledCourses = remember(uiState.data.courses) {
+        uiState.data.courses.filter { it.isEnrolled }
+    }
+    val visibleGrades = remember(uiState.data.grades, user.role) {
+        uiState.visibleGradesForCurrentUser.take(3)
+    }
     val creditProgress = if (user.totalRequiredCredits > 0) {
         (user.completedCredits.toFloat() / user.totalRequiredCredits.toFloat()).coerceIn(0f, 1f)
     } else 0f
@@ -1354,7 +1370,7 @@ private suspend fun saveAndUploadProfileAvatar(
     context: Context,
     uri: Uri,
     userId: String,
-    appState: CampusAppState,
+    profileViewModel: ProfileViewModel,
     isArabic: Boolean
 ): String? {
     return when (val readResult = SafeUriReader.readUri(
@@ -1389,7 +1405,7 @@ private suspend fun saveAndUploadProfileAvatar(
                         else -> "jpg"
                     }
                     val avatarsDir = java.io.File(context.filesDir, "avatars").apply { mkdirs() }
-                    val safeId = userId.replace(Regex("[^A-Za-z0-9_-]"), "_")
+                    val safeId = userId.replace(SAFE_USER_ID_REGEX, "_")
                     val destFile = java.io.File(avatarsDir, "avatar_${safeId}_${System.currentTimeMillis()}.$ext")
                     destFile.writeBytes(uploadBytes)
                     Triple(destFile.absolutePath, uploadBytes, destFile.name to uploadMime)
@@ -1403,7 +1419,7 @@ private suspend fun saveAndUploadProfileAvatar(
                 )
             } else {
                 val (localPath, uploadBytes, nameAndMime) = saved
-                appState.updateProfileAvatar(
+                profileViewModel.updateProfileAvatar(
                     localPath = localPath,
                     bytes = uploadBytes,
                     filename = nameAndMime.first,

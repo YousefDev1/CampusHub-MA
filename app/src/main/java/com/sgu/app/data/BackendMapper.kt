@@ -116,7 +116,7 @@ object BackendMapper {
             gpa = resolvedGpa,
             phone = dto.phone?.takeIf { it.isNotBlank() }.orEmpty(),
             bioEn = bio,
-            bioAr = bio,
+            bioAr = dto.bio_ar?.takeIf { it.isNotBlank() } ?: bio,
             advisorNameEn = resolvedAdvisor,
             advisorNameAr = resolvedAdvisor,
             completedCredits = resolvedCompletedCredits,
@@ -148,7 +148,7 @@ object BackendMapper {
             avatarInitials = initialsFromName(dto.name),
             phone = dto.phone?.takeIf { it.isNotBlank() }.orEmpty(),
             bioEn = bio,
-            bioAr = bio,
+            bioAr = dto.bio_ar?.takeIf { it.isNotBlank() } ?: bio,
             totalRequiredCredits = 0,
             isActive = dto.status.equals("active", ignoreCase = true),
             twoFactorEnabled = dto.two_factor_enabled,
@@ -181,7 +181,7 @@ object BackendMapper {
             avatarInitials = initialsFromName(displayEn),
             phone = dto.phone?.takeIf { it.isNotBlank() }.orEmpty(),
             bioEn = bio,
-            bioAr = bio,
+            bioAr = dto.bio_ar?.takeIf { it.isNotBlank() } ?: bio,
             totalRequiredCredits = 0,
             isActive = dto.status.equals("active", ignoreCase = true),
             twoFactorEnabled = dto.two_factor_enabled,
@@ -415,6 +415,8 @@ object BackendMapper {
             status = mapGradeStatus(dto.status),
             semesterEn = termName,
             semesterAr = termName,
+            feedbackEn = (dto.feedback ?: dto.reason).orEmpty(),
+            feedbackAr = (dto.feedback ?: dto.reason).orEmpty(),
             updatedAt = formatTimestamp(dto.published_at ?: dto.updated_at ?: dto.created_at),
             studentId = resolvedStudent.studentId,
             studentNameEn = resolvedStudent.nameEn,
@@ -648,19 +650,27 @@ object BackendMapper {
         val resolvedId = dto.effectiveId ?: fallbackId("ann", dto.title, dto.created_at)
         val authorUser = dto.author_id?.let { usersById[it] }
         val authorLabel = authorUser?.nameEn ?: dto.author_id?.let { "#$it" }.orEmpty()
+        val mappedScope = when (dto.scope?.trim()?.lowercase()) {
+            "faculty" -> AnnouncementScope.FACULTY
+            "department" -> AnnouncementScope.DEPARTMENT
+            "course" -> AnnouncementScope.COURSE
+            else -> AnnouncementScope.UNIVERSITY
+        }
 
         return Announcement(
             id = resolvedId,
             titleEn = dto.title,
-            titleAr = dto.title,
+            titleAr = dto.title_ar?.takeIf { it.isNotBlank() } ?: dto.title,
             bodyEn = dto.body,
-            bodyAr = dto.body,
-            scope = AnnouncementScope.UNIVERSITY,
+            bodyAr = dto.body_ar?.takeIf { it.isNotBlank() } ?: dto.body,
+            scope = mappedScope,
+            courseCode = dto.course_code?.takeIf { it.isNotBlank() } ?: dto.course_offering_id?.takeIf { it.isNotBlank() },
             authorEn = authorLabel,
             authorAr = authorUser?.nameAr ?: authorLabel,
             authorRole = authorUser?.role ?: UserRole.ADMIN,
             timestamp = formatTimestamp(dto.published_at ?: dto.created_at ?: dto.updated_at),
             isPinned = dto.is_pinned,
+            isRead = dto.is_read ?: false,
         )
     }
 
@@ -1275,21 +1285,24 @@ object BackendMapper {
     fun mapNotificationPreferences(rows: List<NotificationPreferenceRowDto>): NotificationPreferences {
         if (rows.isEmpty()) return NotificationPreferences()
         fun enabledFor(category: String, default: Boolean): Boolean {
-            val row = rows.firstOrNull { it.category.equals(category, ignoreCase = true) }
+            val row = rows.firstOrNull {
+                it.channel.equals("push", ignoreCase = true) && it.category.equals(category, ignoreCase = true)
+            } ?: rows.firstOrNull { it.category.equals(category, ignoreCase = true) }
                 ?: return default
             return row.push_enabled ?: row.is_enabled
         }
-        val emailRow = rows.firstOrNull { it.channel.equals("email", ignoreCase = true) || it.email_enabled != null }
+        val emailRow = rows.firstOrNull { it.channel.equals("email", ignoreCase = true) }
+            ?: rows.firstOrNull { it.email_enabled != null }
         val quietRow = rows.firstOrNull { !it.quiet_hours_start.isNullOrBlank() && !it.quiet_hours_end.isNullOrBlank() }
         return NotificationPreferences(
             academicUpdates = enabledFor("academic", true),
             gradePublished = enabledFor("grades", enabledFor("academic", true)),
             attendanceAlerts = enabledFor("attendance", true),
             announcements = enabledFor("announcements", true),
-            chatMessages = enabledFor("chat", true),
+            chatMessages = enabledFor("messages", enabledFor("chat", true)),
             campusEvents = enabledFor("events", true),
             serviceRequests = enabledFor("services", true),
-            socialActivity = enabledFor("community", false),
+            socialActivity = enabledFor("social", enabledFor("community", false)),
             emailDigest = emailRow?.email_enabled ?: emailRow?.is_enabled ?: true,
             quietHoursEnabled = quietRow != null,
         )

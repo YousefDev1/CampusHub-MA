@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.social
+﻿package com.sgu.app.ui.screens.social
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.CommunityViewModel
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -64,7 +67,8 @@ fun GroupDetailScreen(
     groupId: String,
     appState: CampusAppState,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: CommunityViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -296,7 +300,7 @@ fun GroupDetailScreen(
                             if (group.isJoined) {
                                 showLeaveDialog = true
                             } else {
-                                appState.toggleJoinGroup(group.id)
+                                communicationViewModel.toggleJoinGroup(group.id)
                             }
                         },
                         prominent = !group.isJoined,
@@ -372,7 +376,7 @@ fun GroupDetailScreen(
             dismissLabel = bi("Cancel", "إلغاء"),
             isDestructive = true,
             onConfirm = {
-                appState.toggleJoinGroup(group.id)
+                communicationViewModel.toggleJoinGroup(group.id)
                 showLeaveDialog = false
             },
             onDismiss = { showLeaveDialog = false }

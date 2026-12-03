@@ -52,6 +52,7 @@ data class AuthLoginUserDto(
     val phone: String? = null,
     val avatar_media_id: String? = null,
     val bio: String? = null,
+    val bio_ar: String? = null,
     val preferred_locale: String? = null,
     val timezone: String? = null,
     val status: String? = null,
@@ -143,6 +144,7 @@ data class AuthMeDto(
     val phone: String? = null,
     val avatar_media_id: String? = null,
     val bio: String? = null,
+    val bio_ar: String? = null,
     val preferred_locale: String? = null,
     val timezone: String? = null,
     val status: String? = null,
@@ -177,6 +179,9 @@ data class RegisterRequest(
     val password: String,
     val phone: String? = null,
     val institution_id: Int? = null,
+    val faculty_id: String? = null,
+    val department_id: String? = null,
+    val university_id: String? = null,
 )
 
 @Serializable
@@ -203,6 +208,7 @@ data class UpdateProfileRequest(
     val name_ar: String? = null,
     val phone: String? = null,
     val bio: String? = null,
+    val bio_ar: String? = null,
     val preferred_locale: String? = null,
     val timezone: String? = null,
     val avatar_media_id: String? = null,

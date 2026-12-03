@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.announcements
+﻿package com.sgu.app.ui.screens.announcements
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.communication.AnnouncementsEventsViewModel
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -56,7 +59,8 @@ import com.sgu.app.ui.theme.bi
 fun CreateEditAnnouncementScreen(
     appState: CampusAppState,
     editAnnouncementId: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -179,7 +183,7 @@ fun CreateEditAnnouncementScreen(
                             announcement = item,
                             showManageControls = true,
                             onOpen = { appState.navigateTo(CampusRoute.AnnouncementDetail(item.id)) },
-                            onTogglePin = { appState.togglePinAnnouncement(item.id) },
+                            onTogglePin = { communicationViewModel.togglePinAnnouncement(item.id) },
                             onEdit = { appState.navigateTo(CampusRoute.CreateAnnouncement(item.id)) },
                             onRequestDelete = { pendingDelete = item.id }
                         )
@@ -458,7 +462,7 @@ fun CreateEditAnnouncementScreen(
                                 if (validTitle && validBody && validCourse) {
                                     val selectedCourse = uiState.data.courses.firstOrNull { it.code == selectedCourseCode }
                                     if (existing != null) {
-                                        appState.editAnnouncement(
+                                        communicationViewModel.editAnnouncement(
                                             announcementId = existing.id,
                                             titleEn = titleEn,
                                             titleAr = titleAr,
@@ -470,7 +474,7 @@ fun CreateEditAnnouncementScreen(
                                             }
                                         )
                                     } else {
-                                        appState.createAnnouncement(
+                                        communicationViewModel.createAnnouncement(
                                             titleEn = titleEn,
                                             titleAr = titleAr,
                                             bodyEn = bodyEn,
@@ -515,7 +519,7 @@ fun CreateEditAnnouncementScreen(
                 dismissLabel = bi("Cancel", "إلغاء"),
                 isDestructive = true,
                 onConfirm = {
-                    appState.deleteAnnouncement(target.id)
+                    communicationViewModel.deleteAnnouncement(target.id)
                     pendingDelete = null
                 },
                 onDismiss = { pendingDelete = null }

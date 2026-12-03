@@ -1,4 +1,7 @@
-package com.sgu.app.ui.screens.support
+﻿package com.sgu.app.ui.screens.support
+
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.feature.services.ServicesViewModel
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -83,7 +86,8 @@ import com.sgu.app.ui.theme.bi
 @Composable
 fun SupportHomeScreen(
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    servicesViewModel: ServicesViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -369,7 +373,7 @@ fun SupportHomeScreen(
                                         onToggleExpand = {
                                             expandedFaqIds[faq.id] = !(expandedFaqIds[faq.id] ?: false)
                                         },
-                                        onToggleHelpful = { appState.toggleFaqHelpful(faq.id) }
+                                        onToggleHelpful = { servicesViewModel.toggleFaqHelpful(faq.id) }
                                     )
                                 }
                             }
@@ -431,7 +435,8 @@ fun SupportHomeScreen(
 @Composable
 fun FaqListScreen(
     appState: CampusAppState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    servicesViewModel: ServicesViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val faqs = uiState.data.faqs
@@ -546,7 +551,7 @@ fun FaqListScreen(
                             onToggleExpand = {
                                 expandedFaqIds[faq.id] = !(expandedFaqIds[faq.id] ?: false)
                             },
-                            onToggleHelpful = { appState.toggleFaqHelpful(faq.id) }
+                            onToggleHelpful = { servicesViewModel.toggleFaqHelpful(faq.id) }
                         )
                     }
                 }
@@ -666,7 +671,8 @@ internal fun SupportInlineBanner(
     message: String,
     dismissDescription: String,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    servicesViewModel: ServicesViewModel = viewModel()
 ) {
     val extended = CampusTheme.extendedColors
     Surface(
