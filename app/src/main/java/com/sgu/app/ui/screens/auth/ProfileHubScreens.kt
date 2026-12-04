@@ -1,4 +1,4 @@
-package com.sgu.app.ui.screens.auth
+﻿package com.sgu.app.ui.screens.auth
 
 import android.content.Context
 import android.net.Uri
@@ -9,7 +9,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +30,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -261,7 +261,6 @@ fun ProfileScreen(
                     Box(
                         modifier = Modifier
                             .size(268.dp)
-                            .border(BorderStroke(2.5.dp, Color.White.copy(alpha = 0.35f)), CircleShape)
                             .padding(5.dp)
                             .clip(CircleShape),
                         contentAlignment = Alignment.Center
@@ -296,8 +295,7 @@ fun ProfileScreen(
                             onNavigate(CampusRoute.EditProfile)
                         },
                         shape = GlassShapes.pill,
-                        color = Color.White.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
+                        color = Color.White.copy(alpha = 0.14f)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
@@ -333,18 +331,54 @@ fun ProfileScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 12.dp)
         ) {
-            // Clean centered Profile title (no back arrow, no duplicate language toggle)
-            Box(
+            // Header row with Language toggle (left), Profile title (center), Dark/Light toggle (right)
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp, bottom = 20.dp),
-                contentAlignment = Alignment.Center
+                    .padding(top = 6.dp, bottom = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                Surface(
+                    onClick = { appState.toggleLanguage() },
+                    shape = RectangleShape,
+                    color = glass.fallbackFillRegular,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 44.dp, minHeight = 42.dp)
+                        .border(
+                            0.5.dp,
+                            if (uiState.isDarkTheme) Color(0x24E2E8F0) else Color(0x1A0F172A),
+                            RectangleShape
+                        )
+                ) {
+                    Box(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (uiState.isArabic) "EN" else "ع",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = glass.textPrimary
+                        )
+                    }
+                }
+
                 Text(
-                    text = bi("My Profile", "حسابي"),
+                    text = bi("My Profile", "حــســابــي"),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = glass.textPrimary,
                     textAlign = TextAlign.Center
+                )
+
+                GlassIconButton(
+                    onClick = { appState.toggleDarkTheme() },
+                    icon = if (uiState.isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                    contentDescription = if (uiState.isDarkTheme) {
+                        bi("Switch to light mode", "التبديل للوضع الفاتح")
+                    } else {
+                        bi("Switch to dark mode", "التبديل للوضع الداكن")
+                    },
+                    tint = glass.textPrimary
                 )
             }
 
@@ -356,315 +390,171 @@ fun ProfileScreen(
                         modifier = Modifier.padding(bottom = 12.dp)
                     )
                 }
-                    // Centered Frosted Identity Card with straddling top-center avatar (half above, half inside)
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        GlassCard(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 34.dp),
-                            intensity = GlassIntensity.Hero,
-                            shape = GlassShapes.hero,
-                            accentGlow = MaterialTheme.colorScheme.primary,
-                            contentPadding = PaddingValues(
-                                start = 20.dp,
-                                end = 20.dp,
-                                top = 40.dp,
-                                bottom = 14.dp
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = user.displayName(uiState.isArabic),
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = glass.textPrimary,
-                                    textAlign = TextAlign.Center
-                                )
 
-                                Spacer(modifier = Modifier.height(4.dp))
-
-                                Text(
-                                    text = user.email,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = glass.textSecondary,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-
-                                Spacer(modifier = Modifier.height(6.dp))
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Text(
-                                        text = user.role.displayName(uiState.isArabic),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = glass.textSecondary
-                                    )
-                                    Text(
-                                        text = "  ·  ",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = glass.textSecondary
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Default.LocationOn,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(3.dp))
-                                    Text(
-                                        text = "${user.displayFaculty(uiState.isArabic)} · ${user.universityId}",
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = glass.textSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                // SGU Brand Pill CTA Button
-                                Surface(
-                                    onClick = { onNavigate(CampusRoute.EditProfile) },
-                                    shape = GlassShapes.pill,
-                                    color = Color.Transparent,
-                                    shadowElevation = 0.dp,
-                                    modifier = Modifier
-                                        .defaultMinSize(minHeight = 38.dp)
-                                        .clip(GlassShapes.pill)
-                                        .background(CampusGradients.primary, GlassShapes.pill)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Edit,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Text(
-                                            text = bi("Edit Profile", "تعديل الملف الشخصي"),
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                            color = Color.White
-                                        )
-                                    }
-                                }
-                                if (user.role == UserRole.STUDENT) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Surface(
-                                        onClick = { onNavigate(CampusRoute.PersonalDossier) },
-                                        shape = GlassShapes.pill,
-                                        color = MaterialTheme.colorScheme.secondaryContainer,
-                                        modifier = Modifier.defaultMinSize(minHeight = 36.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 7.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.School,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = bi("Personal Dossier & Military Education", "ملفي الشخصي والتربية العسكرية"),
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // Half-outside / half-inside centered portrait avatar straddling top edge
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .size(70.dp)
-                                .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
-                                .border(BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant), CircleShape)
-                                .padding(3.dp)
-                                .clip(CircleShape)
-                                .clickable { showAvatarPreview = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CampusAvatar(
-                                initials = user.avatarInitials,
-                                size = 64.dp,
-                                isOnline = false,
-                                avatarRes = user.avatarRes,
-                                avatarPath = user.avatarLocalPath,
-                                avatarUrl = user.avatarUrl
-                            )
-                        }
+                // Clean centered identity stack: Avatar -> Name -> Code -> Gmail
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(84.dp)
+                            .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+                            .padding(3.dp)
+                            .clip(CircleShape)
+                            .clickable { showAvatarPreview = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CampusAvatar(
+                            initials = user.avatarInitials,
+                            size = 78.dp,
+                            isOnline = false,
+                            avatarRes = user.avatarRes,
+                            avatarPath = user.avatarLocalPath,
+                            avatarUrl = user.avatarUrl
+                        )
                     }
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    // Sleek 4x2 Bento Settings Grid (all 8 controls visible on 1 screen, zero duplication)
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            val (roleIcon, roleTitle, roleSubtitle, roleRoute) = when (user.role) {
-                                UserRole.STUDENT -> RoleShortcutSpec(
-                                    Icons.Outlined.School,
-                                    bi("Academic Profile", "الملف الأكاديمي"),
-                                    if (user.gpa != null) {
-                                        "${bi("GPA", "المعدل")} ${String.format(Locale.US, "%.2f", user.gpa)}"
-                                    } else {
-                                        user.displayDepartment(uiState.isArabic)
-                                    },
-                                    CampusRoute.AcademicProfile
-                                )
-                                UserRole.ADMIN -> RoleShortcutSpec(
-                                    Icons.Outlined.Settings,
-                                    bi("System Settings", "إعدادات النظام"),
-                                    bi("Governance", "إدارة النظام"),
-                                    CampusRoute.RoleManage
-                                )
-                                UserRole.TEACHING_ASSISTANT -> RoleShortcutSpec(
-                                    Icons.Outlined.Grading,
-                                    bi("Gradebook", "إدارة الدرجات"),
-                                    bi("Courses", "المقررات"),
-                                    CampusRoute.RoleManage
-                                )
-                                UserRole.STAFF_DEPT_HEAD -> RoleShortcutSpec(
-                                    Icons.Outlined.FactCheck,
-                                    bi("Approvals", "اعتماد الدرجات"),
-                                    user.displayDepartment(uiState.isArabic),
-                                    CampusRoute.RoleManage
-                                )
-                                UserRole.STAFF_ACADEMIC_AFFAIRS -> RoleShortcutSpec(
-                                    Icons.Outlined.Publish,
-                                    bi("Grade Publishing", "نشر النتائج"),
-                                    bi("Registrar", "التسجيل"),
-                                    CampusRoute.RoleManage
-                                )
-                                UserRole.STAFF_STUDENT_AFFAIRS -> RoleShortcutSpec(
-                                    Icons.AutoMirrored.Outlined.Assignment,
-                                    bi("Student Requests", "طلبات الطلاب"),
-                                    bi("Affairs", "شؤون الطلاب"),
-                                    CampusRoute.MyRequests
-                                )
-                                UserRole.STAFF_SUPPORT -> RoleShortcutSpec(
-                                    Icons.Outlined.SupportAgent,
-                                    bi("Support Tickets", "تذاكر الدعم"),
-                                    bi("IT Desk", "الدعم الفني"),
-                                    CampusRoute.SupportTickets
-                                )
-                            }
-                            ProfileBentoTile(
-                                icon = roleIcon,
-                                title = roleTitle,
-                                subtitle = roleSubtitle,
-                                onClick = { onNavigate(roleRoute) },
-                                modifier = Modifier.weight(1f)
-                            )
-                            ProfileBentoTile(
-                                icon = Icons.Outlined.Translate,
-                                title = bi("Language & Theme", "اللغة والمظهر"),
-                                subtitle = if (uiState.isArabic) "العربية" else "English",
-                                onClick = { onNavigate(CampusRoute.LanguageAppearance) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            ProfileBentoTile(
-                                icon = Icons.Outlined.Security,
-                                title = bi("App Security", "أمان التطبيق"),
-                                subtitle = if (user.twoFactorEnabled) bi("2FA On", "التحقق مفعّل") else bi("Password & 2FA", "الحماية"),
-                                onClick = { onNavigate(CampusRoute.SecuritySettings) },
-                                modifier = Modifier.weight(1f)
-                            )
-                            ProfileBentoTile(
-                                icon = Icons.Outlined.Devices,
-                                title = bi("Active Devices", "إدارة الأجهزة"),
-                                subtitle = bi("${profileUiState.activeSessions.size} active", "${profileUiState.activeSessions.size} نشط"),
-                                onClick = { onNavigate(CampusRoute.ActiveSessions) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (user.role == UserRole.STUDENT) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                ProfileBentoTile(
-                                    icon = Icons.Outlined.Notifications,
-                                    title = bi("Notifications", "الإشعارات"),
-                                    subtitle = bi("Alerts & quiet hours", "التنبيهات"),
-                                    onClick = { onNavigate(CampusRoute.NotificationSettings) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                ProfileBentoTile(
-                                    icon = Icons.Outlined.PrivacyTip,
-                                    title = bi("Privacy", "الخصوصية"),
-                                    subtitle = bi("Visibility", "الظهور"),
-                                    onClick = { onNavigate(CampusRoute.PrivacySettings) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            ProfileBentoTile(
-                                icon = Icons.Outlined.ManageAccounts,
-                                title = bi("Account", "الحساب"),
-                                subtitle = bi("Data & export", "البيانات"),
-                                onClick = { onNavigate(CampusRoute.AccountSettings) },
-                                modifier = Modifier.weight(1f)
-                            )
-                            ProfileBentoTile(
-                                icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                                title = bi("Help & About", "المساعدة"),
-                                subtitle = "v${BackendConfig.APP_VERSION_NAME}",
-                                onClick = { onNavigate(CampusRoute.HelpAbout) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(26.dp))
-
-                    CampusDestructiveButton(
-                        text = bi("Sign out", "تسجيل الخروج"),
-                        onClick = { showSignOutDialog = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Logout,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                    Text(
+                        text = user.displayName(uiState.isArabic),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = glass.textPrimary,
+                        textAlign = TextAlign.Center
                     )
 
-                    Spacer(
-                        modifier = Modifier
-                            .height(16.dp + LocalBottomBarHeight.current)
-                            .navigationBarsPadding()
+                    if (user.universityId.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = user.universityId,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFeatureSettings = "tnum",
+                                fontWeight = FontWeight.Medium
+                            ),
+                            color = glass.textSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+
+                    if (user.email.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = user.email,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = glass.textSecondary,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                // Single-column full-width list (one item per row)
+                val (roleIcon, roleTitle, roleSubtitle, roleRoute) = when (user.role) {
+                    UserRole.STUDENT -> RoleShortcutSpec(
+                        Icons.Outlined.School,
+                        bi("Academic Profile", "الملف الأكاديمي"),
+                        if (user.gpa != null) {
+                            "${bi("GPA", "المعدل")} ${String.format(Locale.US, "%.2f", user.gpa)}"
+                        } else {
+                            user.displayDepartment(uiState.isArabic)
+                        },
+                        CampusRoute.AcademicProfile
+                    )
+                    UserRole.ADMIN -> RoleShortcutSpec(
+                        Icons.Outlined.Settings,
+                        bi("System Settings", "إعدادات النظام"),
+                        bi("Governance", "إدارة النظام"),
+                        CampusRoute.RoleManage
+                    )
+                    UserRole.TEACHING_ASSISTANT -> RoleShortcutSpec(
+                        Icons.Outlined.Grading,
+                        bi("Gradebook", "إدارة الدرجات"),
+                        bi("Courses", "المقررات"),
+                        CampusRoute.RoleManage
+                    )
+                    UserRole.STAFF_DEPT_HEAD -> RoleShortcutSpec(
+                        Icons.Outlined.FactCheck,
+                        bi("Approvals", "اعتماد الدرجات"),
+                        user.displayDepartment(uiState.isArabic),
+                        CampusRoute.RoleManage
+                    )
+                    UserRole.STAFF_ACADEMIC_AFFAIRS -> RoleShortcutSpec(
+                        Icons.Outlined.Publish,
+                        bi("Grade Publishing", "نشر النتائج"),
+                        bi("Registrar", "التسجيل"),
+                        CampusRoute.RoleManage
+                    )
+                    UserRole.STAFF_STUDENT_AFFAIRS -> RoleShortcutSpec(
+                        Icons.AutoMirrored.Outlined.Assignment,
+                        bi("Student Requests", "طلبات الطلاب"),
+                        bi("Affairs", "شؤون الطلاب"),
+                        CampusRoute.MyRequests
+                    )
+                    UserRole.STAFF_SUPPORT -> RoleShortcutSpec(
+                        Icons.Outlined.SupportAgent,
+                        bi("Support Tickets", "تذاكر الدعم"),
+                        bi("IT Desk", "الدعم الفني"),
+                        CampusRoute.SupportTickets
                     )
                 }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ProfileOptionCard(
+                        icon = Icons.Default.Edit,
+                        title = bi("Edit profile", "تعديل الملف الشخصي"),
+                        onClick = { onNavigate(CampusRoute.EditProfile) }
+                    )
+                    ProfileOptionCard(
+                        icon = roleIcon,
+                        title = roleTitle,
+                        trailingText = roleSubtitle,
+                        onClick = { onNavigate(roleRoute) }
+                    )
+                    ProfileOptionCard(
+                        icon = Icons.Outlined.Security,
+                        title = bi("App security", "أمان التطبيق"),
+                        trailingText = if (user.twoFactorEnabled) bi("2FA On", "التحقق مفعّل") else null,
+                        onClick = { onNavigate(CampusRoute.SecuritySettings) }
+                    )
+                    ProfileOptionCard(
+                        icon = Icons.Outlined.Devices,
+                        title = bi("Active devices", "إدارة الأجهزة"),
+                        trailingText = bi("${profileUiState.activeSessions.size} active", "${profileUiState.activeSessions.size} نشط"),
+                        onClick = { onNavigate(CampusRoute.ActiveSessions) }
+                    )
+                    ProfileOptionCard(
+                        icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                        title = bi("About app", "حول التطبيق"),
+                        trailingText = "v${BackendConfig.APP_VERSION_NAME}",
+                        onClick = { onNavigate(CampusRoute.HelpAbout) }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                CampusDestructiveButton(
+                    text = bi("Sign out", "تسجيل الخروج"),
+                    onClick = { showSignOutDialog = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Logout,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                )
+
+                Spacer(
+                    modifier = Modifier
+                        .height(16.dp + LocalBottomBarHeight.current)
+                        .navigationBarsPadding()
+                )
+            }
         }
     }
 }
@@ -672,75 +562,23 @@ fun ProfileScreen(
 private data class RoleShortcutSpec(val icon: ImageVector, val title: String, val subtitle: String, val route: CampusRoute)
 
 @Composable
-private fun ProfileBentoTile(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val glass = GlassTheme.colors
-    GlassCard(
-        onClick = onClick,
-        modifier = modifier,
-        intensity = GlassIntensity.Regular,
-        shape = RoundedCornerShape(16.dp),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = glass.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = glass.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun ProfileOptionCard(
     icon: ImageVector,
     title: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    trailingText: String? = null
+    trailingText: String? = null,
+    iconTint: Color = GlassTheme.colors.textPrimary,
+    titleColor: Color = GlassTheme.colors.textPrimary,
+    enabled: Boolean = true
 ) {
     val glass = GlassTheme.colors
     GlassCard(
-        onClick = onClick,
+        onClick = if (enabled) onClick else null,
         modifier = modifier.fillMaxWidth(),
         intensity = GlassIntensity.Regular,
-        shape = RoundedCornerShape(14.dp),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
+        shape = RectangleShape,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -749,14 +587,14 @@ private fun ProfileOptionCard(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = glass.textPrimary,
-                modifier = Modifier.size(22.dp)
+                tint = if (enabled) iconTint else glass.textSecondary,
+                modifier = Modifier.size(20.dp)
             )
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                color = glass.textPrimary,
+                color = if (enabled) titleColor else glass.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -771,7 +609,7 @@ private fun ProfileOptionCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
