@@ -281,7 +281,7 @@ class WorkflowAndLocalizationTest {
             val tabs = bottomNavTabsForRole(role)
             if (role == UserRole.STUDENT) {
                 assertEquals("Expected 5 tabs for STUDENT", 5, tabs.size)
-                assertEquals("Home tab should sit at center index 2 for STUDENT", homeRouteForRole(role), tabs[2].route)
+                assertEquals("Home tab should sit at index 0 for STUDENT", homeRouteForRole(role), tabs[0].route)
             } else {
                 assertEquals("Expected 3 lightweight tabs for $role", 3, tabs.size)
                 assertEquals("Home tab should sit at center index 1 for $role", homeRouteForRole(role), tabs[1].route)

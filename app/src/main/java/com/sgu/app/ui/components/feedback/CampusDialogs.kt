@@ -5,11 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
+import com.sgu.app.ui.components.inputs.CampusTextField
 import com.sgu.app.ui.theme.bi
 
 /**
@@ -90,12 +90,12 @@ fun CampusInputDialog(
         onConfirm = onConfirm,
         onDismiss = onDismiss
     ) {
-        OutlinedTextField(
+        CampusTextField(
             value = value,
             onValueChange = onValueChange,
-            label = { Text(label) },
+            label = label,
             singleLine = singleLine,
-            minLines = minLines
+            maxLines = if (singleLine) 1 else minLines.coerceAtLeast(3)
         )
     }
 }

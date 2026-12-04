@@ -8,14 +8,24 @@ import com.sgu.app.ui.components.glass.*
 import com.sgu.app.ui.components.media.*
 import com.sgu.app.ui.components.navigation.*
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -33,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,13 +51,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.sgu.app.ui.theme.GlassTheme
 import com.sgu.app.ui.theme.LocalIsArabic
+import com.sgu.app.ui.theme.NavyPrimary
 import com.sgu.app.ui.theme.bi
 
 @Composable
@@ -68,6 +87,10 @@ fun CampusTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val unfocusedFill = if (isDark) Color(0xFF162036) else Color(0xFFEFF3F8)
+    val focusedFill = if (isDark) Color(0xFF1D2B48) else Color(0xFFE5EDF8)
+    val errorFill = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
     val isError = !errorText.isNullOrBlank()
     Column(modifier = modifier) {
         OutlinedTextField(
@@ -88,11 +111,14 @@ fun CampusTextField(
             maxLines = maxLines,
             shape = MaterialTheme.shapes.medium,
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = GlassTheme.colors.inputBorderFocused,
-                unfocusedBorderColor = GlassTheme.colors.inputBorder,
-                focusedContainerColor = GlassTheme.colors.inputFill,
-                unfocusedContainerColor = GlassTheme.colors.inputFill,
-                errorBorderColor = MaterialTheme.colorScheme.error
+                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
+                unfocusedBorderColor = if (isDark) Color(0x26CBD5E1) else Color(0x1F0F172A),
+                disabledBorderColor = Color.Transparent,
+                errorBorderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.75f),
+                focusedContainerColor = focusedFill,
+                unfocusedContainerColor = unfocusedFill,
+                disabledContainerColor = unfocusedFill.copy(alpha = 0.6f),
+                errorContainerColor = errorFill
             )
         )
         val helper = if (isError) errorText else supportingText
@@ -120,7 +146,9 @@ fun CampusSearchBar(
     clearContentDescription: String = bi("Clear search", "مسح البحث", LocalIsArabic.current),
     onClear: (() -> Unit)? = null
 ) {
-    val glass = GlassTheme.colors
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val containerFill = if (isDark) Color(0xFF141C2E) else Color.White
+    val focusedFill = if (isDark) Color(0xFF1A253D) else Color.White
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -155,10 +183,12 @@ fun CampusSearchBar(
         singleLine = true,
         shape = MaterialTheme.shapes.extraLarge,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = glass.inputBorderFocused,
-            unfocusedBorderColor = glass.inputBorder,
-            focusedContainerColor = glass.inputFill,
-            unfocusedContainerColor = glass.inputFill
+            focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
+            unfocusedBorderColor = if (isDark) Color(0x26CBD5E1) else Color(0x1F0F172A),
+            disabledBorderColor = Color.Transparent,
+            errorBorderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.75f),
+            focusedContainerColor = focusedFill,
+            unfocusedContainerColor = containerFill
         )
     )
 }
@@ -259,6 +289,8 @@ fun CampusFilterChipRow(
     onSelected: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val unselectedBg = if (isDark) Color(0xFF182238) else Color(0xFFE8EEF8)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -271,19 +303,112 @@ fun CampusFilterChipRow(
                 onClick = { onSelected(index) },
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    containerColor = unselectedBg,
                     labelColor = MaterialTheme.colorScheme.onSurface,
                     selectedContainerColor = MaterialTheme.colorScheme.primary,
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                 ),
-                border = FilterChipDefaults.filterChipBorder(
-                    enabled = true,
-                    selected = index == selectedIndex,
-                    borderColor = MaterialTheme.colorScheme.outlineVariant,
-                    selectedBorderColor = MaterialTheme.colorScheme.primary
-                ),
+                border = null,
                 label = { Text(text = label, style = MaterialTheme.typography.labelMedium) }
             )
+        }
+    }
+}
+
+/**
+ * Clean, borderless segmented control pill for switching between views (e.g. Timetable vs Exams).
+ */
+@Composable
+fun CampusSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onOptionSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcons: List<ImageVector?>? = null,
+    badgeCounts: List<Int>? = null
+) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val trackColor = if (isDark) Color(0xFF141E33) else Color(0xFFE4ECF7)
+    val selectedColor = if (isDark) Color(0xFF2563EB) else Color.White
+    val selectedTextColor = if (isDark) Color.White else NavyPrimary
+    val unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RectangleShape,
+        color = trackColor,
+        border = BorderStroke(0.5.dp, if (isDark) Color(0x1FF8FAFC) else Color(0x140F172A)),
+        shadowElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            options.forEachIndexed { index, label ->
+                val isSelected = index == selectedIndex
+                val icon = leadingIcons?.getOrNull(index)
+                val badge = badgeCounts?.getOrNull(index) ?: 0
+
+                Surface(
+                    onClick = { onOptionSelected(index) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 44.dp),
+                    shape = RectangleShape,
+                    color = if (isSelected) selectedColor else Color.Transparent,
+                    shadowElevation = if (isSelected && !isDark) 1.dp else 0.dp,
+                    interactionSource = remember { MutableInteractionSource() }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (icon != null) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (isSelected) selectedTextColor else unselectedTextColor,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                        }
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            ),
+                            color = if (isSelected) selectedTextColor else unselectedTextColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (badge > 0) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RectangleShape)
+                                    .background(MaterialTheme.colorScheme.error)
+                                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (badge > 99) "99+" else badge.toString(),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

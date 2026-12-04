@@ -10,8 +10,6 @@ import com.sgu.app.ui.components.inputs.*
 import com.sgu.app.ui.components.media.*
 import com.sgu.app.ui.components.navigation.*
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,8 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -66,19 +63,13 @@ enum class SguMeshStyle {
  * Draws SGU's multi-bloom translucent Aurora Mesh backdrop with luminous frosted edges
  * so the underlying background stays subtly visible while preserving crisp contrast under white text.
  */
+@Suppress("UNUSED_PARAMETER")
 fun Modifier.sguAuroraMesh(
     style: SguMeshStyle,
-    cornerRadius: Dp = 24.dp,
-    borderWidth: Dp = 1.dp
+    cornerRadius: Dp = 0.dp,
+    borderWidth: Dp = 0.dp
 ): Modifier {
-    val shape: Shape = RoundedCornerShape(cornerRadius)
-    val rimBrush = Brush.linearGradient(
-        colors = listOf(
-            Color.White.copy(alpha = 0.55f),
-            Color.White.copy(alpha = 0.18f),
-            Color.Transparent
-        )
-    )
+    val shape: Shape = RectangleShape
     return this
         .graphicsLayer {
             clip = true
@@ -155,18 +146,12 @@ fun Modifier.sguAuroraMesh(
                 )
             )
         }
-        .innerFrostedGlow(
-            shape = shape,
-            glowColor = Color.White.copy(alpha = 0.65f),
-            strokeWidth = 20.dp,
-            blurRadius = 16.dp
-        )
-        .border(width = borderWidth, brush = rimBrush, shape = shape)
 }
 
 /**
  * Translucent frosted circular badge used inside mesh hero cards and KPI headers.
  */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun CampusFrostedCircleBadge(
     icon: ImageVector,
@@ -175,10 +160,9 @@ fun CampusFrostedCircleBadge(
     iconSize: Dp = 20.dp,
     tint: Color = Color.White,
     containerColor: Color = Color.White.copy(alpha = 0.22f),
-    borderColor: Color = Color.White.copy(alpha = 0.45f),
+    borderColor: Color = Color.Transparent,
     onClick: (() -> Unit)? = null
 ) {
-    val border = BorderStroke(0.8.dp, borderColor)
     val badgeContent: @Composable () -> Unit = {
         Box(
             modifier = Modifier
@@ -206,17 +190,15 @@ fun CampusFrostedCircleBadge(
         Surface(
             onClick = onClick,
             modifier = modifier.size(size),
-            shape = CircleShape,
+            shape = RectangleShape,
             color = containerColor,
-            border = border,
             content = badgeContent
         )
     } else {
         Surface(
             modifier = modifier.size(size),
-            shape = CircleShape,
+            shape = RectangleShape,
             color = containerColor,
-            border = border,
             content = badgeContent
         )
     }

@@ -1,4 +1,4 @@
-package com.sgu.app.ui.components.glass
+﻿package com.sgu.app.ui.components.glass
 
 import com.sgu.app.ui.components.buttons.*
 import com.sgu.app.ui.components.cards.*
@@ -12,7 +12,6 @@ import android.graphics.BlurMaskFilter
 import android.graphics.Paint
 import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,7 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
@@ -83,25 +82,14 @@ import com.sgu.app.ui.theme.GlassIntensity
 import com.sgu.app.ui.theme.GlassShapes
 import com.sgu.app.ui.theme.GlassTheme
 import com.sgu.app.ui.theme.GoldAccent
-import com.sgu.app.ui.theme.LocalChromeHazeState
-import com.sgu.app.ui.theme.LocalHazeState
+import com.sgu.app.ui.theme.LocalChromeAny
+import com.sgu.app.ui.theme.LocalAny
 import com.sgu.app.ui.theme.LocalIsArabic
 import com.sgu.app.ui.theme.NavyPrimary
 import com.sgu.app.ui.theme.RoyalSecondary
 import com.sgu.app.ui.theme.SkyIceBackground
 import com.sgu.app.ui.theme.bi
 import androidx.compose.foundation.shape.RoundedCornerShape
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.glass.GlassStyle
-import dev.chrisbanes.haze.glass.OpticalSizeValue
-import dev.chrisbanes.haze.glass.RefractionProfile
-import dev.chrisbanes.haze.glass.SurfaceProfile
 import kotlin.math.max
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -183,7 +171,7 @@ fun GlassDialog(
                 if (icon != null) {
                     Surface(
                         modifier = Modifier.size(48.dp),
-                        shape = CircleShape,
+                        shape = RectangleShape,
                         color = if (isDestructive) {
                             MaterialTheme.colorScheme.errorContainer
                         } else {
@@ -251,7 +239,7 @@ fun GlassButton(
         label = "glassButtonScale"
     )
     val glass = GlassTheme.colors
-    val hazeState = LocalHazeState.current
+    val hazeState = LocalAny.current
     val contentAlpha = if (enabled) 1f else 0.48f
 
     Surface(
@@ -281,17 +269,17 @@ fun GlassButton(
                 .clip(GlassShapes.control)
                 .then(
                     if (prominent) {
+                        Modifier.background(CampusGradients.primary, GlassShapes.control)
+                    } else {
+                        val isDark = MaterialTheme.colorScheme.background == DarkBackground
                         Modifier
-                            .background(CampusGradients.primary, GlassShapes.control)
-                            .border(
-                                BorderStroke(0.8.dp, glass.borderHighlight),
+                            .background(
+                                if (isDark) Color(0xFF1A253D) else Color(0xFFE8EEF8),
                                 GlassShapes.control
                             )
-                    } else {
-                        Modifier
-                            .background(if (MaterialTheme.colorScheme.background == DarkBackground) Color(0xFF162036) else Color.White, GlassShapes.control)
                             .border(
-                                BorderStroke(1.dp, Color(0xFFD8E1EE)),
+                                0.5.dp,
+                                if (isDark) Color(0x24E2E8F0) else Color(0x1A0F172A),
                                 GlassShapes.control
                             )
                     }
@@ -342,24 +330,7 @@ fun GlassIconButton(
         label = "glassIconButtonScale"
     )
     val glass = GlassTheme.colors
-    val hazeState = LocalHazeState.current
-    val iconBlurStyle = remember(glass.fillRegular, glass.fallbackFillRegular) {
-        HazeBlurStyle {
-            blurRadius(18.dp)
-            noiseFactor(0.02f)
-            colorEffects(listOf(HazeColorEffect.tint(glass.fillRegular)))
-            fallbackColorEffect(HazeColorEffect.tint(glass.fallbackFillRegular))
-            blurredEdgeTreatment(BlurredEdgeTreatment(CircleShape))
-        }
-    }
-    val iconBlurModifier = if (hazeState != null) {
-        Modifier.hazeBlur(
-            input = HazeInput.Sources(hazeState),
-            style = iconBlurStyle
-        )
-    } else {
-        Modifier.background(glass.fallbackFillRegular, CircleShape)
-    }
+    val iconBlurModifier = Modifier.background(glass.fallbackFillRegular, RectangleShape)
 
     IconButton(
         onClick = onClick,
@@ -372,23 +343,22 @@ fun GlassIconButton(
         enabled = enabled,
         interactionSource = interactionSource
     ) {
+        val isDarkIcon = MaterialTheme.colorScheme.background == DarkBackground
         Box(
             modifier = Modifier
                 .size(42.dp)
                 .outwardAmbientShadow(
-                    shape = CircleShape,
+                    shape = RectangleShape,
                     elevation = GlassElevation.subtle,
                     color = glass.ambientShadowColor
                 )
-                .clip(CircleShape)
+                .clip(RectangleShape)
                 .then(iconBlurModifier)
-                .innerFrostedGlow(
-                    shape = CircleShape,
-                    glowColor = glass.innerGlowColor,
-                    strokeWidth = 10.dp,
-                    blurRadius = 8.dp
-                )
-                .border(BorderStroke(1.dp, glass.borderHighlight), CircleShape),
+                .border(
+                    0.5.dp,
+                    if (isDarkIcon) Color(0x24E2E8F0) else Color(0x1A0F172A),
+                    RectangleShape
+                ),
             contentAlignment = Alignment.Center
         ) {
             if (badgeCount > 0) {
@@ -421,12 +391,14 @@ fun GlassNavigationBar(
     items: List<CampusNavItem>,
     selectedIndex: Int,
     onItemSelected: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pagerOffset: Float? = null
 ) {
     CampusNavigationBar(
         items = items,
         selectedIndex = selectedIndex,
         onItemSelected = onItemSelected,
-        modifier = modifier
+        modifier = modifier,
+        pagerOffset = pagerOffset
     )
 }

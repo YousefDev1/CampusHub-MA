@@ -1,4 +1,4 @@
-package com.sgu.app.ui.components.glass
+﻿package com.sgu.app.ui.components.glass
 
 import com.sgu.app.ui.components.buttons.*
 import com.sgu.app.ui.components.cards.*
@@ -12,7 +12,6 @@ import android.graphics.BlurMaskFilter
 import android.graphics.Paint
 import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -83,25 +82,14 @@ import com.sgu.app.ui.theme.GlassIntensity
 import com.sgu.app.ui.theme.GlassShapes
 import com.sgu.app.ui.theme.GlassTheme
 import com.sgu.app.ui.theme.GoldAccent
-import com.sgu.app.ui.theme.LocalChromeHazeState
-import com.sgu.app.ui.theme.LocalHazeState
+import com.sgu.app.ui.theme.LocalChromeAny
+import com.sgu.app.ui.theme.LocalAny
 import com.sgu.app.ui.theme.LocalIsArabic
 import com.sgu.app.ui.theme.NavyPrimary
 import com.sgu.app.ui.theme.RoyalSecondary
 import com.sgu.app.ui.theme.SkyIceBackground
 import com.sgu.app.ui.theme.bi
 import androidx.compose.foundation.shape.RoundedCornerShape
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.glass.GlassStyle
-import dev.chrisbanes.haze.glass.OpticalSizeValue
-import dev.chrisbanes.haze.glass.RefractionProfile
-import dev.chrisbanes.haze.glass.SurfaceProfile
 import kotlin.math.max
 
 @Composable
@@ -111,7 +99,7 @@ fun GlassSurface(
     shape: Shape = GlassShapes.card,
     elevation: Dp = GlassElevation.card,
     accentGlow: Color? = null,
-    hazeState: HazeState? = LocalHazeState.current,
+    hazeState: Any? = LocalAny.current,
     blurRadius: Dp? = null,
     tintOverride: Color? = null,
     content: @Composable BoxScope.() -> Unit
@@ -124,20 +112,16 @@ fun GlassSurface(
         val isUltraThin = intensity == GlassIntensity.UltraThin
         val solidColor = tintOverride ?: if (isDark) {
             when (intensity) {
-                GlassIntensity.UltraThin -> Color(0xFF0E1422)
+                GlassIntensity.UltraThin -> Color(0xFF111A2C)
                 GlassIntensity.Thick -> Color(0xFF111827)
                 GlassIntensity.Hero -> Color(0xFF141D30)
                 GlassIntensity.Regular -> Color(0xFF141C2E)
             }
         } else {
-            if (isUltraThin) Color(0xFFF8FAFC) else Color.White
+            Color.White
         }
-        val crispBorderColor = if (isDark) {
-            if (isUltraThin) Color(0xFF1E293B) else Color(0xFF24324A)
-        } else {
-            if (isUltraThin) Color(0xFFE5EAF2) else Color(0xFFE2E8F0)
-        }
-        val cardElevation = if (isUltraThin) 0.dp else elevation.coerceAtMost(2.dp)
+        val cardElevation = if (isUltraThin) 1.dp else elevation.coerceAtMost(2.dp)
+        val hairlineColor = if (isDark) Color(0x1FF8FAFC) else Color(0x140F172A)
 
         Box(
             modifier = modifier
@@ -148,8 +132,7 @@ fun GlassSurface(
                 )
                 .clip(shape)
                 .background(solidColor, shape)
-
-                .border(BorderStroke(1.dp, crispBorderColor), shape),
+                .border(0.5.dp, hairlineColor, shape),
             content = content
         )
         return
@@ -179,23 +162,7 @@ fun GlassSurface(
         )
     }
 
-    val blurOrFillModifier = if (hazeState != null) {
-        val blurStyle = remember(fill, fallbackFill, effectiveBlur, shape) {
-            HazeBlurStyle {
-                blurRadius(effectiveBlur)
-                noiseFactor(0.02f)
-                colorEffects(listOf(HazeColorEffect.tint(fill)))
-                fallbackColorEffect(HazeColorEffect.tint(fallbackFill))
-                blurredEdgeTreatment(BlurredEdgeTreatment(shape))
-            }
-        }
-        Modifier.hazeBlur(
-            input = HazeInput.Sources(hazeState),
-            style = blurStyle
-        )
-    } else {
-        Modifier.background(fallbackFill, shape)
-    }
+    val blurOrFillModifier = Modifier.background(fallbackFill, shape)
 
     val surfaceGlowColor = if (intensity == GlassIntensity.Thick) {
         glass.innerGlowColor.copy(alpha = glass.innerGlowColor.alpha * 0.35f)
@@ -244,8 +211,7 @@ fun GlassSurface(
                 glowColor = surfaceGlowColor,
                 strokeWidth = 10.dp,
                 blurRadius = 10.dp
-            )
-            .border(BorderStroke(1.dp, borderBrush), shape),
+            ),
         content = content
     )
 }
@@ -299,12 +265,6 @@ fun GlassHeroBackdropCard(
         )
     }
 
-    val borderStroke = when {
-        isDark -> BorderStroke(1.dp, Color(0xFF263859))
-        pastelMode -> BorderStroke(1.dp, Color(0xFFD6E2F5))
-        else -> null
-    }
-
     Box(
         modifier = modifier
             .graphicsLayer {
@@ -313,7 +273,6 @@ fun GlassHeroBackdropCard(
             }
             .clip(shape)
             .background(bgBrush, shape)
-            .then(if (borderStroke != null) Modifier.border(borderStroke, shape) else Modifier)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(

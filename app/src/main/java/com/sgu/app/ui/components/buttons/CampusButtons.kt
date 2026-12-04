@@ -18,14 +18,13 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,7 +53,7 @@ fun CampusPrimaryButton(
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val active = enabled && !loading
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RectangleShape
     val containerColor = when {
         !active -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
         isDark -> Color(0xFF2563EB)
@@ -95,15 +94,9 @@ fun CampusSecondaryButton(
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val active = enabled && !loading
-    val shape = RoundedCornerShape(16.dp)
-    val container = if (isDark) Color(0xFF1E293B) else Color(0xFFF1F5F9)
+    val shape = RectangleShape
+    val container = if (isDark) Color(0xFF1E293B) else Color(0xFFE8EEF8)
     val content = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
-    val border = if (active) {
-        BorderStroke(
-            1.dp,
-            if (isDark) Color(0xFF334155) else Color(0xFFCBD5E1)
-        )
-    } else null
 
     Surface(
         onClick = onClick,
@@ -112,7 +105,7 @@ fun CampusSecondaryButton(
         shape = shape,
         color = if (active) container else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
         contentColor = if (active) content else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-        border = border
+        border = if (active) BorderStroke(0.5.dp, if (isDark) Color(0x24E2E8F0) else Color(0x1A0F172A)) else null
     ) {
         Box(
             modifier = Modifier.padding(DefaultButtonPadding),
@@ -134,15 +127,32 @@ fun CampusOutlinedButton(
     loading: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null
 ) {
-    OutlinedButton(
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val active = enabled && !loading
+    val shape = RectangleShape
+    val container = if (isDark) Color(0xFF1E293B) else Color(0xFFE8EEF8)
+    val content = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E3A8A)
+
+    Surface(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = DefaultButtonHeight),
-        enabled = enabled && !loading,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        contentPadding = DefaultButtonPadding
+        modifier = modifier
+            .defaultMinSize(minHeight = DefaultButtonHeight)
+            .clip(shape),
+        enabled = active,
+        shape = shape,
+        color = if (active) container else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+        contentColor = if (active) content else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+        border = if (active) BorderStroke(0.5.dp, if (isDark) Color(0x24E2E8F0) else Color(0x1A0F172A)) else null,
+        shadowElevation = 0.dp
     ) {
-        ButtonContent(text = text, loading = loading, leadingIcon = leadingIcon)
+        Box(
+            modifier = Modifier.padding(DefaultButtonPadding),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ButtonContent(text = text, loading = loading, leadingIcon = leadingIcon)
+            }
+        }
     }
 }
 
@@ -159,7 +169,7 @@ fun CampusDestructiveButton(
         onClick = onClick,
         modifier = modifier.defaultMinSize(minHeight = DefaultButtonHeight),
         enabled = enabled && !loading,
-        shape = RoundedCornerShape(16.dp),
+        shape = RectangleShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.error,
             contentColor = MaterialTheme.colorScheme.onError

@@ -9,7 +9,6 @@ import com.sgu.app.ui.components.media.*
 import com.sgu.app.ui.components.navigation.*
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -94,11 +93,9 @@ fun CampusTimelineItem(
                     .size(22.dp)
                     .then(
                         if (item.state == TimelineStepState.Upcoming) {
-                            Modifier
-                                .background(MaterialTheme.colorScheme.surface, CircleShape)
-                                .border(2.dp, nodeColor, CircleShape)
+                            Modifier.background(nodeColor.copy(alpha = 0.25f), RectangleShape)
                         } else {
-                            Modifier.background(nodeColor, CircleShape)
+                            Modifier.background(nodeColor, RectangleShape)
                         }
                     ),
                 contentAlignment = Alignment.Center
@@ -119,7 +116,7 @@ fun CampusTimelineItem(
                     TimelineStepState.Current -> Box(
                         modifier = Modifier
                             .size(8.dp)
-                            .background(MaterialTheme.colorScheme.onPrimary, CircleShape)
+                            .background(MaterialTheme.colorScheme.onPrimary, RectangleShape)
                     )
                     TimelineStepState.Upcoming -> Unit
                 }

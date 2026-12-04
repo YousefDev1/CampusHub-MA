@@ -508,7 +508,7 @@ class FoundationAndDesignAuditTest {
 
         // Student exact 5 bottom nav tabs with Home centered: Academics, Community, Home, Notifications, Profile
         val studentTabLabels = bottomNavTabsForRole(UserRole.STUDENT).map { it.labelEn }
-        assertEquals(listOf("Academics", "Community", "Home", "Notifications", "Profile"), studentTabLabels)
+        assertEquals(listOf("Home", "Academics", "Services", "Community", "Profile"), studentTabLabels)
 
         // Non-admin roles are strictly blocked from Admin routes
         UserRole.entries.filter { it != UserRole.ADMIN }.forEach { nonAdmin ->

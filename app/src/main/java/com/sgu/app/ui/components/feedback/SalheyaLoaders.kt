@@ -21,7 +21,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -38,7 +37,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -113,20 +112,14 @@ fun CampusBrandLogoMark(
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val crestDescription = bi("Salheya University emblem", "شعار جامعة الصالحية")
-    val borderBrush = if (isDark) {
-        Brush.linearGradient(listOf(CyanAccent.copy(alpha = 0.85f), GoldAccent.copy(alpha = 0.8f)))
-    } else {
-        Brush.linearGradient(listOf(Color(0xFFE5E7EB), Color(0xFFDBEAFE)))
-    }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Surface(
             modifier = modifier
                 .size(size)
                 .semantics { contentDescription = crestDescription },
-            shape = CircleShape,
+            shape = RectangleShape,
             color = Color.White,
-            border = BorderStroke(if (isDark) 2.dp else 1.5.dp, borderBrush),
             shadowElevation = elevation
         ) {
             Image(
@@ -396,20 +389,13 @@ fun SalheyaLoopingLoader(
     size: Dp = 136.dp
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val borderBrush = if (isDark) {
-        Brush.linearGradient(listOf(CyanAccent.copy(alpha = 0.7f), GoldAccent.copy(alpha = 0.75f)))
-    } else {
-        Brush.linearGradient(listOf(Color(0xFFDBEAFE), Color(0xFFE5E7EB)))
-    }
-
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Surface(
             modifier = modifier
                 .width(size)
                 .height(size * 1.12f),
-            shape = RoundedCornerShape(24.dp),
+            shape = RectangleShape,
             color = LoaderVideoCanvasColor,
-            border = BorderStroke(1.5.dp, borderBrush),
             shadowElevation = if (isDark) 8.dp else 4.dp
         ) {
             SalheyaVideoLoader(
@@ -457,7 +443,7 @@ fun SalheyaArcSpinner(
             useCenter = false,
             topLeft = topLeft,
             size = arcSize,
-            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            style = Stroke(width = strokePx, cap = StrokeCap.Butt)
         )
         drawArc(
             color = GoldAccent,
@@ -466,7 +452,7 @@ fun SalheyaArcSpinner(
             useCenter = false,
             topLeft = topLeft,
             size = arcSize,
-            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            style = Stroke(width = strokePx, cap = StrokeCap.Butt)
         )
     }
 }
@@ -491,7 +477,7 @@ fun SalheyaWaveProgressBar(
 
     val trackColor = RibbonBlue.copy(alpha = 0.14f)
     Canvas(
-        modifier = modifier.clip(RoundedCornerShape(50))
+        modifier = modifier.clip(RectangleShape)
     ) {
         drawRect(color = trackColor)
         val w = this.size.width

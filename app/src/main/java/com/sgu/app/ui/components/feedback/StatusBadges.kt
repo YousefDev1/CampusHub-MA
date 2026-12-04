@@ -10,7 +10,6 @@ import com.sgu.app.ui.components.inputs.*
 import com.sgu.app.ui.components.media.*
 import com.sgu.app.ui.components.navigation.*
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
@@ -127,7 +126,7 @@ fun StatusBadge(
 
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
+        shape = RectangleShape,
         color = visuals.containerColor
     ) {
         Row(
@@ -193,6 +192,7 @@ private fun AccentSideBar(
     // Intentionally minimal: no decorative side stripe on badges or tags
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun GlassAccentLabel(
     modifier: Modifier = Modifier,
@@ -202,15 +202,13 @@ fun GlassAccentLabel(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
-    val shape = RoundedCornerShape(6.dp)
-    val border = borderColor?.let { BorderStroke(0.8.dp, it) }
+    val shape = RectangleShape
     if (onClick != null) {
         Surface(
             onClick = onClick,
             modifier = modifier,
             shape = shape,
             color = containerColor,
-            border = border,
             shadowElevation = 0.dp
         ) {
             Row(
@@ -226,7 +224,6 @@ fun GlassAccentLabel(
             modifier = modifier,
             shape = shape,
             color = containerColor,
-            border = border,
             shadowElevation = 0.dp
         ) {
             Row(
@@ -251,7 +248,7 @@ fun CampusTagChip(
     if (text.isBlank()) return
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
+        shape = RectangleShape,
         color = containerColor
     ) {
         Row(

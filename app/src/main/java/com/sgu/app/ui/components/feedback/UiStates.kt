@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.TextButton
@@ -130,19 +130,19 @@ private fun CampusScreenSkeleton(
                         modifier = Modifier
                             .width(120.dp)
                             .height(14.dp)
-                            .background(brush = brush, shape = RoundedCornerShape(6.dp))
+                            .background(brush = brush, shape = RectangleShape)
                     )
                     Box(
                         modifier = Modifier
                             .width(84.dp)
                             .height(10.dp)
-                            .background(brush = brush, shape = RoundedCornerShape(6.dp))
+                            .background(brush = brush, shape = RectangleShape)
                     )
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(modifier = Modifier.size(36.dp).background(brush = brush, shape = CircleShape))
-                Box(modifier = Modifier.size(36.dp).background(brush = brush, shape = CircleShape))
+                Box(modifier = Modifier.size(36.dp).background(brush = brush, shape = RectangleShape))
+                Box(modifier = Modifier.size(36.dp).background(brush = brush, shape = RectangleShape))
             }
         }
 
@@ -154,14 +154,14 @@ private fun CampusScreenSkeleton(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                    Box(modifier = Modifier.width(96.dp).height(12.dp).background(brush = brush, shape = RoundedCornerShape(6.dp)))
-                    Box(modifier = Modifier.width(130.dp).height(30.dp).background(brush = brush, shape = RoundedCornerShape(8.dp)))
-                    Box(modifier = Modifier.width(105.dp).height(10.dp).background(brush = brush, shape = RoundedCornerShape(6.dp)))
+                    Box(modifier = Modifier.width(96.dp).height(12.dp).background(brush = brush, shape = RectangleShape))
+                    Box(modifier = Modifier.width(130.dp).height(30.dp).background(brush = brush, shape = RectangleShape))
+                    Box(modifier = Modifier.width(105.dp).height(10.dp).background(brush = brush, shape = RectangleShape))
                 }
                 Box(
                     modifier = Modifier
                         .size(72.dp)
-                        .background(brush = brush, shape = CircleShape)
+                        .background(brush = brush, shape = RectangleShape)
                 )
             }
             Spacer(modifier = Modifier.height(14.dp))
@@ -169,7 +169,7 @@ private fun CampusScreenSkeleton(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(8.dp)
-                    .background(brush = brush, shape = RoundedCornerShape(999.dp))
+                    .background(brush = brush, shape = RectangleShape)
             )
         }
 
@@ -184,8 +184,8 @@ private fun CampusScreenSkeleton(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Box(modifier = Modifier.size(32.dp).background(brush = brush, shape = RoundedCornerShape(10.dp)))
-                        Box(modifier = Modifier.width(42.dp).height(9.dp).background(brush = brush, shape = RoundedCornerShape(5.dp)))
+                        Box(modifier = Modifier.size(32.dp).background(brush = brush, shape = RectangleShape))
+                        Box(modifier = Modifier.width(42.dp).height(9.dp).background(brush = brush, shape = RectangleShape))
                     }
                 }
             }
@@ -201,14 +201,14 @@ private fun CampusScreenSkeleton(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(modifier = Modifier.width(58.dp).height(18.dp).background(brush = brush, shape = RoundedCornerShape(999.dp)))
-                            Box(modifier = Modifier.width(46.dp).height(18.dp).background(brush = brush, shape = RoundedCornerShape(999.dp)))
+                            Box(modifier = Modifier.width(58.dp).height(18.dp).background(brush = brush, shape = RectangleShape))
+                            Box(modifier = Modifier.width(46.dp).height(18.dp).background(brush = brush, shape = RectangleShape))
                         }
-                        Box(modifier = Modifier.fillMaxWidth(0.75f).height(14.dp).background(brush = brush, shape = RoundedCornerShape(6.dp)))
-                        Box(modifier = Modifier.fillMaxWidth(0.48f).height(11.dp).background(brush = brush, shape = RoundedCornerShape(6.dp)))
+                        Box(modifier = Modifier.fillMaxWidth(0.75f).height(14.dp).background(brush = brush, shape = RectangleShape))
+                        Box(modifier = Modifier.fillMaxWidth(0.48f).height(11.dp).background(brush = brush, shape = RectangleShape))
                     }
                     Spacer(modifier = Modifier.width(12.dp))
-                    Box(modifier = Modifier.width(44.dp).height(24.dp).background(brush = brush, shape = RoundedCornerShape(8.dp)))
+                    Box(modifier = Modifier.width(44.dp).height(24.dp).background(brush = brush, shape = RectangleShape))
                 }
             }
         }
@@ -286,7 +286,7 @@ fun EmptyStateView(
                 color = primary,
                 topLeft = Offset(size.width * 0.28f, size.height * 0.25f),
                 size = Size(size.width * 0.44f, size.height * 0.5f),
-                cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                cornerRadius = CornerRadius.Zero,
                 style = Stroke(width = 2.5.dp.toPx())
             )
             drawLine(
@@ -356,7 +356,7 @@ fun OfflineStateView(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = RectangleShape,
             color = MaterialTheme.colorScheme.errorContainer,
             contentColor = MaterialTheme.colorScheme.onErrorContainer
         ) {
@@ -480,7 +480,7 @@ private fun StateMessageLayout(
     ) {
         Surface(
             modifier = Modifier.size(56.dp),
-            shape = CircleShape,
+            shape = RectangleShape,
             color = iconContainerColor
         ) {
             Box(contentAlignment = Alignment.Center) {

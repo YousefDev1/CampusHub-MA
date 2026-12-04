@@ -13,11 +13,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.sgu.app.ui.components.inputs.CampusSearchBar
 import com.sgu.app.ui.components.navigation.CampusTopBar
 import com.sgu.app.ui.theme.CampusSpacing
@@ -34,6 +37,8 @@ fun CampusFilterChipRow(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val unselectedBg = if (isDark) Color(0xFF182238) else Color(0xFFE8EEF8)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -44,6 +49,13 @@ fun CampusFilterChipRow(
             FilterChip(
                 selected = selectedIndex == index,
                 onClick = { onSelect(index) },
+                border = null,
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = unselectedBg,
+                    labelColor = MaterialTheme.colorScheme.onSurface,
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                ),
                 label = { Text(label, maxLines = 1, softWrap = false) }
             )
         }

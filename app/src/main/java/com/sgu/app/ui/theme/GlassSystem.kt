@@ -1,4 +1,4 @@
-package com.sgu.app.ui.theme
+﻿package com.sgu.app.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -9,7 +9,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.HazeState
 
 enum class GlassIntensity {
     UltraThin,
@@ -114,18 +113,18 @@ val DarkGlassColors = GlassColors(
 )
 
 val LocalGlassColors = staticCompositionLocalOf { LightGlassColors }
-val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
-val LocalChromeHazeState = staticCompositionLocalOf<HazeState?> { null }
+val LocalAny = staticCompositionLocalOf<Any?> { null }
+val LocalChromeAny = staticCompositionLocalOf<Any?> { null }
 val LocalBottomBarHeight = staticCompositionLocalOf { 0.dp }
 
 object GlassShapes {
-    val card: RoundedCornerShape = RoundedCornerShape(26.dp)
-    val hero: RoundedCornerShape = RoundedCornerShape(30.dp)
-    val sheet: RoundedCornerShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    val dialog: RoundedCornerShape = RoundedCornerShape(28.dp)
-    val control: RoundedCornerShape = RoundedCornerShape(16.dp)
-    val iconContainer: RoundedCornerShape = RoundedCornerShape(14.dp)
-    val pill: RoundedCornerShape = RoundedCornerShape(percent = 50)
+    val card: RoundedCornerShape = RoundedCornerShape(0.dp)
+    val hero: RoundedCornerShape = RoundedCornerShape(0.dp)
+    val sheet: RoundedCornerShape = RoundedCornerShape(0.dp)
+    val dialog: RoundedCornerShape = RoundedCornerShape(0.dp)
+    val control: RoundedCornerShape = RoundedCornerShape(0.dp)
+    val iconContainer: RoundedCornerShape = RoundedCornerShape(0.dp)
+    val pill: RoundedCornerShape = RoundedCornerShape(0.dp)
 }
 
 object GlassElevation {

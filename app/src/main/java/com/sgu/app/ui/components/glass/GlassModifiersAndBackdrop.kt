@@ -1,4 +1,4 @@
-package com.sgu.app.ui.components.glass
+﻿package com.sgu.app.ui.components.glass
 
 import com.sgu.app.ui.components.buttons.*
 import com.sgu.app.ui.components.cards.*
@@ -84,80 +84,16 @@ import com.sgu.app.ui.theme.GlassIntensity
 import com.sgu.app.ui.theme.GlassShapes
 import com.sgu.app.ui.theme.GlassTheme
 import com.sgu.app.ui.theme.GoldAccent
-import com.sgu.app.ui.theme.LocalChromeHazeState
-import com.sgu.app.ui.theme.LocalHazeState
+import com.sgu.app.ui.theme.LocalChromeAny
+import com.sgu.app.ui.theme.LocalAny
 import com.sgu.app.ui.theme.LocalIsArabic
 import com.sgu.app.ui.theme.NavyPrimary
 import com.sgu.app.ui.theme.RoyalSecondary
 import com.sgu.app.ui.theme.SkyIceBackground
 import com.sgu.app.ui.theme.bi
 import androidx.compose.foundation.shape.RoundedCornerShape
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.glass.GlassStyle
-import dev.chrisbanes.haze.glass.OpticalSizeValue
-import dev.chrisbanes.haze.glass.RefractionProfile
-import dev.chrisbanes.haze.glass.SurfaceProfile
 import kotlin.math.max
 
-/**
- * Shared silky-smooth Haze 2.1.0 GlassStyle factory across cards, buttons, and floating pills.
- * Explicitly clears Haze's default dark bezel edgeShadow and replaces heavy Circle refraction
- * with a gentle Squircle optical profile so rounded edges stay clean and bright.
- */
-fun buildSmoothGlassStyle(
-    shape: RoundedCornerShape,
-    tint: Color,
-    blurRadius: Dp = 22.dp,
-    specularIntensity: Float = 0.28f,
-    useClearPreset: Boolean = false,
-    reducedEffects: Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
-): GlassStyle {
-    val base = if (useClearPreset) GlassStyle.clear else GlassStyle.regular
-    val effectiveBlur = if (reducedEffects) minOf(blurRadius, 10.dp) else blurRadius
-    val effectiveRefractionStrength = when {
-        reducedEffects -> 0f
-        useClearPreset -> 0.42f
-        else -> 0.34f
-    }
-    val effectiveDisplacement = if (reducedEffects) 0.dp else 14.dp
-    return base.then {
-        shape(shape)
-        tint(tint)
-        lightPosition(Alignment.TopStart)
-        specularIntensity(specularIntensity)
-        edgeShadow(Color.Transparent)
-        edgeSoftness(0.5.dp)
-        ambientResponse(0.10f)
-        surfaceProfile(SurfaceProfile.Squircle)
-        chromaticAberrationStrength(0f)
-        contentNormalBlend(0.03f)
-        specularExponent(18f)
-        fresnelExponent(2.5f)
-        optics {
-            copy(
-                blurRadius = OpticalSizeValue.Fixed(effectiveBlur),
-                refractionStrength = effectiveRefractionStrength,
-                refractionDisplacement = effectiveDisplacement,
-                refractionHeightFraction = if (reducedEffects) 0f else 0.14f,
-                refractionDetailIntensity = 0f,
-                refractionProfile = RefractionProfile.Edge(10.dp),
-                depth = OpticalSizeValue.Fixed(0.45f)
-            )
-        }
-    }
-}
-
-/**
- * Draws a wide, soft inward-feathered frosted glow along all inner edges of [shape].
- * Clips strictly inside [shape] via [ClipOp.Intersect] so the outer half of the blurred
- * stroke is discarded, leaving a pillowy frosted edge depth.
- */
 fun Modifier.innerFrostedGlow(
     shape: Shape,
     glowColor: Color,
@@ -281,7 +217,6 @@ fun Modifier.outwardAmbientShadow(
     }
 }
 
-/** No-op compatibility stub retained for existing callers; ambient glow is disabled. */
 @Suppress("UNUSED_PARAMETER")
 fun Modifier.ambientGlow(
     color: Color,
@@ -300,18 +235,18 @@ fun GradientBackground(
 ) {
     val isDark = MaterialTheme.colorScheme.background == DarkBackground
     val baseBg = if (isDark) Color(0xFF0A0F1C) else Color(0xFFF5F7FA)
-    val backdropHaze = rememberHazeState()
-    val chromeHaze = LocalChromeHazeState.current
-    val effectiveLocalHaze = if (provideHaze) backdropHaze else LocalHazeState.current
+    val backdropHaze = remember { Any() }
+    val chromeHaze = LocalChromeAny.current
+    val effectiveLocalHaze = if (provideHaze) backdropHaze else LocalAny.current
 
-    CompositionLocalProvider(LocalHazeState provides effectiveLocalHaze) {
+    CompositionLocalProvider(LocalAny provides effectiveLocalHaze) {
         Box(modifier = modifier.background(baseBg)) {
             // Sibling ambient orb backdrop (Layer 1) — never parent of hazeEffect children
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .then(if (provideHaze) Modifier.hazeSource(state = backdropHaze, zIndex = 0f) else Modifier)
-                    .then(if (chromeHaze != null) Modifier.hazeSource(state = chromeHaze, zIndex = 0f) else Modifier)
+                    .then(if (provideHaze) Modifier else Modifier)
+                    .then(if (chromeHaze != null) Modifier else Modifier)
                     .drawBehind {
                         if (!isDark) return@drawBehind
                         val w = size.width
