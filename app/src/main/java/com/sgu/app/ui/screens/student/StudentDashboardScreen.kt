@@ -1,12 +1,10 @@
-package com.sgu.app.ui.screens.student
+﻿package com.sgu.app.ui.screens.student
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,8 +25,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -194,7 +195,7 @@ fun StudentDashboardScreen(
                             semesterLabel = uiState.data.currentTermLabel.ifBlank { bi("Current Term", "الفصل الحالي") },
                             onProfileClick = { appState.navigateTo(CampusRoute.Profile) },
                             onSearchClick = { appState.navigateTo(CampusRoute.GlobalSearch) },
-                            onServicesHubClick = { appState.navigateTo(CampusRoute.ServicesHub) }
+                            onServicesHubClick = { appState.navigateTo(CampusRoute.NotificationsCenter) }
                         )
                     }
 
@@ -208,13 +209,12 @@ fun StudentDashboardScreen(
                             GlassCard(
                                 modifier = Modifier.fillMaxWidth(),
                                 intensity = GlassIntensity.Regular,
-                                shape = GlassShapes.card
+                                shape = GlassShapes.card,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    SkeletonBox(modifier = Modifier.fillMaxWidth(0.45f), height = 16.dp)
-                                    SkeletonBox(modifier = Modifier.fillMaxWidth(0.6f), height = 34.dp)
-                                    SkeletonBox(modifier = Modifier.fillMaxWidth(), height = 10.dp)
-                                    SkeletonBox(modifier = Modifier.fillMaxWidth(0.75f), height = 14.dp)
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    SkeletonBox(modifier = Modifier.fillMaxWidth(0.55f), height = 26.dp)
+                                    SkeletonBox(modifier = Modifier.fillMaxWidth(), height = 4.dp)
                                 }
                             }
                         } else {
@@ -224,7 +224,7 @@ fun StudentDashboardScreen(
                                 totalRequiredCredits = user.totalRequiredCredits,
                                 semesterLabel = uiState.data.currentTermLabel,
                                 onGradesClick = { appState.navigateTo(CampusRoute.GradesOverview) },
-                                onTranscriptClick = { appState.navigateTo(CampusRoute.TranscriptView) }
+                                onTranscriptClick = { appState.navigateTo(CampusRoute.GradesOverview) }
                             )
                         }
                     }
@@ -240,7 +240,7 @@ fun StudentDashboardScreen(
                     // 4. Today's Schedule (compact preview — max 2 classes)
                     if (todaySchedule.isNotEmpty()) {
                         item(key = "today_schedule") {
-                            Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 DashboardSectionHeader(
                                     title = if (hasClassesToday) bi("Today's schedule", "جدول اليوم") else bi("Upcoming classes", "المحاضرات القادمة"),
                                     actionLabel = bi("Timetable", "الجدول"),
@@ -379,7 +379,6 @@ private fun StudentIdentityHeader(
             modifier = Modifier
                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 .background(Color.White, CircleShape)
-                .border(1.5.dp, Color.White, CircleShape)
                 .clip(CircleShape)
                 .clickable(onClick = onProfileClick),
             contentAlignment = Alignment.Center
@@ -423,20 +422,18 @@ private fun StudentIdentityHeader(
             )
             GlassIconButton(
                 onClick = onServicesHubClick,
-                icon = Icons.Default.GridView,
+                icon = Icons.Default.Notifications,
                 contentDescription = bi("Services hub", "مركز الخدمات"),
-                tint = MaterialTheme.colorScheme.primary
+                tint = GlassTheme.colors.textPrimary
             )
         }
     }
 }
 
 /**
- * Signature Hero Element — Academic GPA & Credit Hours Spotlight.
- * Deep SGU Royal Navy aurora hero card featuring Cumulative GPA, animated circular
- * degree-completion gauge, and a 3-column frosted credit hours breakdown
- * (Total Credits, Completed, Remaining).
+ * Compact Academic GPA & Credit Hours card matching the Home surface identity.
  */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 private fun AcademicOverviewHeroCard(
     gpa: Double?,
@@ -446,325 +443,116 @@ private fun AcademicOverviewHeroCard(
     onGradesClick: () -> Unit,
     onTranscriptClick: () -> Unit
 ) {
+    val glass = GlassTheme.colors
     val safeTotal = totalRequiredCredits.coerceAtLeast(1)
     val safeCompleted = completedCredits.coerceIn(0, safeTotal)
-    val remainingCredits = (totalRequiredCredits - safeCompleted).coerceAtLeast(0)
     val rawProgress = if (totalRequiredCredits > 0) {
         (safeCompleted.toFloat() / totalRequiredCredits.toFloat()).coerceIn(0f, 1f)
     } else 0f
     val animatedProgress by animateFloatAsState(
         targetValue = rawProgress,
-        animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing),
-        label = "degreeProgressArc"
+        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        label = "degreeProgressBar"
     )
-    val isHonorStanding = (gpa ?: 0.0) >= 3.50
-    val termSuffix = semesterLabel.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+    val creditPercent = (rawProgress * 100).toInt()
 
-    GlassHeroBackdropCard(
+    GlassCard(
         onClick = onGradesClick,
         modifier = Modifier.fillMaxWidth(),
-        meshStyle = SguMeshStyle.RoyalBlue,
-        shape = GlassShapes.hero,
-        useLightPastel = false,
-        contentPadding = PaddingValues(20.dp)
+        intensity = GlassIntensity.Regular,
+        shape = GlassShapes.card,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
     ) {
-        // Top standing chip & transcript shortcut pill
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            GlassAccentLabel(
-                accentColor = if (isHonorStanding) Color(0xFFFBBF24) else Color(0xFF7DD3FC),
-                containerColor = Color.White.copy(alpha = 0.14f)
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(38.dp)
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isHonorStanding) Icons.Default.Star else Icons.Default.School,
-                        contentDescription = null,
-                        tint = if (isHonorStanding) Color(0xFFFBBF24) else Color(0xFF7DD3FC),
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = when {
-                            gpa == null -> bi("Academic Record$termSuffix", "السجل الأكاديمي$termSuffix")
-                            isHonorStanding -> bi("Honor List$termSuffix", "مرتبة الشرف$termSuffix")
-                            else -> bi("Good Standing$termSuffix", "منتظم$termSuffix")
-                        },
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            GlassAccentLabel(
-                onClick = onTranscriptClick,
-                accentColor = Color.White.copy(alpha = 0.85f),
-                containerColor = Color.White.copy(alpha = 0.16f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(start = 10.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = bi("Grades", "الدرجات"),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = Color.White
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        // Spotlight Row: Hero GPA Numeral + Animated Circular Credit Completion Gauge
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = bi("Cumulative GPA", "المعدل التراكمي"),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.White.copy(alpha = 0.80f)
+                    style = MaterialTheme.typography.labelSmall,
+                    color = glass.textSecondary
                 )
-                Spacer(modifier = Modifier.height(2.dp))
                 Row(
                     verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
                         text = gpa?.let { String.format(Locale.US, "%.2f", it) } ?: "—",
-                        style = MaterialTheme.typography.displayMedium.copy(
-                            fontSize = 42.sp,
-                            lineHeight = 46.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = Color.White
-                    )
-                    Text(
-                        text = "\u200E/ 4.00\u200E",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = Color(0xFF93C5FD),
-                        modifier = Modifier.padding(bottom = 7.dp)
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier.size(84.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(4.dp)
-                ) {
-                    val strokePx = 7.dp.toPx()
-                    drawArc(
-                        color = Color.White.copy(alpha = 0.22f),
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                    )
-                    drawArc(
-                        color = Color.White,
-                        startAngle = -90f,
-                        sweepAngle = 360f * animatedProgress,
-                        useCenter = false,
-                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                    )
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "${(rawProgress * 100).roundToInt()}%",
-                        style = MaterialTheme.typography.titleMedium.copy(
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontSize = 24.sp,
+                            lineHeight = 28.sp,
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum"
                         ),
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        text = bi("Done", "مُنجز"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFBAE6FD)
+                        text = "\u200E/ 4.00\u200E",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = glass.textSecondary,
+                        modifier = Modifier.padding(bottom = 2.dp)
                     )
                 }
             }
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        // Seamless Credit Hours Progress Section
-        val creditProgress = (safeCompleted.toFloat() / totalRequiredCredits.coerceAtLeast(1)).coerceIn(0f, 1f)
-        val creditPercent = (creditProgress * 100).toInt()
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .clickable(onClick = onTranscriptClick)
-                .padding(vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            // 1. Top row: Label & Ratio
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 Text(
-                    text = bi("Credit Hours", "الساعات المعتمدة"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.75f)
-                )
-                Text(
                     text = bi(
-                        "$safeCompleted / $totalRequiredCredits hrs",
-                        "$safeCompleted / $totalRequiredCredits ساعة"
+                        "$safeCompleted/$totalRequiredCredits hrs",
+                        "$safeCompleted/$totalRequiredCredits ساعة"
                     ),
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontWeight = FontWeight.Bold,
                         fontFeatureSettings = "tnum"
                     ),
-                    color = Color.White
+                    color = glass.textPrimary
                 )
-            }
-
-            // 2. Middle row: Mint-green gradient progress bar + percentage
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(8.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.15f))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(creditProgress)
-                            .fillMaxHeight()
-                            .clip(CircleShape)
-                            .background(
-                                androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color(0xFF34D399),
-                                        Color(0xFF10B981)
-                                    )
-                                )
-                            )
-                    )
-                }
                 Text(
-                    text = "$creditPercent%",
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
+                    text = "$creditPercent% · ${bi("Completed", "مُنجز")}",
+                    style = MaterialTheme.typography.labelSmall.copy(
                         fontFeatureSettings = "tnum"
                     ),
-                    color = Color.White
+                    color = glass.textSecondary
                 )
             }
-
-            // 3. Bottom row: Completed & Remaining breakdown
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF34D399))
-                    )
-                    Text(
-                        text = bi("$safeCompleted Completed", "$safeCompleted مُنجز"),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = Color.White.copy(alpha = 0.90f)
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFFBBF24))
-                    )
-                    Text(
-                        text = bi("$remainingCredits Remaining", "$remainingCredits متبقي"),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Medium,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = Color(0xFFFCD34D)
-                    )
-                }
-            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = glass.textSecondary,
+                modifier = Modifier.size(18.dp)
+            )
         }
-    }
-}
 
-@Composable
-private fun HeroCreditStatCell(
-    label: String,
-    value: String,
-    valueColor: Color,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier.padding(horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.Bold,
-                fontFeatureSettings = "tnum"
-            ),
-            color = valueColor,
-            maxLines = 1
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = 0.78f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
-        )
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(animatedProgress)
+                    .fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+        }
     }
 }
 
@@ -776,17 +564,13 @@ private fun QuickAccessSection(
     val monoInk = GlassTheme.colors.textPrimary
     val shortcuts = listOf(
         QuickShortcutItem("Timetable", "الجدول", Icons.Default.CalendarMonth, CampusRoute.Timetable),
-        QuickShortcutItem("Grades", "الدرجات", Icons.Default.Grade, CampusRoute.GradesOverview),
+        QuickShortcutItem("Attendance", "الحضور", Icons.Default.CheckCircle, CampusRoute.AttendanceOverview),
         QuickShortcutItem("Messages", "الرسائل", Icons.AutoMirrored.Filled.Chat, CampusRoute.ChatList, unreadMessages),
-        QuickShortcutItem("Services", "الخدمات", Icons.Default.RoomService, CampusRoute.ServicesHub)
+        QuickShortcutItem("New request", "طلب جديد", Icons.Default.Add, CampusRoute.ServiceCatalog)
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-        DashboardSectionHeader(
-            title = bi("Quick access", "الوصول السريع"),
-            actionLabel = bi("All services", "كل الخدمات"),
-            onAction = { onNavigate(CampusRoute.ServicesHub) }
-        )
+        DashboardSectionHeader(title = bi("Quick access", "الوصول السريع"), actionLabel = "", onAction = {})
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
             intensity = GlassIntensity.Regular,
@@ -803,7 +587,7 @@ private fun QuickAccessSection(
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = 56.dp)
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RectangleShape)
                             .clickable { onNavigate(item.route) }
                             .padding(vertical = 4.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -822,7 +606,7 @@ private fun QuickAccessSection(
                             if (item.badgeCount > 0) {
                                 Surface(
                                     modifier = Modifier.align(Alignment.TopEnd),
-                                    shape = CircleShape,
+                                    shape = RectangleShape,
                                     color = MaterialTheme.colorScheme.error
                                 ) {
                                     Text(
@@ -856,88 +640,82 @@ private fun TodayLectureRowCard(
     showDayLabel: Boolean = false,
     onClick: () -> Unit
 ) {
-    val stripeColor = when (entry.colorTag) {
-        "cyan" -> CampusTheme.extendedColors.info
-        "royal" -> MaterialTheme.colorScheme.secondary
-        else -> MaterialTheme.colorScheme.primary
+    val glass = GlassTheme.colors
+    val dayLabel = if (showDayLabel) {
+        (if (isArabic) entry.dayOfWeekAr else entry.dayOfWeekEn.take(3)).trim()
+    } else ""
+    val typeLabel = (if (isArabic) entry.typeAr else entry.typeEn).trim()
+    val roomLabel = entry.room.trim().ifBlank {
+        (if (isArabic) entry.buildingAr else entry.buildingEn).trim()
     }
+    val metaLine = listOf(dayLabel, entry.courseCode.trim(), typeLabel, roomLabel)
+        .filter { it.isNotBlank() }
+        .joinToString(" · ")
 
-    CampusCard(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        variant = CampusCardVariant.Outlined,
-        onClick = onClick
+        intensity = GlassIntensity.Regular,
+        shape = GlassShapes.card,
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .width(4.dp)
-                    .height(52.dp)
-                    .background(stripeColor, MaterialTheme.shapes.extraSmall)
+                    .width(3.dp)
+                    .height(36.dp)
+                    .background(MaterialTheme.colorScheme.primary)
             )
             Column(
-                modifier = Modifier.width(72.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                modifier = Modifier.width(56.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
-                if (showDayLabel) {
-                    Text(
-                        text = if (isArabic) entry.dayOfWeekAr else entry.dayOfWeekEn.take(3),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1
-                    )
-                }
                 Text(
                     text = entry.startTime,
-                    style = MaterialTheme.typography.titleSmall.copy(
+                    style = MaterialTheme.typography.labelLarge.copy(
                         fontWeight = FontWeight.Bold,
                         fontFeatureSettings = "tnum"
                     ),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = glass.textPrimary,
+                    maxLines = 1
                 )
                 Text(
                     text = entry.endTime,
                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = glass.textSecondary,
+                    maxLines = 1
                 )
             }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    CampusTagChip(text = entry.courseCode)
-                    CampusTagChip(
-                        text = if (isArabic) entry.typeAr else entry.typeEn,
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
                 Text(
                     text = if (isArabic) entry.courseNameAr else entry.courseNameEn,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${entry.room} · ${if (isArabic) entry.buildingAr else entry.buildingEn}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = glass.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (metaLine.isNotBlank()) {
+                    Text(
+                        text = metaLine,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = glass.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = glass.textSecondary,
+                modifier = Modifier.size(18.dp)
             )
         }
     }
