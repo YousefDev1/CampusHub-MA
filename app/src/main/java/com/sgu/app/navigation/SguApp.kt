@@ -11,12 +11,17 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -24,7 +29,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -34,13 +39,26 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.model.GradeStatus
@@ -68,7 +86,6 @@ import com.sgu.app.ui.screens.academic.CoursesListScreen
 import com.sgu.app.ui.screens.academic.GpaCalculatorScreen
 import com.sgu.app.ui.screens.academic.GradesOverviewScreen
 import com.sgu.app.ui.screens.academic.InstructorFeedbackScreen
-import com.sgu.app.ui.screens.academic.TranscriptScreen
 import com.sgu.app.ui.screens.announcements.AnnouncementDetailScreen
 import com.sgu.app.ui.screens.announcements.AnnouncementsFeedScreen
 import com.sgu.app.ui.screens.announcements.CreateEditAnnouncementScreen
@@ -113,13 +130,9 @@ import com.sgu.app.ui.screens.services.ServiceDetailScreen
 import com.sgu.app.ui.screens.services.StaffRequestReviewScreen
 import com.sgu.app.ui.screens.services.SubmitComplaintScreen
 import com.sgu.app.ui.screens.services.SubmitServiceRequestScreen
-import com.sgu.app.ui.screens.social.ClubDetailScreen
 import com.sgu.app.ui.screens.social.CommunityFeedScreen
 import com.sgu.app.ui.screens.social.CreatePostScreen
-import com.sgu.app.ui.screens.social.GroupDetailScreen
 import com.sgu.app.ui.screens.social.PostDetailScreen
-import com.sgu.app.ui.screens.social.StudentGroupsScreen
-import com.sgu.app.ui.screens.social.UniversityClubsScreen
 import com.sgu.app.ui.screens.student.GlobalSearchScreen
 import com.sgu.app.ui.screens.student.ServicesHubScreen
 import com.sgu.app.ui.screens.roles.RoleCrudWorkspaceScreen
@@ -133,14 +146,14 @@ import com.sgu.app.ui.screens.support.TicketDetailScreen
 import com.sgu.app.ui.screens.timetable.AttendanceOverviewScreen
 import com.sgu.app.ui.screens.timetable.ExamDetailScreen
 import com.sgu.app.ui.screens.timetable.ExamNotificationsScreen
-import com.sgu.app.ui.screens.timetable.ExamsScheduleScreen
 import com.sgu.app.ui.screens.timetable.RoomDetailScreen
 import com.sgu.app.ui.screens.timetable.RoomDirectoryScreen
+import com.sgu.app.ui.screens.timetable.ScheduleTab
 import com.sgu.app.ui.screens.timetable.TimetableScreen
 import com.sgu.app.ui.theme.CampusTheme
 import com.sgu.app.ui.theme.GlassBackdropVariant
 import com.sgu.app.ui.theme.LocalBottomBarHeight
-import com.sgu.app.ui.theme.LocalChromeHazeState
+import com.sgu.app.ui.theme.LocalChromeAny
 import com.sgu.app.ui.theme.LocalResponsiveMetrics
 import com.sgu.app.ui.theme.ProvideResponsiveMetrics
 import com.sgu.app.ui.theme.responsiveContainerWidth
@@ -148,8 +161,6 @@ import com.sgu.app.ui.theme.responsiveNavBarWidth
 import com.sgu.app.ui.theme.DarkBackground
 import com.sgu.app.ui.theme.SkyIceBackground
 import com.sgu.app.ui.theme.bi
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 
 private tailrec fun Context.findComponentActivity(): ComponentActivity? = when (this) {
     is ComponentActivity -> this
@@ -309,187 +320,314 @@ fun SguApp(
             else -> GlassBackdropVariant.Default
         }
 
-        val chromeHazeState = rememberHazeState()
+        val chromeAny = remember { Any() }
         val bottomBarHeight = if (showBottomBar) 96.dp else 0.dp
 
         ProvideResponsiveMetrics {
             val responsiveMetrics = LocalResponsiveMetrics.current
             CompositionLocalProvider(
-                LocalChromeHazeState provides chromeHazeState,
+                LocalChromeAny provides chromeAny,
                 LocalBottomBarHeight provides bottomBarHeight
             ) {
                 GradientBackground(
                     modifier = Modifier.fillMaxSize(),
                     variant = backdropVariant
                 ) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        // Full-screen content flows smoothly behind the floating glass bottom bar;
-                        // centered adaptive max-width on Medium/Expanded tablets, 100% native full-bleed on phones.
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .hazeSource(state = chromeHazeState, zIndex = 1f),
-                            contentAlignment = Alignment.TopCenter
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .responsiveContainerWidth(responsiveMetrics, isAuth = !isPostLoginRoute)
-                            ) {
-                        Crossfade(
-                            targetState = activeRoute,
-                            animationSpec = tween(durationMillis = 180),
-                            label = "sguRouteCrossfade"
-                        ) { targetRoute ->
-                            val isBlocked = !CampusRbac.canAccessRoute(role, targetRoute) ||
-                                uiState.permissionDeniedRoute != null
+                    val haptic = LocalHapticFeedback.current
+                    val density = LocalDensity.current
+                    val coroutineScope = rememberCoroutineScope()
+                    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+                    val safeTabIndex = selectedTabIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
+                    val tabScrollSpec = remember {
+                        spring<Float>(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = 750f
+                        )
+                    }
 
-                            if (isBlocked) {
-                                PermissionDeniedView(
-                                    title = bi("Access restricted", "الوصول مقيد"),
-                                    description = bi(
-                                        "Your current role (${role.displayNameEn}) does not have permission to open this area.",
-                                        "دورك الحالي (${role.displayNameAr}) لا يملك صلاحية فتح هذا القسم."
-                                    ),
-                                    actionLabel = bi("Return to dashboard", "العودة للوحة الرئيسية"),
-                                    onAction = {
-                                        appState.clearPermissionDenied()
-                                        if (uiState.isAuthenticated) {
-                                            appState.selectBottomTab(homeRouteForRole(role))
-                                        } else {
-                                            appState.navigateTo(CampusRoute.Welcome)
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .statusBarsPadding()
-                                )
-                            } else if (
-                                isPostLoginRoute &&
-                                uiState.isLoading &&
-                                uiState.data.courses.isEmpty() &&
-                                uiState.data.announcements.isEmpty() &&
-                                uiState.data.conversations.isEmpty() &&
-                                uiState.data.users.isEmpty()
+                    key(role, tabs.size) {
+                        val pagerState = rememberPagerState(
+                            initialPage = safeTabIndex,
+                            pageCount = { tabs.size.coerceAtLeast(1) }
+                        )
+                        val latestActiveRoute by rememberUpdatedState(activeRoute)
+                        val latestShowBottomBar by rememberUpdatedState(showBottomBar)
+
+                        LaunchedEffect(selectedTabIndex, showBottomBar) {
+                            if (showBottomBar &&
+                                selectedTabIndex in tabs.indices &&
+                                pagerState.targetPage != selectedTabIndex &&
+                                !pagerState.isScrollInProgress
                             ) {
-                                LoadingStateView(
-                                    message = bi("Loading your SGU workspace...", "جارٍ تحميل بيانات حسابك..."),
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .statusBarsPadding()
-                                )
-                            } else if (
-                                isPostLoginRoute &&
-                                uiState.isOffline &&
-                                uiState.data.courses.isEmpty() &&
-                                uiState.data.announcements.isEmpty() &&
-                                uiState.data.campusEvents.isEmpty() &&
-                                uiState.data.analyticsSummary == null &&
-                                uiState.data.users.isEmpty() &&
-                                uiState.data.adminRequests.isEmpty() &&
-                                uiState.data.supportTickets.isEmpty()
-                            ) {
-                                OfflineStateView(
-                                    onRetry = { appState.refreshCurrentScreen() },
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .statusBarsPadding()
-                                )
-                            } else {
-                                if (isPostLoginRoute && targetRoute !is CampusRoute.ChatRoom) {
-                                    CampusPullToRefreshBox(
-                                        isRefreshing = uiState.isManualRefreshing,
-                                        onRefresh = { appState.refreshCurrentScreen() },
-                                        modifier = Modifier.fillMaxSize()
-                                    ) {
-                                        SguRouteContent(
-                                            route = targetRoute,
-                                            uiState = uiState,
-                                            appState = appState
-                                        )
+                                pagerState.animateScrollToPage(selectedTabIndex, animationSpec = tabScrollSpec)
+                            }
+                        }
+
+                        LaunchedEffect(pagerState, tabs) {
+                            snapshotFlow { pagerState.settledPage }
+                                .distinctUntilChanged()
+                                .collect { page ->
+                                    if (!latestShowBottomBar) return@collect
+                                    val target = tabs.getOrNull(page)?.route ?: return@collect
+                                    if (target != latestActiveRoute) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        appState.selectBottomTab(target)
                                     }
-                                } else {
-                                    SguRouteContent(
-                                        route = targetRoute,
-                                        uiState = uiState,
-                                        appState = appState
+                                }
+                        }
+
+                        val isBlocked = !CampusRbac.canAccessRoute(role, activeRoute) ||
+                            uiState.permissionDeniedRoute != null
+                        val isGlobalLoading = isPostLoginRoute &&
+                            uiState.isLoading &&
+                            uiState.data.courses.isEmpty() &&
+                            uiState.data.announcements.isEmpty() &&
+                            uiState.data.conversations.isEmpty() &&
+                            uiState.data.users.isEmpty()
+                        val isGlobalOffline = isPostLoginRoute &&
+                            uiState.isOffline &&
+                            uiState.data.courses.isEmpty() &&
+                            uiState.data.announcements.isEmpty() &&
+                            uiState.data.campusEvents.isEmpty() &&
+                            uiState.data.analyticsSummary == null &&
+                            uiState.data.users.isEmpty() &&
+                            uiState.data.adminRequests.isEmpty() &&
+                            uiState.data.supportTickets.isEmpty()
+
+                        val edgeSwipeBackEnabled = !showBottomBar &&
+                            isPostLoginRoute &&
+                            uiState.backStack.size > 1 &&
+                            !isBlocked
+                        val edgeSwipeModifier = if (edgeSwipeBackEnabled) {
+                            Modifier.pointerInput(activeRoute, isRtl) {
+                                val edgeWidthPx = with(density) { 48.dp.toPx() }
+                                val triggerDistancePx = with(density) { 84.dp.toPx() }
+                                var armed = false
+                                var totalDx = 0f
+                                var totalDy = 0f
+                                detectHorizontalDragGestures(
+                                    onDragStart = { offset ->
+                                        armed = if (isRtl) {
+                                            offset.x >= size.width - edgeWidthPx
+                                        } else {
+                                            offset.x <= edgeWidthPx
+                                        }
+                                        totalDx = 0f
+                                        totalDy = 0f
+                                    },
+                                    onDragEnd = {
+                                        if (armed) {
+                                            val validDirection = if (isRtl) {
+                                                totalDx < -triggerDistancePx
+                                            } else {
+                                                totalDx > triggerDistancePx
+                                            }
+                                            if (validDirection && abs(totalDx) > abs(totalDy) * 1.4f) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                appState.navigateBack()
+                                            }
+                                        }
+                                        armed = false
+                                    },
+                                    onDragCancel = { armed = false },
+                                    onHorizontalDrag = { change, dragAmount ->
+                                        if (armed) {
+                                            totalDx += dragAmount
+                                            totalDy += (change.position.y - change.previousPosition.y)
+                                        }
+                                    }
+                                )
+                            }
+                        } else {
+                            Modifier
+                        }
+
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            // Full-screen content flows smoothly behind the floating glass bottom bar;
+                            // centered adaptive max-width on Medium/Expanded tablets, 100% native full-bleed on phones.
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.TopCenter
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .responsiveContainerWidth(responsiveMetrics, isAuth = !isPostLoginRoute)
+                                        .then(edgeSwipeModifier)
+                                ) {
+                                    when {
+                                        isBlocked -> {
+                                            PermissionDeniedView(
+                                                title = bi("Access restricted", "الوصول مقيد"),
+                                                description = bi(
+                                                    "Your current role (${role.displayNameEn}) does not have permission to open this area.",
+                                                    "دورك الحالي (${role.displayNameAr}) لا يملك صلاحية فتح هذا القسم."
+                                                ),
+                                                actionLabel = bi("Return to dashboard", "العودة للوحة الرئيسية"),
+                                                onAction = {
+                                                    appState.clearPermissionDenied()
+                                                    if (uiState.isAuthenticated) {
+                                                        appState.selectBottomTab(homeRouteForRole(role))
+                                                    } else {
+                                                        appState.navigateTo(CampusRoute.Welcome)
+                                                    }
+                                                },
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .statusBarsPadding()
+                                            )
+                                        }
+                                        isGlobalLoading -> {
+                                            LoadingStateView(
+                                                message = bi("Loading your SGU workspace...", "جارٍ تحميل بيانات حسابك..."),
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .statusBarsPadding()
+                                            )
+                                        }
+                                        isGlobalOffline -> {
+                                            OfflineStateView(
+                                                onRetry = { appState.refreshCurrentScreen() },
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .statusBarsPadding()
+                                            )
+                                        }
+                                        showBottomBar && tabs.isNotEmpty() -> {
+                                            HorizontalPager(
+                                                state = pagerState,
+                                                beyondViewportPageCount = (tabs.size - 1).coerceIn(1, 4),
+                                                modifier = Modifier.fillMaxSize()
+                                            ) { page ->
+                                                val pageRoute = tabs.getOrNull(page)?.route ?: activeRoute
+                                                CampusPullToRefreshBox(
+                                                    isRefreshing = uiState.isManualRefreshing,
+                                                    onRefresh = { appState.refreshCurrentScreen() },
+                                                    modifier = Modifier.fillMaxSize()
+                                                ) {
+                                                    SguRouteContent(
+                                                        route = pageRoute,
+                                                        uiState = uiState,
+                                                        appState = appState
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        else -> {
+                                            Crossfade(
+                                                targetState = activeRoute,
+                                                animationSpec = tween(durationMillis = 110),
+                                                label = "sguRouteCrossfade"
+                                            ) { targetRoute ->
+                                                if (isPostLoginRoute && targetRoute !is CampusRoute.ChatRoom) {
+                                                    CampusPullToRefreshBox(
+                                                        isRefreshing = uiState.isManualRefreshing,
+                                                        onRefresh = { appState.refreshCurrentScreen() },
+                                                        modifier = Modifier.fillMaxSize()
+                                                    ) {
+                                                        SguRouteContent(
+                                                            route = targetRoute,
+                                                            uiState = uiState,
+                                                            appState = appState
+                                                        )
+                                                    }
+                                                } else {
+                                                    SguRouteContent(
+                                                        route = targetRoute,
+                                                        uiState = uiState,
+                                                        appState = appState
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+
+                            AnimatedVisibility(
+                                visible = uiState.isOffline,
+                                enter = fadeIn(),
+                                exit = fadeOut(),
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .statusBarsPadding()
+                                    .padding(top = 8.dp)
+                            ) {
+                                Surface(
+                                    shape = RectangleShape,
+                                    color = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                    shadowElevation = 4.dp
+                                ) {
+                                    Text(
+                                        text = bi("Offline mode • Showing cached data", "وضع عدم الاتصال • عرض البيانات المحفوظة"),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                                     )
                                 }
                             }
+
+                            SnackbarHost(
+                                hostState = snackbarHostState,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .navigationBarsPadding()
+                                    .padding(bottom = if (showBottomBar) 98.dp else 8.dp)
+                            ) { data ->
+                                val container = if (uiState.isBannerError) {
+                                    MaterialTheme.colorScheme.errorContainer
+                                } else {
+                                    MaterialTheme.colorScheme.inverseSurface
+                                }
+                                val contentColor = if (uiState.isBannerError) {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                } else {
+                                    MaterialTheme.colorScheme.inverseOnSurface
+                                }
+                                Snackbar(
+                                    snackbarData = data,
+                                    containerColor = container,
+                                    contentColor = contentColor
+                                )
+                            }
+
+                            if (showBottomBar) {
+                                val maxPageIndex = (tabs.size - 1).coerceAtLeast(0).toFloat()
+                                val continuousOffset = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                                    .coerceIn(0f, maxPageIndex)
+                                GlassNavigationBar(
+                                    items = tabs.map { tab ->
+                                        CampusNavItem(
+                                            label = tab.label(uiState.isArabic),
+                                            icon = tab.unselectedIcon,
+                                            selectedIcon = tab.selectedIcon,
+                                            badgeCount = if (tab.showBadge) {
+                                                badgeCountForTab(tab.route, uiState)
+                                            } else {
+                                                0
+                                            }
+                                        )
+                                    },
+                                    selectedIndex = if (pagerState.isScrollInProgress) {
+                                        pagerState.targetPage.coerceIn(0, tabs.lastIndex)
+                                    } else {
+                                        selectedTabIndex
+                                    },
+                                    pagerOffset = continuousOffset,
+                                    onItemSelected = { index ->
+                                        tabs.getOrNull(index)?.let { tab ->
+                                            appState.selectBottomTab(tab.route)
+                                            coroutineScope.launch {
+                                                pagerState.animateScrollToPage(index, animationSpec = tabScrollSpec)
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.align(Alignment.BottomCenter).responsiveNavBarWidth(responsiveMetrics)
+                                )
                             }
                         }
                     }
-
-
-                    AnimatedVisibility(
-                        visible = uiState.isOffline,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .statusBarsPadding()
-                            .padding(top = 8.dp)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                            shadowElevation = 4.dp
-                        ) {
-                            Text(
-                                text = bi("Offline mode • Showing cached data", "وضع عدم الاتصال • عرض البيانات المحفوظة"),
-                                style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-
-                    SnackbarHost(
-                        hostState = snackbarHostState,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(bottom = if (showBottomBar) 98.dp else 8.dp)
-                    ) { data ->
-                        val container = if (uiState.isBannerError) {
-                            MaterialTheme.colorScheme.errorContainer
-                        } else {
-                            MaterialTheme.colorScheme.inverseSurface
-                        }
-                        val contentColor = if (uiState.isBannerError) {
-                            MaterialTheme.colorScheme.onErrorContainer
-                        } else {
-                            MaterialTheme.colorScheme.inverseOnSurface
-                        }
-                        Snackbar(
-                            snackbarData = data,
-                            containerColor = container,
-                            contentColor = contentColor
-                        )
-                    }
-
-                    if (showBottomBar) {
-                        GlassNavigationBar(
-                            items = tabs.map { tab ->
-                                CampusNavItem(
-                                    label = tab.label(uiState.isArabic),
-                                    icon = tab.unselectedIcon,
-                                    selectedIcon = tab.selectedIcon,
-                                    badgeCount = if (tab.showBadge) {
-                                        badgeCountForTab(tab.route, uiState)
-                                    } else {
-                                        0
-                                    }
-                                )
-                            },
-                            selectedIndex = selectedTabIndex,
-                            onItemSelected = { index ->
-                                tabs.getOrNull(index)?.let { appState.selectBottomTab(it.route) }
-                            },
-                            modifier = Modifier.align(Alignment.BottomCenter).responsiveNavBarWidth(responsiveMetrics)
-                        )
-                    }
                 }
-            }
             }
         }
     }
@@ -615,21 +753,29 @@ private fun SguRouteContent(
             uiState = uiState,
             appState = appState
         )
-        CampusRoute.TranscriptView -> TranscriptScreen(uiState = uiState, appState = appState)
+        CampusRoute.TranscriptView -> GradesOverviewScreen(uiState = uiState, appState = appState)
         CampusRoute.GpaCalculator -> GpaCalculatorScreen(uiState = uiState, appState = appState)
         CampusRoute.InstructorFeedbackList -> InstructorFeedbackScreen(uiState = uiState, appState = appState)
 
         // --------------------------------------------------------------------
         // Module F – Timetable, Campus Directory & Exams
         // --------------------------------------------------------------------
-        CampusRoute.Timetable -> TimetableScreen(uiState = uiState, appState = appState)
+        CampusRoute.Timetable -> TimetableScreen(
+            uiState = uiState,
+            appState = appState,
+            initialTab = ScheduleTab.TIMETABLE
+        )
         CampusRoute.RoomDirectory -> RoomDirectoryScreen(uiState = uiState, appState = appState)
         is CampusRoute.RoomDetail -> RoomDetailScreen(
             roomId = route.roomId,
             uiState = uiState,
             appState = appState
         )
-        CampusRoute.ExamsSchedule -> ExamsScheduleScreen(uiState = uiState, appState = appState)
+        CampusRoute.ExamsSchedule -> TimetableScreen(
+            uiState = uiState,
+            appState = appState,
+            initialTab = ScheduleTab.EXAMS
+        )
         is CampusRoute.ExamDetail -> ExamDetailScreen(
             examId = route.examId,
             uiState = uiState,
@@ -778,32 +924,15 @@ private fun SguRouteContent(
                 }
             }
         )
-        CampusRoute.StudentGroups -> StudentGroupsScreen(
+        CampusRoute.StudentGroups, is CampusRoute.GroupDetail, CampusRoute.UniversityClubs, is CampusRoute.ClubDetail -> CommunityFeedScreen(
             appState = appState,
-            onBack = { appState.navigateBack() },
-            onOpenGroup = { id -> appState.navigateTo(CampusRoute.GroupDetail(id)) }
-        )
-        is CampusRoute.GroupDetail -> GroupDetailScreen(
-            groupId = route.groupId,
-            appState = appState,
-            onBack = { appState.navigateBack() }
-        )
-        CampusRoute.UniversityClubs -> UniversityClubsScreen(
-            appState = appState,
-            onBack = { appState.navigateBack() },
-            onOpenClub = { id -> appState.navigateTo(CampusRoute.ClubDetail(id)) }
-        )
-        is CampusRoute.ClubDetail -> ClubDetailScreen(
-            clubId = route.clubId,
-            appState = appState,
-            onBack = { appState.navigateBack() },
-            onStartChat = { userId ->
-                communicationViewModel.startNewConversation(userId, "") { convId ->
-                    if (!convId.isNullOrBlank()) {
-                        appState.navigateTo(CampusRoute.ChatRoom(convId))
-                    }
-                }
-            }
+            onOpenPost = { id -> appState.navigateTo(CampusRoute.PostDetail(id)) },
+            onCreatePost = { appState.navigateTo(CampusRoute.CreatePost) },
+            onOpenGroup = {},
+            onOpenClub = {},
+            onOpenAllGroups = {},
+            onOpenAllClubs = {},
+            onStartChat = {}
         )
 
         // --------------------------------------------------------------------

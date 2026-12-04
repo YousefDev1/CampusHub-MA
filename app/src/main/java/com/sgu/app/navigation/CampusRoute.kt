@@ -198,10 +198,10 @@ fun homeRouteForRole(role: UserRole): CampusRoute = when (role) {
  */
 fun bottomNavTabsForRole(role: UserRole): List<CampusNavTab> = when (role) {
     UserRole.STUDENT -> listOf(
-        CampusNavTab(CampusRoute.CoursesList, "Academics", "الأكاديميات", Icons.Filled.School, Icons.Outlined.School),
-        CampusNavTab(CampusRoute.CommunityFeed, "Community", "المجتمع", Icons.Filled.Groups, Icons.Outlined.Groups),
         CampusNavTab(CampusRoute.StudentHome, "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
-        CampusNavTab(CampusRoute.NotificationsCenter, "Notifications", "الإشعارات", Icons.Filled.Notifications, Icons.Outlined.Notifications, showBadge = true),
+        CampusNavTab(CampusRoute.CoursesList, "Academics", "الدراسة", Icons.Filled.School, Icons.Outlined.School),
+        CampusNavTab(CampusRoute.ServicesHub, "Services", "الخدمات", Icons.Filled.Tune, Icons.Outlined.Tune),
+        CampusNavTab(CampusRoute.CommunityFeed, "Community", "المجتمع", Icons.Filled.Groups, Icons.Outlined.Groups),
         CampusNavTab(CampusRoute.Profile, "Profile", "حسابي", Icons.Filled.Person, Icons.Outlined.Person)
     )
     else -> listOf(

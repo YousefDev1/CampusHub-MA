@@ -1,4 +1,4 @@
-package com.sgu.app.ui.components.navigation
+﻿package com.sgu.app.ui.components.navigation
 
 import com.sgu.app.ui.components.buttons.*
 import com.sgu.app.ui.components.cards.*
@@ -15,7 +15,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,7 +39,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -96,15 +95,10 @@ import com.sgu.app.ui.theme.CampusGradients
 import com.sgu.app.ui.theme.CyanAccent
 import com.sgu.app.ui.theme.GlassElevation
 import com.sgu.app.ui.theme.GlassTheme
-import com.sgu.app.ui.theme.LocalChromeHazeState
-import com.sgu.app.ui.theme.LocalHazeState
+import com.sgu.app.ui.theme.LocalChromeAny
+import com.sgu.app.ui.theme.LocalAny
 import com.sgu.app.ui.theme.NavyPrimary
 import com.sgu.app.ui.theme.RoyalSecondary
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
 import kotlin.math.max
 
 data class CampusNavItem(
@@ -124,24 +118,8 @@ fun CampusTopBar(
     backContentDescription: String = "Back",
     actions: @Composable RowScope.() -> Unit = {}
 ) {
-    val haze = LocalChromeHazeState.current ?: LocalHazeState.current
     val glass = GlassTheme.colors
-    val hazeModifier = if (haze != null) {
-        val topBarBlurStyle = remember(glass.fillRegular, glass.fallbackFillThick) {
-            HazeBlurStyle {
-                blurRadius(24.dp)
-                noiseFactor(0.02f)
-                colorEffects(listOf(HazeColorEffect.tint(glass.fillRegular)))
-                fallbackColorEffect(HazeColorEffect.tint(glass.fallbackFillThick))
-            }
-        }
-        Modifier.hazeBlur(
-            input = HazeInput.Sources(haze),
-            style = topBarBlurStyle
-        )
-    } else {
-        Modifier.background(glass.fallbackFillThick)
-    }
+    val hazeModifier = Modifier.background(glass.fallbackFillThick)
 
     TopAppBar(
         modifier = modifier.then(hazeModifier),
@@ -338,7 +316,8 @@ fun CampusNavigationBar(
     items: List<CampusNavItem>,
     selectedIndex: Int,
     onItemSelected: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pagerOffset: Float? = null
 ) {
     if (items.isEmpty()) return
 
@@ -347,23 +326,23 @@ fun CampusNavigationBar(
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val safeSelected = selectedIndex.coerceIn(0, items.lastIndex)
 
-    val dockShape = RoundedCornerShape(26.dp)
+    val dockShape = RectangleShape
     val dockContainer = if (isDark) Color(0xF5111827) else Color(0xFAFFFFFF)
-    val dockBorder = if (isDark) Color(0xFF24324A) else Color(0xFFCDE1F5)
     val activePillBg = Color(0xFF2563EB)
     val activeIconColor = Color.White
     val activeLabelColor = if (isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
     val inactiveColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
 
-    // Smooth spring-driven sliding index for fluid pill glide across tabs
+    // Smooth, snappy spring-driven sliding index synchronized directly with pagerOffset when dragging
     val animatedIndex by animateFloatAsState(
         targetValue = safeSelected.toFloat(),
         animationSpec = spring(
-            dampingRatio = 0.76f,
-            stiffness = Spring.StiffnessMedium
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = 750f
         ),
         label = "navSlidingPillIndex"
     )
+    val effectiveIndex = pagerOffset?.coerceIn(0f, items.lastIndex.toFloat()) ?: animatedIndex
 
     Box(
         modifier = modifier
@@ -382,13 +361,13 @@ fun CampusNavigationBar(
                 )
                 .clip(dockShape)
                 .background(dockContainer, dockShape)
-                .border(BorderStroke(1.dp, dockBorder), dockShape)
+                .border(0.5.dp, if (isDark) Color(0x2294A3B8) else Color(0x180F172A), dockShape)
                 .padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
             val count = items.size
             val slotWidth = maxWidth / count
             val pillWidth = (slotWidth - 12.dp).coerceIn(44.dp, 60.dp)
-            val pillOffsetX = slotWidth * animatedIndex + (slotWidth - pillWidth) / 2f
+            val pillOffsetX = slotWidth * effectiveIndex + (slotWidth - pillWidth) / 2f
 
             // Sliding active pill backdrop (Alignment.TopStart + Modifier.offset mirror cleanly in RTL)
             Box(
@@ -397,7 +376,7 @@ fun CampusNavigationBar(
                     .offset(x = pillOffsetX, y = 4.dp)
                     .width(pillWidth)
                     .height(31.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RectangleShape)
                     .background(activePillBg)
             )
 
@@ -410,19 +389,19 @@ fun CampusNavigationBar(
                     val isSelected = index == safeSelected
                     val iconColor by animateColorAsState(
                         targetValue = if (isSelected) activeIconColor else inactiveColor,
-                        animationSpec = tween(160),
+                        animationSpec = tween(90),
                         label = "navIconColor"
                     )
                     val labelColor by animateColorAsState(
                         targetValue = if (isSelected) activeLabelColor else inactiveColor,
-                        animationSpec = tween(160),
+                        animationSpec = tween(90),
                         label = "navLabelColor"
                     )
                     val iconScale by animateFloatAsState(
                         targetValue = if (isSelected) 1.08f else 1f,
                         animationSpec = spring(
-                            dampingRatio = 0.7f,
-                            stiffness = Spring.StiffnessMedium
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = 750f
                         ),
                         label = "navIconScale"
                     )
@@ -431,7 +410,7 @@ fun CampusNavigationBar(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(18.dp))
+                            .clip(RectangleShape)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
