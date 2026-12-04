@@ -53,28 +53,27 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.buttons.CampusTextButton
-import com.sgu.app.ui.components.glass.GlassButton
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassHeroBackdropCard
-import com.sgu.app.ui.components.glass.GlassSurface
-import com.sgu.app.ui.components.glass.GradientBackground
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.buttons.SguTextButton
+import com.sgu.app.ui.components.surfaces.SguActionButton
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguBannerCard
+import com.sgu.app.ui.components.surfaces.SguSurface
+import com.sgu.app.ui.components.surfaces.SguScreenBackdrop
 import com.sgu.app.ui.components.feedback.LoaderVideoCanvasColor
-import com.sgu.app.ui.components.feedback.SalheyaVideoLoader
-import com.sgu.app.ui.components.feedback.SalheyaWaveProgressBar
-import com.sgu.app.ui.components.cards.SguMeshStyle
+import com.sgu.app.ui.components.feedback.SguVideoLoader
+import com.sgu.app.ui.components.feedback.SguWaveProgressBar
+import com.sgu.app.ui.components.cards.SguBannerStyle
 import com.sgu.app.ui.components.feedback.VideoScaleMode
-import com.sgu.app.ui.components.glass.ambientGlow
-import com.sgu.app.ui.components.glass.outwardAmbientShadow
-import com.sgu.app.ui.theme.CampusTheme
+import com.sgu.app.ui.components.surfaces.outwardAmbientShadow
+import com.sgu.app.ui.theme.SguTheme
 import com.sgu.app.ui.theme.CyanAccent
-import com.sgu.app.ui.theme.GlassBackdropVariant
-import com.sgu.app.ui.theme.GlassElevation
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguBackdropVariant
+import com.sgu.app.ui.theme.SguSurfaceElevation
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.NavyPrimary
 import com.sgu.app.ui.theme.RoyalSecondary
 import com.sgu.app.ui.theme.bi
@@ -87,7 +86,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun SplashScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     autoAdvance: Boolean = true,
     onContinue: () -> Unit = { appState.completeOnboarding() }
@@ -110,7 +109,7 @@ fun SplashScreen(
     }
 
     val isDark = uiState.isDarkTheme
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val screenBg = if (isDark) Color.Transparent else LoaderVideoCanvasColor
 
     val splashBody: @Composable () -> Unit = {
@@ -137,18 +136,17 @@ fun SplashScreen(
                                 .fillMaxWidth()
                                 .height(420.dp)
                                 .outwardAmbientShadow(
-                                    shape = GlassShapes.hero,
-                                    elevation = GlassElevation.floating,
+                                    shape = SguSurfaceShapes.hero,
+                                    elevation = SguSurfaceElevation.floating,
                                     color = glass.ambientShadowColor
                                 )
-                                .ambientGlow(color = CyanAccent, radiusFraction = 0.85f, alpha = 0.18f)
-                                .clip(GlassShapes.hero)
-                                .background(LoaderVideoCanvasColor, GlassShapes.hero)
+                                .clip(SguSurfaceShapes.hero)
+                                .background(LoaderVideoCanvasColor, SguSurfaceShapes.hero)
                         ) {
-                            SalheyaVideoLoader(
+                            SguVideoLoader(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .clip(GlassShapes.hero),
+                                    .clip(SguSurfaceShapes.hero),
                                 isLooping = !autoAdvance,
                                 scaleMode = VideoScaleMode.CENTER_CROP,
                                 placeholderBackground = LoaderVideoCanvasColor,
@@ -161,7 +159,7 @@ fun SplashScreen(
                         }
                     }
                 } else {
-                    SalheyaVideoLoader(
+                    SguVideoLoader(
                         modifier = Modifier.fillMaxSize(),
                         isLooping = !autoAdvance,
                         scaleMode = VideoScaleMode.FIT_CENTER,
@@ -179,7 +177,7 @@ fun SplashScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .padding(horizontal = CampusTheme.spacing.xxl, vertical = CampusTheme.spacing.lg)
+                        .padding(horizontal = SguTheme.spacing.xxl, vertical = SguTheme.spacing.lg)
                 ) {
                     QuickUtilityControls(
                         isArabic = uiState.isArabic,
@@ -206,12 +204,12 @@ fun SplashScreen(
                             color = if (isDark) glass.textPrimary else NavyPrimary,
                             textAlign = TextAlign.Center
                         )
-                        SalheyaWaveProgressBar(
+                        SguWaveProgressBar(
                             modifier = Modifier
                                 .width(148.dp)
                                 .height(5.dp)
                         )
-                        GlassButton(
+                        SguActionButton(
                             text = bi("Continue", "المتابعة"),
                             onClick = { proceedOnce() },
                             prominent = true,
@@ -237,9 +235,9 @@ fun SplashScreen(
     }
 
     if (isDark) {
-        GradientBackground(
+        SguScreenBackdrop(
             modifier = Modifier.fillMaxSize(),
-            variant = GlassBackdropVariant.Auth
+            variant = SguBackdropVariant.Auth
         ) {
             splashBody()
         }
@@ -321,7 +319,7 @@ private val onboardingPages = listOf(
  */
 @Composable
 fun OnboardingScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     onFinished: () -> Unit = { appState.completeOnboarding() }
 ) {
@@ -329,11 +327,11 @@ fun OnboardingScreen(
     val pagerState = rememberPagerState(pageCount = { onboardingPages.size })
     val scope = rememberCoroutineScope()
     val isLastPage = pagerState.currentPage == onboardingPages.lastIndex
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
 
-    GradientBackground(
+    SguScreenBackdrop(
         modifier = modifier.fillMaxSize(),
-        variant = GlassBackdropVariant.Auth
+        variant = SguBackdropVariant.Auth
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -353,7 +351,7 @@ fun OnboardingScreen(
                         onToggleLanguage = appState::toggleLanguage,
                         onToggleTheme = appState::toggleDarkTheme
                     )
-                    CampusTextButton(
+                    SguTextButton(
                         text = bi("Skip", "تخطي"),
                         onClick = onFinished,
                         modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
@@ -365,7 +363,7 @@ fun OnboardingScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(horizontal = CampusTheme.spacing.lg, vertical = CampusTheme.spacing.sm),
+                    .padding(horizontal = SguTheme.spacing.lg, vertical = SguTheme.spacing.sm),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 HorizontalPager(
@@ -390,7 +388,7 @@ fun OnboardingScreen(
                         Spacer(modifier = Modifier.height(22.dp))
 
                         Surface(
-                            shape = GlassShapes.pill,
+                            shape = SguSurfaceShapes.pill,
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Text(
@@ -427,10 +425,10 @@ fun OnboardingScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             highlights.forEach { bullet ->
-                                GlassCard(
+                                SguCard(
                                     modifier = Modifier.fillMaxWidth(),
-                                    intensity = GlassIntensity.Regular,
-                                    shape = GlassShapes.control,
+                                    tone = SguSurfaceTone.Regular,
+                                    shape = SguSurfaceShapes.control,
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
                                 ) {
                                     Row(
@@ -500,7 +498,7 @@ fun OnboardingScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         if (pagerState.currentPage > 0) {
-                            CampusOutlinedButton(
+                            SguOutlinedButton(
                                 text = bi("Previous", "السابق"),
                                 onClick = {
                                     scope.launch {
@@ -510,7 +508,7 @@ fun OnboardingScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        GlassButton(
+                        SguActionButton(
                             text = if (isLastPage) {
                                 bi("Get started", "ابدأ الآن")
                             } else {
@@ -542,18 +540,18 @@ private fun OnboardingIllustrationCard(
 ) {
     val accent = CyanAccent
     val subtleRing = RoyalSecondary.copy(alpha = 0.30f)
-    val meshStyle = when (pageIndex) {
-        0 -> SguMeshStyle.RoyalBlue
-        1 -> SguMeshStyle.CyanOcean
-        else -> SguMeshStyle.CoralGold
+    val bannerStyle = when (pageIndex) {
+        0 -> SguBannerStyle.RoyalBlue
+        1 -> SguBannerStyle.CyanOcean
+        else -> SguBannerStyle.CoralGold
     }
 
-    GlassHeroBackdropCard(
+    SguBannerCard(
         modifier = Modifier
             .fillMaxWidth()
             .height(176.dp),
-        meshStyle = meshStyle,
-        shape = GlassShapes.hero,
+        bannerStyle = bannerStyle,
+        shape = SguSurfaceShapes.hero,
         contentPadding = PaddingValues(0.dp)
     ) {
         Box(
@@ -617,13 +615,13 @@ private fun OnboardingIllustrationCard(
                 }
             }
 
-            GlassSurface(
+            SguSurface(
                 modifier = Modifier
                     .size(72.dp)
                     .align(Alignment.Center),
-                intensity = GlassIntensity.Thick,
+                tone = SguSurfaceTone.Thick,
                 shape = RectangleShape,
-                elevation = GlassElevation.card
+                elevation = SguSurfaceElevation.card
             ) {
                 Box(
                     modifier = Modifier.fillMaxSize(),

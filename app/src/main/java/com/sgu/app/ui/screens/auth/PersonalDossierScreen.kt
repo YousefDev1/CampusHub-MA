@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.auth
+package com.sgu.app.ui.screens.auth
 
 
 import androidx.compose.foundation.background
@@ -57,7 +57,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.profile.PersonalDossierViewModel
 import com.sgu.app.network.ApiResult
 import com.sgu.app.network.UpsertStudentPersonalDetailsRequest
-import com.sgu.app.state.CampusAppState
+import com.sgu.app.state.*
 import com.sgu.app.ui.theme.bi
 import kotlinx.coroutines.launch
 
@@ -68,7 +68,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PersonalDossierScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     onBack: () -> Unit = { appState.navigateBack() },
     modifier: Modifier = Modifier,
     profileViewModel: PersonalDossierViewModel = viewModel(),

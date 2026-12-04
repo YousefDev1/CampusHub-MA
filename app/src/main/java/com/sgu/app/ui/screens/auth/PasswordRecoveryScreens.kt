@@ -51,26 +51,26 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.sgu.app.model.UserRole
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.inputs.CampusPasswordField
-import com.sgu.app.ui.components.feedback.CampusStatus
-import com.sgu.app.ui.components.buttons.CampusTextButton
-import com.sgu.app.ui.components.inputs.CampusTextField
-import com.sgu.app.ui.components.navigation.CampusTopBar
-import com.sgu.app.ui.components.glass.GlassButton
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassContainer
-import com.sgu.app.ui.components.glass.GlassSurface
-import com.sgu.app.ui.components.glass.GradientBackground
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.inputs.SguPasswordField
+import com.sgu.app.ui.components.feedback.SguStatus
+import com.sgu.app.ui.components.buttons.SguTextButton
+import com.sgu.app.ui.components.inputs.SguTextField
+import com.sgu.app.ui.components.navigation.SguTopBar
+import com.sgu.app.ui.components.surfaces.SguActionButton
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSectionContainer
+import com.sgu.app.ui.components.surfaces.SguSurface
+import com.sgu.app.ui.components.surfaces.SguScreenBackdrop
 import com.sgu.app.ui.components.feedback.StatusBadge
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassBackdropVariant
-import com.sgu.app.ui.theme.GlassElevation
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguBackdropVariant
+import com.sgu.app.ui.theme.SguSurfaceElevation
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 
 /**
@@ -79,12 +79,12 @@ import com.sgu.app.ui.theme.bi
  */
 @Composable
 fun ForgotPasswordScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = { appState.navigateBack() }
 ) {
     val uiState by appState.uiState.collectAsState()
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     var email by remember { mutableStateOf(uiState.pendingResetEmail) }
     var touched by remember { mutableStateOf(false) }
     var submitFailed by remember { mutableStateOf(false) }
@@ -102,15 +102,15 @@ fun ForgotPasswordScreen(
         else -> null
     }
 
-    GradientBackground(
+    SguScreenBackdrop(
         modifier = modifier.fillMaxSize(),
-        variant = GlassBackdropVariant.Auth
+        variant = SguBackdropVariant.Auth
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
-                CampusTopBar(
+                SguTopBar(
                     title = bi("Forgot password", "نسيت كلمة المرور"),
                     onBack = onBack,
                     backContentDescription = bi("Go back", "العودة")
@@ -122,7 +122,7 @@ fun ForgotPasswordScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 20.dp),
+                    .padding(horizontal = SguTheme.spacing.screenHorizontal, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Surface(
@@ -156,11 +156,11 @@ fun ForgotPasswordScreen(
                     )
                 }
 
-                GlassCard(
+                SguCard(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.Thick
+                    tone = SguSurfaceTone.Thick
                 ) {
-                    CampusTextField(
+                    SguTextField(
                         value = email,
                         onValueChange = {
                             email = it
@@ -179,7 +179,7 @@ fun ForgotPasswordScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    GlassButton(
+                    SguActionButton(
                         text = if (uiState.isLoading) bi("Sending...", "جاري الإرسال...") else bi("Send verification code", "إرسال رمز التحقق"),
                         onClick = {
                             touched = true
@@ -206,29 +206,29 @@ fun ForgotPasswordScreen(
  */
 @Composable
 fun OtpVerificationScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     isEmailVerification: Boolean = false,
     onBack: () -> Unit = { appState.navigateBack() },
     onVerified: (() -> Unit)? = null
 ) {
     val uiState by appState.uiState.collectAsState()
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val targetEmail = uiState.pendingResetEmail.ifBlank { uiState.currentUser.email }
     var otpCode by remember { mutableStateOf("") }
     var errorMessageEn by remember { mutableStateOf<String?>(null) }
     var errorMessageAr by remember { mutableStateOf<String?>(null) }
     var resentMessage by remember { mutableStateOf(false) }
 
-    GradientBackground(
+    SguScreenBackdrop(
         modifier = modifier.fillMaxSize(),
-        variant = GlassBackdropVariant.Auth
+        variant = SguBackdropVariant.Auth
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
-                CampusTopBar(
+                SguTopBar(
                     title = if (isEmailVerification) {
                         bi("Verify university email", "تأكيد البريد الجامعي")
                     } else {
@@ -244,7 +244,7 @@ fun OtpVerificationScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 20.dp),
+                    .padding(horizontal = SguTheme.spacing.screenHorizontal, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Surface(
@@ -288,9 +288,9 @@ fun OtpVerificationScreen(
                     )
                 }
 
-                GlassCard(
+                SguCard(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.Thick
+                    tone = SguSurfaceTone.Thick
                 ) {
                     Text(
                         text = bi("6-digit verification code", "رمز التحقق المكون من ٦ أرقام"),
@@ -337,7 +337,7 @@ fun OtpVerificationScreen(
                                                 .defaultMinSize(minHeight = 56.dp)
                                                 .background(
                                                     color = cellBg,
-                                                    shape = GlassShapes.control
+                                                    shape = SguSurfaceShapes.control
                                                 ),
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -367,7 +367,7 @@ fun OtpVerificationScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                     }
 
-                    GlassButton(
+                    SguActionButton(
                         text = if (uiState.isLoading) bi("Verifying...", "جاري التحقق...") else bi("Verify code", "تأكيد الرمز"),
                         onClick = {
                             if (otpCode.length < 6) {
@@ -378,7 +378,7 @@ fun OtpVerificationScreen(
                                     if (onVerified != null) {
                                         onVerified()
                                     } else {
-                                        appState.navigateTo(CampusRoute.AccountPending)
+                                        appState.navigateTo(SguRoute.AccountPending)
                                     }
                                 }
                             } else {
@@ -399,7 +399,7 @@ fun OtpVerificationScreen(
                         horizontalArrangement = Arrangement.Start,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CampusTextButton(
+                        SguTextButton(
                             text = bi("Resend code", "إعادة إرسال الرمز"),
                             onClick = {
                                 if (targetEmail.isNotBlank()) {
@@ -423,11 +423,11 @@ fun OtpVerificationScreen(
  */
 @Composable
 fun ResetPasswordScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = { appState.navigateBack() }
 ) {
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var attempted by remember { mutableStateOf(false) }
@@ -445,15 +445,15 @@ fun ResetPasswordScreen(
         bi("Passwords do not match. Re-enter your new password.", "كلمتا المرور غير متطابقتين. أعد إدخال كلمة المرور الجديدة.")
     } else null
 
-    GradientBackground(
+    SguScreenBackdrop(
         modifier = modifier.fillMaxSize(),
-        variant = GlassBackdropVariant.Auth
+        variant = SguBackdropVariant.Auth
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
-                CampusTopBar(
+                SguTopBar(
                     title = bi("Create new password", "إنشاء كلمة مرور جديدة"),
                     onBack = onBack,
                     backContentDescription = bi("Go back", "العودة")
@@ -465,7 +465,7 @@ fun ResetPasswordScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 20.dp),
+                    .padding(horizontal = SguTheme.spacing.screenHorizontal, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Surface(
@@ -499,11 +499,11 @@ fun ResetPasswordScreen(
                     )
                 }
 
-                GlassCard(
+                SguCard(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.Thick
+                    tone = SguSurfaceTone.Thick
                 ) {
-                    CampusPasswordField(
+                    SguPasswordField(
                         value = newPassword,
                         onValueChange = { newPassword = it },
                         label = bi("New password", "كلمة المرور الجديدة"),
@@ -520,7 +520,7 @@ fun ResetPasswordScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    CampusPasswordField(
+                    SguPasswordField(
                         value = confirmPassword,
                         onValueChange = { confirmPassword = it },
                         label = bi("Confirm new password", "تأكيد كلمة المرور الجديدة"),
@@ -553,7 +553,7 @@ fun ResetPasswordScreen(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
-                    GlassButton(
+                    SguActionButton(
                         text = bi("Update password", "تحديث كلمة المرور"),
                         onClick = {
                             attempted = true
@@ -575,8 +575,8 @@ internal fun PasswordCriterionRow(
     met: Boolean,
     text: String
 ) {
-    val extended = CampusTheme.extendedColors
-    val tint = if (met) extended.success else GlassTheme.colors.textSecondary
+    val extended = SguTheme.extendedColors
+    val tint = if (met) extended.success else SguSurfaceTheme.colors.textSecondary
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -601,25 +601,25 @@ internal fun PasswordCriterionRow(
  */
 @Composable
 fun AccountPendingScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     onBackToSignIn: () -> Unit = { appState.logout() }
 ) {
     val uiState by appState.uiState.collectAsState()
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val user = uiState.currentUser
     val registeredEmail = user.email.trim()
     val bannerMsg = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
 
-    GradientBackground(
+    SguScreenBackdrop(
         modifier = modifier.fillMaxSize(),
-        variant = GlassBackdropVariant.Auth
+        variant = SguBackdropVariant.Auth
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
-                CampusTopBar(
+                SguTopBar(
                     title = bi("Account verification", "التحقق من الحساب"),
                     onBack = onBackToSignIn,
                     backContentDescription = bi("Return to sign in", "العودة لتسجيل الدخول")
@@ -631,7 +631,7 @@ fun AccountPendingScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 16.dp),
+                    .padding(horizontal = SguTheme.spacing.screenHorizontal, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 if (!bannerMsg.isNullOrBlank()) {
@@ -642,10 +642,10 @@ fun AccountPendingScreen(
                     )
                 }
 
-                GlassCard(
+                SguCard(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.Hero,
-                    accentGlow = CampusTheme.extendedColors.warning
+                    tone = SguSurfaceTone.Hero,
+                    accentGlow = SguTheme.extendedColors.warning
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -654,13 +654,13 @@ fun AccountPendingScreen(
                         Surface(
                             modifier = Modifier.size(52.dp),
                             shape = RectangleShape,
-                            color = CampusTheme.extendedColors.warningContainer
+                            color = SguTheme.extendedColors.warningContainer
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.HourglassTop,
                                     contentDescription = null,
-                                    tint = CampusTheme.extendedColors.warning,
+                                    tint = SguTheme.extendedColors.warning,
                                     modifier = Modifier.size(26.dp)
                                 )
                             }
@@ -670,7 +670,7 @@ fun AccountPendingScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             StatusBadge(
-                                status = CampusStatus.Pending,
+                                status = SguStatus.Pending,
                                 label = bi("Pending registrar review", "بانتظار مراجعة التسجيل")
                             )
                             Text(
@@ -682,7 +682,7 @@ fun AccountPendingScreen(
                     }
                 }
 
-                GlassContainer(title = bi("Account details", "بيانات الحساب")) {
+                SguSectionContainer(title = bi("Account details", "بيانات الحساب")) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (user.displayName(uiState.isArabic).isNotBlank()) {
                             Text(
@@ -721,7 +721,7 @@ fun AccountPendingScreen(
                     }
                 }
 
-                GlassButton(
+                SguActionButton(
                     text = bi("Check verification status", "تحديث حالة التحقق"),
                     onClick = { appState.restoreSession() },
                     prominent = true,
@@ -736,7 +736,7 @@ fun AccountPendingScreen(
                     }
                 )
 
-                CampusTextButton(
+                SguTextButton(
                     text = bi("Return to sign in", "العودة لتسجيل الدخول"),
                     onClick = onBackToSignIn,
                     modifier = Modifier
@@ -754,12 +754,12 @@ fun AccountPendingScreen(
  */
 @Composable
 fun RoleSelectionScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = { appState.navigateBack() }
 ) {
     val uiState by appState.uiState.collectAsState()
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
 
     val academicRoles = listOf(
         UserRole.STUDENT,
@@ -773,15 +773,15 @@ fun RoleSelectionScreen(
         UserRole.STAFF_SUPPORT
     )
 
-    GradientBackground(
+    SguScreenBackdrop(
         modifier = modifier.fillMaxSize(),
-        variant = GlassBackdropVariant.Auth
+        variant = SguBackdropVariant.Auth
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
-                CampusTopBar(
+                SguTopBar(
                     title = bi("SGU role workspaces", "مساحات عمل جامعة SGU"),
                     subtitle = bi("7 role-tailored SGU workspaces", "٧ مساحات عمل مخصصة لأدوار جامعة SGU"),
                     onBack = onBack,
@@ -789,23 +789,23 @@ fun RoleSelectionScreen(
                 )
             },
             bottomBar = {
-                GlassSurface(
+                SguSurface(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.Thick,
+                    tone = SguSurfaceTone.Thick,
                     shape = RectangleShape,
-                    elevation = GlassElevation.floating
+                    elevation = SguSurfaceElevation.floating
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
-                        GlassButton(
+                        SguActionButton(
                             text = bi(
                                 "Sign in to your account",
                                 "تسجيل الدخول بحسابك"
                             ),
-                            onClick = { appState.navigateTo(CampusRoute.Login) },
+                            onClick = { appState.navigateTo(SguRoute.Login) },
                             prominent = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -818,7 +818,7 @@ fun RoleSelectionScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 14.dp),
+                    .padding(horizontal = SguTheme.spacing.screenHorizontal, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
@@ -867,13 +867,13 @@ private fun RoleOverviewCard(
     role: UserRole,
     isArabic: Boolean
 ) {
-    val glass = GlassTheme.colors
-    GlassCard(
+    val glass = SguSurfaceTheme.colors
+    SguCard(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 64.dp),
-        intensity = GlassIntensity.Regular,
-        shape = GlassShapes.card,
+        tone = SguSurfaceTone.Regular,
+        shape = SguSurfaceShapes.card,
         contentPadding = PaddingValues(14.dp)
     ) {
         Row(
@@ -883,7 +883,7 @@ private fun RoleOverviewCard(
         ) {
             Surface(
                 modifier = Modifier.size(44.dp),
-                shape = GlassShapes.iconContainer,
+                shape = SguSurfaceShapes.iconContainer,
                 color = MaterialTheme.colorScheme.primaryContainer
             ) {
                 Box(contentAlignment = Alignment.Center) {

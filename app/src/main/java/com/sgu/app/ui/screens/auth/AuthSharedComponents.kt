@@ -47,54 +47,54 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sgu.app.model.UiSimulationMode
 import com.sgu.app.model.UserRole
-import com.sgu.app.ui.components.feedback.CampusBrandLogoMark
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
+import com.sgu.app.ui.components.feedback.SguBrandLogoMark
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorStateView
-import com.sgu.app.ui.components.glass.GlassIconButton
-import com.sgu.app.ui.components.glass.GlassSurface
+import com.sgu.app.ui.components.surfaces.SguIconButton
+import com.sgu.app.ui.components.surfaces.SguSurface
 import com.sgu.app.ui.components.feedback.OfflineStateView
 import com.sgu.app.ui.components.feedback.SkeletonCardList
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassElevation
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguSurfaceElevation
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 
 /**
  * Authoritative Salheya University (SGU) institutional logo badge.
  */
 @Composable
-internal fun CampusCrestLogo(
+internal fun SguCrestLogo(
     modifier: Modifier = Modifier,
     size: Dp = 76.dp
 ) {
-    CampusBrandLogoMark(modifier = modifier, size = size)
+    SguBrandLogoMark(modifier = modifier, size = size)
 }
 
 /**
  * Frosted glass grouped settings container used across Profile, Settings, Privacy, and Preferences.
  */
 @Composable
-internal fun GlassSettingsGroupCard(
+internal fun SguSettingsGroupCard(
     title: String? = null,
     modifier: Modifier = Modifier,
-    intensity: GlassIntensity = GlassIntensity.Regular,
+    intensity: SguSurfaceTone = SguSurfaceTone.Regular,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    GlassSurface(
+    SguSurface(
         modifier = modifier.fillMaxWidth(),
-        intensity = intensity,
-        shape = GlassShapes.card,
-        elevation = GlassElevation.subtle
+        tone = intensity,
+        shape = SguSurfaceShapes.card,
+        elevation = SguSurfaceElevation.subtle
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (!title.isNullOrBlank()) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = GlassTheme.colors.textSecondary,
+                    color = SguSurfaceTheme.colors.textSecondary,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp)
                 )
             }
@@ -119,7 +119,7 @@ internal fun QuickUtilityControls(
     isDarkTheme
     @Suppress("UNUSED_EXPRESSION")
     onToggleTheme
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -128,7 +128,7 @@ internal fun QuickUtilityControls(
         Surface(
             onClick = onToggleLanguage,
             modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-            shape = GlassShapes.control,
+            shape = SguSurfaceShapes.control,
             color = glass.fillRegular
         ) {
             Row(
@@ -211,8 +211,8 @@ internal fun RoleBadgePill(
     role: UserRole,
     modifier: Modifier = Modifier
 ) {
-    val isArabic = CampusTheme.isArabic
-    val extended = CampusTheme.extendedColors
+    val isArabic = SguTheme.isArabic
+    val extended = SguTheme.extendedColors
     val (container, content) = when (role) {
         UserRole.STUDENT -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
         UserRole.TEACHING_ASSISTANT -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
@@ -225,7 +225,7 @@ internal fun RoleBadgePill(
 
     Surface(
         modifier = modifier,
-        shape = GlassShapes.pill,
+        shape = SguSurfaceShapes.pill,
         color = container
     ) {
         Row(
@@ -252,7 +252,7 @@ internal fun RoleBadgePill(
  * Accessible clickable settings navigation row (>= 56.dp height, RTL auto-mirrored chevron, WCAG AA ink).
  */
 @Composable
-internal fun CampusSettingsRow(
+internal fun SguSettingsRow(
     icon: ImageVector,
     title: String,
     onClick: () -> Unit,
@@ -263,7 +263,7 @@ internal fun CampusSettingsRow(
     iconContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     showChevron: Boolean = true
 ) {
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -275,7 +275,7 @@ internal fun CampusSettingsRow(
     ) {
         Surface(
             modifier = Modifier.size(40.dp),
-            shape = GlassShapes.iconContainer,
+            shape = SguSurfaceShapes.iconContainer,
             color = iconContainerColor
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -324,7 +324,7 @@ internal fun CampusSettingsRow(
  * Accessible toggle setting row with whole-row Switch semantics (>= 56.dp height, WCAG AA ink).
  */
 @Composable
-internal fun CampusSwitchRow(
+internal fun SguSwitchRow(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
@@ -333,7 +333,7 @@ internal fun CampusSwitchRow(
     icon: ImageVector? = null,
     enabled: Boolean = true
 ) {
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -350,7 +350,7 @@ internal fun CampusSwitchRow(
         if (icon != null) {
             Surface(
                 modifier = Modifier.size(40.dp),
-                shape = GlassShapes.iconContainer,
+                shape = SguSurfaceShapes.iconContainer,
                 color = MaterialTheme.colorScheme.surfaceVariant
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -422,7 +422,7 @@ internal fun PasswordStrengthMeter(
     val level = evaluatePasswordStrength(password)
     if (level == PasswordStrengthLevel.EMPTY) return
 
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     val (progress, color, icon, label) = when (level) {
         PasswordStrengthLevel.WEAK -> Quad(
             0.25f,
@@ -494,7 +494,7 @@ internal fun InlineFeedbackBanner(
     isSuccess: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     val (container, content, icon) = when {
         isError -> Triple(
             MaterialTheme.colorScheme.errorContainer,
@@ -515,7 +515,7 @@ internal fun InlineFeedbackBanner(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = GlassShapes.control,
+        shape = SguSurfaceShapes.control,
         color = container
     ) {
         Row(
@@ -557,7 +557,7 @@ internal fun BilingualSimulationContainer(
         UiSimulationMode.LOADING -> Column(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(CampusTheme.spacing.screenHorizontal),
+                .padding(SguTheme.spacing.screenHorizontal),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             InlineFeedbackBanner(
@@ -567,7 +567,7 @@ internal fun BilingualSimulationContainer(
                 )
             )
             SkeletonCardList(count = 4)
-            CampusOutlinedButton(
+            SguOutlinedButton(
                 text = bi("Return to normal mode", "العودة للوضع العادي"),
                 onClick = onResetSimulation,
                 modifier = Modifier.fillMaxWidth()
