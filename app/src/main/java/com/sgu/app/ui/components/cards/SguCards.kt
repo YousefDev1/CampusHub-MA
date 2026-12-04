@@ -1,33 +1,28 @@
 package com.sgu.app.ui.components.cards
 
-import com.sgu.app.ui.theme.CampusSpacing
-
-import com.sgu.app.ui.components.buttons.*
-import com.sgu.app.ui.components.chat.*
-import com.sgu.app.ui.components.feedback.*
-import com.sgu.app.ui.components.glass.*
-import com.sgu.app.ui.components.inputs.*
-import com.sgu.app.ui.components.media.*
-import com.sgu.app.ui.components.navigation.*
-
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,37 +30,40 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.sgu.app.ui.components.feedback.SguSectionAccentBar
+import com.sgu.app.ui.components.surfaces.SguCard
 import com.sgu.app.ui.theme.CyanAccent
-import com.sgu.app.ui.theme.GlassIntensity
 import com.sgu.app.ui.theme.NavyPrimary
 import com.sgu.app.ui.theme.RoyalSecondary
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
 import kotlin.math.max
 
-enum class CampusCardVariant {
+enum class SguCardVariant {
     Elevated,
     Outlined,
     Tonal
 }
 
-enum class SguMeshStyle {
+enum class SguBannerStyle {
     RoyalBlue,
     CoralGold,
     CyanOcean
 }
 
-/**
- * Draws SGU's multi-bloom translucent Aurora Mesh backdrop with luminous frosted edges
- * so the underlying background stays subtly visible while preserving crisp contrast under white text.
- */
 @Suppress("UNUSED_PARAMETER")
-fun Modifier.sguAuroraMesh(
-    style: SguMeshStyle,
+fun Modifier.sguBannerMesh(
+    style: SguBannerStyle,
     cornerRadius: Dp = 0.dp,
     borderWidth: Dp = 0.dp
 ): Modifier {
@@ -78,9 +76,8 @@ fun Modifier.sguAuroraMesh(
         .drawBehind {
             val w = size.width
             val h = size.height
-            // Translucent deep brand base (no saturated opaque blue wall)
             val baseBrush = when (style) {
-                SguMeshStyle.RoyalBlue -> Brush.linearGradient(
+                SguBannerStyle.RoyalBlue -> Brush.linearGradient(
                     colors = listOf(
                         NavyPrimary.copy(alpha = 0.72f),
                         RoyalSecondary.copy(alpha = 0.62f),
@@ -89,7 +86,7 @@ fun Modifier.sguAuroraMesh(
                     start = Offset(0f, 0f),
                     end = Offset(w, h)
                 )
-                SguMeshStyle.CoralGold -> Brush.linearGradient(
+                SguBannerStyle.CoralGold -> Brush.linearGradient(
                     colors = listOf(
                         Color(0xFF9A3412).copy(alpha = 0.72f),
                         Color(0xFFEA580C).copy(alpha = 0.58f),
@@ -98,7 +95,7 @@ fun Modifier.sguAuroraMesh(
                     start = Offset(0f, 0f),
                     end = Offset(w, h)
                 )
-                SguMeshStyle.CyanOcean -> Brush.linearGradient(
+                SguBannerStyle.CyanOcean -> Brush.linearGradient(
                     colors = listOf(
                         NavyPrimary.copy(alpha = 0.72f),
                         Color(0xFF0369A1).copy(alpha = 0.60f),
@@ -110,11 +107,10 @@ fun Modifier.sguAuroraMesh(
             }
             drawRect(brush = baseBrush)
 
-            // Low-intensity multi-layer radial blooms so backdrop shines subtly through
             val topGlowColor = when (style) {
-                SguMeshStyle.RoyalBlue -> CyanAccent.copy(alpha = 0.22f)
-                SguMeshStyle.CoralGold -> Color(0xFFFBBF24).copy(alpha = 0.24f)
-                SguMeshStyle.CyanOcean -> CyanAccent.copy(alpha = 0.26f)
+                SguBannerStyle.RoyalBlue -> CyanAccent.copy(alpha = 0.22f)
+                SguBannerStyle.CoralGold -> Color(0xFFFBBF24).copy(alpha = 0.24f)
+                SguBannerStyle.CyanOcean -> CyanAccent.copy(alpha = 0.26f)
             }
             drawRect(
                 brush = Brush.radialGradient(
@@ -125,9 +121,9 @@ fun Modifier.sguAuroraMesh(
             )
 
             val edgeGlowColor = when (style) {
-                SguMeshStyle.RoyalBlue -> RoyalSecondary.copy(alpha = 0.22f)
-                SguMeshStyle.CoralGold -> Color(0xFFFB7185).copy(alpha = 0.24f)
-                SguMeshStyle.CyanOcean -> Color(0xFF38BDF8).copy(alpha = 0.22f)
+                SguBannerStyle.RoyalBlue -> RoyalSecondary.copy(alpha = 0.22f)
+                SguBannerStyle.CoralGold -> Color(0xFFFB7185).copy(alpha = 0.24f)
+                SguBannerStyle.CyanOcean -> Color(0xFF38BDF8).copy(alpha = 0.22f)
             }
             drawRect(
                 brush = Brush.radialGradient(
@@ -137,7 +133,6 @@ fun Modifier.sguAuroraMesh(
                 )
             )
 
-            // Faint top-left inner frosted highlight fading smoothly
             drawRect(
                 brush = Brush.linearGradient(
                     colors = listOf(Color.White.copy(alpha = 0.14f), Color.Transparent),
@@ -148,12 +143,9 @@ fun Modifier.sguAuroraMesh(
         }
 }
 
-/**
- * Translucent frosted circular badge used inside mesh hero cards and KPI headers.
- */
 @Suppress("UNUSED_PARAMETER")
 @Composable
-fun CampusFrostedCircleBadge(
+fun SguIconBadge(
     icon: ImageVector,
     modifier: Modifier = Modifier,
     size: Dp = 38.dp,
@@ -168,9 +160,9 @@ fun CampusFrostedCircleBadge(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    drawCircle(
+                    drawRect(
                         brush = Brush.linearGradient(
-                            colors = listOf(Color.White.copy(alpha = 0.26f), Color.Transparent),
+                            colors = listOf(Color.White.copy(alpha = 0.22f), Color.Transparent),
                             start = Offset.Zero,
                             end = Offset(this.size.width, this.size.height)
                         )
@@ -204,38 +196,163 @@ fun CampusFrostedCircleBadge(
     }
 }
 
+/**
+ * Reusable section title bar with SGU accent indicator and optional action button.
+ */
 @Composable
-fun CampusCard(
+fun SguSectionHeader(
+    title: String,
     modifier: Modifier = Modifier,
-    variant: CampusCardVariant = CampusCardVariant.Outlined,
+    actionLabel: String = "",
+    onAction: (() -> Unit)? = null
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SguSectionAccentBar(color = MaterialTheme.colorScheme.primary)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = SguSurfaceTheme.colors.textPrimary
+            )
+        }
+        if (actionLabel.isNotBlank() && onAction != null) {
+            TextButton(
+                onClick = onAction,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+            ) {
+                Text(text = actionLabel, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+/**
+ * Reusable featured destination row card with start accent bar, monochrome icon, title/subtitle,
+ * optional badge count, and trailing chevron.
+ */
+@Composable
+fun SguFeatureRowCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    badgeCount: Int = 0
+) {
+    val surfaceColors = SguSurfaceTheme.colors
+    SguCard(
+        modifier = modifier.fillMaxWidth(),
+        tone = SguSurfaceTone.Hero,
+        shape = SguSurfaceShapes.card,
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(40.dp)
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+            Box(
+                modifier = Modifier.size(32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = surfaceColors.textPrimary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = surfaceColors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = surfaceColors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (badgeCount > 0) {
+                Surface(
+                    shape = RectangleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer
+                ) {
+                    Text(
+                        text = if (badgeCount > 99) "99+" else badgeCount.toString(),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = surfaceColors.textSecondary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun SguSurfaceCard(
+    modifier: Modifier = Modifier,
+    variant: SguCardVariant = SguCardVariant.Outlined,
     accentGlow: Color? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val intensity = when (variant) {
-        CampusCardVariant.Elevated -> GlassIntensity.Regular
-        CampusCardVariant.Outlined -> GlassIntensity.UltraThin
-        CampusCardVariant.Tonal -> GlassIntensity.Regular
+    val tone = when (variant) {
+        SguCardVariant.Elevated -> SguSurfaceTone.Regular
+        SguCardVariant.Outlined -> SguSurfaceTone.UltraThin
+        SguCardVariant.Tonal -> SguSurfaceTone.Regular
     }
-    GlassCard(
+    SguCard(
         modifier = modifier,
         onClick = onClick,
-        intensity = intensity,
+        tone = tone,
         accentGlow = accentGlow,
         content = content
     )
 }
 
 @Composable
-fun CampusSectionCard(
+fun SguSectionCard(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     trailing: (@Composable () -> Unit)? = null,
-    variant: CampusCardVariant = CampusCardVariant.Outlined,
+    variant: SguCardVariant = SguCardVariant.Outlined,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    CampusCard(modifier = modifier, variant = variant) {
+    SguSurfaceCard(modifier = modifier, variant = variant) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -246,7 +363,7 @@ fun CampusSectionCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                SectionAccentBar(color = MaterialTheme.colorScheme.primary)
+                SguSectionAccentBar(color = MaterialTheme.colorScheme.primary)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
@@ -273,7 +390,7 @@ fun CampusSectionCard(
 }
 
 @Composable
-fun CampusMetricCard(
+fun SguMetricCard(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
@@ -281,9 +398,9 @@ fun CampusMetricCard(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     onClick: (() -> Unit)? = null
 ) {
-    CampusCard(
+    SguSurfaceCard(
         modifier = modifier,
-        variant = CampusCardVariant.Elevated,
+        variant = SguCardVariant.Elevated,
         accentGlow = accentColor,
         onClick = onClick
     ) {
@@ -312,12 +429,11 @@ fun CampusMetricCard(
     }
 }
 
-
 /**
  * Reusable KPI stat tile card (icon + numeric value + label) used across role dashboards.
  */
 @Composable
-fun CampusStatTileCard(
+fun SguStatTileCard(
     icon: ImageVector,
     value: String,
     label: String,
@@ -325,9 +441,9 @@ fun CampusStatTileCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
-    CampusCard(
+    SguSurfaceCard(
         modifier = modifier,
-        variant = CampusCardVariant.Elevated,
+        variant = SguCardVariant.Elevated,
         onClick = onClick
     ) {
         Icon(
@@ -336,7 +452,7 @@ fun CampusStatTileCard(
             tint = tint,
             modifier = Modifier.size(22.dp)
         )
-        Spacer(modifier = Modifier.height(CampusSpacing.xs))
+        Spacer(modifier = Modifier.height(SguSpacing.xs))
         Text(
             text = value,
             style = MaterialTheme.typography.headlineMedium,
@@ -357,7 +473,7 @@ fun CampusStatTileCard(
  * Reusable entity row card with title, subtitle, optional trailing slot, and action row.
  */
 @Composable
-fun CampusEntityCard(
+fun SguEntityCard(
     title: String,
     subtitle: String? = null,
     modifier: Modifier = Modifier,
@@ -365,9 +481,9 @@ fun CampusEntityCard(
     trailing: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null
 ) {
-    CampusCard(
+    SguSurfaceCard(
         modifier = modifier,
-        variant = CampusCardVariant.Outlined,
+        variant = SguCardVariant.Outlined,
         onClick = onClick
     ) {
         Row(
@@ -400,7 +516,7 @@ fun CampusEntityCard(
         }
         if (actions != null) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(SguSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
                 content = actions
             )

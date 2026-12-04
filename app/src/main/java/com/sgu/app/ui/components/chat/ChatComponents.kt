@@ -3,7 +3,7 @@ package com.sgu.app.ui.components.chat
 import com.sgu.app.ui.components.buttons.*
 import com.sgu.app.ui.components.cards.*
 import com.sgu.app.ui.components.feedback.*
-import com.sgu.app.ui.components.glass.*
+import com.sgu.app.ui.components.surfaces.*
 import com.sgu.app.ui.components.inputs.*
 import com.sgu.app.ui.components.media.*
 import com.sgu.app.ui.components.navigation.*

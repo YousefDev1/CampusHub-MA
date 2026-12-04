@@ -3,7 +3,7 @@ package com.sgu.app.ui.components.cards
 import com.sgu.app.ui.components.buttons.*
 import com.sgu.app.ui.components.chat.*
 import com.sgu.app.ui.components.feedback.*
-import com.sgu.app.ui.components.glass.*
+import com.sgu.app.ui.components.surfaces.*
 import com.sgu.app.ui.components.inputs.*
 import com.sgu.app.ui.components.media.*
 import com.sgu.app.ui.components.navigation.*
@@ -61,8 +61,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sgu.app.R
-import com.sgu.app.ui.theme.CampusGradients
-import com.sgu.app.ui.theme.CampusTheme
+import com.sgu.app.ui.theme.SguGradients
+import com.sgu.app.ui.theme.SguTheme
 import com.sgu.app.ui.theme.CyanAccent
 import com.sgu.app.ui.theme.DarkBackground
 import com.sgu.app.ui.theme.OnCyanBrand
@@ -96,7 +96,7 @@ fun AcademicPulseCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .sguAuroraMesh(style = SguMeshStyle.RoyalBlue, cornerRadius = 24.dp)
+            .sguBannerMesh(style = SguBannerStyle.RoyalBlue, cornerRadius = 24.dp)
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -108,7 +108,7 @@ fun AcademicPulseCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    CampusFrostedCircleBadge(
+                    SguIconBadge(
                         icon = Icons.Default.Schedule,
                         size = 38.dp,
                         iconSize = 20.dp
@@ -138,7 +138,7 @@ fun AcademicPulseCard(
                     }
                 }
                 if (onAction != null) {
-                    CampusFrostedCircleBadge(
+                    SguIconBadge(
                         icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         size = 36.dp,
                         iconSize = 20.dp,
@@ -184,7 +184,7 @@ fun AcademicPulseCard(
 }
 
 @Composable
-fun CampusAvatar(
+fun SguAvatar(
     initials: String,
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
@@ -195,7 +195,7 @@ fun CampusAvatar(
     avatarPath: String? = null,
     avatarUrl: String? = null
 ) {
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     val context = LocalContext.current
     var localBitmap by remember(avatarPath) {
         mutableStateOf(
@@ -285,13 +285,13 @@ fun CourseCard(
     scheduleLabel: String? = null,
     onClick: (() -> Unit)? = null
 ) {
-    CampusCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
+    SguSurfaceCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CampusTagChip(text = code)
+            SguTagChip(text = code)
             Text(
                 text = creditsLabel,
                 style = MaterialTheme.typography.labelSmall,
@@ -333,7 +333,7 @@ fun TimetableCard(
     instructor: String? = null,
     onClick: (() -> Unit)? = null
 ) {
-    CampusCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
+    SguSurfaceCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

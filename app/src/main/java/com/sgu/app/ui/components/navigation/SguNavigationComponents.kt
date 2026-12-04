@@ -1,10 +1,10 @@
-﻿package com.sgu.app.ui.components.navigation
+package com.sgu.app.ui.components.navigation
 
 import com.sgu.app.ui.components.buttons.*
 import com.sgu.app.ui.components.cards.*
 import com.sgu.app.ui.components.chat.*
 import com.sgu.app.ui.components.feedback.*
-import com.sgu.app.ui.components.glass.*
+import com.sgu.app.ui.components.surfaces.*
 import com.sgu.app.ui.components.inputs.*
 import com.sgu.app.ui.components.media.*
 
@@ -91,17 +91,15 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import com.sgu.app.ui.theme.CampusGradients
+import com.sgu.app.ui.theme.SguGradients
 import com.sgu.app.ui.theme.CyanAccent
-import com.sgu.app.ui.theme.GlassElevation
-import com.sgu.app.ui.theme.GlassTheme
-import com.sgu.app.ui.theme.LocalChromeAny
-import com.sgu.app.ui.theme.LocalAny
+import com.sgu.app.ui.theme.SguSurfaceElevation
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.NavyPrimary
 import com.sgu.app.ui.theme.RoyalSecondary
 import kotlin.math.max
 
-data class CampusNavItem(
+data class SguNavItem(
     val label: String,
     val icon: ImageVector,
     val selectedIcon: ImageVector = icon,
@@ -110,7 +108,7 @@ data class CampusNavItem(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CampusTopBar(
+fun SguTopBar(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
@@ -118,11 +116,11 @@ fun CampusTopBar(
     backContentDescription: String = "Back",
     actions: @Composable RowScope.() -> Unit = {}
 ) {
-    val glass = GlassTheme.colors
-    val hazeModifier = Modifier.background(glass.fallbackFillThick)
+    val surface = SguSurfaceTheme.colors
+    val barBackgroundModifier = Modifier.background(surface.fallbackFillThick)
 
     TopAppBar(
-        modifier = modifier.then(hazeModifier),
+        modifier = modifier.then(barBackgroundModifier),
         title = {
             Column {
                 Text(
@@ -164,156 +162,11 @@ fun CampusTopBar(
 }
 
 /**
- * Floating pill navigation bar shape with rounded corners and an optional C1-continuous
- * convex upward dome centered at [domeCenterX].
- */
-private class ConvexDomePillBarShape(
-    private val cornerRadiusPx: Float,
-    private val domeCenterX: Float,
-    private val domeHalfWidthPx: Float,
-    private val domeRisePx: Float
-) : Shape {
-    override fun createOutline(
-        size: Size,
-        layoutDirection: LayoutDirection,
-        density: Density
-    ): Outline {
-        val w = size.width
-        val h = size.height
-        val r = cornerRadiusPx.coerceIn(0f, minOf(w * 0.5f, (h - domeRisePx).coerceAtLeast(0f) * 0.5f))
-        val topY = domeRisePx.coerceIn(0f, h)
-
-        val path = Path().apply {
-            moveTo(0f, topY + r)
-
-            if (domeRisePx > 0.5f && domeHalfWidthPx > 0f && w > 0f) {
-                val rawLeft = domeCenterX - domeHalfWidthPx
-                val rawRight = domeCenterX + domeHalfWidthPx
-
-                if (rawLeft >= r) {
-                    if (r > 0f) {
-                        arcTo(
-                            rect = Rect(0f, topY, 2f * r, topY + 2f * r),
-                            startAngleDegrees = 180f,
-                            sweepAngleDegrees = 90f,
-                            forceMoveTo = false
-                        )
-                    }
-                    val actualLeft = (domeCenterX - rawLeft).coerceAtLeast(0f)
-                    lineTo(rawLeft, topY)
-                    cubicTo(
-                        x1 = rawLeft + actualLeft * 0.34f,
-                        y1 = topY,
-                        x2 = domeCenterX - actualLeft * 0.58f,
-                        y2 = 0f,
-                        x3 = domeCenterX,
-                        y3 = 0f
-                    )
-                } else {
-                    cubicTo(
-                        x1 = 0f,
-                        y1 = topY + r * 0.18f,
-                        x2 = domeCenterX * 0.42f,
-                        y2 = 0f,
-                        x3 = domeCenterX,
-                        y3 = 0f
-                    )
-                }
-
-                if (rawRight <= w - r) {
-                    val actualRight = (rawRight - domeCenterX).coerceAtLeast(0f)
-                    cubicTo(
-                        x1 = domeCenterX + actualRight * 0.58f,
-                        y1 = 0f,
-                        x2 = rawRight - actualRight * 0.34f,
-                        y2 = topY,
-                        x3 = rawRight,
-                        y3 = topY
-                    )
-                    lineTo(w - r, topY)
-                    if (r > 0f) {
-                        arcTo(
-                            rect = Rect(w - 2f * r, topY, w, topY + 2f * r),
-                            startAngleDegrees = 270f,
-                            sweepAngleDegrees = 90f,
-                            forceMoveTo = false
-                        )
-                    }
-                } else {
-                    cubicTo(
-                        x1 = domeCenterX + (w - domeCenterX) * 0.58f,
-                        y1 = 0f,
-                        x2 = w,
-                        y2 = topY + r * 0.18f,
-                        x3 = w,
-                        y3 = topY + r
-                    )
-                }
-            } else {
-                if (r > 0f) {
-                    arcTo(
-                        rect = Rect(0f, topY, 2f * r, topY + 2f * r),
-                        startAngleDegrees = 180f,
-                        sweepAngleDegrees = 90f,
-                        forceMoveTo = false
-                    )
-                }
-                lineTo(w - r, topY)
-                if (r > 0f) {
-                    arcTo(
-                        rect = Rect(w - 2f * r, topY, w, topY + 2f * r),
-                        startAngleDegrees = 270f,
-                        sweepAngleDegrees = 90f,
-                        forceMoveTo = false
-                    )
-                }
-            }
-
-            lineTo(w, h - r)
-            if (r > 0f) {
-                arcTo(
-                    rect = Rect(w - 2f * r, h - 2f * r, w, h),
-                    startAngleDegrees = 0f,
-                    sweepAngleDegrees = 90f,
-                    forceMoveTo = false
-                )
-            }
-            lineTo(r, h)
-            if (r > 0f) {
-                arcTo(
-                    rect = Rect(0f, h - 2f * r, 2f * r, h),
-                    startAngleDegrees = 90f,
-                    sweepAngleDegrees = 90f,
-                    forceMoveTo = false
-                )
-            }
-            close()
-        }
-        return Outline.Generic(path)
-    }
-}
-
-private fun tabCenterX(
-    index: Int,
-    totalWidthPx: Float,
-    count: Int,
-    horizontalPadPx: Float,
-    isRtl: Boolean
-): Float {
-    if (totalWidthPx <= 0f || count <= 0) return 0f
-    val usable = (totalWidthPx - 2f * horizontalPadPx).coerceAtLeast(1f)
-    val slot = usable / count
-    val visualIndex = if (isRtl) (count - 1 - index) else index
-    return horizontalPadPx + (visualIndex + 0.5f) * slot
-}
-
-/**
- * Floating frosted-glass pill bottom navigation bar with a moving convex dome and glowing
- * active SGU brand orb that slides smoothly to the selected destination, synced with Light/Dark & RTL themes.
+ * Sharp flat navigation bar synced with Light/Dark and RTL themes.
  */
 @Composable
-fun CampusNavigationBar(
-    items: List<CampusNavItem>,
+fun SguNavigationBar(
+    items: List<SguNavItem>,
     selectedIndex: Int,
     onItemSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -487,7 +340,7 @@ fun CampusNavigationBar(
 }
 
 @Composable
-fun CampusTabBar(
+fun SguTabBar(
     tabs: List<String>,
     selectedIndex: Int,
     onTabSelected: (Int) -> Unit,
@@ -517,13 +370,13 @@ fun CampusTabBar(
 }
 
 @Composable
-fun CampusModalBottomSheet(
+fun SguModalBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     title: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    GlassBottomSheet(
+    SguBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
         title = title,

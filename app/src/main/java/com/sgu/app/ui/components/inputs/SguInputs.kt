@@ -4,7 +4,7 @@ import com.sgu.app.ui.components.buttons.*
 import com.sgu.app.ui.components.cards.*
 import com.sgu.app.ui.components.chat.*
 import com.sgu.app.ui.components.feedback.*
-import com.sgu.app.ui.components.glass.*
+import com.sgu.app.ui.components.surfaces.*
 import com.sgu.app.ui.components.media.*
 import com.sgu.app.ui.components.navigation.*
 
@@ -63,13 +63,13 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.LocalIsArabic
 import com.sgu.app.ui.theme.NavyPrimary
 import com.sgu.app.ui.theme.bi
 
 @Composable
-fun CampusTextField(
+fun SguTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
@@ -138,7 +138,7 @@ fun CampusTextField(
 }
 
 @Composable
-fun CampusSearchBar(
+fun SguSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -195,7 +195,7 @@ fun CampusSearchBar(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun <T> CampusDropdownField(
+fun <T> SguDropdownField(
     label: String,
     options: List<T>,
     selectedOption: T?,
@@ -213,7 +213,7 @@ fun <T> CampusDropdownField(
         onExpandedChange = { if (enabled) expanded = !expanded },
         modifier = modifier
     ) {
-        CampusTextField(
+        SguTextField(
             value = selectedOption?.let(optionLabel) ?: "",
             onValueChange = {},
             label = label,
@@ -247,7 +247,7 @@ fun <T> CampusDropdownField(
 }
 
 @Composable
-fun CampusPasswordField(
+fun SguPasswordField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
@@ -259,7 +259,7 @@ fun CampusPasswordField(
     hideLabel: String = bi("Hide", "إخفاء", LocalIsArabic.current)
 ) {
     var visible by remember { mutableStateOf(false) }
-    CampusTextField(
+    SguTextField(
         value = value,
         onValueChange = onValueChange,
         label = label,
@@ -283,7 +283,7 @@ fun CampusPasswordField(
 }
 
 @Composable
-fun CampusFilterChipRow(
+fun SguFilterChipRow(
     options: List<String>,
     selectedIndex: Int,
     onSelected: (Int) -> Unit,
@@ -319,7 +319,7 @@ fun CampusFilterChipRow(
  * Clean, borderless segmented control pill for switching between views (e.g. Timetable vs Exams).
  */
 @Composable
-fun CampusSegmentedControl(
+fun SguSegmentedControl(
     options: List<String>,
     selectedIndex: Int,
     onOptionSelected: (Int) -> Unit,

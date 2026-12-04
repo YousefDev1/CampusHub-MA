@@ -3,7 +3,7 @@ package com.sgu.app.ui.components.feedback
 import com.sgu.app.ui.components.buttons.*
 import com.sgu.app.ui.components.cards.*
 import com.sgu.app.ui.components.chat.*
-import com.sgu.app.ui.components.glass.*
+import com.sgu.app.ui.components.surfaces.*
 import com.sgu.app.ui.components.inputs.*
 import com.sgu.app.ui.components.media.*
 import com.sgu.app.ui.components.navigation.*
@@ -65,7 +65,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sgu.app.model.UiSimulationMode
-import com.sgu.app.ui.theme.CampusTheme
+import com.sgu.app.ui.theme.SguTheme
 import com.sgu.app.ui.theme.LocalIsArabic
 import com.sgu.app.ui.theme.bi
 
@@ -99,7 +99,7 @@ private fun rememberStaticSkeletonBrush(): Brush {
 }
 
 @Composable
-private fun CampusScreenSkeleton(
+private fun SguScreenSkeleton(
     animated: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -147,7 +147,7 @@ private fun CampusScreenSkeleton(
         }
 
         // 2. Hero Metric Card Skeleton (ring + big figure + progress bar)
-        CampusCard(modifier = Modifier.fillMaxWidth()) {
+        SguSurfaceCard(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -174,7 +174,7 @@ private fun CampusScreenSkeleton(
         }
 
         // 3. Quick Access 4-Icon Row Skeleton
-        CampusCard(modifier = Modifier.fillMaxWidth()) {
+        SguSurfaceCard(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
@@ -193,7 +193,7 @@ private fun CampusScreenSkeleton(
 
         // 4. Content / Schedule Cards Skeleton
         repeat(3) {
-            CampusCard(modifier = Modifier.fillMaxWidth()) {
+            SguSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -220,7 +220,7 @@ fun LoadingStateView(
     modifier: Modifier = Modifier,
     @Suppress("UNUSED_PARAMETER") message: String = ""
 ) {
-    CampusScreenSkeleton(animated = true, modifier = modifier)
+    SguScreenSkeleton(animated = true, modifier = modifier)
 }
 
 @Composable
@@ -248,7 +248,7 @@ fun SkeletonCardList(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         repeat(count) {
-            CampusCard(modifier = Modifier.fillMaxWidth()) {
+            SguSurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 SkeletonBox(modifier = Modifier.fillMaxWidth(0.6f), height = 18.dp)
                 Spacer(modifier = Modifier.height(10.dp))
                 SkeletonBox(modifier = Modifier.fillMaxWidth(0.95f), height = 14.dp)
@@ -318,7 +318,7 @@ fun EmptyStateView(
         )
         if (!actionLabel.isNullOrBlank() && onAction != null) {
             Spacer(modifier = Modifier.height(16.dp))
-            CampusPrimaryButton(text = actionLabel, onClick = onAction)
+            SguPrimaryButton(text = actionLabel, onClick = onAction)
         }
     }
 }
@@ -394,7 +394,7 @@ fun OfflineStateView(
                 }
             }
         }
-        CampusScreenSkeleton(animated = false)
+        SguScreenSkeleton(animated = false)
     }
 }
 
@@ -406,7 +406,7 @@ fun SuccessStateView(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     StateMessageLayout(
         icon = Icons.Default.Check,
         iconTint = extended.success,
@@ -440,7 +440,7 @@ fun PermissionDeniedView(
 }
 
 @Composable
-fun CampusConfirmationDialog(
+fun SguConfirmationDialog(
     title: String,
     message: String,
     confirmLabel: String,
@@ -449,7 +449,7 @@ fun CampusConfirmationDialog(
     dismissLabel: String = bi("Cancel", "إلغاء", LocalIsArabic.current),
     isDestructive: Boolean = false
 ) {
-    GlassDialog(
+    SguDialog(
         onDismissRequest = onDismiss,
         title = title,
         message = message,
@@ -508,7 +508,7 @@ private fun StateMessageLayout(
         )
         if (!actionLabel.isNullOrBlank() && onAction != null) {
             Spacer(modifier = Modifier.height(16.dp))
-            CampusPrimaryButton(text = actionLabel, onClick = onAction)
+            SguPrimaryButton(text = actionLabel, onClick = onAction)
         }
     }
 }
@@ -519,7 +519,7 @@ fun OfflineBanner(
     message: String = bi("You're offline. Showing cached data.", "أنت غير متصل. يتم عرض البيانات المحفوظة.", LocalIsArabic.current),
     modifier: Modifier = Modifier
 ) {
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = extended.warningContainer,
@@ -550,7 +550,7 @@ fun SuccessBanner(
     message: String,
     modifier: Modifier = Modifier
 ) {
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = extended.successContainer,
@@ -610,7 +610,7 @@ private val LocalPullToRefreshActive = compositionLocalOf { false }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CampusPullToRefreshBox(
+fun SguPullToRefreshBox(
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
@@ -645,7 +645,7 @@ fun CampusPullToRefreshBox(
 }
 
 @Composable
-fun CampusStateScaffold(
+fun SguStateScaffold(
     isLoading: Boolean,
     isOffline: Boolean,
     errorMessage: String?,
@@ -677,7 +677,7 @@ fun CampusStateScaffold(
 }
 
 @Composable
-fun CampusStateScaffold(
+fun SguStateScaffold(
     simulationMode: UiSimulationMode,
     modifier: Modifier = Modifier,
     emptyTitle: String = bi("Nothing here yet", "لا يوجد شيء هنا بعد", LocalIsArabic.current),

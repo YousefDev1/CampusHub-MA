@@ -21,54 +21,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.navigation.CampusTopBar
-import com.sgu.app.ui.theme.CampusSpacing
+import com.sgu.app.ui.components.inputs.SguFilterChipRow
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.components.navigation.SguTopBar
+import com.sgu.app.ui.theme.SguSpacing
 import com.sgu.app.ui.theme.LocalBottomBarHeight
 import com.sgu.app.ui.theme.bi
 
 /**
- * Reusable horizontal [FilterChip] selector row used across list & CRUD screens.
- */
-@Composable
-fun CampusFilterChipRow(
-    labels: List<String>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val unselectedBg = if (isDark) Color(0xFF182238) else Color(0xFFE8EEF8)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.xs)
-    ) {
-        labels.forEachIndexed { index, label ->
-            FilterChip(
-                selected = selectedIndex == index,
-                onClick = { onSelect(index) },
-                border = null,
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = unselectedBg,
-                    labelColor = MaterialTheme.colorScheme.onSurface,
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                label = { Text(label, maxLines = 1, softWrap = false) }
-            )
-        }
-    }
-}
-
-/**
- * Reusable list-screen scaffold combining [Scaffold], [CampusTopBar], optional
- * [CampusSearchBar], optional [CampusFilterChipRow], [CampusStateScaffold], and
+ * Reusable list-screen scaffold combining [Scaffold], [SguTopBar], optional
+ * [SguSearchBar], optional [SguFilterChipRow], [SguStateScaffold], and
  * a bottom-nav-padded [LazyColumn].
  */
 @Composable
-fun CampusListScreenScaffold(
+fun SguListScreenScaffold(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
@@ -90,12 +56,12 @@ fun CampusListScreenScaffold(
     onRetry: (() -> Unit)? = null,
     listContent: LazyListScope.() -> Unit
 ) {
-    val bottomPadding = LocalBottomBarHeight.current + CampusSpacing.xl
+    val bottomPadding = LocalBottomBarHeight.current + SguSpacing.xl
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = title,
                 subtitle = subtitle,
                 onBack = onBack,
@@ -111,28 +77,28 @@ fun CampusListScreenScaffold(
                 .padding(innerPadding)
         ) {
             if (searchQuery != null && onSearchQueryChange != null) {
-                CampusSearchBar(
+                SguSearchBar(
                     query = searchQuery,
                     onQueryChange = onSearchQueryChange,
                     placeholder = searchPlaceholder,
                     modifier = Modifier.padding(
-                        horizontal = CampusSpacing.screenHorizontal,
-                        vertical = CampusSpacing.xs
+                        horizontal = SguSpacing.screenHorizontal,
+                        vertical = SguSpacing.xs
                     )
                 )
             }
             if (filterLabels.isNotEmpty() && onFilterSelect != null) {
-                CampusFilterChipRow(
-                    labels = filterLabels,
+                SguFilterChipRow(
+                    options = filterLabels,
                     selectedIndex = selectedFilterIndex,
-                    onSelect = onFilterSelect,
+                    onSelected = onFilterSelect,
                     modifier = Modifier.padding(
-                        horizontal = CampusSpacing.screenHorizontal,
-                        vertical = CampusSpacing.xs
+                        horizontal = SguSpacing.screenHorizontal,
+                        vertical = SguSpacing.xs
                     )
                 )
             }
-            CampusStateScaffold(
+            SguStateScaffold(
                 isLoading = isLoading,
                 isOffline = isOffline,
                 errorMessage = errorMessage,
@@ -145,12 +111,12 @@ fun CampusListScreenScaffold(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = CampusSpacing.screenHorizontal,
-                        end = CampusSpacing.screenHorizontal,
-                        top = CampusSpacing.sm,
+                        start = SguSpacing.screenHorizontal,
+                        end = SguSpacing.screenHorizontal,
+                        top = SguSpacing.sm,
                         bottom = bottomPadding
                     ),
-                    verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(SguSpacing.sm),
                     content = listContent
                 )
             }

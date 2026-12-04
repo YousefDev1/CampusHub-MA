@@ -3,7 +3,7 @@ package com.sgu.app.ui.components.feedback
 import com.sgu.app.ui.components.buttons.*
 import com.sgu.app.ui.components.cards.*
 import com.sgu.app.ui.components.chat.*
-import com.sgu.app.ui.components.glass.*
+import com.sgu.app.ui.components.surfaces.*
 import com.sgu.app.ui.components.inputs.*
 import com.sgu.app.ui.components.media.*
 import com.sgu.app.ui.components.navigation.*
@@ -105,7 +105,7 @@ enum class VideoScaleMode {
  * medallion that keeps full legibility in both Light and Dark themes.
  */
 @Composable
-fun CampusBrandLogoMark(
+fun SguBrandLogoMark(
     modifier: Modifier = Modifier,
     size: Dp = 76.dp,
     elevation: Dp = 4.dp
@@ -180,7 +180,7 @@ private fun applyVideoTransform(
  * with zero black flash and zero system audio focus interruption.
  */
 @Composable
-fun SalheyaVideoLoader(
+fun SguVideoLoader(
     modifier: Modifier = Modifier,
     isLooping: Boolean = true,
     scaleMode: VideoScaleMode = VideoScaleMode.FIT_CENTER,
@@ -202,7 +202,7 @@ fun SalheyaVideoLoader(
                 .semantics { contentDescription = loadingDesc },
             contentAlignment = Alignment.Center
         ) {
-            CampusBrandLogoMark(size = 88.dp)
+            SguBrandLogoMark(size = 88.dp)
         }
         return
     }
@@ -384,7 +384,7 @@ fun SalheyaVideoLoader(
  * tuned to show 100% of the logo stars and olive branches cleanly in Light & Dark modes.
  */
 @Composable
-fun SalheyaLoopingLoader(
+fun SguLoopingLoader(
     modifier: Modifier = Modifier,
     size: Dp = 136.dp
 ) {
@@ -398,7 +398,7 @@ fun SalheyaLoopingLoader(
             color = LoaderVideoCanvasColor,
             shadowElevation = if (isDark) 8.dp else 4.dp
         ) {
-            SalheyaVideoLoader(
+            SguVideoLoader(
                 modifier = Modifier.fillMaxSize(),
                 isLooping = true,
                 scaleMode = VideoScaleMode.CENTER_CROP,
@@ -414,7 +414,7 @@ fun SalheyaLoopingLoader(
  * the ribbon colors of loader.mp4 while preserving button contrast.
  */
 @Composable
-fun SalheyaArcSpinner(
+fun SguArcSpinner(
     modifier: Modifier = Modifier,
     size: Dp = 18.dp,
     primaryColor: Color = LocalContentColor.current
@@ -461,7 +461,7 @@ fun SalheyaArcSpinner(
  * Flowing multi-color ribbon progress bar matching the loader video palette.
  */
 @Composable
-fun SalheyaWaveProgressBar(
+fun SguWaveProgressBar(
     modifier: Modifier = Modifier
 ) {
     val infinite = rememberInfiniteTransition(label = "waveBar")

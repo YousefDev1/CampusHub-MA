@@ -1,28 +1,14 @@
-﻿package com.sgu.app.ui.components.glass
+package com.sgu.app.ui.components.surfaces
 
-import com.sgu.app.ui.components.buttons.*
-import com.sgu.app.ui.components.cards.*
-import com.sgu.app.ui.components.chat.*
-import com.sgu.app.ui.components.feedback.*
-import com.sgu.app.ui.components.inputs.*
-import com.sgu.app.ui.components.media.*
-import com.sgu.app.ui.components.navigation.*
-
-import android.graphics.BlurMaskFilter
-import android.graphics.Paint
-import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -31,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
@@ -43,70 +28,44 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.asAndroidPath
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import com.sgu.app.ui.theme.CampusGradients
-import com.sgu.app.ui.theme.CoralAccent
-import com.sgu.app.ui.theme.CyanAccent
+import com.sgu.app.ui.components.buttons.SguDestructiveButton
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.buttons.SguTextButton
 import com.sgu.app.ui.theme.DarkBackground
-import com.sgu.app.ui.theme.GlassBackdropVariant
-import com.sgu.app.ui.theme.GlassElevation
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
-import com.sgu.app.ui.theme.GoldAccent
-import com.sgu.app.ui.theme.LocalChromeAny
-import com.sgu.app.ui.theme.LocalAny
 import com.sgu.app.ui.theme.LocalIsArabic
-import com.sgu.app.ui.theme.NavyPrimary
-import com.sgu.app.ui.theme.RoyalSecondary
-import com.sgu.app.ui.theme.SkyIceBackground
+import com.sgu.app.ui.theme.SguGradients
+import com.sgu.app.ui.theme.SguSurfaceElevation
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
 import com.sgu.app.ui.theme.bi
-import androidx.compose.foundation.shape.RoundedCornerShape
-import kotlin.math.max
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GlassBottomSheet(
+fun SguBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     title: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val glass = GlassTheme.colors
+    val surfaceColors = SguSurfaceTheme.colors
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
-        shape = GlassShapes.sheet,
-        containerColor = glass.fallbackFillThick,
-        contentColor = glass.textPrimary,
+        shape = SguSurfaceShapes.sheet,
+        containerColor = surfaceColors.fallbackFillThick,
+        contentColor = surfaceColors.textPrimary,
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -118,7 +77,7 @@ fun GlassBottomSheet(
                     modifier = Modifier
                         .width(36.dp)
                         .height(4.dp),
-                    shape = GlassShapes.pill,
+                    shape = SguSurfaceShapes.pill,
                     color = MaterialTheme.colorScheme.outline
                 ) {}
             }
@@ -133,7 +92,7 @@ fun GlassBottomSheet(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
-                    color = glass.textPrimary
+                    color = surfaceColors.textPrimary
                 )
                 Spacer(modifier = Modifier.height(12.dp))
             }
@@ -144,7 +103,7 @@ fun GlassBottomSheet(
 }
 
 @Composable
-fun GlassDialog(
+fun SguDialog(
     onDismissRequest: () -> Unit,
     title: String,
     message: String,
@@ -155,13 +114,13 @@ fun GlassDialog(
     icon: ImageVector? = null,
     isDestructive: Boolean = false
 ) {
-    val glass = GlassTheme.colors
+    val surfaceColors = SguSurfaceTheme.colors
     Dialog(onDismissRequest = onDismissRequest) {
-        GlassSurface(
+        SguSurface(
             modifier = modifier.fillMaxWidth(),
-            intensity = GlassIntensity.Thick,
-            shape = GlassShapes.dialog,
-            elevation = GlassElevation.modal
+            tone = SguSurfaceTone.Thick,
+            shape = SguSurfaceShapes.dialog,
+            elevation = SguSurfaceElevation.modal
         ) {
             Column(
                 modifier = Modifier
@@ -195,13 +154,13 @@ fun GlassDialog(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
-                    color = glass.textPrimary
+                    color = surfaceColors.textPrimary
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = glass.textSecondary
+                    color = surfaceColors.textSecondary
                 )
                 Spacer(modifier = Modifier.height(20.dp))
                 Row(
@@ -209,12 +168,12 @@ fun GlassDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CampusTextButton(text = dismissLabel, onClick = onDismissRequest)
+                    SguTextButton(text = dismissLabel, onClick = onDismissRequest)
                     Spacer(modifier = Modifier.width(8.dp))
                     if (isDestructive) {
-                        CampusDestructiveButton(text = confirmLabel, onClick = onConfirm)
+                        SguDestructiveButton(text = confirmLabel, onClick = onConfirm)
                     } else {
-                        CampusPrimaryButton(text = confirmLabel, onClick = onConfirm)
+                        SguPrimaryButton(text = confirmLabel, onClick = onConfirm)
                     }
                 }
             }
@@ -223,7 +182,7 @@ fun GlassDialog(
 }
 
 @Composable
-fun GlassButton(
+fun SguActionButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -236,10 +195,9 @@ fun GlassButton(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (enabled && !loading && isPressed) 0.98f else 1f,
-        label = "glassButtonScale"
+        label = "sguActionButtonScale"
     )
-    val glass = GlassTheme.colors
-    val hazeState = LocalAny.current
+    val surfaceColors = SguSurfaceTheme.colors
     val contentAlpha = if (enabled) 1f else 0.48f
 
     Surface(
@@ -247,9 +205,9 @@ fun GlassButton(
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
             .outwardAmbientShadow(
-                shape = GlassShapes.control,
-                elevation = GlassElevation.subtle,
-                color = glass.ambientShadowColor
+                shape = SguSurfaceShapes.control,
+                elevation = SguSurfaceElevation.subtle,
+                color = surfaceColors.ambientShadowColor
             )
             .graphicsLayer {
                 scaleX = scale
@@ -257,7 +215,7 @@ fun GlassButton(
                 alpha = contentAlpha
             },
         enabled = enabled && !loading,
-        shape = GlassShapes.control,
+        shape = SguSurfaceShapes.control,
         color = Color.Transparent,
         shadowElevation = 0.dp,
         tonalElevation = 0.dp,
@@ -266,21 +224,21 @@ fun GlassButton(
         Box(
             modifier = Modifier
                 .defaultMinSize(minHeight = 48.dp)
-                .clip(GlassShapes.control)
+                .clip(SguSurfaceShapes.control)
                 .then(
                     if (prominent) {
-                        Modifier.background(CampusGradients.primary, GlassShapes.control)
+                        Modifier.background(SguGradients.primary, SguSurfaceShapes.control)
                     } else {
                         val isDark = MaterialTheme.colorScheme.background == DarkBackground
                         Modifier
                             .background(
                                 if (isDark) Color(0xFF1A253D) else Color(0xFFE8EEF8),
-                                GlassShapes.control
+                                SguSurfaceShapes.control
                             )
                             .border(
                                 0.5.dp,
-                                if (isDark) Color(0x24E2E8F0) else Color(0x1A0F172A),
-                                GlassShapes.control
+                                surfaceColors.controlBorder,
+                                SguSurfaceShapes.control
                             )
                     }
                 )
@@ -291,7 +249,7 @@ fun GlassButton(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                val labelColor = if (prominent) Color.White else glass.textPrimary
+                val labelColor = if (prominent) Color.White else surfaceColors.textPrimary
                 if (loading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
@@ -314,23 +272,22 @@ fun GlassButton(
 }
 
 @Composable
-fun GlassIconButton(
+fun SguIconButton(
     onClick: () -> Unit,
     icon: ImageVector,
     contentDescription: String?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    tint: Color = GlassTheme.colors.textPrimary,
+    tint: Color = SguSurfaceTheme.colors.textPrimary,
     badgeCount: Int = 0
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (enabled && isPressed) 0.94f else 1f,
-        label = "glassIconButtonScale"
+        label = "sguIconButtonScale"
     )
-    val glass = GlassTheme.colors
-    val iconBlurModifier = Modifier.background(glass.fallbackFillRegular, RectangleShape)
+    val surfaceColors = SguSurfaceTheme.colors
 
     IconButton(
         onClick = onClick,
@@ -343,22 +300,17 @@ fun GlassIconButton(
         enabled = enabled,
         interactionSource = interactionSource
     ) {
-        val isDarkIcon = MaterialTheme.colorScheme.background == DarkBackground
         Box(
             modifier = Modifier
                 .size(42.dp)
                 .outwardAmbientShadow(
                     shape = RectangleShape,
-                    elevation = GlassElevation.subtle,
-                    color = glass.ambientShadowColor
+                    elevation = SguSurfaceElevation.subtle,
+                    color = surfaceColors.ambientShadowColor
                 )
                 .clip(RectangleShape)
-                .then(iconBlurModifier)
-                .border(
-                    0.5.dp,
-                    if (isDarkIcon) Color(0x24E2E8F0) else Color(0x1A0F172A),
-                    RectangleShape
-                ),
+                .background(surfaceColors.fallbackFillRegular, RectangleShape)
+                .border(0.5.dp, surfaceColors.controlBorder, RectangleShape),
             contentAlignment = Alignment.Center
         ) {
             if (badgeCount > 0) {
@@ -384,21 +336,4 @@ fun GlassIconButton(
             }
         }
     }
-}
-
-@Composable
-fun GlassNavigationBar(
-    items: List<CampusNavItem>,
-    selectedIndex: Int,
-    onItemSelected: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    pagerOffset: Float? = null
-) {
-    CampusNavigationBar(
-        items = items,
-        selectedIndex = selectedIndex,
-        onItemSelected = onItemSelected,
-        modifier = modifier,
-        pagerOffset = pagerOffset
-    )
 }

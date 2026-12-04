@@ -9,7 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
-import com.sgu.app.ui.components.inputs.CampusTextField
+import com.sgu.app.ui.components.inputs.SguTextField
 import com.sgu.app.ui.theme.bi
 
 /**
@@ -17,7 +17,7 @@ import com.sgu.app.ui.theme.bi
  * optional destructive action coloring.
  */
 @Composable
-fun CampusConfirmDialog(
+fun SguConfirmDialog(
     title: String,
     message: String? = null,
     confirmLabel: String,
@@ -69,7 +69,7 @@ fun CampusConfirmDialog(
  * Reusable single-field input dialog (e.g., ticket reply, quick creation).
  */
 @Composable
-fun CampusInputDialog(
+fun SguInputDialog(
     title: String,
     value: String,
     onValueChange: (String) -> Unit,
@@ -82,7 +82,7 @@ fun CampusInputDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    CampusConfirmDialog(
+    SguConfirmDialog(
         title = title,
         confirmLabel = confirmLabel,
         cancelLabel = cancelLabel,
@@ -90,7 +90,7 @@ fun CampusInputDialog(
         onConfirm = onConfirm,
         onDismiss = onDismiss
     ) {
-        CampusTextField(
+        SguTextField(
             value = value,
             onValueChange = onValueChange,
             label = label,

@@ -1,13 +1,5 @@
 package com.sgu.app.ui.components.cards
 
-import com.sgu.app.ui.components.buttons.*
-import com.sgu.app.ui.components.chat.*
-import com.sgu.app.ui.components.feedback.*
-import com.sgu.app.ui.components.glass.*
-import com.sgu.app.ui.components.inputs.*
-import com.sgu.app.ui.components.media.*
-import com.sgu.app.ui.components.navigation.*
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -31,8 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
-import com.sgu.app.ui.theme.CampusTheme
+import com.sgu.app.ui.theme.SguTheme
 
 enum class TimelineStepState {
     Completed,
@@ -50,13 +42,13 @@ data class TimelineItemData(
 )
 
 @Composable
-fun CampusTimeline(
+fun SguTimeline(
     items: List<TimelineItemData>,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         items.forEachIndexed { index, item ->
-            CampusTimelineItem(
+            SguTimelineItem(
                 item = item,
                 isLast = index == items.lastIndex
             )
@@ -65,12 +57,12 @@ fun CampusTimeline(
 }
 
 @Composable
-fun CampusTimelineItem(
+fun SguTimelineItem(
     item: TimelineItemData,
     isLast: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     val nodeColor = when (item.state) {
         TimelineStepState.Completed -> extended.success
         TimelineStepState.Current -> MaterialTheme.colorScheme.primary
