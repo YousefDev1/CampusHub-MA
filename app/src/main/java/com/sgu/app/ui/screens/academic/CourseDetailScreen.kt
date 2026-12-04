@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.academic
+package com.sgu.app.ui.screens.academic
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.ChatViewModel
@@ -61,31 +61,31 @@ import com.sgu.app.model.Course
 import com.sgu.app.model.CourseMaterial
 import com.sgu.app.model.CourseStudent
 import com.sgu.app.model.UserRole
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.state.CampusUiState
-import com.sgu.app.ui.components.cards.CampusAvatar
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.feedback.CampusStateScaffold
-import com.sgu.app.ui.components.feedback.CampusStatus
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.state.SguUiState
+import com.sgu.app.ui.components.cards.SguAvatar
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.components.feedback.SguStateScaffold
+import com.sgu.app.ui.components.feedback.SguStatus
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorBanner
-import com.sgu.app.ui.components.glass.GlassBottomSheet
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassContainer
-import com.sgu.app.ui.components.glass.GlassIconButton
+import com.sgu.app.ui.components.surfaces.SguBottomSheet
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSectionContainer
+import com.sgu.app.ui.components.surfaces.SguIconButton
 import com.sgu.app.ui.components.feedback.StatusBadge
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
 import com.sgu.app.ui.theme.CyanAccent
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 import kotlin.math.roundToInt
 
@@ -93,15 +93,15 @@ import kotlin.math.roundToInt
 @Composable
 fun CourseDetailScreen(
     courseId: String,
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     initialTab: Int = 0,
     modifier: Modifier = Modifier,
     academicViewModel: AcademicViewModel = viewModel(),
     communicationViewModel: ChatViewModel = viewModel()
 ) {
     val isArabic = uiState.isArabic
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val course = remember(uiState.data.courses, courseId) {
         uiState.data.courses.firstOrNull { it.id == courseId }
     }
@@ -122,15 +122,15 @@ fun CourseDetailScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = course?.code ?: bi("Course", "المقرر"),
                 subtitle = course?.let { if (isArabic) it.nameAr else it.nameEn },
                 onBack = { appState.navigateBack() },
                 backContentDescription = bi("Back", "رجوع"),
                 actions = {
                     if (course != null) {
-                        GlassIconButton(
-                            onClick = { appState.navigateTo(CampusRoute.CourseGradesDetail(course.id)) },
+                        SguIconButton(
+                            onClick = { appState.navigateTo(SguRoute.CourseGradesDetail(course.id)) },
                             icon = Icons.Default.Grade,
                             contentDescription = bi("Course grades", "درجات المقرر")
                         )
@@ -139,7 +139,7 @@ fun CourseDetailScreen(
             )
         }
     ) { innerPadding ->
-        CampusStateScaffold(
+        SguStateScaffold(
             isLoading = uiState.isLoading && course == null,
             isOffline = uiState.isOffline && course == null,
             errorMessage = if (course == null) {
@@ -171,7 +171,7 @@ fun CourseDetailScreen(
                 Column(modifier = Modifier.fillMaxSize()) {
                     SecondaryScrollableTabRow(
                         selectedTabIndex = selectedTab,
-                        edgePadding = CampusSpacing.screenHorizontal,
+                        edgePadding = SguSpacing.screenHorizontal,
                         containerColor = glass.fillRegular,
                         contentColor = glass.textPrimary
                     ) {
@@ -195,10 +195,10 @@ fun CourseDetailScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            horizontal = CampusSpacing.screenHorizontal,
-                            vertical = CampusSpacing.lg
+                            horizontal = SguSpacing.screenHorizontal,
+                            vertical = SguSpacing.lg
                         ),
-                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                        verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
                     ) {
                         if (!materialInfoBanner.isNullOrBlank()) {
                             item(key = "material_opened_banner") {
@@ -217,13 +217,13 @@ fun CourseDetailScreen(
                                                 it.roomCode.equals(course.room, ignoreCase = true)
                                             }
                                             if (room != null) {
-                                                appState.navigateTo(CampusRoute.RoomDetail(room.id))
+                                                appState.navigateTo(SguRoute.RoomDetail(room.id))
                                             } else {
-                                                appState.navigateTo(CampusRoute.RoomDirectory)
+                                                appState.navigateTo(SguRoute.RoomDirectory)
                                             }
                                         },
-                                        onOpenGrades = { appState.navigateTo(CampusRoute.CourseGradesDetail(course.id)) },
-                                        onOpenTimetable = { appState.navigateTo(CampusRoute.Timetable) }
+                                        onOpenGrades = { appState.navigateTo(SguRoute.CourseGradesDetail(course.id)) },
+                                        onOpenTimetable = { appState.navigateTo(SguRoute.Timetable) }
                                     )
                                 }
                             }
@@ -235,7 +235,7 @@ fun CourseDetailScreen(
                                         onMessageUser = { userId ->
                                             communicationViewModel.startNewConversation(userId, "") { convId ->
                                                 if (!convId.isNullOrBlank()) {
-                                                    appState.navigateTo(CampusRoute.ChatRoom(convId))
+                                                    appState.navigateTo(SguRoute.ChatRoom(convId))
                                                 }
                                             }
                                         }
@@ -244,8 +244,8 @@ fun CourseDetailScreen(
                             }
                             2 -> {
                                 item(key = "roster_search") {
-                                    Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-                                        CampusSearchBar(
+                                    Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
+                                        SguSearchBar(
                                             query = rosterQuery,
                                             onQueryChange = { rosterQuery = it },
                                             placeholder = bi("Search students by name or ID...", "ابحث بالاسم أو الرقم الجامعي...")
@@ -327,7 +327,7 @@ fun CourseDetailScreen(
                                         CourseAssignmentRowCard(
                                             assignment = assignment,
                                             isArabic = isArabic,
-                                            onClick = { appState.navigateTo(CampusRoute.AssignmentDetail(assignment.id)) }
+                                            onClick = { appState.navigateTo(SguRoute.AssignmentDetail(assignment.id)) }
                                         )
                                     }
                                 }
@@ -342,28 +342,28 @@ fun CourseDetailScreen(
     // Material Details Frosted Bottom Sheet
     selectedMaterial?.let { current ->
         val liveMaterial = uiState.data.courseMaterials.firstOrNull { it.id == current.id } ?: current
-        GlassBottomSheet(
+        SguBottomSheet(
             onDismissRequest = { selectedMaterial = null },
             title = bi("Material details", "تفاصيل المحتوى الدراسي")
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                CampusTagChip(text = bi("Week ${liveMaterial.weekNumber}", "الأسبوع ${liveMaterial.weekNumber}"))
-                CampusTagChip(
+                SguTagChip(text = bi("Week ${liveMaterial.weekNumber}", "الأسبوع ${liveMaterial.weekNumber}"))
+                SguTagChip(
                     text = if (isArabic) liveMaterial.typeAr else liveMaterial.typeEn,
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Spacer(modifier = Modifier.height(CampusSpacing.sm))
+            Spacer(modifier = Modifier.height(SguSpacing.sm))
             Text(
                 text = if (isArabic) liveMaterial.titleAr else liveMaterial.titleEn,
                 style = MaterialTheme.typography.titleMedium,
                 color = glass.textPrimary
             )
-            Spacer(modifier = Modifier.height(CampusSpacing.md))
+            Spacer(modifier = Modifier.height(SguSpacing.md))
             Text(
                 text = bi(
                     "Uploaded by ${liveMaterial.uploadedByEn} · ${liveMaterial.uploadedAt} · ${liveMaterial.fileSize}",
@@ -372,9 +372,9 @@ fun CourseDetailScreen(
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = glass.textSecondary
             )
-            Spacer(modifier = Modifier.height(CampusSpacing.lg))
+            Spacer(modifier = Modifier.height(SguSpacing.lg))
             val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-            CampusPrimaryButton(
+            SguPrimaryButton(
                 text = bi("Open / Download material", "فتح / تنزيل الملف"),
                 onClick = {
                     val directUrl = liveMaterial.downloadUrl
@@ -405,8 +405,8 @@ fun CourseDetailScreen(
 @Composable
 fun CourseMaterialsScreen(
     courseId: String,
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     communicationViewModel: ChatViewModel = viewModel()
 ) = CourseDetailScreen(courseId = courseId, uiState = uiState, appState = appState, initialTab = 3, modifier = modifier)
@@ -414,8 +414,8 @@ fun CourseMaterialsScreen(
 @Composable
 fun CourseAssignmentsScreen(
     courseId: String,
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     communicationViewModel: ChatViewModel = viewModel()
 ) = CourseDetailScreen(courseId = courseId, uiState = uiState, appState = appState, initialTab = 4, modifier = modifier)
@@ -423,8 +423,8 @@ fun CourseAssignmentsScreen(
 @Composable
 fun CourseRosterScreen(
     courseId: String,
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     communicationViewModel: ChatViewModel = viewModel()
 ) = CourseDetailScreen(courseId = courseId, uiState = uiState, appState = appState, initialTab = 2, modifier = modifier)
@@ -438,12 +438,12 @@ private fun CourseOverviewTab(
     onOpenTimetable: () -> Unit
 ) {
     val progressPct = (course.progress * 100).roundToInt()
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
 
-    Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)) {
-        GlassCard(
+    Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)) {
+        SguCard(
             modifier = Modifier.fillMaxWidth(),
-            intensity = GlassIntensity.Hero,
+            tone = SguSurfaceTone.Hero,
             accentGlow = CyanAccent
         ) {
             Row(
@@ -451,9 +451,9 @@ private fun CourseOverviewTab(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-                    CampusTagChip(text = course.code)
-                    CampusTagChip(
+                Row(horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
+                    SguTagChip(text = course.code)
+                    SguTagChip(
                         text = bi("${course.credits} credits", "${course.credits} ساعات"),
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -465,19 +465,19 @@ private fun CourseOverviewTab(
                     color = MaterialTheme.colorScheme.secondary
                 )
             }
-            Spacer(modifier = Modifier.height(CampusSpacing.sm))
+            Spacer(modifier = Modifier.height(SguSpacing.sm))
             Text(
                 text = if (isArabic) course.nameAr else course.nameEn,
                 style = MaterialTheme.typography.titleLarge,
                 color = glass.textPrimary
             )
-            Spacer(modifier = Modifier.height(CampusSpacing.xs))
+            Spacer(modifier = Modifier.height(SguSpacing.xs))
             Text(
                 text = if (isArabic) course.departmentAr else course.departmentEn,
                 style = MaterialTheme.typography.bodySmall,
                 color = glass.textSecondary
             )
-            Spacer(modifier = Modifier.height(CampusSpacing.md))
+            Spacer(modifier = Modifier.height(SguSpacing.md))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -507,17 +507,17 @@ private fun CourseOverviewTab(
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 strokeCap = StrokeCap.Butt
             )
-            Spacer(modifier = Modifier.height(CampusSpacing.md))
+            Spacer(modifier = Modifier.height(SguSpacing.md))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
             ) {
-                CampusPrimaryButton(
+                SguPrimaryButton(
                     text = bi("Course grades", "درجات المقرر"),
                     onClick = onOpenGrades,
                     modifier = Modifier.weight(1f)
                 )
-                CampusOutlinedButton(
+                SguOutlinedButton(
                     text = bi("Timetable", "الجدول"),
                     onClick = onOpenTimetable,
                     modifier = Modifier.weight(1f)
@@ -527,9 +527,9 @@ private fun CourseOverviewTab(
 
         val descText = if (isArabic) course.descriptionAr else course.descriptionEn
         if (descText.isNotBlank() || course.syllabusOverviewEn.isNotBlank()) {
-            GlassContainer(
+            SguSectionContainer(
                 title = bi("Course description", "وصف المقرر"),
-                intensity = GlassIntensity.Regular
+                tone = SguSurfaceTone.Regular
             ) {
                 if (descText.isNotBlank()) {
                     Text(
@@ -539,15 +539,15 @@ private fun CourseOverviewTab(
                     )
                 }
                 if (course.syllabusOverviewEn.isNotBlank()) {
-                Spacer(modifier = Modifier.height(CampusSpacing.md))
+                Spacer(modifier = Modifier.height(SguSpacing.md))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Spacer(modifier = Modifier.height(CampusSpacing.md))
+                Spacer(modifier = Modifier.height(SguSpacing.md))
                 Text(
                     text = bi("Syllabus outline", "الخطة الدراسية"),
                     style = MaterialTheme.typography.titleSmall,
                     color = glass.textPrimary
                 )
-                Spacer(modifier = Modifier.height(CampusSpacing.xs))
+                Spacer(modifier = Modifier.height(SguSpacing.xs))
                 Text(
                     text = if (isArabic) course.syllabusOverviewAr else course.syllabusOverviewEn,
                     style = MaterialTheme.typography.bodySmall,
@@ -557,15 +557,15 @@ private fun CourseOverviewTab(
             }
         }
 
-        GlassContainer(
+        SguSectionContainer(
             title = bi("Schedule & enrollment", "المواعيد والتسجيل"),
-            intensity = GlassIntensity.Regular
+            tone = SguSurfaceTone.Regular
         ) {
             val schedText = (if (isArabic) course.scheduleSummaryAr else course.scheduleSummaryEn).trim()
             if (schedText.isNotBlank()) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                    horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Schedule,
@@ -579,7 +579,7 @@ private fun CourseOverviewTab(
                         color = glass.textPrimary
                     )
                 }
-                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                Spacer(modifier = Modifier.height(SguSpacing.sm))
             }
             if (course.room.isNotBlank()) {
                 Row(
@@ -589,7 +589,7 @@ private fun CourseOverviewTab(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                        horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                     ) {
                         Icon(
                             imageVector = Icons.Default.LocationOn,
@@ -603,13 +603,13 @@ private fun CourseOverviewTab(
                             color = glass.textPrimary
                         )
                     }
-                    CampusOutlinedButton(
+                    SguOutlinedButton(
                         text = bi("Room info", "تفاصيل القاعة"),
                         onClick = onOpenRoom
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(CampusSpacing.md))
+            Spacer(modifier = Modifier.height(SguSpacing.md))
             Text(
                 text = bi(
                     "Enrollment: ${course.enrolledCount} / ${course.capacity} seats",
@@ -619,9 +619,9 @@ private fun CourseOverviewTab(
                 color = glass.textSecondary
             )
             if (course.prerequisiteCodes.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                Spacer(modifier = Modifier.height(SguSpacing.sm))
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
+                    horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -630,7 +630,7 @@ private fun CourseOverviewTab(
                         color = glass.textSecondary
                     )
                     course.prerequisiteCodes.forEach { prereq ->
-                        CampusTagChip(text = prereq)
+                        SguTagChip(text = prereq)
                     }
                 }
             }
@@ -641,11 +641,11 @@ private fun CourseOverviewTab(
 @Composable
 private fun CourseInstructorTab(
     course: Course,
-    uiState: CampusUiState,
+    uiState: SguUiState,
     onMessageUser: (String) -> Unit
 ) {
     val isArabic = uiState.isArabic
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val instructorUser = remember(uiState.data.users, course.instructorEn, course.instructorAr) {
         uiState.data.users.firstOrNull { u ->
             u.nameEn.equals(course.instructorEn, ignoreCase = true) ||
@@ -656,17 +656,17 @@ private fun CourseInstructorTab(
         uiState.data.users.firstOrNull { it.role == UserRole.TEACHING_ASSISTANT }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)) {
-        GlassContainer(
+    Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)) {
+        SguSectionContainer(
             title = bi("Course instructor", "محاضر المقرر"),
             subtitle = if (isArabic) course.departmentAr else course.departmentEn,
-            intensity = GlassIntensity.Regular
+            tone = SguSurfaceTone.Regular
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
             ) {
-                CampusAvatar(
+                SguAvatar(
                     initials = instructorUser?.avatarInitials ?: course.instructorEn.split(" ")
                         .filter { it.isNotBlank() && !it.endsWith(".") }
                         .take(2).joinToString("") { it.first().uppercase() }.ifBlank { "DR" },
@@ -688,23 +688,23 @@ private fun CourseInstructorTab(
                 }
             }
             if (!instructorUser?.email.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(CampusSpacing.md))
+                Spacer(modifier = Modifier.height(SguSpacing.md))
                 InstructorMetaRow(Icons.Default.Email, instructorUser!!.email)
             }
             val instHours = if (isArabic) instructorUser?.officeHoursAr else instructorUser?.officeHoursEn
             if (!instHours.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                Spacer(modifier = Modifier.height(SguSpacing.sm))
                 InstructorMetaRow(Icons.Default.Schedule, instHours)
             }
             val instLoc = (if (isArabic) instructorUser?.officeLocationAr else instructorUser?.officeLocationEn)
                 ?: course.room.takeIf { it.isNotBlank() }?.let { bi("Room $it", "قاعة $it") }
             if (!instLoc.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                Spacer(modifier = Modifier.height(SguSpacing.sm))
                 InstructorMetaRow(Icons.Default.LocationOn, instLoc)
             }
             if (instructorUser != null) {
-                Spacer(modifier = Modifier.height(CampusSpacing.md))
-                CampusPrimaryButton(
+                Spacer(modifier = Modifier.height(SguSpacing.md))
+                SguPrimaryButton(
                     text = bi("Message instructor", "مراسلة المحاضر"),
                     onClick = { onMessageUser(instructorUser.id) },
                     leadingIcon = {
@@ -720,16 +720,16 @@ private fun CourseInstructorTab(
         }
 
         if (taUser != null) {
-            GlassContainer(
+            SguSectionContainer(
                 title = bi("Teaching assistant", "المعيد المساعد"),
                 subtitle = bi("Labs, tutorials & grading support", "المعامل والسكاشن والدعم العملي"),
-                intensity = GlassIntensity.Regular
+                tone = SguSurfaceTone.Regular
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                    horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
                 ) {
-                    CampusAvatar(
+                    SguAvatar(
                         initials = taUser.avatarInitials,
                         size = 48.dp,
                         isOnline = true
@@ -751,16 +751,16 @@ private fun CourseInstructorTab(
                 }
                 val taHours = if (isArabic) taUser.officeHoursAr else taUser.officeHoursEn
                 if (!taHours.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(CampusSpacing.md))
+                    Spacer(modifier = Modifier.height(SguSpacing.md))
                     InstructorMetaRow(Icons.Default.Schedule, taHours)
                 }
                 val taLoc = if (isArabic) taUser.officeLocationAr else taUser.officeLocationEn
                 if (!taLoc.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                    Spacer(modifier = Modifier.height(SguSpacing.sm))
                     InstructorMetaRow(Icons.Default.LocationOn, taLoc)
                 }
-                Spacer(modifier = Modifier.height(CampusSpacing.md))
-                CampusOutlinedButton(
+                Spacer(modifier = Modifier.height(SguSpacing.md))
+                SguOutlinedButton(
                     text = bi("Message teaching assistant", "مراسلة المعيد"),
                     onClick = { onMessageUser(taUser.id) },
                     leadingIcon = {
@@ -784,7 +784,7 @@ private fun InstructorMetaRow(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+        horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
     ) {
         Icon(
             imageVector = icon,
@@ -795,7 +795,7 @@ private fun InstructorMetaRow(
         Text(
             text = text,
             style = MaterialTheme.typography.bodySmall,
-            color = GlassTheme.colors.textSecondary
+            color = SguSurfaceTheme.colors.textSecondary
         )
     }
 }
@@ -806,22 +806,22 @@ private fun CourseStudentRosterCard(
     isArabic: Boolean
 ) {
     val attendanceBadgeStatus = when (student.attendanceStatus) {
-        AttendanceStatus.PRESENT -> CampusStatus.Approved
-        AttendanceStatus.LATE -> CampusStatus.Pending
-        AttendanceStatus.EXCUSED -> CampusStatus.Submitted
-        AttendanceStatus.ABSENT -> CampusStatus.Rejected
+        AttendanceStatus.PRESENT -> SguStatus.Approved
+        AttendanceStatus.LATE -> SguStatus.Pending
+        AttendanceStatus.EXCUSED -> SguStatus.Submitted
+        AttendanceStatus.ABSENT -> SguStatus.Rejected
     }
 
-    CampusCard(
+    SguSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        variant = CampusCardVariant.Outlined
+        variant = SguCardVariant.Outlined
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+            horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
         ) {
-            CampusAvatar(initials = student.avatarInitials, size = 44.dp)
+            SguAvatar(initials = student.avatarInitials, size = 44.dp)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (isArabic) student.nameAr else student.nameEn,
@@ -848,15 +848,15 @@ private fun CourseMaterialItemCard(
     isArabic: Boolean,
     onOpenDetails: () -> Unit
 ) {
-    CampusCard(
+    SguSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        variant = CampusCardVariant.Outlined,
+        variant = SguCardVariant.Outlined,
         onClick = onOpenDetails
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+            horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
         ) {
             Surface(
                 modifier = Modifier.size(44.dp),
@@ -880,7 +880,7 @@ private fun CourseMaterialItemCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CampusTagChip(text = bi("Week ${material.weekNumber}", "الأسبوع ${material.weekNumber}"))
+                    SguTagChip(text = bi("Week ${material.weekNumber}", "الأسبوع ${material.weekNumber}"))
                     Text(
                         text = "${if (isArabic) material.typeAr else material.typeEn} · ${material.fileSize}",
                         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
@@ -916,15 +916,15 @@ private fun CourseAssignmentRowCard(
     onClick: () -> Unit
 ) {
     val mappedStatus = when (assignment.status) {
-        AssignmentStatus.PENDING -> CampusStatus.Pending
-        AssignmentStatus.SUBMITTED -> CampusStatus.Submitted
-        AssignmentStatus.GRADED -> CampusStatus.Approved
-        AssignmentStatus.LATE -> CampusStatus.Rejected
+        AssignmentStatus.PENDING -> SguStatus.Pending
+        AssignmentStatus.SUBMITTED -> SguStatus.Submitted
+        AssignmentStatus.GRADED -> SguStatus.Approved
+        AssignmentStatus.LATE -> SguStatus.Rejected
     }
 
-    CampusCard(
+    SguSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        variant = CampusCardVariant.Outlined,
+        variant = SguCardVariant.Outlined,
         onClick = onClick
     ) {
         Row(
@@ -942,13 +942,13 @@ private fun CourseAssignmentRowCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Spacer(modifier = Modifier.height(CampusSpacing.sm))
+        Spacer(modifier = Modifier.height(SguSpacing.sm))
         Text(
             text = if (isArabic) assignment.titleAr else assignment.titleEn,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
-        Spacer(modifier = Modifier.height(CampusSpacing.xs))
+        Spacer(modifier = Modifier.height(SguSpacing.xs))
         Text(
             text = if (isArabic) assignment.descriptionAr else assignment.descriptionEn,
             style = MaterialTheme.typography.bodySmall,
@@ -956,7 +956,7 @@ private fun CourseAssignmentRowCard(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        Spacer(modifier = Modifier.height(CampusSpacing.sm))
+        Spacer(modifier = Modifier.height(SguSpacing.sm))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

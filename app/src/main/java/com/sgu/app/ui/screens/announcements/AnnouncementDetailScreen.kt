@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.announcements
+package com.sgu.app.ui.screens.announcements
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.AnnouncementsEventsViewModel
@@ -40,28 +40,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.cards.CampusAvatar
-import com.sgu.app.ui.components.feedback.CampusConfirmationDialog
-import com.sgu.app.ui.components.buttons.CampusDestructiveButton
-import com.sgu.app.ui.components.buttons.CampusSecondaryButton
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.cards.SguAvatar
+import com.sgu.app.ui.components.feedback.SguConfirmationDialog
+import com.sgu.app.ui.components.buttons.SguDestructiveButton
+import com.sgu.app.ui.components.buttons.SguSecondaryButton
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassContainer
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSectionContainer
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.GoldAccent
 import com.sgu.app.ui.theme.bi
 
 @Composable
 fun AnnouncementDetailScreen(
     announcementId: String,
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
@@ -82,7 +82,7 @@ fun AnnouncementDetailScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Announcement details", "تفاصيل الإعلان"),
                 onBack = { appState.navigateBack() },
                 backContentDescription = bi("Navigate back", "العودة"),
@@ -90,7 +90,7 @@ fun AnnouncementDetailScreen(
                     if (announcement != null && canManage) {
                         IconButton(
                             onClick = {
-                                appState.navigateTo(CampusRoute.CreateAnnouncement(announcement.id))
+                                appState.navigateTo(SguRoute.CreateAnnouncement(announcement.id))
                             },
                             modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         ) {
@@ -119,18 +119,18 @@ fun AnnouncementDetailScreen(
                     .padding(innerPadding)
             )
         } else {
-            val extended = CampusTheme.extendedColors
+            val extended = SguTheme.extendedColors
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(CampusSpacing.screenHorizontal),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                    .padding(SguSpacing.screenHorizontal),
+                verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
             ) {
-                GlassCard(
+                SguCard(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = if (announcement.isPinned) GlassIntensity.Hero else GlassIntensity.Regular,
+                    tone = if (announcement.isPinned) SguSurfaceTone.Hero else SguSurfaceTone.Regular,
                     accentGlow = if (announcement.isPinned) GoldAccent else null
                 ) {
                     Row(
@@ -192,7 +192,7 @@ fun AnnouncementDetailScreen(
                     Text(
                         text = bi(announcement.titleEn, announcement.titleAr),
                         style = MaterialTheme.typography.headlineSmall,
-                        color = GlassTheme.colors.textPrimary
+                        color = SguSurfaceTheme.colors.textPrimary
                     )
 
                     val audienceTarget = when {
@@ -225,14 +225,14 @@ fun AnnouncementDetailScreen(
                     Text(
                         text = bi(announcement.bodyEn, announcement.bodyAr),
                         style = MaterialTheme.typography.bodyLarge,
-                        color = GlassTheme.colors.textPrimary
+                        color = SguSurfaceTheme.colors.textPrimary
                     )
                 }
 
                 // Author details card
-                GlassCard(
+                SguCard(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.UltraThin
+                    tone = SguSurfaceTone.UltraThin
                 ) {
                     val initials = announcement.authorEn
                         .split(" ")
@@ -245,19 +245,19 @@ fun AnnouncementDetailScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        CampusAvatar(initials = initials, size = 44.dp)
+                        SguAvatar(initials = initials, size = 44.dp)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = bi(announcement.authorEn, announcement.authorAr),
                                 style = MaterialTheme.typography.titleSmall,
-                                color = GlassTheme.colors.textPrimary
+                                color = SguSurfaceTheme.colors.textPrimary
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                CampusTagChip(
+                                SguTagChip(
                                     text = bi(
                                         announcement.authorRole.displayNameEn,
                                         announcement.authorRole.displayNameAr
@@ -266,7 +266,7 @@ fun AnnouncementDetailScreen(
                                 Text(
                                     text = announcement.timestamp,
                                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                    color = GlassTheme.colors.textSecondary
+                                    color = SguSurfaceTheme.colors.textSecondary
                                 )
                             }
                         }
@@ -275,7 +275,7 @@ fun AnnouncementDetailScreen(
 
                 // Attachment card
                 if (!announcement.attachmentName.isNullOrBlank()) {
-                    GlassContainer(
+                    SguSectionContainer(
                         title = bi("Attached document", "المستند المرفق"),
                         subtitle = bi("Official notice attachment", "مرفق الإعلان الرسمي")
                     ) {
@@ -292,7 +292,7 @@ fun AnnouncementDetailScreen(
                             Text(
                                 text = announcement.attachmentName,
                                 style = MaterialTheme.typography.titleSmall,
-                                color = GlassTheme.colors.textPrimary,
+                                color = SguSurfaceTheme.colors.textPrimary,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -301,7 +301,7 @@ fun AnnouncementDetailScreen(
 
                 // Authorized Role Management Controls (Strict RBAC)
                 if (canManage) {
-                    GlassContainer(
+                    SguSectionContainer(
                         title = bi("Announcement controls", "إدارة الإعلان"),
                         subtitle = bi(
                             "Visible to authorized faculty and staff roles",
@@ -309,10 +309,10 @@ fun AnnouncementDetailScreen(
                         )
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            CampusSecondaryButton(
+                            SguSecondaryButton(
                                 text = bi("Edit notice", "تعديل"),
                                 onClick = {
-                                    appState.navigateTo(CampusRoute.CreateAnnouncement(announcement.id))
+                                    appState.navigateTo(SguRoute.CreateAnnouncement(announcement.id))
                                 },
                                 leadingIcon = {
                                     Icon(
@@ -323,7 +323,7 @@ fun AnnouncementDetailScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            CampusDestructiveButton(
+                            SguDestructiveButton(
                                 text = bi("Delete announcement", "حذف الإعلان"),
                                 onClick = { showDeleteDialog = true },
                                 leadingIcon = {
@@ -339,13 +339,13 @@ fun AnnouncementDetailScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(CampusSpacing.lg))
+                Spacer(modifier = Modifier.height(SguSpacing.lg))
             }
         }
     }
 
     if (showDeleteDialog && announcement != null) {
-        CampusConfirmationDialog(
+        SguConfirmationDialog(
             title = bi("Delete announcement?", "حذف الإعلان؟"),
             message = bi(
                 "\"${announcement.titleEn}\" will be permanently removed for all recipients.",

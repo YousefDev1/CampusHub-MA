@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.social
+package com.sgu.app.ui.screens.social
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.ChatViewModel
@@ -41,6 +41,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,39 +61,39 @@ import androidx.compose.ui.unit.dp
 import com.sgu.app.model.PostComment
 import com.sgu.app.model.User
 import com.sgu.app.model.UserRole
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.cards.CampusAvatar
-import com.sgu.app.ui.components.feedback.CampusConfirmationDialog
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.cards.SguAvatar
+import com.sgu.app.ui.components.feedback.SguConfirmationDialog
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassIconButton
-import com.sgu.app.ui.components.glass.GlassSurface
-import com.sgu.app.ui.theme.CampusGradients
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.GlassElevation
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguIconButton
+import com.sgu.app.ui.components.surfaces.SguSurface
+import com.sgu.app.ui.theme.SguGradients
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguSurfaceElevation
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 import kotlinx.coroutines.launch
 
 @Composable
 fun PostDetailScreen(
     postId: String,
-    appState: CampusAppState,
+    appState: SguAppState,
     onBack: () -> Unit,
     onStartChat: (String) -> Unit,
     modifier: Modifier = Modifier,
     communicationViewModel: CommunityViewModel = viewModel(),
     chatViewModel: ChatViewModel = viewModel()
 ) {
-    val uiState by appState.uiState.collectAsState()
+    val uiState by appState.uiState.collectAsStateWithLifecycle()
     val isArabic = uiState.isArabic
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
 
     val post = uiState.data.socialPosts.firstOrNull { it.id == postId }
     var commentDraft by rememberSaveable { mutableStateOf("") }
@@ -107,7 +108,7 @@ fun PostDetailScreen(
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
-                CampusTopBar(
+                SguTopBar(
                     title = bi("Discussion", "المنشور"),
                     onBack = onBack,
                     backContentDescription = bi("Go back", "رجوع")
@@ -138,7 +139,7 @@ fun PostDetailScreen(
         containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Discussion", "تفاصيل المنشور"),
                 subtitle = bi(post.categoryEn, post.categoryAr, isArabic),
                 onBack = onBack,
@@ -153,11 +154,11 @@ fun PostDetailScreen(
                     .imePadding()
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                GlassSurface(
+                SguSurface(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.Thick,
-                    shape = GlassShapes.card,
-                    elevation = GlassElevation.floating
+                    tone = SguSurfaceTone.Thick,
+                    shape = SguSurfaceShapes.card,
+                    elevation = SguSurfaceElevation.floating
                 ) {
                     Row(
                         modifier = Modifier
@@ -178,7 +179,7 @@ fun PostDetailScreen(
                                 )
                             },
                             maxLines = 4,
-                            shape = GlassShapes.control,
+                            shape = SguSurfaceShapes.control,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = glass.textPrimary,
                                 unfocusedTextColor = glass.textPrimary,
@@ -198,7 +199,7 @@ fun PostDetailScreen(
                                 .then(
                                     if (canSend) {
                                         Modifier
-                                            .background(CampusGradients.primary, RectangleShape)
+                                            .background(SguGradients.primary, RectangleShape)
 
                                     } else {
                                         Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RectangleShape)
@@ -234,10 +235,10 @@ fun PostDetailScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(
-                horizontal = CampusSpacing.screenHorizontal,
-                vertical = CampusSpacing.md
+                horizontal = SguSpacing.screenHorizontal,
+                vertical = SguSpacing.md
             ),
-            verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+            verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
         ) {
             item(key = "post_card") {
                 AcademicPostCard(
@@ -320,12 +321,12 @@ fun PostDetailScreen(
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(CampusSpacing.md)) }
+            item { Spacer(modifier = Modifier.height(SguSpacing.md)) }
         }
     }
 
     if (showDeleteDialog) {
-        CampusConfirmationDialog(
+        SguConfirmationDialog(
             title = bi("Delete post?", "حذف المنشور؟"),
             message = bi(
                 "This permanently removes this post and all its comments.",
@@ -368,10 +369,10 @@ private fun CommentCard(
     isArabic: Boolean,
     onAuthorClick: () -> Unit
 ) {
-    val glass = GlassTheme.colors
-    GlassCard(
+    val glass = SguSurfaceTheme.colors
+    SguCard(
         modifier = Modifier.fillMaxWidth(),
-        intensity = GlassIntensity.Regular
+        tone = SguSurfaceTone.Regular
     ) {
         Row(
             modifier = Modifier
@@ -381,7 +382,7 @@ private fun CommentCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            CampusAvatar(
+            SguAvatar(
                 initials = comment.authorAvatarInitials,
                 size = 36.dp
             )
@@ -395,7 +396,7 @@ private fun CommentCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CampusTagChip(text = comment.authorRole.displayName(isArabic))
+                    SguTagChip(text = comment.authorRole.displayName(isArabic))
                     Text(
                         text = comment.timestamp,
                         style = MaterialTheme.typography.labelSmall,

@@ -45,20 +45,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sgu.app.model.SharedMediaItem
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusFrostedCircleBadge
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguIconBadge
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassHeroBackdropCard
-import com.sgu.app.ui.components.glass.GlassIconButton
-import com.sgu.app.ui.components.cards.SguMeshStyle
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguBannerCard
+import com.sgu.app.ui.components.surfaces.SguIconButton
+import com.sgu.app.ui.components.cards.SguBannerStyle
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 import kotlinx.coroutines.launch
 
@@ -76,7 +76,7 @@ private data class SharedLinkItem(
 @Composable
 fun SharedMediaScreen(
     conversationId: String,
-    appState: CampusAppState,
+    appState: SguAppState,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -119,7 +119,7 @@ fun SharedMediaScreen(
         containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Shared media", "الوسائط المشتركة"),
                 subtitle = conversation?.let {
                     bi(it.participantNameEn, it.participantNameAr, isArabic)
@@ -139,8 +139,8 @@ fun SharedMediaScreen(
                 selectedIndex = selectedTab,
                 onTabSelected = { selectedTab = it },
                 modifier = Modifier.padding(
-                    horizontal = CampusSpacing.screenHorizontal,
-                    vertical = CampusSpacing.sm
+                    horizontal = SguSpacing.screenHorizontal,
+                    vertical = SguSpacing.sm
                 )
             )
 
@@ -150,7 +150,7 @@ fun SharedMediaScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(CampusSpacing.screenHorizontal),
+                                .padding(SguSpacing.screenHorizontal),
                             contentAlignment = Alignment.Center
                         ) {
                             EmptyStateView(
@@ -166,9 +166,9 @@ fun SharedMediaScreen(
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(2),
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(CampusSpacing.screenHorizontal),
-                            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md),
-                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                            contentPadding = PaddingValues(SguSpacing.screenHorizontal),
+                            horizontalArrangement = Arrangement.spacedBy(SguSpacing.md),
+                            verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
                         ) {
                             items(items = mediaItems, key = { it.id }) { item ->
                                 SharedPhotoGridCard(
@@ -196,7 +196,7 @@ fun SharedMediaScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(CampusSpacing.screenHorizontal),
+                                .padding(SguSpacing.screenHorizontal),
                             contentAlignment = Alignment.Center
                         ) {
                             EmptyStateView(
@@ -211,8 +211,8 @@ fun SharedMediaScreen(
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(CampusSpacing.screenHorizontal),
-                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.listItemGap)
+                            contentPadding = PaddingValues(SguSpacing.screenHorizontal),
+                            verticalArrangement = Arrangement.spacedBy(SguSpacing.listItemGap)
                         ) {
                             items(items = documentItems, key = { it.id }) { doc ->
                                 SharedDocumentCard(
@@ -240,7 +240,7 @@ fun SharedMediaScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(CampusSpacing.screenHorizontal),
+                                .padding(SguSpacing.screenHorizontal),
                             contentAlignment = Alignment.Center
                         ) {
                             EmptyStateView(
@@ -255,8 +255,8 @@ fun SharedMediaScreen(
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(CampusSpacing.screenHorizontal),
-                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.listItemGap)
+                            contentPadding = PaddingValues(SguSpacing.screenHorizontal),
+                            verticalArrangement = Arrangement.spacedBy(SguSpacing.listItemGap)
                         ) {
                             items(items = linkItems, key = { it.id }) { link ->
                                 SharedLinkCard(
@@ -289,24 +289,24 @@ private fun SharedPhotoGridCard(
     isArabic: Boolean,
     onClick: () -> Unit
 ) {
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
 
-    GlassCard(
+    SguCard(
         modifier = Modifier.fillMaxWidth(),
-        intensity = GlassIntensity.Regular,
+        tone = SguSurfaceTone.Regular,
         onClick = onClick
     ) {
-        GlassHeroBackdropCard(
+        SguBannerCard(
             modifier = Modifier.fillMaxWidth(),
-            meshStyle = SguMeshStyle.CyanOcean,
-            shape = GlassShapes.control,
+            bannerStyle = SguBannerStyle.CyanOcean,
+            shape = SguSurfaceShapes.control,
             contentPadding = PaddingValues(vertical = 28.dp, horizontal = 16.dp)
         ) {
             Box(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                CampusFrostedCircleBadge(
+                SguIconBadge(
                     icon = Icons.Default.Image,
                     size = 44.dp,
                     iconSize = 24.dp,
@@ -348,7 +348,7 @@ private fun SharedDocumentCard(
         "slides", "pptx" -> Icons.Default.Slideshow
         else -> Icons.Default.Description
     }
-    CampusCard(
+    SguSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         onClick = onDownload
     ) {
@@ -358,7 +358,7 @@ private fun SharedDocumentCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
-                shape = GlassShapes.iconContainer,
+                shape = SguSurfaceShapes.iconContainer,
                 color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier.size(44.dp)
             ) {
@@ -392,7 +392,7 @@ private fun SharedDocumentCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CampusTagChip(text = "${item.fileType} · ${item.fileSize}")
+                    SguTagChip(text = "${item.fileType} · ${item.fileSize}")
                     Text(
                         text = "${bi(item.senderNameEn, item.senderNameAr, isArabic)} · ${item.timestamp}",
                         style = MaterialTheme.typography.labelSmall,
@@ -402,7 +402,7 @@ private fun SharedDocumentCard(
                     )
                 }
             }
-            GlassIconButton(
+            SguIconButton(
                 onClick = onDownload,
                 icon = Icons.Default.Download,
                 contentDescription = bi("Download ${item.fileName}", "تحميل ${item.fileName}", isArabic),
@@ -418,7 +418,7 @@ private fun SharedLinkCard(
     isArabic: Boolean,
     onCopy: () -> Unit
 ) {
-    CampusCard(
+    SguSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
         onClick = onCopy
     ) {
@@ -428,7 +428,7 @@ private fun SharedLinkCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
-                shape = GlassShapes.iconContainer,
+                shape = SguSurfaceShapes.iconContainer,
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 modifier = Modifier.size(44.dp)
             ) {
@@ -462,7 +462,7 @@ private fun SharedLinkCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            GlassIconButton(
+            SguIconButton(
                 onClick = onCopy,
                 icon = Icons.Default.ContentCopy,
                 contentDescription = bi("Copy link", "نسخ الرابط")

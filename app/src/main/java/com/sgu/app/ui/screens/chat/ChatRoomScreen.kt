@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.chat
+package com.sgu.app.ui.screens.chat
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.ChatViewModel
@@ -102,6 +102,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -131,22 +132,22 @@ import com.sgu.app.model.ChatConversation
 import com.sgu.app.model.ChatMessage
 import com.sgu.app.model.User
 import com.sgu.app.network.ApiResult
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.cards.CampusAvatar
-import com.sgu.app.ui.components.navigation.CampusModalBottomSheet
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.buttons.CampusTextButton
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.cards.SguAvatar
+import com.sgu.app.ui.components.navigation.SguModalBottomSheet
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.buttons.SguTextButton
 import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.glass.GlassIconButton
-import com.sgu.app.ui.components.glass.GlassSurface
-import com.sgu.app.ui.theme.CampusGradients
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassElevation
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.components.surfaces.SguIconButton
+import com.sgu.app.ui.components.surfaces.SguSurface
+import com.sgu.app.ui.theme.SguGradients
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguSurfaceElevation
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -159,18 +160,18 @@ import kotlinx.coroutines.launch
 @Composable
 fun ChatRoomScreen(
     conversationId: String,
-    appState: CampusAppState,
+    appState: SguAppState,
     onBack: () -> Unit,
     onOpenSharedMedia: (String) -> Unit,
     modifier: Modifier = Modifier,
     communicationViewModel: ChatViewModel = viewModel()
 ) {
-    val uiState by appState.uiState.collectAsState()
+    val uiState by appState.uiState.collectAsStateWithLifecycle()
     val isArabic = uiState.isArabic
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val context = LocalContext.current
 
     val conversation = uiState.data.conversations.firstOrNull { it.id == conversationId }
@@ -474,7 +475,7 @@ fun ChatRoomScreen(
                                 .clickable { showInfoSheet = true }
                                 .padding(vertical = 4.dp)
                         ) {
-                            CampusAvatar(
+                            SguAvatar(
                                 initials = conversation.avatarInitials,
                                 size = 38.dp,
                                 isOnline = false,
@@ -501,7 +502,7 @@ fun ChatRoomScreen(
                                     text = headerSubtitle,
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                                     color = if (conversation.isOnline && !conversation.isGroup) {
-                                        CampusTheme.extendedColors.success
+                                        SguTheme.extendedColors.success
                                     } else {
                                         glass.textSecondary
                                     },
@@ -512,7 +513,7 @@ fun ChatRoomScreen(
                         }
                     },
                     actions = {
-                        GlassIconButton(
+                        SguIconButton(
                             onClick = {
                                 isSearchOpen = !isSearchOpen
                                 if (!isSearchOpen) searchQuery = ""
@@ -524,7 +525,7 @@ fun ChatRoomScreen(
                                 bi("Search messages", "البحث في الرسائل")
                             }
                         )
-                        GlassIconButton(
+                        SguIconButton(
                             onClick = { showInfoSheet = true },
                             icon = Icons.Default.Info,
                             contentDescription = bi("Conversation info", "معلومات المحادثة")
@@ -533,13 +534,13 @@ fun ChatRoomScreen(
                 )
 
                 AnimatedVisibility(visible = isSearchOpen) {
-                    GlassSurface(
+                    SguSurface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 6.dp),
-                        intensity = GlassIntensity.Thick,
+                        tone = SguSurfaceTone.Thick,
                         shape = RectangleShape,
-                        elevation = GlassElevation.subtle
+                        elevation = SguSurfaceElevation.subtle
                     ) {
                         Column(
                             modifier = Modifier
@@ -547,7 +548,7 @@ fun ChatRoomScreen(
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            CampusSearchBar(
+                            SguSearchBar(
                                 query = searchQuery,
                                 onQueryChange = { searchQuery = it },
                                 placeholder = bi(
@@ -705,10 +706,10 @@ fun ChatRoomScreen(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    GlassSurface(
-                        intensity = GlassIntensity.Regular,
-                        shape = GlassShapes.pill,
-                        elevation = GlassElevation.subtle
+                    SguSurface(
+                        tone = SguSurfaceTone.Regular,
+                        shape = SguSurfaceShapes.pill,
+                        elevation = SguSurfaceElevation.subtle
                     ) {
                         Text(
                             text = if (!conversation.courseCode.isNullOrBlank()) {
@@ -738,7 +739,7 @@ fun ChatRoomScreen(
                             "Send a message or attach course notes to collaborate with $participantName.",
                             "أرسل رسالة أو أرفق ملفات المقرر للتواصل مع $participantName."
                         ),
-                        modifier = Modifier.padding(vertical = CampusSpacing.xxl)
+                        modifier = Modifier.padding(vertical = SguSpacing.xxl)
                     )
                 }
             } else {
@@ -860,903 +861,4 @@ fun ChatRoomScreen(
             onDismiss = { showInfoSheet = false }
         )
     }
-}
-
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
-@Composable
-private fun AcademicMessageItem(
-    message: ChatMessage,
-    appState: CampusAppState,
-    isGroupChat: Boolean,
-    isArabic: Boolean,
-    searchQuery: String,
-    isHighlightedMatch: Boolean,
-    isFocusedMatch: Boolean,
-    onReplyClick: () -> Unit,
-    onPhotoClick: (Bitmap, String) -> Unit,
-    onAttachmentClick: (ChatAttachment) -> Unit
-) {
-    val glass = GlassTheme.colors
-    val isFromMe = message.isFromMe
-    // Always place sender (me) on the Right and receiver (other) on the Left in both Arabic & English
-    val alignment = if (isFromMe) AbsoluteAlignment.Right else AbsoluteAlignment.Left
-    val bubbleShape = if (isFromMe) {
-        RectangleShape
-    } else {
-        RectangleShape
-    }
-
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val outgoingBg = if (isDark) Color(0xFF005C4B) else Color(0xFFD9FDD3)
-    val incomingBg = if (isDark) Color(0xFF202C33) else Color(0xFFFFFFFF)
-
-    val bodyColor = if (isDark) Color(0xFFE9EDEF) else Color(0xFF111B21)
-    val metaColor = if (isFromMe) {
-        if (isDark) Color(0xFFE9EDEF).copy(alpha = 0.68f) else Color(0xFF667781)
-    } else {
-        if (isDark) Color(0xFF8696A0) else Color(0xFF667781)
-    }
-    val replyBoxColor = if (isFromMe) {
-        Color.White.copy(alpha = 0.14f)
-    } else if (isDark) {
-        Color(0xFF111827)
-    } else {
-        Color(0xFFF1F5F9)
-    }
-    val replyTextColor = if (isFromMe) Color.White.copy(alpha = 0.92f) else glass.textPrimary
-    val replyAccentBarColor = if (isFromMe) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.primary
-
-    val matchContainerTint = when {
-        isFocusedMatch -> MaterialTheme.colorScheme.tertiaryContainer
-        isHighlightedMatch -> MaterialTheme.colorScheme.secondaryContainer
-        else -> null
-    }
-
-    val messageText = bi(message.textEn, message.textAr, isArabic)
-    val senderName = bi(message.senderNameEn, message.senderNameAr, isArabic)
-    val replyPreview = if (isArabic) message.replyPreviewAr else message.replyPreviewEn
-
-    val highlightedBody = buildHighlightedText(
-        text = messageText,
-        query = searchQuery,
-        highlightBg = MaterialTheme.colorScheme.tertiaryContainer,
-        highlightFg = MaterialTheme.colorScheme.onTertiaryContainer
-    )
-
-    val isPhotoAttachment = message.attachment != null && isImageAttachment(message.attachment)
-    val isPurePhotoBubble = isPhotoAttachment && messageText.isBlank() && replyPreview.isNullOrBlank()
-    val readTickColor = if (message.isRead) Color(0xFF53BDEB) else metaColor
-    val compactTime = message.timestamp.substringAfter(" ").ifBlank { message.timestamp }
-
-    val bubbleContent: @Composable () -> Unit = {
-        Column(
-            modifier = if (isPurePhotoBubble) {
-                Modifier.padding(4.dp)
-            } else {
-                Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-            },
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            if (!replyPreview.isNullOrBlank()) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = replyBoxColor,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(3.dp)
-                                .height(28.dp)
-                                .background(color = replyAccentBarColor, shape = RectangleShape)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        val replyDir = messageLayoutDirection(replyPreview, isArabic)
-                        CompositionLocalProvider(LocalLayoutDirection provides replyDir) {
-                            Text(
-                                text = replyPreview,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    textDirection = TextDirection.Content
-                                ),
-                                color = replyTextColor,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (message.attachment != null) {
-                AttachmentPreviewCard(
-                    attachment = message.attachment,
-                    appState = appState,
-                    isArabic = isArabic,
-                    overlayTimestamp = if (isPurePhotoBubble) compactTime else null,
-                    overlayIsFromMe = isFromMe,
-                    overlayIsRead = message.isRead,
-                    onPhotoClick = { bmp -> onPhotoClick(bmp, messageText.ifBlank { message.attachment.fileName }) },
-                    onClick = { onAttachmentClick(message.attachment) }
-                )
-            }
-
-            if (messageText.isNotBlank()) {
-                val msgDir = messageLayoutDirection(messageText, isArabic)
-                CompositionLocalProvider(LocalLayoutDirection provides msgDir) {
-                    Text(
-                        text = highlightedBody,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            textDirection = TextDirection.Content
-                        ),
-                        color = bodyColor
-                    )
-                }
-            }
-
-            if (!isPurePhotoBubble) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Row(
-                        modifier = Modifier.align(AbsoluteAlignment.Right),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = compactTime,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Medium,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = metaColor
-                        )
-                        if (isFromMe) {
-                            Icon(
-                                imageVector = if (message.isRead) Icons.Default.DoneAll else Icons.Default.Check,
-                                contentDescription = if (message.isRead) {
-                                    bi("Read", "مقروءة", isArabic)
-                                } else {
-                                    bi("Sent", "مُرسلة", isArabic)
-                                },
-                                tint = readTickColor,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = alignment
-    ) {
-        if (!isFromMe && isGroupChat) {
-            Text(
-                text = senderName,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 6.dp, bottom = 3.dp)
-            )
-        }
-
-        Surface(
-            modifier = Modifier
-                .widthIn(min = 84.dp, max = 300.dp)
-                .clip(bubbleShape)
-                .combinedClickable(
-                    onClick = {},
-                    onLongClick = onReplyClick
-                ),
-            shape = bubbleShape,
-            color = matchContainerTint ?: if (isFromMe) outgoingBg else incomingBg,
-            contentColor = bodyColor
-
-        ) {
-            bubbleContent()
-        }
-
-    }
-}
-
-private fun isImageAttachment(attachment: ChatAttachment): Boolean {
-    val lowerName = attachment.fileName.lowercase()
-    return attachment.mimeType.startsWith("image/", ignoreCase = true) ||
-        attachment.fileType.uppercase() in setOf("JPEG", "JPG", "PNG", "WEBP", "GIF", "IMAGE", "HEIC") ||
-        lowerName.endsWith(".jpg") || lowerName.endsWith(".jpeg") ||
-        lowerName.endsWith(".png") || lowerName.endsWith(".webp") || lowerName.endsWith(".gif")
-}
-
-@Composable
-private fun AttachmentPreviewCard(
-    attachment: ChatAttachment,
-    appState: CampusAppState,
-    isArabic: Boolean,
-    overlayTimestamp: String? = null,
-    overlayIsFromMe: Boolean = false,
-    overlayIsRead: Boolean = false,
-    onPhotoClick: (Bitmap) -> Unit = {},
-    onClick: () -> Unit
-) {
-    val glass = GlassTheme.colors
-    val isImage = isImageAttachment(attachment)
-    val context = LocalContext.current
-    var imageUrl by remember(attachment.id, attachment.previewUrl) { mutableStateOf(attachment.previewUrl) }
-    var bitmap by remember(attachment.id) {
-        mutableStateOf<Bitmap?>(
-            if (attachment.id.isNotBlank()) RemoteImageLoader.getCached("chat_media_${attachment.id}") else null
-        )
-    }
-    var isLoadingPhoto by remember(attachment.id) { mutableStateOf(isImage && bitmap == null) }
-
-    if (isImage && (attachment.id.isNotBlank() || !attachment.previewUrl.isNullOrBlank())) {
-        LaunchedEffect(attachment.id, attachment.previewUrl) {
-            if (bitmap == null && imageUrl.isNullOrBlank() && attachment.id.isNotBlank()) {
-                appState.resolveMediaUrl(attachment.id) { resolved ->
-                    if (!resolved.isNullOrBlank()) {
-                        imageUrl = resolved
-                    } else {
-                        isLoadingPhoto = false
-                    }
-                }
-            }
-        }
-        LaunchedEffect(imageUrl) {
-            val url = imageUrl
-            if (bitmap == null && !url.isNullOrBlank()) {
-                val loaded = RemoteImageLoader.loadBitmap(
-                    context = context,
-                    url = url,
-                    cacheKey = "chat_media_${attachment.id.ifBlank { url.hashCode() }}"
-                )
-                bitmap = loaded
-                isLoadingPhoto = false
-            }
-        }
-
-        val loadedBitmap = bitmap
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 165.dp, max = 260.dp)
-                .clip(RectangleShape)
-                .background(Color(0xFF0F172A).copy(alpha = 0.25f))
-                .clickable {
-                    if (loadedBitmap != null) onPhotoClick(loadedBitmap) else onClick()
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            if (loadedBitmap != null) {
-                Image(
-                    bitmap = loadedBitmap.asImageBitmap(),
-                    contentDescription = attachment.fileName,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 165.dp, max = 260.dp)
-                )
-            } else if (isLoadingPhoto) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(24.dp)
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(26.dp),
-                        strokeWidth = 2.5.dp,
-                        color = Color.White.copy(alpha = 0.9f)
-                    )
-                    Text(
-                        text = bi("Loading photo...", "جارٍ تحميل الصورة...", isArabic),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.85f)
-                    )
-                }
-            } else {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(20.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Image,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(30.dp)
-                    )
-                    Text(
-                        text = attachment.fileName,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.9f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            if (!overlayTimestamp.isNullOrBlank()) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Surface(
-                        color = Color.Black.copy(alpha = 0.52f),
-                        shape = RectangleShape,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Text(
-                                text = overlayTimestamp,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = Color.White
-                            )
-                            if (overlayIsFromMe) {
-                                Icon(
-                                    imageVector = if (overlayIsRead) Icons.Default.DoneAll else Icons.Default.Check,
-                                    contentDescription = if (overlayIsRead) {
-                                        bi("Read", "مقروءة", isArabic)
-                                    } else {
-                                        bi("Sent", "مُرسلة", isArabic)
-                                    },
-                                    tint = if (overlayIsRead) Color(0xFF53BDEB) else Color.White.copy(alpha = 0.85f),
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return
-    }
-    val icon = attachmentIconForType(attachment.fileType)
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = glass.fillThick,
-
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 48.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = attachment.fileName,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = glass.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${attachment.fileType} · ${attachment.fileSize}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = glass.textSecondary
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChatComposerBar(
-    draftText: String,
-    onDraftChange: (String) -> Unit,
-    replyingTo: ChatMessage?,
-    stagedAttachment: ChatAttachment?,
-    stagedPreviewBitmap: Bitmap?,
-    isUploadingAttachment: Boolean,
-    isArabic: Boolean,
-    onCancelReply: () -> Unit,
-    onRemoveAttachment: () -> Unit,
-    onOpenAttachmentPicker: () -> Unit,
-    onSend: () -> Unit
-) {
-    val glass = GlassTheme.colors
-    val sendDesc = bi("Send message", "إرسال الرسالة", isArabic)
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-    ) {
-        GlassSurface(
-            modifier = Modifier.fillMaxWidth(),
-            intensity = GlassIntensity.Thick,
-            shape = GlassShapes.card,
-            elevation = GlassElevation.floating
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                if (replyingTo != null) {
-                    val replySender = bi(replyingTo.senderNameEn, replyingTo.senderNameAr, isArabic)
-                    val replySnippet = bi(replyingTo.textEn, replyingTo.textAr, isArabic)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.primaryContainer)
-                            .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(3.dp)
-                                .height(34.dp)
-                                .background(MaterialTheme.colorScheme.onPrimaryContainer, RectangleShape)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = bi("Replying to $replySender", "الرد على $replySender"),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = replySnippet,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    textDirection = TextDirection.Content
-                                ),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        IconButton(
-                            onClick = onCancelReply,
-                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = bi("Cancel reply", "إلغاء الرد"),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
-                    }
-                    HorizontalDivider(color = glass.borderSubtle)
-                }
-
-                if (isUploadingAttachment) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f))
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = bi("Uploading attachment...", "جارٍ رفع المرفق...", isArabic),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
-                    HorizontalDivider(color = glass.borderSubtle)
-                }
-
-                if (stagedAttachment != null) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.secondaryContainer)
-                            .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (stagedPreviewBitmap != null) {
-                            Image(
-                                bitmap = stagedPreviewBitmap.asImageBitmap(),
-                                contentDescription = stagedAttachment.fileName,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RectangleShape)
-                            )
-                        } else {
-                            Icon(
-                                imageVector = attachmentIconForType(stagedAttachment.fileType),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Text(
-                            text = "${stagedAttachment.fileName} (${stagedAttachment.fileSize})",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        IconButton(
-                            onClick = onRemoveAttachment,
-                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = bi("Remove attachment", "إزالة المرفق"),
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                        }
-                    }
-                    HorizontalDivider(color = glass.borderSubtle)
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    GlassIconButton(
-                        onClick = onOpenAttachmentPicker,
-                        icon = Icons.Default.AttachFile,
-                        contentDescription = bi("Attach file", "إرفاق ملف"),
-                        tint = glass.textPrimary
-                    )
-
-                    OutlinedTextField(
-                        value = draftText,
-                        onValueChange = onDraftChange,
-                        modifier = Modifier.weight(1f),
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            textDirection = TextDirection.Content
-                        ),
-                        placeholder = {
-                            Text(
-                                text = bi("Write a message...", "اكتب رسالة...", isArabic),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = glass.textSecondary
-                            )
-                        },
-                        maxLines = 4,
-                        shape = RectangleShape,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = glass.textPrimary,
-                            unfocusedTextColor = glass.textPrimary,
-                            focusedBorderColor = Color.Transparent,
-                            unfocusedBorderColor = Color.Transparent,
-                            disabledBorderColor = Color.Transparent,
-                            errorBorderColor = Color.Transparent,
-                            focusedContainerColor = glass.inputFill,
-                            unfocusedContainerColor = glass.inputFill
-                        )
-                    )
-
-                    val canSend = draftText.isNotBlank() || stagedAttachment != null
-                    val waGreen = Color(0xFF00A884)
-                    Box(
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            .clip(RectangleShape)
-                            .background(if (canSend) waGreen else waGreen.copy(alpha = 0.45f), RectangleShape)
-                            .semantics {
-                                contentDescription = sendDesc
-                                role = Role.Button
-                            }
-                            .clickable(enabled = canSend, onClick = onSend),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-
-@Composable
-private fun ConversationInfoModalSheet(
-    conversation: ChatConversation,
-    participantUser: User?,
-    groupMembers: List<User>,
-    sharedMediaCount: Int,
-    isArabic: Boolean,
-    onOpenSharedMedia: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val glass = GlassTheme.colors
-    val name = bi(conversation.participantNameEn, conversation.participantNameAr, isArabic)
-    CampusModalBottomSheet(
-        onDismissRequest = onDismiss,
-        title = bi("Conversation info", "معلومات المحادثة")
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                CampusAvatar(
-                    initials = conversation.avatarInitials,
-                    size = 52.dp,
-                    isOnline = false
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = name,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = glass.textPrimary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CampusTagChip(
-                            text = if (conversation.isGroup) {
-                                bi("Study group", "مجموعة دراسية")
-                            } else {
-                                conversation.participantRole.displayName(isArabic)
-                            }
-                        )
-                        if (!conversation.courseCode.isNullOrBlank()) {
-                            CampusTagChip(
-                                text = conversation.courseCode,
-                                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                            )
-                        }
-                    }
-                }
-            }
-
-            Surface(
-                shape = RectangleShape,
-                color = glass.fillRegular
-
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 56.dp)
-                            .clickable(onClick = onOpenSharedMedia)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.FolderShared,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Column {
-                                Text(
-                                    text = bi("Shared media, docs & links", "الوسائط والمستندات والروابط"),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = glass.textPrimary
-                                )
-                                Text(
-                                    text = bi(
-                                        "$sharedMediaCount shared items",
-                                        "$sharedMediaCount عناصر مشتركة"
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = glass.textSecondary
-                                )
-                            }
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = bi("Open shared media", "فتح الوسائط المشتركة"),
-                            tint = glass.textSecondary
-                        )
-                    }
-                }
-            }
-
-            if (conversation.isGroup) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Groups,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = bi(
-                                "Participants (${groupMembers.size})",
-                                "المشاركون (${groupMembers.size})"
-                            ),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = glass.textPrimary
-                        )
-                    }
-                    groupMembers.forEach { member ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            CampusAvatar(
-                                initials = member.avatarInitials,
-                                size = 36.dp,
-                                isOnline = false
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = member.displayName(isArabic),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = glass.textPrimary
-                                )
-                                Text(
-                                    text = member.role.displayName(isArabic),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = glass.textSecondary
-                                )
-                            }
-                        }
-                    }
-                }
-            } else if (participantUser != null) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = bi("Academic details", "البيانات الأكاديمية"),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = glass.textPrimary
-                    )
-                    Text(
-                        text = "${participantUser.displayFaculty(isArabic)} · ${participantUser.displayDepartment(isArabic)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = glass.textSecondary
-                    )
-                    val officeLocation = if (isArabic) participantUser.officeLocationAr else participantUser.officeLocationEn
-                    val officeHours = if (isArabic) participantUser.officeHoursAr else participantUser.officeHoursEn
-                    if (!officeLocation.isNullOrBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.LocationOn,
-                                contentDescription = null,
-                                tint = glass.textSecondary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = officeLocation,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = glass.textSecondary
-                            )
-                        }
-                    }
-                    if (!officeHours.isNullOrBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Schedule,
-                                contentDescription = null,
-                                tint = glass.textSecondary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = officeHours,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = glass.textSecondary
-                            )
-                        }
-                    }
-                }
-            }
-
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                CampusTextButton(
-                    text = bi("Close", "إغلاق"),
-                    onClick = onDismiss,
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                )
-            }
-        }
-    }
-}
-
-private fun attachmentIconForType(fileType: String): ImageVector = when (fileType.lowercase()) {
-    "pdf" -> Icons.Default.PictureAsPdf
-    "image", "png", "jpg" -> Icons.Default.Image
-    "slides", "pptx" -> Icons.Default.Slideshow
-    else -> Icons.Default.Description
-}
-
-private fun buildHighlightedText(
-    text: String,
-    query: String,
-    highlightBg: Color,
-    highlightFg: Color
-): AnnotatedString {
-    val cleanQuery = query.trim()
-    if (cleanQuery.isEmpty()) return AnnotatedString(text)
-    return buildAnnotatedString {
-        val lowerText = text.lowercase()
-        val lowerQuery = cleanQuery.lowercase()
-        var startIndex = 0
-        while (startIndex < text.length) {
-            val found = lowerText.indexOf(lowerQuery, startIndex)
-            if (found < 0) {
-                append(text.substring(startIndex))
-                break
-            }
-            if (found > startIndex) {
-                append(text.substring(startIndex, found))
-            }
-            withStyle(
-                SpanStyle(
-                    background = highlightBg,
-                    color = highlightFg,
-                    fontWeight = FontWeight.SemiBold
-                )
-            ) {
-                append(text.substring(found, found + cleanQuery.length))
-            }
-            startIndex = found + cleanQuery.length
-        }
-    }
-}
-
-
-private fun messageLayoutDirection(text: String, fallbackIsArabic: Boolean): LayoutDirection {
-    for (ch in text) {
-        val dir = Character.getDirectionality(ch)
-        if (dir == Character.DIRECTIONALITY_RIGHT_TO_LEFT ||
-            dir == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
-        ) {
-            return LayoutDirection.Rtl
-        }
-        if (dir == Character.DIRECTIONALITY_LEFT_TO_RIGHT) {
-            return LayoutDirection.Ltr
-        }
-    }
-    return if (fallbackIsArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
 }

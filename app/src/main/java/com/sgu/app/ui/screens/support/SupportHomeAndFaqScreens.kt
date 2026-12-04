@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.support
+package com.sgu.app.ui.screens.support
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.services.ServicesViewModel
@@ -57,35 +57,35 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sgu.app.model.FaqItem
 import com.sgu.app.model.TicketStatus
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.cards.CampusFrostedCircleBadge
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.buttons.CampusSecondaryButton
-import com.sgu.app.ui.components.feedback.CampusStateScaffold
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.cards.SguIconBadge
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.components.buttons.SguSecondaryButton
+import com.sgu.app.ui.components.feedback.SguStateScaffold
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorStateView
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassContainer
-import com.sgu.app.ui.components.glass.GlassHeroBackdropCard
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSectionContainer
+import com.sgu.app.ui.components.surfaces.SguBannerCard
 import com.sgu.app.ui.components.feedback.OfflineBanner
 import com.sgu.app.ui.components.feedback.OfflineStateView
-import com.sgu.app.ui.components.cards.SguMeshStyle
+import com.sgu.app.ui.components.cards.SguBannerStyle
 import com.sgu.app.ui.components.feedback.SkeletonCardList
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 
 @Composable
 fun SupportHomeScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     servicesViewModel: ServicesViewModel = viewModel()
 ) {
@@ -134,7 +134,7 @@ fun SupportHomeScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Help & IT support", "مركز المساعدة والدعم الفني"),
                 subtitle = bi(
                     "FAQs, Wi-Fi guides, and campus helpdesk",
@@ -158,8 +158,8 @@ fun SupportHomeScreen(
                     dismissDescription = bi("Dismiss message", "إغلاق الرسالة"),
                     onDismiss = { appState.clearBannerMessage() },
                     modifier = Modifier.padding(
-                        horizontal = CampusSpacing.screenHorizontal,
-                        vertical = CampusSpacing.sm
+                        horizontal = SguSpacing.screenHorizontal,
+                        vertical = SguSpacing.sm
                     )
                 )
             }
@@ -167,14 +167,14 @@ fun SupportHomeScreen(
             val supportError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
             when {
                 uiState.isLoading && faqs.isEmpty() && tickets.isEmpty() -> {
-                    SkeletonCardList(modifier = Modifier.padding(CampusSpacing.screenHorizontal))
+                    SkeletonCardList(modifier = Modifier.padding(SguSpacing.screenHorizontal))
                 }
                 uiState.isOffline && faqs.isEmpty() && tickets.isEmpty() -> Column(modifier = Modifier.fillMaxSize()) {
                     OfflineBanner(
                         message = bi("You are offline. Reconnect to reach IT support.", "أنت غير متصل بالإنترنت."),
                         modifier = Modifier.padding(
-                            horizontal = CampusSpacing.screenHorizontal,
-                            vertical = CampusSpacing.sm
+                            horizontal = SguSpacing.screenHorizontal,
+                            vertical = SguSpacing.sm
                         )
                     )
                     OfflineStateView(
@@ -196,28 +196,28 @@ fun SupportHomeScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            start = CampusSpacing.screenHorizontal,
-                            end = CampusSpacing.screenHorizontal,
-                            top = CampusSpacing.md,
-                            bottom = CampusSpacing.xxl
+                            start = SguSpacing.screenHorizontal,
+                            end = SguSpacing.screenHorizontal,
+                            top = SguSpacing.md,
+                            bottom = SguSpacing.xxl
                         ),
-                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                        verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
                     ) {
                         // Help Center Hero & Search
                         item(key = "hero_search") {
-                            val glass = GlassTheme.colors
+                            val glass = SguSurfaceTheme.colors
                             val heroInk = glass.textOnGradient
-                            GlassHeroBackdropCard(
+                            SguBannerCard(
                                 modifier = Modifier.fillMaxWidth(),
-                                meshStyle = SguMeshStyle.RoyalBlue,
-                                shape = GlassShapes.hero,
+                                bannerStyle = SguBannerStyle.RoyalBlue,
+                                shape = SguSurfaceShapes.hero,
                                 contentPadding = PaddingValues(20.dp)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    CampusFrostedCircleBadge(
+                                    SguIconBadge(
                                         icon = Icons.Filled.SupportAgent,
                                         size = 38.dp,
                                         iconSize = 20.dp
@@ -243,7 +243,7 @@ fun SupportHomeScreen(
                                     color = glass.fallbackFillRegular,
                                     shadowElevation = 0.dp
                                 ) {
-                                    CampusSearchBar(
+                                    SguSearchBar(
                                         query = searchQuery,
                                         onQueryChange = { searchQuery = it },
                                         placeholder = bi("Search FAQs or ticket IDs...", "ابحث في الأسئلة أو أرقام التذاكر...")
@@ -256,11 +256,11 @@ fun SupportHomeScreen(
                         item(key = "quick_actions") {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                                horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
                             ) {
-                                CampusPrimaryButton(
+                                SguPrimaryButton(
                                     text = bi("Create ticket", "تذكرة جديدة"),
-                                    onClick = { appState.navigateTo(CampusRoute.CreateTicket) },
+                                    onClick = { appState.navigateTo(SguRoute.CreateTicket) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Filled.Add,
@@ -270,9 +270,9 @@ fun SupportHomeScreen(
                                     },
                                     modifier = Modifier.weight(1f)
                                 )
-                                CampusSecondaryButton(
+                                SguSecondaryButton(
                                     text = bi("My tickets ($openCount)", "تذاكري ($openCount)"),
-                                    onClick = { appState.navigateTo(CampusRoute.SupportTickets) },
+                                    onClick = { appState.navigateTo(SguRoute.SupportTickets) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Filled.ConfirmationNumber,
@@ -291,7 +291,7 @@ fun SupportHomeScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                             ) {
                                 categories.forEach { (en, ar) ->
                                     FilterChip(
@@ -300,8 +300,8 @@ fun SupportHomeScreen(
                                     border = null,
                                         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                         colors = FilterChipDefaults.filterChipColors(
-                                            containerColor = GlassTheme.colors.fillUltraThin,
-                                            labelColor = GlassTheme.colors.textPrimary
+                                            containerColor = SguSurfaceTheme.colors.fillUltraThin,
+                                            labelColor = SguSurfaceTheme.colors.textPrimary
                                         ),
                                         label = {
                                             Text(
@@ -324,7 +324,7 @@ fun SupportHomeScreen(
                                         "جرب كلمة بحث أخرى أو افتح تذكرة دعم فني وسيتواصل معك فريق الدعم."
                                     ),
                                     actionLabel = bi("Create support ticket", "فتح تذكرة دعم"),
-                                    onAction = { appState.navigateTo(CampusRoute.CreateTicket) }
+                                    onAction = { appState.navigateTo(SguRoute.CreateTicket) }
                                 )
                             }
                         } else {
@@ -342,7 +342,7 @@ fun SupportHomeScreen(
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Surface(
-                                            onClick = { appState.navigateTo(CampusRoute.FaqList) },
+                                            onClick = { appState.navigateTo(SguRoute.FaqList) },
                                             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                             shape = MaterialTheme.shapes.small,
                                             color = MaterialTheme.colorScheme.background
@@ -393,7 +393,7 @@ fun SupportHomeScreen(
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Surface(
-                                            onClick = { appState.navigateTo(CampusRoute.SupportTickets) },
+                                            onClick = { appState.navigateTo(SguRoute.SupportTickets) },
                                             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                             shape = MaterialTheme.shapes.small,
                                             color = MaterialTheme.colorScheme.background
@@ -421,7 +421,7 @@ fun SupportHomeScreen(
                                 items(matchingTickets, key = { "home_tkt_${it.id}" }) { ticket ->
                                     SupportTicketCard(
                                         ticket = ticket,
-                                        onClick = { appState.navigateTo(CampusRoute.TicketDetail(ticket.id)) }
+                                        onClick = { appState.navigateTo(SguRoute.TicketDetail(ticket.id)) }
                                     )
                                 }
                             }
@@ -435,7 +435,7 @@ fun SupportHomeScreen(
 
 @Composable
 fun FaqListScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     servicesViewModel: ServicesViewModel = viewModel()
 ) {
@@ -466,7 +466,7 @@ fun FaqListScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Frequently asked questions", "الأسئلة الشائعة"),
                 subtitle = bi("${faqs.size} help articles", "${faqs.size} مقالات مساعدة"),
                 onBack = { appState.navigateBack() },
@@ -474,7 +474,7 @@ fun FaqListScreen(
             )
         }
     ) { innerPadding ->
-        CampusStateScaffold(
+        SguStateScaffold(
             isLoading = uiState.isLoading && uiState.data.faqs.isEmpty(),
             isOffline = uiState.isOffline,
             errorMessage = bi(
@@ -494,12 +494,12 @@ fun FaqListScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(CampusSpacing.screenHorizontal),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                contentPadding = PaddingValues(SguSpacing.screenHorizontal),
+                verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
             ) {
                 item(key = "faq_search_filter") {
-                    Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-                        CampusSearchBar(
+                    Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
+                        SguSearchBar(
                             query = searchQuery,
                             onQueryChange = { searchQuery = it },
                             placeholder = bi("Search questions and guides...", "ابحث في الأسئلة والأدلة...")
@@ -508,7 +508,7 @@ fun FaqListScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                            horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                         ) {
                             categories.forEach { (en, ar) ->
                                 FilterChip(
@@ -517,8 +517,8 @@ fun FaqListScreen(
                                     border = null,
                                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                     colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = GlassTheme.colors.fillUltraThin,
-                                        labelColor = GlassTheme.colors.textPrimary
+                                        containerColor = SguSurfaceTheme.colors.fillUltraThin,
+                                        labelColor = SguSurfaceTheme.colors.textPrimary
                                     ),
                                     label = {
                                         Text(
@@ -559,17 +559,17 @@ fun FaqListScreen(
                 }
 
                 item(key = "still_need_help") {
-                    GlassContainer(
+                    SguSectionContainer(
                         title = bi("Still need help?", "هل ما زلت بحاجة لمساعدة؟"),
                         subtitle = bi(
                             "Campus IT Support responds within 24 hours.",
                             "يرد فريق الدعم الفني الجامعي خلال ٢٤ ساعة."
                         ),
-                        intensity = GlassIntensity.Hero
+                        tone = SguSurfaceTone.Hero
                     ) {
-                        CampusOutlinedButton(
+                        SguOutlinedButton(
                             text = bi("Create support ticket", "فتح تذكرة دعم فني"),
-                            onClick = { appState.navigateTo(CampusRoute.CreateTicket) },
+                            onClick = { appState.navigateTo(SguRoute.CreateTicket) },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -586,11 +586,11 @@ internal fun FaqAccordionCard(
     onToggleExpand: () -> Unit,
     onToggleHelpful: () -> Unit
 ) {
-    val extended = CampusTheme.extendedColors
-    val glass = GlassTheme.colors
-    GlassCard(
+    val extended = SguTheme.extendedColors
+    val glass = SguSurfaceTheme.colors
+    SguCard(
         modifier = Modifier.fillMaxWidth(),
-        intensity = if (expanded) GlassIntensity.Thick else GlassIntensity.Regular
+        tone = if (expanded) SguSurfaceTone.Thick else SguSurfaceTone.Regular
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -602,7 +602,7 @@ internal fun FaqAccordionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    CampusTagChip(text = bi(faq.categoryEn, faq.categoryAr))
+                    SguTagChip(text = bi(faq.categoryEn, faq.categoryAr))
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = bi(faq.questionEn, faq.questionAr),
@@ -676,7 +676,7 @@ internal fun SupportInlineBanner(
     modifier: Modifier = Modifier,
     servicesViewModel: ServicesViewModel = viewModel()
 ) {
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,

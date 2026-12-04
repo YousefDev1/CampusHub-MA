@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.announcements
+package com.sgu.app.ui.screens.announcements
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.AnnouncementsEventsViewModel
@@ -63,33 +63,33 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sgu.app.model.Announcement
 import com.sgu.app.model.AnnouncementScope
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.feedback.CampusConfirmationDialog
-import com.sgu.app.ui.components.cards.CampusMetricCard
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.navigation.CampusTabBar
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.feedback.SguConfirmationDialog
+import com.sgu.app.ui.components.cards.SguMetricCard
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.components.navigation.SguTabBar
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorStateView
-import com.sgu.app.ui.components.glass.GlassCard
+import com.sgu.app.ui.components.surfaces.SguCard
 import com.sgu.app.ui.components.feedback.OfflineBanner
 import com.sgu.app.ui.components.feedback.OfflineStateView
 import com.sgu.app.ui.components.feedback.SkeletonCardList
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.GoldAccent
 import com.sgu.app.ui.theme.LocalBottomBarHeight
 import com.sgu.app.ui.theme.bi
 
 @Composable
 fun AnnouncementsFeedScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
@@ -147,7 +147,7 @@ fun AnnouncementsFeedScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Announcements", "الإعلانات الجامعية"),
                 subtitle = bi(
                     "${uiState.data.announcements.count { !it.isRead }} unread notices",
@@ -162,7 +162,7 @@ fun AnnouncementsFeedScreen(
         floatingActionButton = {
             if (canManage) {
                 ExtendedFloatingActionButton(
-                    onClick = { appState.navigateTo(CampusRoute.CreateAnnouncement()) },
+                    onClick = { appState.navigateTo(SguRoute.CreateAnnouncement()) },
                     modifier = Modifier.padding(bottom = LocalBottomBarHeight.current),
                     icon = {
                         Icon(
@@ -188,7 +188,7 @@ fun AnnouncementsFeedScreen(
                 .padding(innerPadding)
         ) {
             if (canManage) {
-                CampusTabBar(
+                SguTabBar(
                     tabs = listOf(
                         bi("All notices", "جميع الإعلانات"),
                         bi("Manage", "إدارة الإعلانات")
@@ -205,8 +205,8 @@ fun AnnouncementsFeedScreen(
                     onDismiss = { appState.clearBannerMessage() },
                     isError = uiState.isBannerError,
                     modifier = Modifier.padding(
-                        horizontal = CampusSpacing.screenHorizontal,
-                        vertical = CampusSpacing.sm
+                        horizontal = SguSpacing.screenHorizontal,
+                        vertical = SguSpacing.sm
                     )
                 )
             }
@@ -217,7 +217,7 @@ fun AnnouncementsFeedScreen(
                 uiState.isLoading && announcements.isEmpty() -> {
                     SkeletonCardList(
                         count = 4,
-                        modifier = Modifier.padding(CampusSpacing.screenHorizontal)
+                        modifier = Modifier.padding(SguSpacing.screenHorizontal)
                     )
                 }
 
@@ -229,8 +229,8 @@ fun AnnouncementsFeedScreen(
                                 "أنت غير متصل بالإنترنت. أعد الاتصال لعرض الإعلانات."
                             ),
                             modifier = Modifier.padding(
-                                horizontal = CampusSpacing.screenHorizontal,
-                                vertical = CampusSpacing.sm
+                                horizontal = SguSpacing.screenHorizontal,
+                                vertical = SguSpacing.sm
                             )
                         )
                         OfflineStateView(
@@ -267,7 +267,7 @@ fun AnnouncementsFeedScreen(
                         actionLabel = if (canManage) bi("Publish announcement", "نشر إعلان") else bi("Refresh feed", "تحديث القائمة"),
                         onAction = {
                             if (canManage) {
-                                appState.navigateTo(CampusRoute.CreateAnnouncement())
+                                appState.navigateTo(SguRoute.CreateAnnouncement())
                             } else {
                                 appState.refreshCurrentScreen()
                             }
@@ -282,16 +282,16 @@ fun AnnouncementsFeedScreen(
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
-                                start = CampusSpacing.screenHorizontal,
-                                end = CampusSpacing.screenHorizontal,
-                                top = CampusSpacing.md,
+                                start = SguSpacing.screenHorizontal,
+                                end = SguSpacing.screenHorizontal,
+                                top = SguSpacing.md,
                                 bottom = 84.dp + LocalBottomBarHeight.current
                             ),
-                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                            verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
                         ) {
                             item(key = "search_and_filters") {
-                                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-                                    CampusSearchBar(
+                                Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
+                                    SguSearchBar(
                                         query = searchQuery,
                                         onQueryChange = { searchQuery = it },
                                         placeholder = bi(
@@ -304,7 +304,7 @@ fun AnnouncementsFeedScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                                        horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                                     ) {
                                         scopes.forEachIndexed { index, scope ->
                                             val label = when (scope) {
@@ -317,8 +317,8 @@ fun AnnouncementsFeedScreen(
                                                 border = null,
                                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                                 colors = FilterChipDefaults.filterChipColors(
-                                                    containerColor = GlassTheme.colors.fillUltraThin,
-                                                    labelColor = GlassTheme.colors.textPrimary
+                                                    containerColor = SguSurfaceTheme.colors.fillUltraThin,
+                                                    labelColor = SguSurfaceTheme.colors.textPrimary
                                                 ),
                                                 leadingIcon = scope?.let { s ->
                                                     {
@@ -343,7 +343,7 @@ fun AnnouncementsFeedScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                                        horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                                     ) {
                                         val categories = listOf(
                                             bi("All categories", "جميع التصنيفات"),
@@ -358,8 +358,8 @@ fun AnnouncementsFeedScreen(
                                                 border = null,
                                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                                 colors = FilterChipDefaults.filterChipColors(
-                                                    containerColor = GlassTheme.colors.fillUltraThin,
-                                                    labelColor = GlassTheme.colors.textPrimary
+                                                    containerColor = SguSurfaceTheme.colors.fillUltraThin,
+                                                    labelColor = SguSurfaceTheme.colors.textPrimary
                                                 ),
                                                 label = {
                                                     Text(
@@ -377,15 +377,15 @@ fun AnnouncementsFeedScreen(
                                 item(key = "mgmt_summary") {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                                        horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
                                     ) {
-                                        CampusMetricCard(
+                                        SguMetricCard(
                                             label = bi("Published", "منشورة"),
                                             value = uiState.data.announcements.size.toString(),
                                             supportingText = bi("Active notices", "إعلانات نشطة"),
                                             modifier = Modifier.weight(1f)
                                         )
-                                        CampusMetricCard(
+                                        SguMetricCard(
                                             label = bi("Pinned", "مثبتة"),
                                             value = uiState.data.announcements.count { it.isPinned }.toString(),
                                             supportingText = bi("Highlighted", "في الأعلى"),
@@ -423,11 +423,11 @@ fun AnnouncementsFeedScreen(
                                         announcement = item,
                                         showManageControls = canManage && selectedTab == 1,
                                         onOpen = {
-                                            appState.navigateTo(CampusRoute.AnnouncementDetail(item.id))
+                                            appState.navigateTo(SguRoute.AnnouncementDetail(item.id))
                                         },
                                         onTogglePin = { communicationViewModel.togglePinAnnouncement(item.id) },
                                         onEdit = {
-                                            appState.navigateTo(CampusRoute.CreateAnnouncement(item.id))
+                                            appState.navigateTo(SguRoute.CreateAnnouncement(item.id))
                                         },
                                         onRequestDelete = { pendingDelete = item }
                                     )
@@ -441,7 +441,7 @@ fun AnnouncementsFeedScreen(
     }
 
     pendingDelete?.let { target ->
-        CampusConfirmationDialog(
+        SguConfirmationDialog(
             title = bi("Delete announcement?", "حذف الإعلان؟"),
             message = bi(
                 "\"${target.titleEn}\" will be removed permanently for all students and staff.",
@@ -469,7 +469,7 @@ internal fun AnnouncementFeedCard(
     onTogglePin: (() -> Unit)? = null
 ) {
     val cardContent: @Composable () -> Unit = {
-        val extended = CampusTheme.extendedColors
+        val extended = SguTheme.extendedColors
         @OptIn(ExperimentalLayoutApi::class)
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -539,7 +539,7 @@ internal fun AnnouncementFeedCard(
                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 maxLines = 1,
                 softWrap = false,
-                color = GlassTheme.colors.textSecondary
+                color = SguSurfaceTheme.colors.textSecondary
             )
         }
 
@@ -550,7 +550,7 @@ internal fun AnnouncementFeedCard(
             style = MaterialTheme.typography.titleMedium.copy(
                 fontWeight = if (!announcement.isRead) FontWeight.Bold else FontWeight.SemiBold
             ),
-            color = GlassTheme.colors.textPrimary
+            color = SguSurfaceTheme.colors.textPrimary
         )
 
         Spacer(modifier = Modifier.height(6.dp))
@@ -558,7 +558,7 @@ internal fun AnnouncementFeedCard(
         Text(
             text = bi(announcement.bodyEn, announcement.bodyAr),
             style = MaterialTheme.typography.bodyMedium,
-            color = GlassTheme.colors.textSecondary,
+            color = SguSurfaceTheme.colors.textSecondary,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis
         )
@@ -574,7 +574,7 @@ internal fun AnnouncementFeedCard(
                 Text(
                     text = bi(announcement.authorEn, announcement.authorAr),
                     style = MaterialTheme.typography.labelMedium,
-                    color = GlassTheme.colors.textPrimary
+                    color = SguSurfaceTheme.colors.textPrimary
                 )
                 Text(
                     text = bi(
@@ -582,11 +582,11 @@ internal fun AnnouncementFeedCard(
                         announcement.authorRole.displayNameAr
                     ),
                     style = MaterialTheme.typography.bodySmall,
-                    color = GlassTheme.colors.textSecondary
+                    color = SguSurfaceTheme.colors.textSecondary
                 )
             }
             if (!announcement.attachmentName.isNullOrBlank()) {
-                CampusTagChip(
+                SguTagChip(
                     text = bi("Attachment", "مرفق"),
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -635,7 +635,7 @@ internal fun AnnouncementFeedCard(
                             } else {
                                 bi("Pin announcement", "تثبيت الإعلان")
                             },
-                            tint = if (announcement.isPinned) MaterialTheme.colorScheme.primary else GlassTheme.colors.textSecondary
+                            tint = if (announcement.isPinned) MaterialTheme.colorScheme.primary else SguSurfaceTheme.colors.textSecondary
                         )
                     }
                 }
@@ -664,18 +664,18 @@ internal fun AnnouncementFeedCard(
     }
 
     if (announcement.isPinned) {
-        GlassCard(
+        SguCard(
             modifier = Modifier.fillMaxWidth(),
             onClick = onOpen,
-            intensity = GlassIntensity.Regular,
+            tone = SguSurfaceTone.Regular,
             accentGlow = GoldAccent
         ) {
             cardContent()
         }
     } else {
-        CampusCard(
+        SguSurfaceCard(
             modifier = Modifier.fillMaxWidth(),
-            variant = CampusCardVariant.Outlined,
+            variant = SguCardVariant.Outlined,
             onClick = onOpen
         ) {
             cardContent()
@@ -733,7 +733,7 @@ internal fun AnnouncementFeedbackBanner(
     modifier: Modifier = Modifier,
     isError: Boolean = false
 ) {
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,

@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.academic
+package com.sgu.app.ui.screens.academic
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.academic.AcademicViewModel
@@ -34,44 +34,44 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sgu.app.model.Course
 import com.sgu.app.model.EnrollmentRecord
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.state.CampusUiState
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.feedback.CampusConfirmationDialog
-import com.sgu.app.ui.components.buttons.CampusDestructiveButton
-import com.sgu.app.ui.components.inputs.CampusFilterChipRow
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.feedback.CampusStateScaffold
-import com.sgu.app.ui.components.feedback.CampusStatus
-import com.sgu.app.ui.components.navigation.CampusTabBar
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.state.SguUiState
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.feedback.SguConfirmationDialog
+import com.sgu.app.ui.components.buttons.SguDestructiveButton
+import com.sgu.app.ui.components.inputs.SguFilterChipRow
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.components.feedback.SguStateScaffold
+import com.sgu.app.ui.components.feedback.SguStatus
+import com.sgu.app.ui.components.navigation.SguTabBar
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorBanner
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassSurface
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSurface
 import com.sgu.app.ui.components.feedback.StatusBadge
 import com.sgu.app.ui.components.feedback.SuccessBanner
-import com.sgu.app.ui.theme.CampusSpacing
+import com.sgu.app.ui.theme.SguSpacing
 import com.sgu.app.ui.theme.CyanAccent
-import com.sgu.app.ui.theme.GlassElevation
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSurfaceElevation
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 
 @Composable
 fun CourseRegistrationScreen(
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     academicViewModel: AcademicViewModel = viewModel(),
 ) {
     val isArabic = uiState.isArabic
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var filterIndex by rememberSaveable { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -132,7 +132,7 @@ fun CourseRegistrationScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Course registration", "تسجيل المقررات"),
                 subtitle = uiState.data.currentTermLabel.ifBlank { bi("Semester enrollment", "التسجيل الفصلي") },
                 onBack = { appState.navigateBack() },
@@ -140,7 +140,7 @@ fun CourseRegistrationScreen(
             )
         }
     ) { innerPadding ->
-        CampusStateScaffold(
+        SguStateScaffold(
             isLoading = uiState.isLoading && uiState.data.courses.isEmpty(),
             isOffline = uiState.isOffline && uiState.data.courses.isEmpty(),
             errorMessage = if (uiState.data.courses.isEmpty()) {
@@ -155,29 +155,29 @@ fun CourseRegistrationScreen(
             onRetry = { appState.refreshCurrentScreen() }
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                CampusTabBar(
+                SguTabBar(
                     tabs = tabs,
                     selectedIndex = selectedTab,
                     onTabSelected = { selectedTab = it }
                 )
 
                 // Floating Frosted Credit-Hour Summary Bar (always visible while scrolling)
-                GlassSurface(
+                SguSurface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
-                            horizontal = CampusSpacing.screenHorizontal,
-                            vertical = CampusSpacing.sm
+                            horizontal = SguSpacing.screenHorizontal,
+                            vertical = SguSpacing.sm
                         ),
-                    intensity = GlassIntensity.Thick,
-                    shape = GlassShapes.card,
-                    elevation = GlassElevation.floating,
+                    tone = SguSurfaceTone.Thick,
+                    shape = SguSurfaceShapes.card,
+                    elevation = SguSurfaceElevation.floating,
                     accentGlow = CyanAccent
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = CampusSpacing.lg, vertical = CampusSpacing.md)
+                            .padding(horizontal = SguSpacing.lg, vertical = SguSpacing.md)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -201,7 +201,7 @@ fun CourseRegistrationScreen(
                             }
                             val remainingCredits = (maxCredits - enrolledCredits).coerceAtLeast(0)
                             StatusBadge(
-                                status = if (remainingCredits > 0) CampusStatus.Approved else CampusStatus.Pending,
+                                status = if (remainingCredits > 0) SguStatus.Approved else SguStatus.Pending,
                                 label = if (remainingCredits > 0) {
                                     bi("$remainingCredits cr remaining", "متاح $remainingCredits ساعة")
                                 } else {
@@ -209,7 +209,7 @@ fun CourseRegistrationScreen(
                                 }
                             )
                         }
-                        Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                        Spacer(modifier = Modifier.height(SguSpacing.sm))
                         LinearProgressIndicator(
                             progress = { creditRatio },
                             modifier = Modifier
@@ -226,12 +226,12 @@ fun CourseRegistrationScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = CampusSpacing.screenHorizontal,
-                        end = CampusSpacing.screenHorizontal,
-                        top = CampusSpacing.sm,
-                        bottom = CampusSpacing.xxxl
+                        start = SguSpacing.screenHorizontal,
+                        end = SguSpacing.screenHorizontal,
+                        top = SguSpacing.sm,
+                        bottom = SguSpacing.xxxl
                     ),
-                    verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                    verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
                 ) {
                     val banner = if (isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
                     if (!banner.isNullOrBlank()) {
@@ -246,19 +246,19 @@ fun CourseRegistrationScreen(
 
                     if (selectedTab == 0) {
                         item(key = "reg_filters") {
-                            GlassCard(
+                            SguCard(
                                 modifier = Modifier.fillMaxWidth(),
-                                intensity = GlassIntensity.Regular,
-                                shape = GlassShapes.card,
-                                contentPadding = PaddingValues(CampusSpacing.md)
+                                tone = SguSurfaceTone.Regular,
+                                shape = SguSurfaceShapes.card,
+                                contentPadding = PaddingValues(SguSpacing.md)
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)) {
-                                    CampusSearchBar(
+                                Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.md)) {
+                                    SguSearchBar(
                                         query = searchQuery,
                                         onQueryChange = { searchQuery = it },
                                         placeholder = bi("Search course code or title...", "ابحث بكود المقرر أو الاسم...")
                                     )
-                                    CampusFilterChipRow(
+                                    SguFilterChipRow(
                                         options = filterLabels,
                                         selectedIndex = filterIndex,
                                         onSelected = { filterIndex = it }
@@ -285,7 +285,7 @@ fun CourseRegistrationScreen(
                                     course = course,
                                     isArabic = isArabic,
                                     canAffordCredits = enrolledCredits + course.credits <= maxCredits,
-                                    onOpenDetails = { appState.navigateTo(CampusRoute.CourseDetail(course.id)) },
+                                    onOpenDetails = { appState.navigateTo(SguRoute.CourseDetail(course.id)) },
                                     onRequestEnroll = { pendingEnrollCourse = course },
                                     onRequestDrop = { pendingDropCourse = course }
                                 )
@@ -311,7 +311,7 @@ fun CourseRegistrationScreen(
     }
 
     pendingEnrollCourse?.let { course ->
-        CampusConfirmationDialog(
+        SguConfirmationDialog(
             title = bi("Enroll in ${course.code}?", "تسجيل مقرر ${course.code}؟"),
             message = bi(
                 "Add ${course.nameEn} (${course.credits} credits, ${course.semesterEn}) to your academic schedule?",
@@ -328,7 +328,7 @@ fun CourseRegistrationScreen(
     }
 
     pendingDropCourse?.let { course ->
-        CampusConfirmationDialog(
+        SguConfirmationDialog(
             title = bi("Drop ${course.code}?", "حذف مقرر ${course.code}؟"),
             message = bi(
                 "Dropping ${course.nameEn} removes it from your current semester timetable and releases your seat.",
@@ -358,9 +358,9 @@ private fun RegistrationCourseCard(
     val seatsRemaining = (course.capacity - course.enrolledCount).coerceAtLeast(0)
     val hasOffering = course.offeringId.isNotBlank()
 
-    CampusCard(
+    SguSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        variant = CampusCardVariant.Outlined,
+        variant = SguCardVariant.Outlined,
         onClick = onOpenDetails
     ) {
         Row(
@@ -368,16 +368,16 @@ private fun RegistrationCourseCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-                CampusTagChip(text = course.code)
-                CampusTagChip(
+            Row(horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
+                SguTagChip(text = course.code)
+                SguTagChip(
                     text = bi("${course.credits} cr", "${course.credits} س"),
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             StatusBadge(
-                status = if (course.isEnrolled) CampusStatus.Approved else CampusStatus.Pending,
+                status = if (course.isEnrolled) SguStatus.Approved else SguStatus.Pending,
                 label = when {
                     course.isEnrolled -> bi("Enrolled", "مسجل")
                     !hasOffering -> bi("Not offered", "غير مطروح")
@@ -385,7 +385,7 @@ private fun RegistrationCourseCard(
                 }
             )
         }
-        Spacer(modifier = Modifier.height(CampusSpacing.sm))
+        Spacer(modifier = Modifier.height(SguSpacing.sm))
         Text(
             text = if (isArabic) course.nameAr else course.nameEn,
             style = MaterialTheme.typography.titleMedium,
@@ -410,15 +410,15 @@ private fun RegistrationCourseCard(
                 color = MaterialTheme.colorScheme.secondary
             )
         }
-        Spacer(modifier = Modifier.height(CampusSpacing.md))
+        Spacer(modifier = Modifier.height(SguSpacing.md))
         if (course.isEnrolled) {
-            CampusDestructiveButton(
+            SguDestructiveButton(
                 text = bi("Drop course", "حذف المقرر"),
                 onClick = onRequestDrop,
                 modifier = Modifier.fillMaxWidth()
             )
         } else {
-            CampusPrimaryButton(
+            SguPrimaryButton(
                 text = bi("Enroll in course", "تسجيل في المقرر"),
                 onClick = onRequestEnroll,
                 enabled = hasOffering && seatsRemaining > 0 && canAffordCredits,
@@ -433,17 +433,17 @@ private fun EnrollmentHistoryCard(
     record: EnrollmentRecord,
     isArabic: Boolean
 ) {
-    CampusCard(
+    SguSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        variant = CampusCardVariant.Outlined
+        variant = SguCardVariant.Outlined
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-                CampusTagChip(text = record.courseCode)
+            Row(horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
+                SguTagChip(text = record.courseCode)
                 Text(
                     text = if (isArabic) record.semesterAr else record.semesterEn,
                     style = MaterialTheme.typography.labelMedium,
@@ -451,11 +451,11 @@ private fun EnrollmentHistoryCard(
                 )
             }
             StatusBadge(
-                status = CampusStatus.Approved,
+                status = SguStatus.Approved,
                 label = if (isArabic) record.statusAr else record.statusEn
             )
         }
-        Spacer(modifier = Modifier.height(CampusSpacing.sm))
+        Spacer(modifier = Modifier.height(SguSpacing.sm))
         Text(
             text = if (isArabic) record.courseNameAr else record.courseNameEn,
             style = MaterialTheme.typography.titleSmall,

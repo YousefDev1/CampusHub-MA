@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.services
+package com.sgu.app.ui.screens.services
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.services.ServicesViewModel
@@ -39,29 +39,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.inputs.CampusDropdownField
-import com.sgu.app.ui.components.cards.CampusMetricCard
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.inputs.CampusTextField
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.inputs.SguDropdownField
+import com.sgu.app.ui.components.cards.SguMetricCard
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.inputs.SguTextField
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassContainer
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSectionContainer
 import com.sgu.app.ui.components.feedback.SuccessStateView
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 
 @Composable
 fun ServiceDetailScreen(
     serviceId: String,
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     servicesViewModel: ServicesViewModel = viewModel()
 ) {
@@ -73,7 +73,7 @@ fun ServiceDetailScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Service requirements", "متطلبات الخدمة"),
                 onBack = { appState.navigateBack() },
                 backContentDescription = bi("Navigate back", "العودة")
@@ -101,12 +101,12 @@ fun ServiceDetailScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(CampusSpacing.screenHorizontal),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                    .padding(SguSpacing.screenHorizontal),
+                verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
             ) {
-                GlassCard(
+                SguCard(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.Hero
+                    tone = SguSurfaceTone.Hero
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -127,12 +127,12 @@ fun ServiceDetailScreen(
                             }
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            CampusTagChip(text = bi(service.categoryEn, service.categoryAr))
+                            SguTagChip(text = bi(service.categoryEn, service.categoryAr))
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = bi(service.nameEn, service.nameAr),
                                 style = MaterialTheme.typography.titleLarge,
-                                color = GlassTheme.colors.textPrimary
+                                color = SguSurfaceTheme.colors.textPrimary
                             )
                         }
                     }
@@ -140,23 +140,23 @@ fun ServiceDetailScreen(
                     Text(
                         text = bi(service.descriptionEn, service.descriptionAr),
                         style = MaterialTheme.typography.bodyLarge,
-                        color = GlassTheme.colors.textSecondary
+                        color = SguSurfaceTheme.colors.textSecondary
                     )
                 }
 
                 // SLA & Fee cards
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                    horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
                 ) {
-                    CampusMetricCard(
+                    SguMetricCard(
                         label = bi("Estimated SLA", "مدة الإنجاز المتوقعة"),
                         value = bi(service.estimatedDaysEn, service.estimatedDaysAr),
                         supportingText = bi("Working days", "أيام عمل"),
-                        accentColor = CampusTheme.extendedColors.info,
+                        accentColor = SguTheme.extendedColors.info,
                         modifier = Modifier.weight(1f)
                     )
-                    CampusMetricCard(
+                    SguMetricCard(
                         label = bi("Service fee", "رسوم الخدمة"),
                         value = bi(service.feeEn, service.feeAr),
                         supportingText = bi("Payable on pickup", "تُدفع عند الاستلام"),
@@ -166,9 +166,9 @@ fun ServiceDetailScreen(
                 }
 
                 // Responsible office
-                GlassCard(
+                SguCard(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.Regular
+                    tone = SguSurfaceTone.Regular
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -184,19 +184,19 @@ fun ServiceDetailScreen(
                             Text(
                                 text = bi("Processing office", "الجهة المختصة"),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = GlassTheme.colors.textSecondary
+                                color = SguSurfaceTheme.colors.textSecondary
                             )
                             Text(
                                 text = bi(service.officeEn, service.officeAr),
                                 style = MaterialTheme.typography.titleSmall,
-                                color = GlassTheme.colors.textPrimary
+                                color = SguSurfaceTheme.colors.textPrimary
                             )
                         }
                     }
                 }
 
                 // Required documents
-                GlassContainer(
+                SguSectionContainer(
                     title = bi("Required documents", "المستندات المطلوبة"),
                     subtitle = bi(
                         "Prepare these items to avoid processing delays",
@@ -212,7 +212,7 @@ fun ServiceDetailScreen(
                                 Icon(
                                     imageVector = Icons.Filled.CheckCircle,
                                     contentDescription = null,
-                                    tint = CampusTheme.extendedColors.success,
+                                    tint = SguTheme.extendedColors.success,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
@@ -225,9 +225,9 @@ fun ServiceDetailScreen(
                     }
                 }
 
-                CampusPrimaryButton(
+                SguPrimaryButton(
                     text = bi("Start service request", "تقديم طلب لهذه الخدمة"),
-                    onClick = { appState.navigateTo(CampusRoute.SubmitServiceRequest(service.id)) },
+                    onClick = { appState.navigateTo(SguRoute.SubmitServiceRequest(service.id)) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Send,
@@ -238,7 +238,7 @@ fun ServiceDetailScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(CampusSpacing.lg))
+                Spacer(modifier = Modifier.height(SguSpacing.lg))
             }
         }
     }
@@ -246,7 +246,7 @@ fun ServiceDetailScreen(
 
 @Composable
 fun SubmitServiceRequestScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     serviceId: String? = null,
     modifier: Modifier = Modifier,
     servicesViewModel: ServicesViewModel = viewModel()
@@ -282,7 +282,7 @@ fun SubmitServiceRequestScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Submit service request", "تقديم طلب خدمة"),
                 subtitle = selectedService?.let { bi(it.officeEn, it.officeAr) },
                 onBack = { appState.navigateBack() },
@@ -295,7 +295,7 @@ fun SubmitServiceRequestScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(CampusSpacing.screenHorizontal),
+                    .padding(SguSpacing.screenHorizontal),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -306,10 +306,10 @@ fun SubmitServiceRequestScreen(
                         "رقم المتابعة: $createdRequestId. يمكنك متابعة خطوات المراجعة من قائمة طلباتي."
                     ),
                     actionLabel = bi("Track request status", "متابعة حالة الطلب"),
-                    onAction = { appState.navigateTo(CampusRoute.RequestDetail(createdRequestId!!)) }
+                    onAction = { appState.navigateTo(SguRoute.RequestDetail(createdRequestId!!)) }
                 )
-                Spacer(modifier = Modifier.height(CampusSpacing.sm))
-                CampusOutlinedButton(
+                Spacer(modifier = Modifier.height(SguSpacing.sm))
+                SguOutlinedButton(
                     text = bi("Back to services", "العودة للخدمات"),
                     onClick = { appState.navigateBack() }
                 )
@@ -320,10 +320,10 @@ fun SubmitServiceRequestScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(CampusSpacing.screenHorizontal),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                    .padding(SguSpacing.screenHorizontal),
+                verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
             ) {
-                GlassContainer(
+                SguSectionContainer(
                     title = bi("Request details", "بيانات الطلب"),
                     subtitle = bi(
                         "Submitting as ${uiState.currentUser.nameEn} (${uiState.currentUser.universityId})",
@@ -331,7 +331,7 @@ fun SubmitServiceRequestScreen(
                     )
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CampusDropdownField(
+                        SguDropdownField(
                             label = bi("Service type", "نوع الخدمة"),
                             options = services,
                             selectedOption = selectedService,
@@ -350,8 +350,8 @@ fun SubmitServiceRequestScreen(
                             ) {
                                 Surface(
                                     shape = MaterialTheme.shapes.small,
-                                    color = CampusTheme.extendedColors.infoContainer,
-                                    contentColor = CampusTheme.extendedColors.onInfoContainer
+                                    color = SguTheme.extendedColors.infoContainer,
+                                    contentColor = SguTheme.extendedColors.onInfoContainer
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -371,8 +371,8 @@ fun SubmitServiceRequestScreen(
                                 }
                                 Surface(
                                     shape = MaterialTheme.shapes.small,
-                                    color = CampusTheme.extendedColors.neutralContainer,
-                                    contentColor = CampusTheme.extendedColors.onNeutralContainer
+                                    color = SguTheme.extendedColors.neutralContainer,
+                                    contentColor = SguTheme.extendedColors.onNeutralContainer
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -393,7 +393,7 @@ fun SubmitServiceRequestScreen(
                             }
                         }
 
-                        CampusTextField(
+                        SguTextField(
                             value = title,
                             onValueChange = { title = it },
                             label = bi("Request subject", "موضوع الطلب"),
@@ -401,7 +401,7 @@ fun SubmitServiceRequestScreen(
                             errorText = titleError
                         )
 
-                        CampusTextField(
+                        SguTextField(
                             value = details,
                             onValueChange = { details = it },
                             label = bi("Purpose & notes", "الغرض والتفاصيل"),
@@ -427,7 +427,7 @@ fun SubmitServiceRequestScreen(
                 }
 
                 // Request submission attachments info
-                GlassContainer(
+                SguSectionContainer(
                     title = bi("Supporting documents", "المستندات الداعمة"),
                     subtitle = bi(
                         "File attachments are not yet supported on /requests.",
@@ -446,14 +446,14 @@ fun SubmitServiceRequestScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                    horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
                 ) {
-                    CampusOutlinedButton(
+                    SguOutlinedButton(
                         text = bi("Cancel", "إلغاء"),
                         onClick = { appState.navigateBack() },
                         modifier = Modifier.weight(1f)
                     )
-                    CampusPrimaryButton(
+                    SguPrimaryButton(
                         text = bi("Submit request", "إرسال الطلب"),
                         enabled = !uiState.isSyncing && selectedService != null,
                         onClick = {
@@ -482,7 +482,7 @@ fun SubmitServiceRequestScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(CampusSpacing.lg))
+                Spacer(modifier = Modifier.height(SguSpacing.lg))
             }
         }
     }

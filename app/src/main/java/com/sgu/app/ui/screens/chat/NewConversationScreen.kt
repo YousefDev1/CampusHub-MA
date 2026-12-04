@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.chat
+package com.sgu.app.ui.screens.chat
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.ChatViewModel
@@ -54,28 +54,28 @@ import androidx.compose.ui.unit.dp
 import com.sgu.app.model.DepartmentContact
 import com.sgu.app.model.User
 import com.sgu.app.model.UserRole
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.cards.CampusAvatar
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.cards.SguAvatar
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorBanner
-import com.sgu.app.ui.components.glass.GlassButton
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassSurface
-import com.sgu.app.ui.theme.CampusGradients
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.GlassElevation
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.components.surfaces.SguActionButton
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSurface
+import com.sgu.app.ui.theme.SguGradients
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguSurfaceElevation
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 
 @Composable
 fun NewConversationScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     onBack: () -> Unit,
     onConversationStarted: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -147,7 +147,7 @@ fun NewConversationScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("New conversation", "محادثة جديدة"),
                 subtitle = bi(
                     "Choose a contact, instructor, or campus office",
@@ -168,12 +168,12 @@ fun NewConversationScreen(
                 selectedIndex = selectedTab,
                 onTabSelected = { selectedTab = it },
                 modifier = Modifier.padding(
-                    horizontal = CampusSpacing.screenHorizontal,
-                    vertical = CampusSpacing.sm
+                    horizontal = SguSpacing.screenHorizontal,
+                    vertical = SguSpacing.sm
                 )
             )
 
-            CampusSearchBar(
+            SguSearchBar(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
                 placeholder = when (selectedTab) {
@@ -182,9 +182,9 @@ fun NewConversationScreen(
                     else -> bi("Search people by name, role, or email...", "ابحث بالاسم أو الدور أو البريد الجامعي...")
                 },
                 modifier = Modifier.padding(
-                    start = CampusSpacing.screenHorizontal,
-                    end = CampusSpacing.screenHorizontal,
-                    bottom = CampusSpacing.sm
+                    start = SguSpacing.screenHorizontal,
+                    end = SguSpacing.screenHorizontal,
+                    bottom = SguSpacing.sm
                 )
             )
 
@@ -195,8 +195,8 @@ fun NewConversationScreen(
                 ErrorBanner(
                     message = activeError,
                     modifier = Modifier.padding(
-                        horizontal = CampusSpacing.screenHorizontal,
-                        vertical = CampusSpacing.xs
+                        horizontal = SguSpacing.screenHorizontal,
+                        vertical = SguSpacing.xs
                     )
                 )
             }
@@ -209,10 +209,10 @@ fun NewConversationScreen(
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
-                                horizontal = CampusSpacing.screenHorizontal,
-                                vertical = CampusSpacing.xs
+                                horizontal = SguSpacing.screenHorizontal,
+                                vertical = SguSpacing.xs
                             ),
-                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.listItemGap)
+                            verticalArrangement = Arrangement.spacedBy(SguSpacing.listItemGap)
                         ) {
                             items(items = filteredContacts, key = { it.id }) { user ->
                                 ContactDirectoryCard(
@@ -229,7 +229,7 @@ fun NewConversationScreen(
                                     }
                                 )
                             }
-                            item { Spacer(modifier = Modifier.height(CampusSpacing.lg)) }
+                            item { Spacer(modifier = Modifier.height(SguSpacing.lg)) }
                         }
                     }
                 }
@@ -241,10 +241,10 @@ fun NewConversationScreen(
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
-                                horizontal = CampusSpacing.screenHorizontal,
-                                vertical = CampusSpacing.xs
+                                horizontal = SguSpacing.screenHorizontal,
+                                vertical = SguSpacing.xs
                             ),
-                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.listItemGap)
+                            verticalArrangement = Arrangement.spacedBy(SguSpacing.listItemGap)
                         ) {
                             items(items = filteredInstructors, key = { it.id }) { instructor ->
                                 ContactDirectoryCard(
@@ -261,7 +261,7 @@ fun NewConversationScreen(
                                     }
                                 )
                             }
-                            item { Spacer(modifier = Modifier.height(CampusSpacing.lg)) }
+                            item { Spacer(modifier = Modifier.height(SguSpacing.lg)) }
                         }
                     }
                 }
@@ -273,10 +273,10 @@ fun NewConversationScreen(
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
-                                horizontal = CampusSpacing.screenHorizontal,
-                                vertical = CampusSpacing.xs
+                                horizontal = SguSpacing.screenHorizontal,
+                                vertical = SguSpacing.xs
                             ),
-                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.listItemGap)
+                            verticalArrangement = Arrangement.spacedBy(SguSpacing.listItemGap)
                         ) {
                             items(items = filteredDepartments, key = { it.id }) { dept ->
                                 DepartmentDirectoryChatCard(
@@ -304,7 +304,7 @@ fun NewConversationScreen(
                                     }
                                 )
                             }
-                            item { Spacer(modifier = Modifier.height(CampusSpacing.lg)) }
+                            item { Spacer(modifier = Modifier.height(SguSpacing.lg)) }
                         }
                     }
                 }
@@ -321,13 +321,13 @@ internal fun ChatFrostedTabRow(
     modifier: Modifier = Modifier,
     communicationViewModel: ChatViewModel = viewModel()
 ) {
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val itemShape = RectangleShape
-    GlassSurface(
+    SguSurface(
         modifier = modifier.fillMaxWidth(),
-        intensity = GlassIntensity.Regular,
-        shape = GlassShapes.control,
-        elevation = GlassElevation.subtle
+        tone = SguSurfaceTone.Regular,
+        shape = SguSurfaceShapes.control,
+        elevation = SguSurfaceElevation.subtle
     ) {
         Row(
             modifier = Modifier
@@ -345,7 +345,7 @@ internal fun ChatFrostedTabRow(
                         .clip(itemShape)
                         .then(
                             if (isSelected) {
-                                Modifier.background(CampusGradients.primary, itemShape)
+                                Modifier.background(SguGradients.primary, itemShape)
                             } else {
                                 Modifier
                             }
@@ -380,7 +380,7 @@ private fun ContactDirectoryCard(
     showOfficeDetails: Boolean,
     onClick: () -> Unit
 ) {
-    CampusCard(
+    SguSurfaceCard(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 68.dp),
@@ -389,9 +389,9 @@ private fun ContactDirectoryCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+            horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
         ) {
-            CampusAvatar(
+            SguAvatar(
                 initials = user.avatarInitials,
                 size = 46.dp,
                 isOnline = false
@@ -411,7 +411,7 @@ private fun ContactDirectoryCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CampusTagChip(text = user.role.displayName(isArabic))
+                    SguTagChip(text = user.role.displayName(isArabic))
                     Text(
                         text = user.displayDepartment(isArabic),
                         style = MaterialTheme.typography.bodySmall,
@@ -487,10 +487,10 @@ private fun DepartmentDirectoryChatCard(
     isArabic: Boolean,
     onStartChat: () -> Unit
 ) {
-    val glass = GlassTheme.colors
-    GlassCard(
+    val glass = SguSurfaceTheme.colors
+    SguCard(
         modifier = Modifier.fillMaxWidth(),
-        intensity = GlassIntensity.Regular
+        tone = SguSurfaceTone.Regular
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
@@ -516,7 +516,7 @@ private fun DepartmentDirectoryChatCard(
                 }
             }
 
-            CampusTagChip(
+            SguTagChip(
                 text = bi(
                     "Contact: ${department.headNameEn}",
                     "المسؤول: ${department.headNameAr}",
@@ -596,7 +596,7 @@ private fun DepartmentDirectoryChatCard(
                 }
             }
 
-            GlassButton(
+            SguActionButton(
                 text = bi("Message office", "مراسلة القسم"),
                 onClick = onStartChat,
                 prominent = false,
@@ -614,7 +614,7 @@ private fun DirectoryNoResults(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(CampusSpacing.screenHorizontal),
+            .padding(SguSpacing.screenHorizontal),
         contentAlignment = Alignment.Center
     ) {
         EmptyStateView(

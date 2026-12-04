@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.roles
+package com.sgu.app.ui.screens.roles
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.AnnouncementsEventsViewModel
@@ -35,7 +35,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import com.sgu.app.ui.components.inputs.CampusTextField
+import com.sgu.app.ui.components.inputs.SguTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,23 +54,23 @@ import com.sgu.app.model.GradeStatus
 import com.sgu.app.model.RequestStatus
 import com.sgu.app.model.TicketStatus
 import com.sgu.app.model.UserRole
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.state.CampusUiState
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.feedback.CampusInputDialog
-import com.sgu.app.ui.components.feedback.CampusFilterChipRow
-import com.sgu.app.ui.components.feedback.CampusConfirmDialog
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.state.SguUiState
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.feedback.SguInputDialog
+import com.sgu.app.ui.components.inputs.SguFilterChipRow
+import com.sgu.app.ui.components.feedback.SguConfirmDialog
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.OfflineBanner
 import com.sgu.app.ui.components.feedback.OfflineStateView
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
 import com.sgu.app.ui.theme.LocalBottomBarHeight
 import com.sgu.app.ui.theme.bi
 
@@ -81,8 +81,8 @@ import com.sgu.app.ui.theme.bi
  */
 @Composable
 fun RoleCrudWorkspaceScreen(
-    appState: CampusAppState,
-    uiState: CampusUiState,
+    appState: SguAppState,
+    uiState: SguUiState,
     modifier: Modifier = Modifier,
     academicViewModel: AcademicViewModel = viewModel(),
     servicesViewModel: ServicesViewModel = viewModel(),
@@ -106,8 +106,8 @@ fun RoleCrudWorkspaceScreen(
 // ----------------------------------------------------------------------------
 @Composable
 private fun AdminSimpleCrudContent(
-    appState: CampusAppState,
-    uiState: CampusUiState,
+    appState: SguAppState,
+    uiState: SguUiState,
     modifier: Modifier = Modifier,
     academicViewModel: AcademicViewModel = viewModel(),
     servicesViewModel: ServicesViewModel = viewModel(),
@@ -118,7 +118,7 @@ private fun AdminSimpleCrudContent(
     var query by remember { mutableStateOf("") }
     var showCreateUser by remember { mutableStateOf(false) }
     var showCreateFaculty by remember { mutableStateOf(false) }
-    val bottomPadding = LocalBottomBarHeight.current + CampusSpacing.xl
+    val bottomPadding = LocalBottomBarHeight.current + SguSpacing.xl
     val filteredUsers = remember(uiState.data.users, query) {
         val trimmed = query.trim()
         val q = trimmed.lowercase()
@@ -152,7 +152,7 @@ private fun AdminSimpleCrudContent(
                     when (selectedTab) {
                         0 -> showCreateUser = true
                         1 -> showCreateFaculty = true
-                        else -> appState.navigateTo(CampusRoute.CreateAnnouncement())
+                        else -> appState.navigateTo(SguRoute.CreateAnnouncement())
                     }
                 },
                 modifier = Modifier.padding(bottom = LocalBottomBarHeight.current)
@@ -166,12 +166,12 @@ private fun AdminSimpleCrudContent(
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(
-                start = CampusSpacing.md,
-                end = CampusSpacing.md,
-                top = CampusSpacing.md,
+                start = SguSpacing.md,
+                end = SguSpacing.md,
+                top = SguSpacing.md,
                 bottom = bottomPadding
             ),
-            verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+            verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)
         ) {
             item(key = "title") {
                 Text(
@@ -188,18 +188,18 @@ private fun AdminSimpleCrudContent(
             item(key = "tabs") {
                 val usersTotal = uiState.data.analyticsSummary?.totalUsers?.takeIf { it > 0 } ?: uiState.data.users.size
                 val noticesTotal = uiState.data.analyticsSummary?.announcementsPublished?.takeIf { it > 0 } ?: uiState.data.announcements.size
-                CampusFilterChipRow(
-                    labels = listOf(
+                SguFilterChipRow(
+                    options = listOf(
                         bi("Users ($usersTotal)", "المستخدمون ($usersTotal)"),
                         bi("Faculties (${uiState.data.faculties.size})", "الكليات (${uiState.data.faculties.size})"),
                         bi("Notices ($noticesTotal)", "الإعلانات ($noticesTotal)")
                     ),
                     selectedIndex = selectedTab,
-                    onSelect = { selectedTab = it; query = "" }
+                    onSelected = { selectedTab = it; query = "" }
                 )
             }
             item(key = "search") {
-                CampusSearchBar(
+                SguSearchBar(
                     query = query,
                     onQueryChange = { query = it },
                     placeholder = bi("Search...", "بحث...")
@@ -221,11 +221,11 @@ private fun AdminSimpleCrudContent(
                         }
                     } else {
                         items(filteredUsers, key = { it.id }) { user ->
-                            CampusCard(variant = CampusCardVariant.Outlined) {
+                            SguSurfaceCard(variant = SguCardVariant.Outlined) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(CampusSpacing.md),
+                                        .padding(SguSpacing.md),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -267,7 +267,7 @@ private fun AdminSimpleCrudContent(
                         }
                         if (uiState.usersHasMore && query.isBlank()) {
                             item(key = "users_load_more") {
-                                CampusOutlinedButton(
+                                SguOutlinedButton(
                                     text = if (uiState.isLoadingMoreUsers) {
                                         bi("Loading more users...", "جاري تحميل المزيد...")
                                     } else {
@@ -295,11 +295,11 @@ private fun AdminSimpleCrudContent(
                         }
                     } else {
                         items(filteredFaculties, key = { it.id }) { fac ->
-                            CampusCard(variant = CampusCardVariant.Outlined) {
+                            SguSurfaceCard(variant = SguCardVariant.Outlined) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(CampusSpacing.md),
+                                        .padding(SguSpacing.md),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -336,11 +336,11 @@ private fun AdminSimpleCrudContent(
                         }
                     } else {
                         items(filteredAnnouncements, key = { it.id }) { ann ->
-                            CampusCard(variant = CampusCardVariant.Outlined) {
+                            SguSurfaceCard(variant = SguCardVariant.Outlined) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(CampusSpacing.md),
+                                        .padding(SguSpacing.md),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -370,7 +370,7 @@ private fun AdminSimpleCrudContent(
                         }
                         if (uiState.announcementsHasMore && query.isBlank()) {
                             item(key = "notices_load_more") {
-                                CampusOutlinedButton(
+                                SguOutlinedButton(
                                     text = if (uiState.isLoadingMoreAnnouncements) {
                                         bi("Loading more notices...", "جاري تحميل المزيد...")
                                     } else {
@@ -393,7 +393,7 @@ private fun AdminSimpleCrudContent(
         var email by remember { mutableStateOf("") }
         var password by remember { mutableStateOf("") }
         var role by remember { mutableStateOf(UserRole.STUDENT) }
-        CampusConfirmDialog(
+        SguConfirmDialog(
             title = bi("Create User", "إضافة مستخدم"),
             confirmLabel = bi("Create", "إنشاء"),
             confirmEnabled = name.isNotBlank() && email.contains("@") && password.length >= 6,
@@ -403,9 +403,9 @@ private fun AdminSimpleCrudContent(
             },
             onDismiss = { showCreateUser = false }
         ) {
-                    CampusTextField(value = name, onValueChange = { name = it }, label = bi("Full Name", "الاسم الكامل"), singleLine = true)
-                    CampusTextField(value = email, onValueChange = { email = it }, label = bi("Email", "البريد الإلكتروني"), singleLine = true)
-                    CampusTextField(value = password, onValueChange = { password = it }, label = bi("Password (min 8)", "كلمة المرور (8 أحرف+)"), singleLine = true)
+                    SguTextField(value = name, onValueChange = { name = it }, label = bi("Full Name", "الاسم الكامل"), singleLine = true)
+                    SguTextField(value = email, onValueChange = { email = it }, label = bi("Email", "البريد الإلكتروني"), singleLine = true)
+                    SguTextField(value = password, onValueChange = { password = it }, label = bi("Password (min 8)", "كلمة المرور (8 أحرف+)"), singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf(UserRole.STUDENT, UserRole.TEACHING_ASSISTANT, UserRole.STAFF_STUDENT_AFFAIRS).forEach { r ->
                             FilterChip(
@@ -427,7 +427,7 @@ private fun AdminSimpleCrudContent(
     if (showCreateFaculty) {
         var code by remember { mutableStateOf("") }
         var name by remember { mutableStateOf("") }
-        CampusConfirmDialog(
+        SguConfirmDialog(
             title = bi("Create Faculty", "إضافة كلية"),
             confirmLabel = bi("Create", "إنشاء"),
             confirmEnabled = code.isNotBlank() && name.isNotBlank(),
@@ -437,8 +437,8 @@ private fun AdminSimpleCrudContent(
             },
             onDismiss = { showCreateFaculty = false }
         ) {
-            CampusTextField(value = code, onValueChange = { code = it }, label = bi("Code (e.g. FCI)", "الكود (مثال: FCI)"), singleLine = true)
-            CampusTextField(value = name, onValueChange = { name = it }, label = bi("Faculty Name", "اسم الكلية"), singleLine = true)
+            SguTextField(value = code, onValueChange = { code = it }, label = bi("Code (e.g. FCI)", "الكود (مثال: FCI)"), singleLine = true)
+            SguTextField(value = name, onValueChange = { name = it }, label = bi("Faculty Name", "اسم الكلية"), singleLine = true)
         }
     }
 }
@@ -448,15 +448,15 @@ private fun AdminSimpleCrudContent(
 // ----------------------------------------------------------------------------
 @Composable
 private fun InstructorSimpleCrudContent(
-    appState: CampusAppState,
-    uiState: CampusUiState,
+    appState: SguAppState,
+    uiState: SguUiState,
     modifier: Modifier = Modifier,
     academicViewModel: AcademicViewModel = viewModel(),
     servicesViewModel: ServicesViewModel = viewModel(),
     adminViewModel: AdminViewModel = viewModel(),
     communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
-    val bottomPadding = LocalBottomBarHeight.current + CampusSpacing.xl
+    val bottomPadding = LocalBottomBarHeight.current + SguSpacing.xl
     var showAddGrade by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -475,12 +475,12 @@ private fun InstructorSimpleCrudContent(
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(
-                start = CampusSpacing.md,
-                end = CampusSpacing.md,
-                top = CampusSpacing.md,
+                start = SguSpacing.md,
+                end = SguSpacing.md,
+                top = SguSpacing.md,
                 bottom = bottomPadding
             ),
-            verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+            verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)
         ) {
             item(key = "title") {
                 Text(
@@ -507,11 +507,11 @@ private fun InstructorSimpleCrudContent(
                 }
             } else {
                 items(uiState.data.studentGradeRows, key = { it.id }) { row ->
-                    CampusCard(variant = CampusCardVariant.Outlined) {
+                    SguSurfaceCard(variant = SguCardVariant.Outlined) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(CampusSpacing.md),
+                                .padding(SguSpacing.md),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -546,7 +546,7 @@ private fun InstructorSimpleCrudContent(
         var studentId by remember { mutableStateOf("") }
         var scoreText by remember { mutableStateOf("") }
         val parsed = scoreText.toDoubleOrNull()
-        CampusConfirmDialog(
+        SguConfirmDialog(
             title = bi("Record Grade", "رصد درجة"),
             confirmLabel = bi("Save", "حفظ"),
             confirmEnabled = courseId.isNotBlank() && studentId.isNotBlank() && parsed != null && parsed in 0.0..100.0,
@@ -556,9 +556,9 @@ private fun InstructorSimpleCrudContent(
             },
             onDismiss = { showAddGrade = false }
         ) {
-            CampusTextField(value = courseId, onValueChange = { courseId = it }, label = bi("Course ID", "رقم المقرر"), singleLine = true)
-            CampusTextField(value = studentId, onValueChange = { studentId = it }, label = bi("Student ID", "رقم الطالب"), singleLine = true)
-            CampusTextField(value = scoreText, onValueChange = { scoreText = it }, label = bi("Score (0–100)", "الدرجة (0–100)"), singleLine = true)
+            SguTextField(value = courseId, onValueChange = { courseId = it }, label = bi("Course ID", "رقم المقرر"), singleLine = true)
+            SguTextField(value = studentId, onValueChange = { studentId = it }, label = bi("Student ID", "رقم الطالب"), singleLine = true)
+            SguTextField(value = scoreText, onValueChange = { scoreText = it }, label = bi("Score (0–100)", "الدرجة (0–100)"), singleLine = true)
         }
     }
 }
@@ -566,454 +566,3 @@ private fun InstructorSimpleCrudContent(
 // ----------------------------------------------------------------------------
 // 3. STUDENT AFFAIRS: Requests & Complaints Status CRUD
 // ----------------------------------------------------------------------------
-@Composable
-private fun StudentAffairsSimpleCrudContent(
-    appState: CampusAppState,
-    uiState: CampusUiState,
-    modifier: Modifier = Modifier,
-    academicViewModel: AcademicViewModel = viewModel(),
-    servicesViewModel: ServicesViewModel = viewModel(),
-    adminViewModel: AdminViewModel = viewModel(),
-    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
-) {
-    var selectedTab by remember { mutableIntStateOf(0) } // 0=Requests, 1=Complaints
-    val bottomPadding = LocalBottomBarHeight.current + CampusSpacing.xl
-
-    LazyColumn(
-        modifier = modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(
-            start = CampusSpacing.md,
-            end = CampusSpacing.md,
-            top = CampusSpacing.md,
-            bottom = bottomPadding
-        ),
-        verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
-    ) {
-        item(key = "title") {
-            Text(
-                text = bi("Student Affairs Queue", "طلبات وشكاوى الطلاب"),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        if (uiState.isOffline) {
-            item(key = "offline_banner") {
-                OfflineBanner()
-            }
-        }
-        item(key = "tabs") {
-            CampusFilterChipRow(
-                labels = listOf(
-                    bi("Requests (${uiState.data.adminRequests.size})", "الطلبات (${uiState.data.adminRequests.size})"),
-                    bi("Complaints (${uiState.data.complaints.size})", "الشكاوى (${uiState.data.complaints.size})")
-                ),
-                selectedIndex = selectedTab,
-                onSelect = { selectedTab = it }
-            )
-        }
-        if (selectedTab == 0) {
-            if (uiState.data.adminRequests.isEmpty()) {
-                item(key = "empty_req") {
-                    if (uiState.isOffline) {
-                        OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
-                    } else {
-                        EmptyStateView(
-                            title = bi("No requests", "لا توجد طلبات"),
-                            description = bi("Pull down to refresh requests.", "اسحب لتحت لتحديث الطلبات.")
-                        )
-                    }
-                }
-            } else {
-                items(uiState.data.adminRequests, key = { it.id }) { req ->
-                    CampusCard(variant = CampusCardVariant.Outlined) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(CampusSpacing.md),
-                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.xs)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = if (uiState.isArabic) req.titleAr else req.titleEn,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                CampusTagChip(text = bi(req.status.labelEn, req.status.labelAr))
-                            }
-                            Text(
-                                text = if (uiState.isArabic) req.requesterNameAr else req.requesterNameEn,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(CampusSpacing.xs)) {
-                                if (req.status == RequestStatus.PENDING || req.status == RequestStatus.IN_REVIEW) {
-                                    TextButton(onClick = { servicesViewModel.updateRequestStatus(req.id, RequestStatus.APPROVED) }) {
-                                        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Text(" " + bi("Approve", "قبول"))
-                                    }
-                                    TextButton(onClick = { servicesViewModel.updateRequestStatus(req.id, RequestStatus.REJECTED) }) {
-                                        Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Text(" " + bi("Reject", "رفض"))
-                                    }
-                                } else if (req.status == RequestStatus.APPROVED) {
-                                    TextButton(onClick = { servicesViewModel.updateRequestStatus(req.id, RequestStatus.COMPLETED) }) {
-                                        Text(bi("Mark Completed", "إكمال الطلب"))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        } else {
-            if (uiState.data.complaints.isEmpty()) {
-                item(key = "empty_comp") {
-                    if (uiState.isOffline) {
-                        OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
-                    } else {
-                        EmptyStateView(
-                            title = bi("No complaints", "لا توجد شكاوى"),
-                            description = bi("Pull down to refresh.", "اسحب لتحت للتحديث.")
-                        )
-                    }
-                }
-            } else {
-                items(uiState.data.complaints, key = { it.id }) { comp ->
-                    CampusCard(variant = CampusCardVariant.Outlined) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(CampusSpacing.md),
-                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.xs)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = if (uiState.isArabic) comp.subjectAr else comp.subjectEn,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                CampusTagChip(text = bi(comp.status.labelEn, comp.status.labelAr))
-                            }
-                            if (comp.status != RequestStatus.COMPLETED && comp.status != RequestStatus.REJECTED) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(CampusSpacing.xs)) {
-                                    TextButton(onClick = { servicesViewModel.updateComplaintStatus(comp.id, RequestStatus.COMPLETED, null) }) {
-                                        Text(bi("Resolve", "تم الحل"))
-                                    }
-                                    TextButton(onClick = { servicesViewModel.updateComplaintStatus(comp.id, RequestStatus.REJECTED, null) }) {
-                                        Text(bi("Reject", "رفض"))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ----------------------------------------------------------------------------
-// 4. ACADEMIC AFFAIRS: Publish Approved Grades
-// ----------------------------------------------------------------------------
-@Composable
-private fun AcademicAffairsSimpleCrudContent(
-    appState: CampusAppState,
-    uiState: CampusUiState,
-    modifier: Modifier = Modifier,
-    academicViewModel: AcademicViewModel = viewModel(),
-    servicesViewModel: ServicesViewModel = viewModel(),
-    adminViewModel: AdminViewModel = viewModel(),
-    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
-) {
-    val bottomPadding = LocalBottomBarHeight.current + CampusSpacing.xl
-    val publishable = remember(uiState.data.studentGradeRows) {
-        uiState.data.studentGradeRows.filter { it.status == GradeStatus.APPROVED || it.status == GradeStatus.PUBLISHED }
-    }
-
-    LazyColumn(
-        modifier = modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(
-            start = CampusSpacing.md,
-            end = CampusSpacing.md,
-            top = CampusSpacing.md,
-            bottom = bottomPadding
-        ),
-        verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
-    ) {
-        item(key = "title") {
-            Text(
-                text = bi("Grade Publishing", "نشر الدرجات"),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        if (uiState.isOffline) {
-            item(key = "offline_banner") {
-                OfflineBanner()
-            }
-        }
-        if (publishable.isEmpty()) {
-            item(key = "empty_pub") {
-                if (uiState.isOffline) {
-                    OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
-                } else {
-                    EmptyStateView(
-                        title = bi("No grades ready to publish", "لا توجد درجات جاهزة للنشر"),
-                        description = bi("Pull down to refresh.", "اسحب لتحت للتحديث.")
-                    )
-                }
-            }
-        } else {
-            items(publishable, key = { it.id }) { row ->
-                CampusCard(variant = CampusCardVariant.Outlined) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(CampusSpacing.md),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${row.courseCode} • ${if (uiState.isArabic) row.studentNameAr else row.studentNameEn}",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${row.totalScore.toInt()} (${row.letterGrade}) • ${bi(row.status.labelEn, row.status.labelAr)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (row.status == GradeStatus.APPROVED) {
-                            TextButton(onClick = { academicViewModel.publishGrade(row.id) }) {
-                                Icon(Icons.Filled.Publish, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Text(" " + bi("Publish", "نشر"))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ----------------------------------------------------------------------------
-// 5. DEPT HEAD: Approve or Return Submitted Grades
-// ----------------------------------------------------------------------------
-@Composable
-private fun DeptHeadSimpleCrudContent(
-    appState: CampusAppState,
-    uiState: CampusUiState,
-    modifier: Modifier = Modifier,
-    academicViewModel: AcademicViewModel = viewModel(),
-    servicesViewModel: ServicesViewModel = viewModel(),
-    adminViewModel: AdminViewModel = viewModel(),
-    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
-) {
-    val bottomPadding = LocalBottomBarHeight.current + CampusSpacing.xl
-    val queue = remember(uiState.data.studentGradeRows) {
-        uiState.data.studentGradeRows.filter { it.status == GradeStatus.SUBMITTED || it.status == GradeStatus.APPROVED }
-    }
-
-    LazyColumn(
-        modifier = modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(
-            start = CampusSpacing.md,
-            end = CampusSpacing.md,
-            top = CampusSpacing.md,
-            bottom = bottomPadding
-        ),
-        verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
-    ) {
-        item(key = "title") {
-            Text(
-                text = bi("Grade Approvals", "اعتماد الدرجات"),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        if (uiState.isOffline) {
-            item(key = "offline_banner") {
-                OfflineBanner()
-            }
-        }
-        if (queue.isEmpty()) {
-            item(key = "empty_app") {
-                if (uiState.isOffline) {
-                    OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
-                } else {
-                    EmptyStateView(
-                        title = bi("No pending grade approvals", "لا توجد درجات بانتظار الاعتماد"),
-                        description = bi("Pull down to refresh.", "اسحب لتحت للتحديث.")
-                    )
-                }
-            }
-        } else {
-            items(queue, key = { it.id }) { row ->
-                CampusCard(variant = CampusCardVariant.Outlined) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(CampusSpacing.md),
-                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.xs)
-                    ) {
-                        Text(
-                            text = "${row.courseCode} • ${if (uiState.isArabic) row.studentNameAr else row.studentNameEn}",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "${row.totalScore.toInt()} (${row.letterGrade}) • ${bi(row.status.labelEn, row.status.labelAr)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (row.status == GradeStatus.SUBMITTED) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(CampusSpacing.xs)) {
-                                TextButton(onClick = { academicViewModel.approveGrade(row.id) }) {
-                                    Text(bi("Approve", "اعتماد"))
-                                }
-                                TextButton(onClick = { academicViewModel.rejectGradeToDraft(row.id, "Returned for review") }) {
-                                    Text(bi("Return", "إرجاع"))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// ----------------------------------------------------------------------------
-// 6. SUPPORT AGENT: Support Tickets Reply & Status CRUD
-// ----------------------------------------------------------------------------
-@Composable
-private fun SupportSimpleCrudContent(
-    appState: CampusAppState,
-    uiState: CampusUiState,
-    modifier: Modifier = Modifier,
-    academicViewModel: AcademicViewModel = viewModel(),
-    servicesViewModel: ServicesViewModel = viewModel(),
-    adminViewModel: AdminViewModel = viewModel(),
-    communicationViewModel: AnnouncementsEventsViewModel = viewModel()
-) {
-    val bottomPadding = LocalBottomBarHeight.current + CampusSpacing.xl
-    var replyTicketId by remember { mutableStateOf<String?>(null) }
-
-    LazyColumn(
-        modifier = modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(
-            start = CampusSpacing.md,
-            end = CampusSpacing.md,
-            top = CampusSpacing.md,
-            bottom = bottomPadding
-        ),
-        verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
-    ) {
-        item(key = "title") {
-            Text(
-                text = bi("Support Tickets", "تذاكر الدعم الفني"),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        if (uiState.isOffline) {
-            item(key = "offline_banner") {
-                OfflineBanner()
-            }
-        }
-        if (uiState.data.supportTickets.isEmpty()) {
-            item(key = "empty_tkt") {
-                if (uiState.isOffline) {
-                    OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
-                } else {
-                    EmptyStateView(
-                        title = bi("No support tickets", "لا توجد تذاكر دعم"),
-                        description = bi("Pull down to refresh.", "اسحب لتحت للتحديث.")
-                    )
-                }
-            }
-        } else {
-            items(uiState.data.supportTickets, key = { it.id }) { ticket ->
-                CampusCard(variant = CampusCardVariant.Outlined) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(CampusSpacing.md),
-                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.xs)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (uiState.isArabic) ticket.subjectAr else ticket.subjectEn,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            CampusTagChip(text = bi(ticket.status.labelEn, ticket.status.labelAr))
-                        }
-                        Text(
-                            text = if (uiState.isArabic) ticket.requesterNameAr else ticket.requesterNameEn,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(CampusSpacing.xs)) {
-                            TextButton(onClick = { replyTicketId = ticket.id }) {
-                                Icon(Icons.Filled.Reply, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Text(" " + bi("Reply", "رد"))
-                            }
-                            if (ticket.status == TicketStatus.OPEN) {
-                                TextButton(onClick = { servicesViewModel.updateTicketStatus(ticket.id, TicketStatus.IN_PROGRESS) }) {
-                                    Text(bi("In Progress", "قيد المعالجة"))
-                                }
-                            }
-                            if (ticket.status != TicketStatus.RESOLVED && ticket.status != TicketStatus.CLOSED) {
-                                TextButton(onClick = { servicesViewModel.updateTicketStatus(ticket.id, TicketStatus.RESOLVED) }) {
-                                    Text(bi("Resolve", "تم الحل"))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    replyTicketId?.let { tid ->
-        var replyText by remember { mutableStateOf("") }
-        CampusInputDialog(
-            title = bi("Reply to Ticket", "الرد على التذكرة"),
-            value = replyText,
-            onValueChange = { replyText = it },
-            label = bi("Your reply", "اكتب ردك"),
-            confirmLabel = bi("Send", "إرسال"),
-            onConfirm = {
-                servicesViewModel.replyToSupportTicket(tid, replyText.trim())
-                replyTicketId = null
-            },
-            onDismiss = { replyTicketId = null }
-        )
-    }
-}

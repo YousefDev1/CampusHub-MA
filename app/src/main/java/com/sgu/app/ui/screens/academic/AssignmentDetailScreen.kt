@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.academic
+package com.sgu.app.ui.screens.academic
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.academic.AcademicViewModel
@@ -49,30 +49,30 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.sgu.app.model.AssignmentStatus
-import com.sgu.app.navigation.CampusRoute
+import com.sgu.app.navigation.SguRoute
 import com.sgu.app.network.ApiResult
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.state.CampusUiState
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.feedback.CampusStateScaffold
-import com.sgu.app.ui.components.feedback.CampusStatus
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.inputs.CampusTextField
+import com.sgu.app.state.*
+import com.sgu.app.state.SguUiState
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.feedback.SguStateScaffold
+import com.sgu.app.ui.components.feedback.SguStatus
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.inputs.SguTextField
 import com.sgu.app.ui.components.media.SafeUriReadResult
 import com.sgu.app.ui.components.media.SafeUriReader
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorBanner
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassContainer
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSectionContainer
 import com.sgu.app.ui.components.feedback.StatusBadge
 import com.sgu.app.ui.components.feedback.SuccessBanner
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
 import com.sgu.app.ui.theme.CyanAccent
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -80,13 +80,13 @@ import kotlin.math.roundToInt
 @Composable
 fun AssignmentDetailScreen(
     assignmentId: String,
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     academicViewModel: AcademicViewModel = viewModel(),
 ) {
     val isArabic = uiState.isArabic
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val assignment = remember(uiState.data.assignments, assignmentId) {
@@ -174,7 +174,7 @@ fun AssignmentDetailScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Assignment details", "تفاصيل الواجب"),
                 subtitle = assignment?.courseCode,
                 onBack = { appState.navigateBack() },
@@ -182,7 +182,7 @@ fun AssignmentDetailScreen(
             )
         }
     ) { innerPadding ->
-        CampusStateScaffold(
+        SguStateScaffold(
             isLoading = uiState.isLoading && assignment == null,
             isOffline = uiState.isOffline && assignment == null,
             errorMessage = if (assignment == null) {
@@ -205,10 +205,10 @@ fun AssignmentDetailScreen(
                 )
             } else {
                 val badgeStatus = when (assignment.status) {
-                    AssignmentStatus.PENDING -> CampusStatus.Pending
-                    AssignmentStatus.SUBMITTED -> CampusStatus.Submitted
-                    AssignmentStatus.GRADED -> CampusStatus.Approved
-                    AssignmentStatus.LATE -> CampusStatus.Rejected
+                    AssignmentStatus.PENDING -> SguStatus.Pending
+                    AssignmentStatus.SUBMITTED -> SguStatus.Submitted
+                    AssignmentStatus.GRADED -> SguStatus.Approved
+                    AssignmentStatus.LATE -> SguStatus.Rejected
                 }
                 val canSubmitForm = assignment.status == AssignmentStatus.PENDING ||
                     assignment.status == AssignmentStatus.LATE ||
@@ -217,10 +217,10 @@ fun AssignmentDetailScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        horizontal = CampusSpacing.screenHorizontal,
-                        vertical = CampusSpacing.lg
+                        horizontal = SguSpacing.screenHorizontal,
+                        vertical = SguSpacing.lg
                     ),
-                    verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                    verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
                 ) {
                     val bannerMsg = if (isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
                     if (uiState.isBannerError && !bannerMsg.isNullOrBlank()) {
@@ -240,9 +240,9 @@ fun AssignmentDetailScreen(
 
                     // 1. Overview & Instructions (Frosted Hero Card)
                     item(key = "assignment_overview") {
-                        GlassCard(
+                        SguCard(
                             modifier = Modifier.fillMaxWidth(),
-                            intensity = GlassIntensity.Hero,
+                            tone = SguSurfaceTone.Hero,
                             accentGlow = CyanAccent
                         ) {
                             Row(
@@ -250,21 +250,21 @@ fun AssignmentDetailScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                CampusTagChip(text = assignment.courseCode)
+                                SguTagChip(text = assignment.courseCode)
                                 StatusBadge(
                                     status = badgeStatus,
                                     label = if (isArabic) assignment.status.labelAr else assignment.status.labelEn
                                 )
                             }
-                            Spacer(modifier = Modifier.height(CampusSpacing.md))
+                            Spacer(modifier = Modifier.height(SguSpacing.md))
                             Text(
                                 text = if (isArabic) assignment.titleAr else assignment.titleEn,
                                 style = MaterialTheme.typography.titleLarge,
                                 color = glass.textPrimary
                             )
-                            Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                            Spacer(modifier = Modifier.height(SguSpacing.sm))
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.lg),
+                                horizontalArrangement = Arrangement.spacedBy(SguSpacing.lg),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
@@ -300,15 +300,15 @@ fun AssignmentDetailScreen(
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.height(CampusSpacing.md))
+                            Spacer(modifier = Modifier.height(SguSpacing.md))
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            Spacer(modifier = Modifier.height(CampusSpacing.md))
+                            Spacer(modifier = Modifier.height(SguSpacing.md))
                             Text(
                                 text = bi("Instructions", "التعليمات"),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = glass.textPrimary
                             )
-                            Spacer(modifier = Modifier.height(CampusSpacing.xs))
+                            Spacer(modifier = Modifier.height(SguSpacing.xs))
                             Text(
                                 text = if (isArabic) assignment.descriptionAr else assignment.descriptionEn,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -324,15 +324,15 @@ fun AssignmentDetailScreen(
                             val ratio = (score.toFloat() / assignment.maxScore.coerceAtLeast(1)).coerceIn(0f, 1f)
                             val pct = (ratio * 100).roundToInt()
 
-                            GlassContainer(
+                            SguSectionContainer(
                                 title = bi("Instructor feedback", "ملاحظات المحاضر"),
                                 subtitle = bi("Evaluated rubric & comments", "التقييم والملاحظات"),
-                                intensity = GlassIntensity.Regular,
+                                tone = SguSurfaceTone.Regular,
                                 trailing = {
-                                    CampusTagChip(
+                                    SguTagChip(
                                         text = "$score / ${assignment.maxScore} ($pct%)",
-                                        containerColor = CampusTheme.extendedColors.successContainer,
-                                        contentColor = CampusTheme.extendedColors.onSuccessContainer
+                                        containerColor = SguTheme.extendedColors.successContainer,
+                                        contentColor = SguTheme.extendedColors.onSuccessContainer
                                     )
                                 }
                             ) {
@@ -342,11 +342,11 @@ fun AssignmentDetailScreen(
                                         .fillMaxWidth()
                                         .height(8.dp)
                                         .clip(MaterialTheme.shapes.extraLarge),
-                                    color = CampusTheme.extendedColors.success,
+                                    color = SguTheme.extendedColors.success,
                                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     strokeCap = StrokeCap.Butt
                                 )
-                                Spacer(modifier = Modifier.height(CampusSpacing.md))
+                                Spacer(modifier = Modifier.height(SguSpacing.md))
                                 Text(
                                     text = if (isArabic) {
                                         assignment.feedbackAr ?: assignment.feedbackEn.orEmpty()
@@ -364,17 +364,17 @@ fun AssignmentDetailScreen(
                     // 3. Submission Confirmation State (when SUBMITTED or GRADED)
                     if (assignment.status == AssignmentStatus.SUBMITTED || assignment.status == AssignmentStatus.GRADED) {
                         item(key = "submission_confirmation_card") {
-                            GlassContainer(
+                            SguSectionContainer(
                                 title = bi("Submission confirmation", "تأكيد التسليم"),
                                 subtitle = assignment.submittedAt?.let {
                                     bi("Submitted $it", "تم التسليم $it")
                                 },
-                                intensity = GlassIntensity.Regular,
+                                tone = SguSurfaceTone.Regular,
                                 trailing = {
                                     Icon(
                                         imageVector = Icons.Default.CheckCircle,
                                         contentDescription = null,
-                                        tint = CampusTheme.extendedColors.success,
+                                        tint = SguTheme.extendedColors.success,
                                         modifier = Modifier.size(24.dp)
                                     )
                                 }
@@ -386,9 +386,9 @@ fun AssignmentDetailScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(CampusSpacing.md),
+                                            modifier = Modifier.padding(SguSpacing.md),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                                            horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Description,
@@ -403,7 +403,7 @@ fun AssignmentDetailScreen(
                                             )
                                         }
                                     }
-                                    Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                                    Spacer(modifier = Modifier.height(SguSpacing.sm))
                                 }
                                 if (!assignment.submissionNote.isNullOrBlank()) {
                                     Text(
@@ -419,8 +419,8 @@ fun AssignmentDetailScreen(
                                     )
                                 }
                                 if (assignment.status == AssignmentStatus.SUBMITTED && !showResubmitForm) {
-                                    Spacer(modifier = Modifier.height(CampusSpacing.md))
-                                    CampusOutlinedButton(
+                                    Spacer(modifier = Modifier.height(SguSpacing.md))
+                                    SguOutlinedButton(
                                         text = bi("Update submission", "تحديث التسليم"),
                                         onClick = { showResubmitForm = true },
                                         modifier = Modifier.fillMaxWidth()
@@ -433,22 +433,22 @@ fun AssignmentDetailScreen(
                     // 4. Interactive Submission Form
                     if (canSubmitForm) {
                         item(key = "submission_form") {
-                            GlassContainer(
+                            SguSectionContainer(
                                 title = bi("Submit assignment", "تسليم الواجب"),
                                 subtitle = bi(
                                     "Attach your file and include any reviewer notes",
                                     "أرفق ملف الحل وأضف ملاحظاتك للمحاضر"
                                 ),
-                                intensity = GlassIntensity.Regular
+                                tone = SguSurfaceTone.Regular
                             ) {
                                 Text(
                                     text = bi("Attachment", "ملف مرفق"),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = glass.textPrimary
                                 )
-                                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                                Spacer(modifier = Modifier.height(SguSpacing.sm))
 
-                                CampusOutlinedButton(
+                                SguOutlinedButton(
                                     text = if (isUploadingAttachment) {
                                         bi("Uploading file...", "جاري رفع الملف...")
                                     } else {
@@ -467,7 +467,7 @@ fun AssignmentDetailScreen(
                                 )
 
                                 if (selectedAttachment.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                                    Spacer(modifier = Modifier.height(SguSpacing.sm))
                                     Surface(
                                         shape = MaterialTheme.shapes.medium,
                                         color = MaterialTheme.colorScheme.primaryContainer,
@@ -511,9 +511,9 @@ fun AssignmentDetailScreen(
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.height(CampusSpacing.md))
+                                Spacer(modifier = Modifier.height(SguSpacing.md))
 
-                                CampusTextField(
+                                SguTextField(
                                     value = submissionNote,
                                     onValueChange = {
                                         submissionNote = it
@@ -529,9 +529,9 @@ fun AssignmentDetailScreen(
                                     errorText = validationError
                                 )
 
-                                Spacer(modifier = Modifier.height(CampusSpacing.lg))
+                                Spacer(modifier = Modifier.height(SguSpacing.lg))
 
-                                CampusPrimaryButton(
+                                SguPrimaryButton(
                                     text = bi("Submit assignment", "تسليم الواجب"),
                                     loading = uiState.isLoading,
                                     enabled = !isUploadingAttachment,

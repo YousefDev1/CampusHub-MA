@@ -37,31 +37,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.sgu.app.model.RoomBuildingInfo
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.state.CampusUiState
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.inputs.CampusFilterChipRow
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.feedback.CampusStateScaffold
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.state.SguUiState
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.inputs.SguFilterChipRow
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.components.feedback.SguStateScaffold
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassContainer
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSectionContainer
 import com.sgu.app.ui.components.cards.TimetableCard
-import com.sgu.app.ui.theme.CampusSpacing
+import com.sgu.app.ui.theme.SguSpacing
 import com.sgu.app.ui.theme.CyanAccent
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 
 @Composable
 fun RoomDirectoryScreen(
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier
 ) {
     val isArabic = uiState.isArabic
@@ -100,7 +100,7 @@ fun RoomDirectoryScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Room & building directory", "دليل القاعات والمباني"),
                 subtitle = bi("Campus halls, labs & amenities", "قاعات المحاضرات والمعامل والتجهيزات"),
                 onBack = { appState.navigateBack() },
@@ -108,7 +108,7 @@ fun RoomDirectoryScreen(
             )
         }
     ) { innerPadding ->
-        CampusStateScaffold(
+        SguStateScaffold(
             isLoading = uiState.isLoading && uiState.data.roomsAndBuildings.isEmpty(),
             isOffline = uiState.isOffline && uiState.data.roomsAndBuildings.isEmpty(),
             errorMessage = if (uiState.data.roomsAndBuildings.isEmpty()) {
@@ -125,26 +125,26 @@ fun RoomDirectoryScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    horizontal = CampusSpacing.screenHorizontal,
-                    vertical = CampusSpacing.lg
+                    horizontal = SguSpacing.screenHorizontal,
+                    vertical = SguSpacing.lg
                 ),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
             ) {
                 // Frosted Search & Building Filter Dock
                 item(key = "room_directory_filters") {
-                    GlassCard(
+                    SguCard(
                         modifier = Modifier.fillMaxWidth(),
-                        intensity = GlassIntensity.Regular,
-                        shape = GlassShapes.card,
-                        contentPadding = PaddingValues(CampusSpacing.md)
+                        tone = SguSurfaceTone.Regular,
+                        shape = SguSurfaceShapes.card,
+                        contentPadding = PaddingValues(SguSpacing.md)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)) {
-                            CampusSearchBar(
+                        Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.md)) {
+                            SguSearchBar(
                                 query = query,
                                 onQueryChange = { query = it },
                                 placeholder = bi("Search room code, lab, building, or facility...", "ابحث برقم القاعة أو المبنى أو التجهيزات...")
                             )
-                            CampusFilterChipRow(
+                            SguFilterChipRow(
                                 options = buildingChipLabels,
                                 selectedIndex = selectedBuildingIndex,
                                 onSelected = { selectedBuildingIndex = it }
@@ -171,7 +171,7 @@ fun RoomDirectoryScreen(
                         RoomDirectoryCard(
                             room = room,
                             isArabic = isArabic,
-                            onClick = { appState.navigateTo(CampusRoute.RoomDetail(room.id)) }
+                            onClick = { appState.navigateTo(SguRoute.RoomDetail(room.id)) }
                         )
                     }
                 }
@@ -189,9 +189,9 @@ private fun RoomDirectoryCard(
 ) {
     val facilities = if (isArabic) room.facilitiesAr else room.facilitiesEn
 
-    CampusCard(
+    SguSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        variant = CampusCardVariant.Outlined,
+        variant = SguCardVariant.Outlined,
         onClick = onClick
     ) {
         Row(
@@ -200,10 +200,10 @@ private fun RoomDirectoryCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                CampusTagChip(text = room.roomCode)
+                SguTagChip(text = room.roomCode)
                 Text(
                     text = bi("${room.capacity} seats", "${room.capacity} مقعد"),
                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
@@ -216,7 +216,7 @@ private fun RoomDirectoryCard(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Spacer(modifier = Modifier.height(CampusSpacing.sm))
+        Spacer(modifier = Modifier.height(SguSpacing.sm))
         Text(
             text = if (isArabic) room.typeAr else room.typeEn,
             style = MaterialTheme.typography.titleMedium,
@@ -228,13 +228,13 @@ private fun RoomDirectoryCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (facilities.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(CampusSpacing.sm))
+            Spacer(modifier = Modifier.height(SguSpacing.sm))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 facilities.take(3).forEach { amenity ->
-                    CampusTagChip(
+                    SguTagChip(
                         text = amenity,
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -249,12 +249,12 @@ private fun RoomDirectoryCard(
 @Composable
 fun RoomDetailScreen(
     roomId: String,
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier
 ) {
     val isArabic = uiState.isArabic
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val room = remember(uiState.data.roomsAndBuildings, roomId) {
         uiState.data.roomsAndBuildings.firstOrNull { it.id == roomId }
     }
@@ -263,7 +263,7 @@ fun RoomDetailScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = room?.roomCode ?: bi("Room details", "تفاصيل القاعة"),
                 subtitle = room?.let { if (isArabic) it.buildingAr else it.buildingEn },
                 onBack = { appState.navigateBack() },
@@ -271,7 +271,7 @@ fun RoomDetailScreen(
             )
         }
     ) { innerPadding ->
-        CampusStateScaffold(
+        SguStateScaffold(
             isLoading = uiState.isLoading && room == null,
             isOffline = uiState.isOffline && room == null,
             errorMessage = if (room == null) {
@@ -301,15 +301,15 @@ fun RoomDetailScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        horizontal = CampusSpacing.screenHorizontal,
-                        vertical = CampusSpacing.lg
+                        horizontal = SguSpacing.screenHorizontal,
+                        vertical = SguSpacing.lg
                     ),
-                    verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                    verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
                 ) {
                     item(key = "room_hero_spec") {
-                        GlassCard(
+                        SguCard(
                             modifier = Modifier.fillMaxWidth(),
-                            intensity = GlassIntensity.Hero,
+                            tone = SguSurfaceTone.Hero,
                             accentGlow = CyanAccent
                         ) {
                             Row(
@@ -317,33 +317,33 @@ fun RoomDetailScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                CampusTagChip(text = room.roomCode)
-                                CampusTagChip(
+                                SguTagChip(text = room.roomCode)
+                                SguTagChip(
                                     text = bi("${room.capacity} seats", "${room.capacity} مقعد"),
                                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             }
-                            Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                            Spacer(modifier = Modifier.height(SguSpacing.sm))
                             Text(
                                 text = if (isArabic) room.typeAr else room.typeEn,
                                 style = MaterialTheme.typography.titleLarge,
                                 color = glass.textPrimary
                             )
-                            Spacer(modifier = Modifier.height(CampusSpacing.md))
+                            Spacer(modifier = Modifier.height(SguSpacing.md))
                             RoomSpecRow(
                                 icon = Icons.Default.Apartment,
                                 label = if (isArabic) room.buildingAr else room.buildingEn
                             )
                             val floorLabel = (if (isArabic) room.floorAr else room.floorEn).trim()
                             if (floorLabel.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                                Spacer(modifier = Modifier.height(SguSpacing.sm))
                                 RoomSpecRow(
                                     icon = Icons.Default.Layers,
                                     label = floorLabel
                                 )
                             }
-                            Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                            Spacer(modifier = Modifier.height(SguSpacing.sm))
                             RoomSpecRow(
                                 icon = Icons.Default.Groups,
                                 label = bi("Maximum capacity: ${room.capacity} students", "السعة القصوى: ${room.capacity} طالب")
@@ -352,13 +352,13 @@ fun RoomDetailScreen(
                     }
 
                     item(key = "room_amenities") {
-                        GlassContainer(
+                        SguSectionContainer(
                             title = bi("Amenities & equipment", "التجهيزات والمرافق"),
-                            intensity = GlassIntensity.Regular
+                            tone = SguSurfaceTone.Regular
                         ) {
                             FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
-                                verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
+                                verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                             ) {
                                 facilities.forEach { amenity ->
                                     Surface(
@@ -378,12 +378,12 @@ fun RoomDetailScreen(
                     }
 
                     item(key = "room_directions") {
-                        GlassContainer(
+                        SguSectionContainer(
                             title = bi("Campus directions", "إرشادات الوصول"),
-                            intensity = GlassIntensity.Regular
+                            tone = SguSurfaceTone.Regular
                         ) {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md),
+                                horizontalArrangement = Arrangement.spacedBy(SguSpacing.md),
                                 verticalAlignment = Alignment.Top
                             ) {
                                 Icon(
@@ -416,7 +416,7 @@ fun RoomDetailScreen(
                                 courseTitle = if (isArabic) session.courseNameAr else session.courseNameEn,
                                 room = "${session.startTime} – ${session.endTime}",
                                 instructor = if (isArabic) session.instructorAr else session.instructorEn,
-                                onClick = { appState.navigateTo(CampusRoute.CourseDetail(session.courseId)) }
+                                onClick = { appState.navigateTo(SguRoute.CourseDetail(session.courseId)) }
                             )
                         }
                     }
@@ -433,7 +433,7 @@ private fun RoomSpecRow(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+        horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
     ) {
         Icon(
             imageVector = icon,
@@ -444,7 +444,7 @@ private fun RoomSpecRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-            color = GlassTheme.colors.textSecondary
+            color = SguSurfaceTheme.colors.textSecondary
         )
     }
 }

@@ -55,28 +55,28 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sgu.app.model.RequestStatus
 import com.sgu.app.model.UniversityService
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorStateView
-import com.sgu.app.ui.components.glass.GlassCard
+import com.sgu.app.ui.components.surfaces.SguCard
 import com.sgu.app.ui.components.feedback.OfflineBanner
 import com.sgu.app.ui.components.feedback.OfflineStateView
 import com.sgu.app.ui.components.feedback.SkeletonCardList
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 
 @Composable
 fun ServiceCatalogScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier
 ) {
     val uiState by appState.uiState.collectAsState()
@@ -134,7 +134,7 @@ fun ServiceCatalogScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("University services", "الخدمات الجامعية"),
                 subtitle = bi(
                     "Official certificates, petitions, and campus offices",
@@ -158,8 +158,8 @@ fun ServiceCatalogScreen(
                     dismissDescription = bi("Dismiss message", "إغلاق الرسالة"),
                     onDismiss = { appState.clearBannerMessage() },
                     modifier = Modifier.padding(
-                        horizontal = CampusSpacing.screenHorizontal,
-                        vertical = CampusSpacing.sm
+                        horizontal = SguSpacing.screenHorizontal,
+                        vertical = SguSpacing.sm
                     )
                 )
             }
@@ -169,7 +169,7 @@ fun ServiceCatalogScreen(
                 uiState.isLoading && services.isEmpty() -> {
                     SkeletonCardList(
                         count = 4,
-                        modifier = Modifier.padding(CampusSpacing.screenHorizontal)
+                        modifier = Modifier.padding(SguSpacing.screenHorizontal)
                     )
                 }
 
@@ -181,8 +181,8 @@ fun ServiceCatalogScreen(
                                 "أنت غير متصل بالإنترنت. تقديم الطلبات يتطلب اتصالاً نشطاً."
                             ),
                             modifier = Modifier.padding(
-                                horizontal = CampusSpacing.screenHorizontal,
-                                vertical = CampusSpacing.sm
+                                horizontal = SguSpacing.screenHorizontal,
+                                vertical = SguSpacing.sm
                             )
                         )
                         OfflineStateView(
@@ -228,46 +228,46 @@ fun ServiceCatalogScreen(
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
-                                start = CampusSpacing.screenHorizontal,
-                                end = CampusSpacing.screenHorizontal,
-                                top = CampusSpacing.md,
-                                bottom = CampusSpacing.xxl
+                                start = SguSpacing.screenHorizontal,
+                                end = SguSpacing.screenHorizontal,
+                                top = SguSpacing.md,
+                                bottom = SguSpacing.xxl
                             ),
-                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                            verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
                         ) {
                             // Quick navigation shortcuts to My Requests, Complaints, Directory
                             item(key = "quick_shortcuts") {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                                    horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                                 ) {
                                     ServiceQuickShortcutCard(
                                         title = bi("My requests", "طلباتي"),
                                         badge = activeRequestsCount.toString(),
                                         icon = Icons.AutoMirrored.Filled.Assignment,
-                                        onClick = { appState.navigateTo(CampusRoute.MyRequests) },
+                                        onClick = { appState.navigateTo(SguRoute.MyRequests) },
                                         modifier = Modifier.weight(1f)
                                     )
                                     ServiceQuickShortcutCard(
                                         title = bi("Complaints", "الشكاوى"),
                                         badge = complaintsCount.toString(),
                                         icon = Icons.Filled.Feedback,
-                                        onClick = { appState.navigateTo(CampusRoute.ComplaintsList) },
+                                        onClick = { appState.navigateTo(SguRoute.ComplaintsList) },
                                         modifier = Modifier.weight(1f)
                                     )
                                     ServiceQuickShortcutCard(
                                         title = bi("Directory", "الدليل"),
                                         badge = uiState.data.departmentContacts.size.toString(),
                                         icon = Icons.Filled.Business,
-                                        onClick = { appState.navigateTo(CampusRoute.DepartmentDirectory) },
+                                        onClick = { appState.navigateTo(SguRoute.DepartmentDirectory) },
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
                             }
 
                             item(key = "search_and_filters") {
-                                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-                                    CampusSearchBar(
+                                Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
+                                    SguSearchBar(
                                         query = searchQuery,
                                         onQueryChange = { searchQuery = it },
                                         placeholder = bi(
@@ -279,7 +279,7 @@ fun ServiceCatalogScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                                        horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                                     ) {
                                         categories.forEach { (key, en, ar) ->
                                             FilterChip(
@@ -288,8 +288,8 @@ fun ServiceCatalogScreen(
                                                 border = null,
                                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                                 colors = FilterChipDefaults.filterChipColors(
-                                                    containerColor = GlassTheme.colors.fillUltraThin,
-                                                    labelColor = GlassTheme.colors.textPrimary
+                                                    containerColor = SguSurfaceTheme.colors.fillUltraThin,
+                                                    labelColor = SguSurfaceTheme.colors.textPrimary
                                                 ),
                                                 label = {
                                                     Text(
@@ -349,7 +349,7 @@ fun ServiceCatalogScreen(
                                 items(filteredServices, key = { it.id }) { service ->
                                     ServiceCatalogItemCard(
                                         service = service,
-                                        onClick = { appState.navigateTo(CampusRoute.ServiceDetail(service.id)) }
+                                        onClick = { appState.navigateTo(SguRoute.ServiceDetail(service.id)) }
                                     )
                                 }
                             }
@@ -369,10 +369,10 @@ private fun ServiceQuickShortcutCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    GlassCard(
+    SguCard(
         modifier = modifier.defaultMinSize(minHeight = 84.dp),
         onClick = onClick,
-        intensity = GlassIntensity.Regular
+        tone = SguSurfaceTone.Regular
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -401,7 +401,7 @@ private fun ServiceQuickShortcutCard(
         Text(
             text = title,
             style = MaterialTheme.typography.labelLarge,
-            color = GlassTheme.colors.textPrimary,
+            color = SguSurfaceTheme.colors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -413,9 +413,9 @@ internal fun ServiceCatalogItemCard(
     service: UniversityService,
     onClick: () -> Unit
 ) {
-    CampusCard(
+    SguSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        variant = CampusCardVariant.Outlined,
+        variant = SguCardVariant.Outlined,
         onClick = onClick
     ) {
         Row(
@@ -443,7 +443,7 @@ internal fun ServiceCatalogItemCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CampusTagChip(text = bi(service.categoryEn, service.categoryAr))
+                    SguTagChip(text = bi(service.categoryEn, service.categoryAr))
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
@@ -477,8 +477,8 @@ internal fun ServiceCatalogItemCard(
         ) {
             Surface(
                 shape = MaterialTheme.shapes.small,
-                color = CampusTheme.extendedColors.infoContainer,
-                contentColor = CampusTheme.extendedColors.onInfoContainer
+                color = SguTheme.extendedColors.infoContainer,
+                contentColor = SguTheme.extendedColors.onInfoContainer
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -498,8 +498,8 @@ internal fun ServiceCatalogItemCard(
             }
             Surface(
                 shape = MaterialTheme.shapes.small,
-                color = CampusTheme.extendedColors.neutralContainer,
-                contentColor = CampusTheme.extendedColors.onNeutralContainer
+                color = SguTheme.extendedColors.neutralContainer,
+                contentColor = SguTheme.extendedColors.onNeutralContainer
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -538,7 +538,7 @@ internal fun ServiceInlineBanner(
     modifier: Modifier = Modifier,
     isError: Boolean = false
 ) {
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     val containerColor = if (isError) MaterialTheme.colorScheme.errorContainer else extended.successContainer
     val contentColor = if (isError) MaterialTheme.colorScheme.onErrorContainer else extended.onSuccessContainer
     Surface(

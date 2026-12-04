@@ -83,32 +83,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sgu.app.model.NotificationItem
 import com.sgu.app.model.UserRole
-import com.sgu.app.navigation.CampusRoute
+import com.sgu.app.navigation.SguRoute
 import com.sgu.app.navigation.homeRouteForRole
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.feedback.CampusConfirmationDialog
-import com.sgu.app.ui.components.buttons.CampusDestructiveButton
-import com.sgu.app.ui.components.navigation.CampusModalBottomSheet
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.feedback.CampusStateScaffold
-import com.sgu.app.ui.components.feedback.CampusStatus
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.feedback.SguConfirmationDialog
+import com.sgu.app.ui.components.buttons.SguDestructiveButton
+import com.sgu.app.ui.components.navigation.SguModalBottomSheet
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.components.feedback.SguStateScaffold
+import com.sgu.app.ui.components.feedback.SguStatus
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.glass.GlassButton
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassIconButton
-import com.sgu.app.ui.components.glass.GlassSurface
-import com.sgu.app.ui.components.glass.GradientBackground
+import com.sgu.app.ui.components.surfaces.SguActionButton
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguIconButton
+import com.sgu.app.ui.components.surfaces.SguSurface
+import com.sgu.app.ui.components.surfaces.SguScreenBackdrop
 import com.sgu.app.ui.components.feedback.OfflineBanner
 import com.sgu.app.ui.components.feedback.StatusBadge
 import com.sgu.app.ui.screens.auth.InlineFeedbackBanner
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassBackdropVariant
-import com.sgu.app.ui.theme.GlassElevation
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguBackdropVariant
+import com.sgu.app.ui.theme.SguSurfaceElevation
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.LocalBottomBarHeight
 import com.sgu.app.ui.theme.bi
 
@@ -125,17 +125,17 @@ enum class NotificationCategoryFilter(
 }
 
 /**
- * Resolves a notification's [actionRoute] string to a typed [CampusRoute] destination.
+ * Resolves a notification's [actionRoute] string to a typed [SguRoute] destination.
  */
-fun resolveNotificationRoute(actionRoute: String?, role: UserRole): CampusRoute = when (actionRoute?.lowercase()) {
-    "grades" -> if (role == UserRole.STUDENT) CampusRoute.GradesOverview else CampusRoute.RoleManage
-    "requests", "services" -> CampusRoute.MyRequests
-    "announcements" -> CampusRoute.AnnouncementsFeed
-    "events" -> CampusRoute.EventsList
-    "library" -> CampusRoute.LibraryCatalog
-    "messages", "chat" -> CampusRoute.ChatList
-    "timetable", "schedule" -> CampusRoute.Timetable
-    "exams" -> CampusRoute.ExamsSchedule
+fun resolveNotificationRoute(actionRoute: String?, role: UserRole): SguRoute = when (actionRoute?.lowercase()) {
+    "grades" -> if (role == UserRole.STUDENT) SguRoute.GradesOverview else SguRoute.RoleManage
+    "requests", "services" -> SguRoute.MyRequests
+    "announcements" -> SguRoute.AnnouncementsFeed
+    "events" -> SguRoute.EventsList
+    "library" -> SguRoute.LibraryCatalog
+    "messages", "chat" -> SguRoute.ChatList
+    "timetable", "schedule" -> SguRoute.Timetable
+    "exams" -> SguRoute.ExamsSchedule
     else -> homeRouteForRole(role)
 }
 
@@ -169,7 +169,7 @@ private data class NotificationVisualStyle(
 
 @Composable
 private fun notificationVisualStyle(item: NotificationItem): NotificationVisualStyle {
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     val cat = item.category.lowercase()
     val route = item.actionRoute?.lowercase().orEmpty()
     return when {
@@ -241,12 +241,12 @@ private fun notificationVisualStyle(item: NotificationItem): NotificationVisualS
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationsCenterScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     communicationViewModel: NotificationsViewModel = viewModel(),
     onBack: (() -> Unit)? = null,
-    onOpenPreferences: () -> Unit = { appState.navigateTo(CampusRoute.NotificationSettings) },
-    onNavigateDeepLink: (CampusRoute) -> Unit = { appState.navigateTo(it) }
+    onOpenPreferences: () -> Unit = { appState.navigateTo(SguRoute.NotificationSettings) },
+    onNavigateDeepLink: (SguRoute) -> Unit = { appState.navigateTo(it) }
 ) {
     val uiState by appState.uiState.collectAsStateWithLifecycle()
     var searchQuery by remember { mutableStateOf("") }
@@ -273,7 +273,7 @@ fun NotificationsCenterScreen(
     }
 
     pendingDeleteItem?.let { target ->
-        CampusConfirmationDialog(
+        SguConfirmationDialog(
             title = bi("Delete notification?", "حذف الإشعار؟"),
             message = bi(
                 "Remove \"${target.titleEn}\" from your notification center?",
@@ -309,15 +309,15 @@ fun NotificationsCenterScreen(
         )
     }
 
-    GradientBackground(
+    SguScreenBackdrop(
         modifier = modifier.fillMaxSize(),
-        variant = GlassBackdropVariant.Default
+        variant = SguBackdropVariant.Default
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
-                CampusTopBar(
+                SguTopBar(
                     title = bi("Notifications", "الإشعارات"),
                     subtitle = if (unreadCount > 0) {
                         bi("$unreadCount unread updates", "$unreadCount إشعارات غير مقروءة")
@@ -328,7 +328,7 @@ fun NotificationsCenterScreen(
                     backContentDescription = bi("Go back", "العودة"),
                     actions = {
                         if (unreadCount > 0) {
-                            GlassIconButton(
+                            SguIconButton(
                                 onClick = { communicationViewModel.markAllNotificationsRead() },
                                 icon = Icons.Default.DoneAll,
                                 tint = MaterialTheme.colorScheme.primary,
@@ -338,7 +338,7 @@ fun NotificationsCenterScreen(
                                 )
                             )
                         }
-                        GlassIconButton(
+                        SguIconButton(
                             onClick = onOpenPreferences,
                             icon = Icons.Default.Tune,
                             contentDescription = bi("Notification preferences", "تفضيلات الإشعارات")
@@ -363,7 +363,7 @@ fun NotificationsCenterScreen(
                 }
 
                 val notifScreenError = if (uiState.isArabic) uiState.screenErrorAr else uiState.screenErrorEn
-                CampusStateScaffold(
+                SguStateScaffold(
                     isLoading = uiState.isLoading && allNotifications.isEmpty(),
                     isOffline = uiState.isOffline && allNotifications.isEmpty(),
                     errorMessage = if (allNotifications.isEmpty()) notifScreenError else null,
@@ -378,7 +378,7 @@ fun NotificationsCenterScreen(
                 ) {
                     Column(modifier = Modifier.fillMaxSize()) {
                         // Streamlined search bar directly on the blue background
-                        CampusSearchBar(
+                        SguSearchBar(
                             query = searchQuery,
                             onQueryChange = { searchQuery = it },
                             placeholder = bi("Search notifications...", "ابحث في الإشعارات..."),
@@ -401,7 +401,7 @@ fun NotificationsCenterScreen(
                                     shape = RectangleShape,
                                     colors = FilterChipDefaults.filterChipColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
-                                        labelColor = GlassTheme.colors.textPrimary,
+                                        labelColor = SguSurfaceTheme.colors.textPrimary,
                                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                         selectedLabelColor = MaterialTheme.colorScheme.primary,
                                         selectedLeadingIconColor = MaterialTheme.colorScheme.primary
@@ -557,7 +557,7 @@ fun NotificationsCenterScreen(
                                                     .padding(vertical = 8.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                CampusOutlinedButton(text = bi("Load older notifications", "تحميل إشعارات أقدم"), onClick = { communicationViewModel.loadMoreNotifications() })
+                                                SguOutlinedButton(text = bi("Load older notifications", "تحميل إشعارات أقدم"), onClick = { communicationViewModel.loadMoreNotifications() })
                                             }
                                         }
                                     }
@@ -581,14 +581,14 @@ private fun NotificationRichCard(
     onMarkRead: () -> Unit
 ) {
     val style = notificationVisualStyle(item)
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val isUnread = !item.isRead
     var menuExpanded by remember { mutableStateOf(false) }
 
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = GlassShapes.card,
+        shape = SguSurfaceShapes.card,
         color = if (isUnread) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow,
         shadowElevation = if (isUnread) 2.dp else 0.dp
     ) {
@@ -729,21 +729,21 @@ private fun NotificationRichCard(
 
 /**
  * Module M – Notification Detail Modal Bottom Sheet.
- * Frosted GlassBottomSheet presenting full metadata, body copy, deep-link CTA, and delete action.
+ * Frosted SguBottomSheet presenting full metadata, body copy, deep-link CTA, and delete action.
  */
 @Composable
 fun NotificationDetailSheet(
     notification: NotificationItem,
     userRole: UserRole,
     onDismiss: () -> Unit,
-    onOpenDestination: (CampusRoute) -> Unit,
+    onOpenDestination: (SguRoute) -> Unit,
     onDeleteRequest: () -> Unit
 ) {
     val style = notificationVisualStyle(notification)
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val destination = resolveNotificationRoute(notification.actionRoute, userRole)
 
-    CampusModalBottomSheet(
+    SguModalBottomSheet(
         onDismissRequest = onDismiss,
         title = bi("Notification details", "تفاصيل الإشعار")
     ) {
@@ -754,7 +754,7 @@ fun NotificationDetailSheet(
         ) {
             Surface(
                 modifier = Modifier.size(48.dp),
-                shape = GlassShapes.iconContainer,
+                shape = SguSurfaceShapes.iconContainer,
                 color = style.containerColor
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -809,7 +809,7 @@ fun NotificationDetailSheet(
         Spacer(modifier = Modifier.height(18.dp))
 
         if (!notification.actionRoute.isNullOrBlank()) {
-            GlassButton(
+            SguActionButton(
                 text = bi(style.actionLabelEn, style.actionLabelAr),
                 onClick = { onOpenDestination(destination) },
                 prominent = true,
@@ -830,12 +830,12 @@ fun NotificationDetailSheet(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            CampusOutlinedButton(
+            SguOutlinedButton(
                 text = bi("Close", "إغلاق"),
                 onClick = onDismiss,
                 modifier = Modifier.weight(1f)
             )
-            CampusDestructiveButton(
+            SguDestructiveButton(
                 text = bi("Delete", "حذف"),
                 onClick = onDeleteRequest,
                 modifier = Modifier.weight(1f),

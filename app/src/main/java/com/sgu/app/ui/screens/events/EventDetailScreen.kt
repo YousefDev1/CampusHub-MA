@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.events
+package com.sgu.app.ui.screens.events
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.AnnouncementsEventsViewModel
@@ -49,36 +49,36 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sgu.app.model.UserRole
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.feedback.CampusConfirmationDialog
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.buttons.CampusSecondaryButton
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.feedback.SguConfirmationDialog
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.buttons.SguSecondaryButton
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassContainer
-import com.sgu.app.ui.components.glass.GlassHeroBackdropCard
-import com.sgu.app.ui.components.cards.SguMeshStyle
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSectionContainer
+import com.sgu.app.ui.components.surfaces.SguBannerCard
+import com.sgu.app.ui.components.cards.SguBannerStyle
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 
 @Composable
 fun EventDetailScreen(
     eventId: String,
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
-    val event = remember(uiState.data.campusEvents, eventId) {
-        uiState.data.campusEvents.firstOrNull { it.id == eventId }
+    val event = remember(uiState.data.events, eventId) {
+        uiState.data.events.firstOrNull { it.id == eventId }
     }
     val feedbacks = remember(uiState.data.eventFeedbacks, eventId) {
         uiState.data.eventFeedbacks.filter { it.eventId == eventId }
@@ -95,7 +95,7 @@ fun EventDetailScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Event details", "تفاصيل الفعالية"),
                 onBack = { appState.navigateBack() },
                 backContentDescription = bi("Navigate back", "العودة")
@@ -125,8 +125,8 @@ fun EventDetailScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(CampusSpacing.screenHorizontal),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                    .padding(SguSpacing.screenHorizontal),
+                verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
             ) {
                 if (!bannerText.isNullOrBlank()) {
                     EventInlineBanner(
@@ -138,12 +138,12 @@ fun EventDetailScreen(
                 }
 
                 // Editorial Header Card
-                val glass = GlassTheme.colors
+                val glass = SguSurfaceTheme.colors
                 val heroInk = glass.textOnGradient
-                GlassHeroBackdropCard(
+                SguBannerCard(
                     modifier = Modifier.fillMaxWidth(),
-                    meshStyle = SguMeshStyle.RoyalBlue,
-                    shape = GlassShapes.hero,
+                    bannerStyle = SguBannerStyle.RoyalBlue,
+                    shape = SguSurfaceShapes.hero,
                     contentPadding = PaddingValues(20.dp)
                 ) {
                     Row(
@@ -187,9 +187,9 @@ fun EventDetailScreen(
                 }
 
                 // Logistics & Capacity
-                GlassCard(
+                SguCard(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.Regular
+                    tone = SguSurfaceTone.Regular
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         EventMetaRow(
@@ -224,7 +224,7 @@ fun EventDetailScreen(
                 }
 
                 // Interactive RSVP & Ticket Actions
-                GlassContainer(
+                SguSectionContainer(
                     title = bi("Registration & pass", "التسجيل والتذكرة الرقمية"),
                     subtitle = if (event.isRegistered) {
                         bi(
@@ -237,10 +237,10 @@ fun EventDetailScreen(
                             "احجز مقعدك للحصول على تذكرة دخول رقمية فورية"
                         )
                     },
-                    intensity = GlassIntensity.Hero
+                    tone = SguSurfaceTone.Hero
                 ) {
                     if (!event.isRegistered) {
-                        CampusPrimaryButton(
+                        SguPrimaryButton(
                             text = bi("Register for event", "تأكيد التسجيل في الفعالية"),
                             onClick = { communicationViewModel.toggleEventRsvp(event.id) },
                             leadingIcon = {
@@ -254,9 +254,9 @@ fun EventDetailScreen(
                         )
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            CampusPrimaryButton(
+                            SguPrimaryButton(
                                 text = bi("Open event ticket", "عرض التذكرة الرقمية"),
-                                onClick = { appState.navigateTo(CampusRoute.EventTicket(event.id)) },
+                                onClick = { appState.navigateTo(SguRoute.EventTicket(event.id)) },
                                 leadingIcon = {
                                     Icon(
                                         imageVector = Icons.Filled.ConfirmationNumber,
@@ -271,7 +271,7 @@ fun EventDetailScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 if (!event.isCheckedIn && !isOrganizer) {
-                                    CampusSecondaryButton(
+                                    SguSecondaryButton(
                                         text = bi("Self check-in", "تسجيل الحضور"),
                                         onClick = { communicationViewModel.checkInEvent(event.id) },
                                         leadingIcon = {
@@ -284,7 +284,7 @@ fun EventDetailScreen(
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
-                                CampusOutlinedButton(
+                                SguOutlinedButton(
                                     text = bi("Cancel RSVP", "إلغاء التسجيل"),
                                     onClick = { showCancelRsvpDialog = true },
                                     modifier = Modifier.weight(1f)
@@ -295,19 +295,19 @@ fun EventDetailScreen(
                 }
 
                 // About
-                GlassContainer(
+                SguSectionContainer(
                     title = bi("About this event", "عن الفعالية")
                 ) {
                     Text(
                         text = bi(event.descriptionEn, event.descriptionAr),
                         style = MaterialTheme.typography.bodyLarge,
-                        color = GlassTheme.colors.textPrimary
+                        color = SguSurfaceTheme.colors.textPrimary
                     )
                 }
 
                 // Agenda
                 if (agenda.isNotEmpty()) {
-                    GlassContainer(
+                    SguSectionContainer(
                         title = bi("Event schedule", "برنامج الفعالية"),
                         subtitle = bi("Chronological session outline", "الجدول الزمني للجلسات")
                     ) {
@@ -337,7 +337,7 @@ fun EventDetailScreen(
                                         style = MaterialTheme.typography.bodyMedium.copy(
                                             fontFeatureSettings = "tnum"
                                         ),
-                                        color = GlassTheme.colors.textPrimary
+                                        color = SguSurfaceTheme.colors.textPrimary
                                     )
                                 }
                             }
@@ -346,14 +346,14 @@ fun EventDetailScreen(
                 }
 
                 // Check-in & Feedback Hub
-                GlassContainer(
+                SguSectionContainer(
                     title = bi("Check-in & attendee feedback", "تسجيل الحضور وتقييم الفعالية")
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (isOrganizer) {
-                            CampusSecondaryButton(
+                            SguSecondaryButton(
                                 text = bi("Open organizer check-in desk", "فتح مكتب تسجيل الحضور للمنظمين"),
-                                onClick = { appState.navigateTo(CampusRoute.EventCheckIn(event.id)) },
+                                onClick = { appState.navigateTo(SguRoute.EventCheckIn(event.id)) },
                                 leadingIcon = {
                                     Icon(
                                         imageVector = Icons.Filled.QrCodeScanner,
@@ -379,7 +379,7 @@ fun EventDetailScreen(
                                 Icon(
                                     imageVector = Icons.Filled.Star,
                                     contentDescription = null,
-                                    tint = CampusTheme.extendedColors.warning,
+                                    tint = SguTheme.extendedColors.warning,
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
@@ -396,9 +396,9 @@ fun EventDetailScreen(
                                 )
                             }
                         }
-                        CampusOutlinedButton(
+                        SguOutlinedButton(
                             text = bi("Write event feedback", "تقييم الفعالية"),
-                            onClick = { appState.navigateTo(CampusRoute.EventFeedbackScreen(event.id)) },
+                            onClick = { appState.navigateTo(SguRoute.EventFeedbackScreen(event.id)) },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Icons.Filled.RateReview,
@@ -411,13 +411,13 @@ fun EventDetailScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(CampusSpacing.lg))
+                Spacer(modifier = Modifier.height(SguSpacing.lg))
             }
         }
     }
 
     if (showCancelRsvpDialog && event != null) {
-        CampusConfirmationDialog(
+        SguConfirmationDialog(
             title = bi("Cancel registration?", "إلغاء التسجيل في الفعالية؟"),
             message = bi(
                 "Your reserved seat and pass ${event.ticketCode} for \"${event.titleEn}\" will be released.",

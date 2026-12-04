@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.announcements
+package com.sgu.app.ui.screens.announcements
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.AnnouncementsEventsViewModel
@@ -39,26 +39,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.sgu.app.model.Announcement
 import com.sgu.app.model.AnnouncementScope
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.feedback.CampusConfirmationDialog
-import com.sgu.app.ui.components.inputs.CampusDropdownField
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.navigation.CampusTabBar
-import com.sgu.app.ui.components.inputs.CampusTextField
-import com.sgu.app.ui.components.navigation.CampusTopBar
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassContainer
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.feedback.SguConfirmationDialog
+import com.sgu.app.ui.components.inputs.SguDropdownField
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.navigation.SguTabBar
+import com.sgu.app.ui.components.inputs.SguTextField
+import com.sgu.app.ui.components.navigation.SguTopBar
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSectionContainer
 import com.sgu.app.ui.components.feedback.PermissionDeniedView
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 
 @Composable
 fun CreateEditAnnouncementScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     editAnnouncementId: String? = null,
     modifier: Modifier = Modifier,
     communicationViewModel: AnnouncementsEventsViewModel = viewModel()
@@ -76,7 +76,7 @@ fun CreateEditAnnouncementScreen(
             modifier = modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
-                CampusTopBar(
+                SguTopBar(
                     title = bi("Official announcements", "الإعلانات الرسمية"),
                     onBack = { appState.navigateBack() },
                     backContentDescription = bi("Navigate back", "العودة")
@@ -129,7 +129,7 @@ fun CreateEditAnnouncementScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = if (isEditing) {
                     bi("Edit announcement", "تعديل الإعلان")
                 } else {
@@ -150,7 +150,7 @@ fun CreateEditAnnouncementScreen(
                 .padding(innerPadding)
         ) {
             if (!isEditing) {
-                CampusTabBar(
+                SguTabBar(
                     tabs = listOf(
                         bi("Compose", "إنشاء إعلان"),
                         bi(
@@ -168,8 +168,8 @@ fun CreateEditAnnouncementScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(CampusSpacing.screenHorizontal),
-                    verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                        .padding(SguSpacing.screenHorizontal),
+                    verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
                 ) {
                     Text(
                         text = bi(
@@ -183,24 +183,24 @@ fun CreateEditAnnouncementScreen(
                         AnnouncementFeedCard(
                             announcement = item,
                             showManageControls = true,
-                            onOpen = { appState.navigateTo(CampusRoute.AnnouncementDetail(item.id)) },
+                            onOpen = { appState.navigateTo(SguRoute.AnnouncementDetail(item.id)) },
                             onTogglePin = { communicationViewModel.togglePinAnnouncement(item.id) },
-                            onEdit = { appState.navigateTo(CampusRoute.CreateAnnouncement(item.id)) },
+                            onEdit = { appState.navigateTo(SguRoute.CreateAnnouncement(item.id)) },
                             onRequestDelete = { pendingDelete = item.id }
                         )
                     }
-                    Spacer(modifier = Modifier.height(CampusSpacing.lg))
+                    Spacer(modifier = Modifier.height(SguSpacing.lg))
                 }
             } else {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(CampusSpacing.screenHorizontal),
-                    verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                        .padding(SguSpacing.screenHorizontal),
+                    verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
                 ) {
                     // Audience selection
-                    GlassContainer(
+                    SguSectionContainer(
                         title = bi("Audience selection", "اختيار الجمهور المستهدف"),
                         subtitle = bi(
                             "Choose who receives this official announcement",
@@ -307,7 +307,7 @@ fun CreateEditAnnouncementScreen(
 
                             if (selectedScope == AnnouncementScope.COURSE) {
                                 val selectedCourse = uiState.data.courses.firstOrNull { it.code == selectedCourseCode }
-                                CampusDropdownField(
+                                SguDropdownField(
                                     label = bi("Target course", "المقرر المستهدف"),
                                     options = uiState.data.courses,
                                     selectedOption = selectedCourse,
@@ -323,7 +323,7 @@ fun CreateEditAnnouncementScreen(
                     }
 
                     // Bilingual content
-                    GlassContainer(
+                    SguSectionContainer(
                         title = bi("Announcement content", "محتوى الإعلان"),
                         subtitle = bi(
                             "Provide English details and an Arabic version for bilingual learners",
@@ -331,7 +331,7 @@ fun CreateEditAnnouncementScreen(
                         )
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            CampusTextField(
+                            SguTextField(
                                 value = titleEn,
                                 onValueChange = { titleEn = it },
                                 label = bi("Title (English)", "العنوان (بالإنجليزية)"),
@@ -341,7 +341,7 @@ fun CreateEditAnnouncementScreen(
                                 ),
                                 errorText = titleError
                             )
-                            CampusTextField(
+                            SguTextField(
                                 value = titleAr,
                                 onValueChange = { titleAr = it },
                                 label = bi("Title (Arabic, optional)", "العنوان (بالعربية - اختياري)"),
@@ -351,7 +351,7 @@ fun CreateEditAnnouncementScreen(
                                     "يُستخدم العنوان الإنجليزي تلقائياً عند تركه فارغاً."
                                 )
                             )
-                            CampusTextField(
+                            SguTextField(
                                 value = bodyEn,
                                 onValueChange = { bodyEn = it },
                                 label = bi("Body message (English)", "نص الإعلان (بالإنجليزية)"),
@@ -363,7 +363,7 @@ fun CreateEditAnnouncementScreen(
                                 maxLines = 6,
                                 errorText = bodyError
                             )
-                            CampusTextField(
+                            SguTextField(
                                 value = bodyAr,
                                 onValueChange = { bodyAr = it },
                                 label = bi("Body message (Arabic, optional)", "نص الإعلان (بالعربية - اختياري)"),
@@ -375,12 +375,12 @@ fun CreateEditAnnouncementScreen(
                     }
 
                     // Pin toggle
-                    GlassCard(
+                    SguCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 64.dp),
                         onClick = { isPinned = !isPinned },
-                        intensity = GlassIntensity.Regular
+                        tone = SguSurfaceTone.Regular
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -401,7 +401,7 @@ fun CreateEditAnnouncementScreen(
                                     Text(
                                         text = bi("Pin to top of feed", "تثبيت أعلى القائمة"),
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = GlassTheme.colors.textPrimary
+                                        color = SguSurfaceTheme.colors.textPrimary
                                     )
                                     Text(
                                         text = bi(
@@ -409,7 +409,7 @@ fun CreateEditAnnouncementScreen(
                                             "إبقاء الإعلانات المهمة ظاهرة في المقدمة."
                                         ),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = GlassTheme.colors.textSecondary
+                                        color = SguSurfaceTheme.colors.textSecondary
                                     )
                                 }
                             }
@@ -422,9 +422,9 @@ fun CreateEditAnnouncementScreen(
 
                     // Live preview
                     if (titleEn.isNotBlank() || bodyEn.isNotBlank()) {
-                        GlassContainer(
+                        SguSectionContainer(
                             title = bi("Preview", "معاينة الإعلان"),
-                            intensity = GlassIntensity.Hero
+                            tone = SguSurfaceTone.Hero
                         ) {
                             ScopePill(
                                 scope = selectedScope,
@@ -437,7 +437,7 @@ fun CreateEditAnnouncementScreen(
                                     titleAr.ifBlank { titleEn.ifBlank { "إعلان بدون عنوان" } }
                                 ),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = GlassTheme.colors.textPrimary
+                                color = SguSurfaceTheme.colors.textPrimary
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
@@ -446,21 +446,21 @@ fun CreateEditAnnouncementScreen(
                                     bodyAr.ifBlank { bodyEn.ifBlank { "تظهر معاينة نص الإعلان هنا." } }
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = GlassTheme.colors.textSecondary
+                                color = SguSurfaceTheme.colors.textSecondary
                             )
                         }
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                        horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
                     ) {
-                        CampusOutlinedButton(
+                        SguOutlinedButton(
                             text = bi("Cancel", "إلغاء"),
                             onClick = { appState.navigateBack() },
                             modifier = Modifier.weight(1f)
                         )
-                        CampusPrimaryButton(
+                        SguPrimaryButton(
                             text = if (isEditing) {
                                 bi("Save changes", "حفظ التعديلات")
                             } else {
@@ -513,7 +513,7 @@ fun CreateEditAnnouncementScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(CampusSpacing.lg))
+                    Spacer(modifier = Modifier.height(SguSpacing.lg))
                 }
             }
         }
@@ -522,7 +522,7 @@ fun CreateEditAnnouncementScreen(
     pendingDelete?.let { deleteId ->
         val target = uiState.data.announcements.firstOrNull { it.id == deleteId }
         if (target != null) {
-            CampusConfirmationDialog(
+            SguConfirmationDialog(
                 title = bi("Delete announcement?", "حذف الإعلان؟"),
                 message = bi(
                     "\"${target.titleEn}\" will be removed permanently.",

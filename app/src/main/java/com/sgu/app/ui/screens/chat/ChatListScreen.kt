@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,27 +51,27 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sgu.app.model.ChatConversation
 import com.sgu.app.model.UserRole
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.cards.CampusAvatar
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.inputs.CampusFilterChipRow
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.cards.SguAvatar
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.inputs.SguFilterChipRow
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorStateView
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassSurface
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSurface
 import com.sgu.app.ui.components.feedback.OfflineBanner
 import com.sgu.app.ui.components.feedback.OfflineStateView
 import com.sgu.app.ui.components.feedback.SkeletonCardList
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassElevation
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguSurfaceElevation
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.LocalBottomBarHeight
 import com.sgu.app.ui.theme.bi
 
@@ -83,13 +84,13 @@ private enum class ChatListFilter {
 
 @Composable
 fun ChatListScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     onOpenConversation: (String) -> Unit,
     onNewConversation: () -> Unit,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val uiState by appState.uiState.collectAsState()
+    val uiState by appState.uiState.collectAsStateWithLifecycle()
     val isArabic = uiState.isArabic
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedFilterIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -143,7 +144,7 @@ fun ChatListScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Messages", "الرسائل"),
                 subtitle = if (unreadTotal > 0) {
                     bi("$unreadTotal unread messages", "$unreadTotal رسائل غير مقروءة")
@@ -188,7 +189,7 @@ fun ChatListScreen(
                 (uiState.isLoading || uiState.isSyncing) && conversations.isEmpty() -> {
                     SkeletonCardList(
                         count = 5,
-                        modifier = Modifier.padding(CampusSpacing.screenHorizontal)
+                        modifier = Modifier.padding(SguSpacing.screenHorizontal)
                     )
                 }
 
@@ -196,15 +197,15 @@ fun ChatListScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = CampusSpacing.screenHorizontal),
-                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                            .padding(horizontal = SguSpacing.screenHorizontal),
+                        verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
                     ) {
                         OfflineBanner(
                             message = bi(
                                 "You are offline. Reconnect to send or receive messages.",
                                 "أنت غير متصل بالإنترنت. أعد الاتصال لإرسال أو استقبال الرسائل."
                             ),
-                            modifier = Modifier.padding(top = CampusSpacing.sm)
+                            modifier = Modifier.padding(top = SguSpacing.sm)
                         )
                         OfflineStateView(
                             title = bi("Messaging paused offline", "المراسلات متوقفة دون اتصال"),
@@ -226,7 +227,7 @@ fun ChatListScreen(
                         onRetry = { appState.refreshCurrentScreen() },
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(CampusSpacing.screenHorizontal)
+                            .padding(SguSpacing.screenHorizontal)
                     )
                 }
 
@@ -242,29 +243,29 @@ fun ChatListScreen(
                         onAction = onNewConversation,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(CampusSpacing.screenHorizontal)
+                            .padding(SguSpacing.screenHorizontal)
                     )
                 }
 
                 else -> {
-                    GlassSurface(
+                    SguSurface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
-                                horizontal = CampusSpacing.screenHorizontal,
-                                vertical = CampusSpacing.sm
+                                horizontal = SguSpacing.screenHorizontal,
+                                vertical = SguSpacing.sm
                             ),
-                        intensity = GlassIntensity.UltraThin,
-                        shape = GlassShapes.card,
-                        elevation = GlassElevation.subtle
+                        tone = SguSurfaceTone.UltraThin,
+                        shape = SguSurfaceShapes.card,
+                        elevation = SguSurfaceElevation.subtle
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                            verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                         ) {
-                            CampusSearchBar(
+                            SguSearchBar(
                                 query = searchQuery,
                                 onQueryChange = { searchQuery = it },
                                 placeholder = bi(
@@ -272,7 +273,7 @@ fun ChatListScreen(
                                     "ابحث في المحادثات أو المقررات أو المحاضرين..."
                                 )
                             )
-                            CampusFilterChipRow(
+                            SguFilterChipRow(
                                 options = filterOptions,
                                 selectedIndex = selectedFilterIndex,
                                 onSelected = { selectedFilterIndex = it }
@@ -284,7 +285,7 @@ fun ChatListScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = CampusSpacing.screenHorizontal),
+                                .padding(horizontal = SguSpacing.screenHorizontal),
                             contentAlignment = Alignment.Center
                         ) {
                             if (searchQuery.isNotBlank()) {
@@ -318,12 +319,12 @@ fun ChatListScreen(
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
-                                start = CampusSpacing.screenHorizontal,
-                                end = CampusSpacing.screenHorizontal,
-                                top = CampusSpacing.xs,
+                                start = SguSpacing.screenHorizontal,
+                                end = SguSpacing.screenHorizontal,
+                                top = SguSpacing.xs,
                                 bottom = 84.dp + LocalBottomBarHeight.current
                             ),
-                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.listItemGap)
+                            verticalArrangement = Arrangement.spacedBy(SguSpacing.listItemGap)
                         ) {
                             items(
                                 items = filteredConversations,
@@ -350,8 +351,8 @@ private fun ConversationRowCard(
     isArabic: Boolean,
     onClick: () -> Unit
 ) {
-    val extended = CampusTheme.extendedColors
-    val glass = GlassTheme.colors
+    val extended = SguTheme.extendedColors
+    val glass = SguSurfaceTheme.colors
     val hasUnread = conversation.unreadCount > 0
     val displayName = bi(conversation.participantNameEn, conversation.participantNameAr, isArabic)
     val lastMessage = bi(conversation.lastMessageEn, conversation.lastMessageAr, isArabic)
@@ -369,14 +370,14 @@ private fun ConversationRowCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+            horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
         ) {
             Box(
                 modifier = Modifier.semantics {
                     contentDescription = "$displayName, $statusDescription"
                 }
             ) {
-                CampusAvatar(
+                SguAvatar(
                     initials = conversation.avatarInitials,
                     size = 48.dp,
                     isOnline = false,
@@ -428,7 +429,7 @@ private fun ConversationRowCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    Spacer(modifier = Modifier.width(CampusSpacing.sm))
+                    Spacer(modifier = Modifier.width(SguSpacing.sm))
                     Text(
                         text = conversation.timestamp,
                         style = MaterialTheme.typography.labelSmall.copy(
@@ -448,13 +449,13 @@ private fun ConversationRowCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (conversation.isGroup) {
-                        CampusTagChip(
+                        SguTagChip(
                             text = bi("Group", "مجموعة"),
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     } else {
-                        CampusTagChip(
+                        SguTagChip(
                             text = roleLabel,
                             containerColor = MaterialTheme.colorScheme.surfaceVariant,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -462,7 +463,7 @@ private fun ConversationRowCard(
                     }
 
                     if (!conversation.courseCode.isNullOrBlank()) {
-                        CampusTagChip(
+                        SguTagChip(
                             text = conversation.courseCode,
                             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                             contentColor = MaterialTheme.colorScheme.onTertiaryContainer
@@ -471,7 +472,7 @@ private fun ConversationRowCard(
 
                     if (conversation.isOnline && !conversation.isGroup) {
                         Surface(
-                            shape = GlassShapes.pill,
+                            shape = SguSurfaceShapes.pill,
                             color = extended.successContainer
                         ) {
                             Text(
@@ -514,7 +515,7 @@ private fun ConversationRowCard(
                     )
 
                     if (hasUnread) {
-                        Spacer(modifier = Modifier.width(CampusSpacing.sm))
+                        Spacer(modifier = Modifier.width(SguSpacing.sm))
                         val unreadLabel = bi(
                             "${conversation.unreadCount} unread",
                             "${conversation.unreadCount} غير مقروء",

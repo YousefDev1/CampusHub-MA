@@ -44,32 +44,32 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.profile.ProfileViewModel
 import com.sgu.app.model.NotificationPreferences
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.feedback.CampusStatus
-import com.sgu.app.ui.components.navigation.CampusTopBar
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GradientBackground
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.feedback.SguStatus
+import com.sgu.app.ui.components.navigation.SguTopBar
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguScreenBackdrop
 import com.sgu.app.ui.components.feedback.StatusBadge
-import com.sgu.app.ui.screens.auth.CampusSwitchRow
-import com.sgu.app.ui.screens.auth.GlassSettingsGroupCard
+import com.sgu.app.ui.screens.auth.SguSwitchRow
+import com.sgu.app.ui.screens.auth.SguSettingsGroupCard
 import com.sgu.app.ui.screens.auth.InlineFeedbackBanner
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassBackdropVariant
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguBackdropVariant
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 
 /**
  * Module M – Notification Preferences Screen.
  * Frosted glass preference groups for Academic Announcements, Grades Published, Direct Messages,
  * Timetable & Attendance Changes, Admin Requests, Campus Events, Community Activity,
- * Quiet Hours, and Push / Email delivery channels wired to [CampusAppState.updateNotificationPreferences].
+ * Quiet Hours, and Push / Email delivery channels wired to [SguAppState.updateNotificationPreferences].
  */
 @Composable
 fun NotificationPreferencesScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     profileViewModel: ProfileViewModel = viewModel(),
     onBack: () -> Unit = { appState.navigateBack() }
@@ -77,7 +77,7 @@ fun NotificationPreferencesScreen(
     val uiState by appState.uiState.collectAsStateWithLifecycle()
     val profileUiState by profileViewModel.uiState.collectAsStateWithLifecycle()
     val prefs = profileUiState.notificationPreferences
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val bannerMsg = if (uiState.isArabic) profileUiState.bannerMessageAr else profileUiState.bannerMessageEn
 
     val anyPushEnabled = prefs.academicUpdates ||
@@ -85,7 +85,7 @@ fun NotificationPreferencesScreen(
         prefs.attendanceAlerts ||
         prefs.announcements ||
         prefs.chatMessages ||
-        prefs.campusEvents ||
+        prefs.universityEvents ||
         prefs.serviceRequests ||
         prefs.socialActivity
 
@@ -94,15 +94,15 @@ fun NotificationPreferencesScreen(
         profileViewModel.updateNotificationPreferences(transform(prefs))
     }
 
-    GradientBackground(
+    SguScreenBackdrop(
         modifier = modifier.fillMaxSize(),
-        variant = GlassBackdropVariant.Default
+        variant = SguBackdropVariant.Default
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
-                CampusTopBar(
+                SguTopBar(
                     title = bi("Notification preferences", "تفضيلات الإشعارات"),
                     subtitle = bi("Delivery channels and categories", "قنوات التسليم والتصنيفات"),
                     onBack = onBack,
@@ -115,7 +115,7 @@ fun NotificationPreferencesScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = CampusTheme.spacing.screenHorizontal, vertical = 14.dp),
+                    .padding(horizontal = SguTheme.spacing.screenHorizontal, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 if (!bannerMsg.isNullOrBlank()) {
@@ -127,9 +127,9 @@ fun NotificationPreferencesScreen(
                 }
 
                 // Header summary glass card
-                GlassCard(
+                SguCard(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.Hero,
+                    tone = SguSurfaceTone.Hero,
                     accentGlow = MaterialTheme.colorScheme.primary
                 ) {
                     Row(
@@ -138,7 +138,7 @@ fun NotificationPreferencesScreen(
                     ) {
                         Surface(
                             modifier = Modifier.size(46.dp),
-                            shape = GlassShapes.iconContainer,
+                            shape = SguSurfaceShapes.iconContainer,
                             color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -169,8 +169,8 @@ fun NotificationPreferencesScreen(
                 }
 
                 // Delivery Channels & Quiet Hours
-                GlassSettingsGroupCard(title = bi("Delivery channels and quiet hours", "قنوات التسليم وساعات الهدوء")) {
-                    CampusSwitchRow(
+                SguSettingsGroupCard(title = bi("Delivery channels and quiet hours", "قنوات التسليم وساعات الهدوء")) {
+                    SguSwitchRow(
                         title = bi("Push notifications", "الإشعارات الفورية (Push)"),
                         subtitle = bi(
                             "Deliver real-time alerts to this device for enabled campus categories.",
@@ -187,7 +187,7 @@ fun NotificationPreferencesScreen(
                                         attendanceAlerts = true,
                                         announcements = true,
                                         chatMessages = true,
-                                        campusEvents = true,
+                                        universityEvents = true,
                                         serviceRequests = true
                                     )
                                 } else {
@@ -197,7 +197,7 @@ fun NotificationPreferencesScreen(
                                         attendanceAlerts = false,
                                         announcements = false,
                                         chatMessages = false,
-                                        campusEvents = false,
+                                        universityEvents = false,
                                         serviceRequests = false,
                                         socialActivity = false
                                     )
@@ -206,7 +206,7 @@ fun NotificationPreferencesScreen(
                         }
                     )
                     HorizontalDivider(color = glass.borderSubtle)
-                    CampusSwitchRow(
+                    SguSwitchRow(
                         title = bi("Email digest", "الملخص البريدي اليومي"),
                         subtitle = bi(
                             "Send a daily recap of published grades, deadlines, and request updates to ${uiState.currentUser.email}.",
@@ -217,7 +217,7 @@ fun NotificationPreferencesScreen(
                         onCheckedChange = { enabled -> update { it.copy(emailDigest = enabled) } }
                     )
                     HorizontalDivider(color = glass.borderSubtle)
-                    CampusSwitchRow(
+                    SguSwitchRow(
                         title = bi("Quiet hours", "ساعات الهدوء"),
                         subtitle = bi(
                             "Pause non-urgent notifications during quiet hours.",
@@ -241,7 +241,7 @@ fun NotificationPreferencesScreen(
                                 color = MaterialTheme.colorScheme.secondary
                             )
                             StatusBadge(
-                                status = CampusStatus.Published,
+                                status = SguStatus.Published,
                                 label = bi("Scheduled", "مجدول")
                             )
                         }
@@ -249,8 +249,8 @@ fun NotificationPreferencesScreen(
                 }
 
                 // Academics & Grades
-                GlassSettingsGroupCard(title = bi("Academics and schedule", "الأكاديميات والجدول الدراسي")) {
-                    CampusSwitchRow(
+                SguSettingsGroupCard(title = bi("Academics and schedule", "الأكاديميات والجدول الدراسي")) {
+                    SguSwitchRow(
                         title = bi("Academic announcements", "الإعلانات الأكاديمية"),
                         subtitle = bi(
                             "Receive official notices from university administration, your faculty, and enrolled courses.",
@@ -263,7 +263,7 @@ fun NotificationPreferencesScreen(
                         }
                     )
                     HorizontalDivider(color = glass.borderSubtle)
-                    CampusSwitchRow(
+                    SguSwitchRow(
                         title = bi("Grades published", "نشر الدرجات"),
                         subtitle = bi(
                             "Alert immediately when Academic Affairs publishes midterm, lab, or final grades.",
@@ -274,7 +274,7 @@ fun NotificationPreferencesScreen(
                         onCheckedChange = { enabled -> update { it.copy(gradePublished = enabled) } }
                     )
                     HorizontalDivider(color = glass.borderSubtle)
-                    CampusSwitchRow(
+                    SguSwitchRow(
                         title = bi("Timetable and attendance changes", "تغييرات الجدول والحضور"),
                         subtitle = bi(
                             "Notify about lecture room changes, exam hall assignments, and attendance alerts.",
@@ -287,8 +287,8 @@ fun NotificationPreferencesScreen(
                 }
 
                 // Communication, Requests & Campus Life
-                GlassSettingsGroupCard(title = bi("Communication and campus services", "التواصل والخدمات الجامعية")) {
-                    CampusSwitchRow(
+                SguSettingsGroupCard(title = bi("Communication and campus services", "التواصل والخدمات الجامعية")) {
+                    SguSwitchRow(
                         title = bi("Direct messages", "الرسائل المباشرة"),
                         subtitle = bi(
                             "Show notifications for new replies from instructors, TAs, and student groups.",
@@ -299,7 +299,7 @@ fun NotificationPreferencesScreen(
                         onCheckedChange = { enabled -> update { it.copy(chatMessages = enabled) } }
                     )
                     HorizontalDivider(color = glass.borderSubtle)
-                    CampusSwitchRow(
+                    SguSwitchRow(
                         title = bi("Admin and service requests", "الطلبات الإدارية والخدمات"),
                         subtitle = bi(
                             "Track certificate approvals, information requests, and support ticket responses.",
@@ -310,18 +310,18 @@ fun NotificationPreferencesScreen(
                         onCheckedChange = { enabled -> update { it.copy(serviceRequests = enabled) } }
                     )
                     HorizontalDivider(color = glass.borderSubtle)
-                    CampusSwitchRow(
+                    SguSwitchRow(
                         title = bi("Campus events", "فعاليات الحرم الجامعي"),
                         subtitle = bi(
                             "Receive reminders for RSVP'd workshops, career fairs, and digital pass check-ins.",
                             "استلام تذكيرات بالورش ومعارض التوظيف والتذاكر الرقمية المسجل بها."
                         ),
                         icon = Icons.Default.Event,
-                        checked = prefs.campusEvents,
-                        onCheckedChange = { enabled -> update { it.copy(campusEvents = enabled) } }
+                        checked = prefs.universityEvents,
+                        onCheckedChange = { enabled -> update { it.copy(universityEvents = enabled) } }
                     )
                     HorizontalDivider(color = glass.borderSubtle)
-                    CampusSwitchRow(
+                    SguSwitchRow(
                         title = bi("Community and clubs activity", "نشاط المجتمع والأندية"),
                         subtitle = bi(
                             "Notify on replies to your community posts and new club announcements.",
@@ -333,7 +333,7 @@ fun NotificationPreferencesScreen(
                     )
                 }
 
-                CampusOutlinedButton(
+                SguOutlinedButton(
                     text = bi("Restore default preferences", "استعادة الإعدادات الافتراضية"),
                     onClick = {
                         profileViewModel.clearBanner()

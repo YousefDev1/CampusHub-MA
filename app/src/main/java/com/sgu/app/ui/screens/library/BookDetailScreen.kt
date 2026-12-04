@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.library
+package com.sgu.app.ui.screens.library
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.LibraryViewModel
@@ -47,31 +47,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.feedback.CampusConfirmationDialog
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.buttons.CampusSecondaryButton
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.feedback.SguConfirmationDialog
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.buttons.SguSecondaryButton
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassContainer
-import com.sgu.app.ui.components.glass.GlassHeroBackdropCard
-import com.sgu.app.ui.components.cards.SguMeshStyle
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSectionContainer
+import com.sgu.app.ui.components.surfaces.SguBannerCard
+import com.sgu.app.ui.components.cards.SguBannerStyle
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
 import com.sgu.app.ui.theme.CyanAccent
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 
 @Composable
 fun BookDetailScreen(
     bookId: String,
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     communicationViewModel: LibraryViewModel = viewModel()
 ) {
@@ -87,7 +87,7 @@ fun BookDetailScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Book details", "تفاصيل الكتاب"),
                 onBack = { appState.navigateBack() },
                 backContentDescription = bi("Navigate back", "العودة")
@@ -114,8 +114,8 @@ fun BookDetailScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(CampusSpacing.screenHorizontal),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                    .padding(SguSpacing.screenHorizontal),
+                verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
             ) {
                 if (!bannerText.isNullOrBlank()) {
                     LibraryInlineBanner(
@@ -127,12 +127,12 @@ fun BookDetailScreen(
                 }
 
                 // Editorial Book Cover Spine Card
-                val glass = GlassTheme.colors
+                val glass = SguSurfaceTheme.colors
                 val coverInk = glass.textOnGradient
-                GlassHeroBackdropCard(
+                SguBannerCard(
                     modifier = Modifier.fillMaxWidth(),
-                    meshStyle = SguMeshStyle.RoyalBlue,
-                    shape = GlassShapes.hero,
+                    bannerStyle = SguBannerStyle.RoyalBlue,
+                    shape = SguSurfaceShapes.hero,
                     contentPadding = PaddingValues(0.dp)
                 ) {
                     Row(
@@ -211,21 +211,21 @@ fun BookDetailScreen(
                 }
 
                 // Availability & Interactive Actions
-                GlassContainer(
+                SguSectionContainer(
                     title = bi("Availability & borrowing", "التوافر والاستعارة"),
                     subtitle = bi(
                         "${book.copiesAvailable} of ${book.totalCopies} physical copies on shelf ${book.shelfLocation}",
                         "${book.copiesAvailable} من ${book.totalCopies} نسخ ورقية متوفرة على الرف ${book.shelfLocation}"
                     ),
-                    intensity = GlassIntensity.Hero
+                    tone = SguSurfaceTone.Hero
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (book.borrowedByMe && !book.dueDate.isNullOrBlank()) {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = MaterialTheme.shapes.medium,
-                                color = CampusTheme.extendedColors.infoContainer,
-                                contentColor = CampusTheme.extendedColors.onInfoContainer
+                                color = SguTheme.extendedColors.infoContainer,
+                                contentColor = SguTheme.extendedColors.onInfoContainer
                             ) {
                                 Row(
                                     modifier = Modifier.padding(12.dp),
@@ -246,7 +246,7 @@ fun BookDetailScreen(
                         }
 
                         if (book.borrowedByMe) {
-                            CampusPrimaryButton(
+                            SguPrimaryButton(
                                 text = bi("Return book", "إرجاع الكتاب"),
                                 onClick = { showReturnDialog = true },
                                 leadingIcon = {
@@ -259,7 +259,7 @@ fun BookDetailScreen(
                                 modifier = Modifier.fillMaxWidth()
                             )
                         } else if (book.isAvailable) {
-                            CampusPrimaryButton(
+                            SguPrimaryButton(
                                 text = bi("Borrow book (14 days)", "استعارة الكتاب (١٤ يوماً)"),
                                 onClick = {
                                     communicationViewModel.borrowBook(book.id)
@@ -273,7 +273,7 @@ fun BookDetailScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            CampusOutlinedButton(
+                            SguOutlinedButton(
                                 text = if (book.isReserved) {
                                     bi("Cancel reservation", "إلغاء الحجز")
                                 } else {
@@ -298,7 +298,7 @@ fun BookDetailScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            CampusSecondaryButton(
+                            SguSecondaryButton(
                                 text = if (book.isReserved) {
                                     bi("Cancel reservation", "إلغاء الحجز")
                                 } else {
@@ -319,9 +319,9 @@ fun BookDetailScreen(
                 }
 
                 // Metadata
-                GlassCard(
+                SguCard(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.Regular
+                    tone = SguSurfaceTone.Regular
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         BookMetaLine(
@@ -349,19 +349,19 @@ fun BookDetailScreen(
 
                 // Synopsis
                 if (book.descriptionEn.isNotBlank()) {
-                    GlassContainer(
+                    SguSectionContainer(
                         title = bi("About this book", "نبذة عن الكتاب")
                     ) {
                         Text(
                             text = bi(book.descriptionEn, book.descriptionAr.ifBlank { book.descriptionEn }),
                             style = MaterialTheme.typography.bodyLarge,
-                            color = GlassTheme.colors.textPrimary
+                            color = SguSurfaceTheme.colors.textPrimary
                         )
                     }
                 }
 
                 // Borrowing Policy
-                GlassContainer(
+                SguSectionContainer(
                     title = bi("Borrowing policy", "سياسة الاستعارة")
                 ) {
                     Text(
@@ -370,17 +370,17 @@ fun BookDetailScreen(
                             "تتم مزامنة عمليات الاستعارة والإرجاع مباشرة مع حساب المكتبة الجامعية."
                         ),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = GlassTheme.colors.textSecondary
+                        color = SguSurfaceTheme.colors.textSecondary
                     )
                 }
 
-                Spacer(modifier = Modifier.height(CampusSpacing.lg))
+                Spacer(modifier = Modifier.height(SguSpacing.lg))
             }
         }
     }
 
     if (showReturnDialog && book != null) {
-        CampusConfirmationDialog(
+        SguConfirmationDialog(
             title = bi("Return \"${book.titleEn}\"?", "إرجاع \"${book.titleAr}\"؟"),
             message = bi(
                 "This marks the book as returned to Central Library shelf ${book.shelfLocation} and frees one borrowing slot.",

@@ -62,38 +62,38 @@ import com.sgu.app.model.ComplaintItem
 import com.sgu.app.model.DepartmentContact
 import com.sgu.app.model.RequestStatus
 import com.sgu.app.model.UserRole
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.inputs.CampusDropdownField
-import com.sgu.app.ui.components.navigation.CampusModalBottomSheet
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.inputs.CampusSegmentedControl
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.buttons.CampusSecondaryButton
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.inputs.CampusTextField
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.inputs.SguDropdownField
+import com.sgu.app.ui.components.navigation.SguModalBottomSheet
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.inputs.SguSegmentedControl
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.components.buttons.SguSecondaryButton
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.inputs.SguTextField
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorStateView
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassContainer
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSectionContainer
 import com.sgu.app.ui.components.feedback.OfflineBanner
 import com.sgu.app.ui.components.feedback.OfflineStateView
 import com.sgu.app.ui.components.feedback.SkeletonCardList
 import com.sgu.app.ui.components.feedback.SuccessBanner
 import com.sgu.app.ui.components.feedback.SuccessStateView
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 
 @Composable
 fun DepartmentDirectoryScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     servicesViewModel: ServicesViewModel = viewModel()
 ) {
@@ -129,7 +129,7 @@ fun DepartmentDirectoryScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Department directory", "دليل الإدارات والأقسام"),
                 subtitle = bi("${contacts.size} university offices", "${contacts.size} إدارات وأقسام"),
                 onBack = { appState.navigateBack() },
@@ -148,8 +148,8 @@ fun DepartmentDirectoryScreen(
                     dismissDescription = bi("Dismiss message", "إغلاق الرسالة"),
                     onDismiss = { copiedMessage = null },
                     modifier = Modifier.padding(
-                        horizontal = CampusSpacing.screenHorizontal,
-                        vertical = CampusSpacing.sm
+                        horizontal = SguSpacing.screenHorizontal,
+                        vertical = SguSpacing.sm
                     )
                 )
             }
@@ -157,15 +157,15 @@ fun DepartmentDirectoryScreen(
             val dirError = if (uiState.isArabic) uiState.screenErrorAr else uiState.screenErrorEn
             when {
                 uiState.isLoading && contacts.isEmpty() -> {
-                    SkeletonCardList(modifier = Modifier.padding(CampusSpacing.screenHorizontal))
+                    SkeletonCardList(modifier = Modifier.padding(SguSpacing.screenHorizontal))
                 }
                 uiState.isOffline && contacts.isEmpty() -> {
                     Column(modifier = Modifier.fillMaxSize()) {
                         OfflineBanner(
                             message = bi("You are offline. Reconnect to refresh office contacts.", "أنت غير متصل بالإنترنت."),
                             modifier = Modifier.padding(
-                                horizontal = CampusSpacing.screenHorizontal,
-                                vertical = CampusSpacing.sm
+                                horizontal = SguSpacing.screenHorizontal,
+                                vertical = SguSpacing.sm
                             )
                         )
                         OfflineStateView(
@@ -199,12 +199,12 @@ fun DepartmentDirectoryScreen(
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(CampusSpacing.screenHorizontal),
-                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                        contentPadding = PaddingValues(SguSpacing.screenHorizontal),
+                        verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
                     ) {
                         item(key = "dir_search") {
-                            Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-                                CampusSearchBar(
+                            Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
+                                SguSearchBar(
                                     query = searchQuery,
                                     onQueryChange = { searchQuery = it },
                                     placeholder = bi(
@@ -216,7 +216,7 @@ fun DepartmentDirectoryScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                                    horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                                 ) {
                                     faculties.forEach { (en, ar) ->
                                         FilterChip(
@@ -225,8 +225,8 @@ fun DepartmentDirectoryScreen(
                                             border = null,
                                             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                             colors = FilterChipDefaults.filterChipColors(
-                                                containerColor = GlassTheme.colors.fillUltraThin,
-                                                labelColor = GlassTheme.colors.textPrimary
+                                                containerColor = SguSurfaceTheme.colors.fillUltraThin,
+                                                labelColor = SguSurfaceTheme.colors.textPrimary
                                             ),
                                             label = {
                                                 Text(
@@ -294,11 +294,11 @@ private fun DepartmentContactCard(
     onCopyEmail: () -> Unit,
     onCopyPhone: () -> Unit
 ) {
-    CampusCard(
+    SguSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        variant = CampusCardVariant.Outlined
+        variant = SguCardVariant.Outlined
     ) {
-        CampusTagChip(text = bi(contact.facultyEn, contact.facultyAr))
+        SguTagChip(text = bi(contact.facultyEn, contact.facultyAr))
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = bi(contact.departmentEn, contact.departmentAr),
@@ -333,7 +333,7 @@ private fun DepartmentContactCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            CampusSecondaryButton(
+            SguSecondaryButton(
                 text = bi("Copy email", "نسخ البريد"),
                 onClick = onCopyEmail,
                 leadingIcon = {
@@ -345,7 +345,7 @@ private fun DepartmentContactCard(
                 },
                 modifier = Modifier.weight(1f)
             )
-            CampusOutlinedButton(
+            SguOutlinedButton(
                 text = bi("Copy phone", "نسخ الهاتف"),
                 onClick = onCopyPhone,
                 leadingIcon = {
@@ -386,7 +386,7 @@ private fun DirectoryDetailLine(
 
 @Composable
 fun ComplaintsListScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     servicesViewModel: ServicesViewModel = viewModel()
 ) {
@@ -430,7 +430,7 @@ fun ComplaintsListScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Complaints & suggestions", "الشكاوى والمقترحات"),
                 subtitle = bi("${complaints.size} submissions", "${complaints.size} بلاغات ومقترحات"),
                 onBack = { appState.navigateBack() },
@@ -439,7 +439,7 @@ fun ComplaintsListScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { appState.navigateTo(CampusRoute.SubmitComplaint) },
+                onClick = { appState.navigateTo(SguRoute.SubmitComplaint) },
                 icon = { Icon(imageVector = Icons.Filled.Add, contentDescription = null) },
                 text = {
                     Text(
@@ -464,8 +464,8 @@ fun ComplaintsListScreen(
                     onDismiss = { appState.clearBannerMessage() },
                     isError = uiState.isBannerError,
                     modifier = Modifier.padding(
-                        horizontal = CampusSpacing.screenHorizontal,
-                        vertical = CampusSpacing.sm
+                        horizontal = SguSpacing.screenHorizontal,
+                        vertical = SguSpacing.sm
                     )
                 )
             }
@@ -473,7 +473,7 @@ fun ComplaintsListScreen(
             val errMsg = bi(uiState.screenErrorEn.orEmpty(), uiState.screenErrorAr.orEmpty())
             when {
                 uiState.isLoading && complaints.isEmpty() -> {
-                    SkeletonCardList(modifier = Modifier.padding(CampusSpacing.screenHorizontal))
+                    SkeletonCardList(modifier = Modifier.padding(SguSpacing.screenHorizontal))
                 }
                 uiState.isOffline && complaints.isEmpty() -> {
                     OfflineStateView(
@@ -502,7 +502,7 @@ fun ComplaintsListScreen(
                             "شارك مقترحات تطوير الحرم الجامعي أو أبلغ عن أي مشكلة بسرية تامة."
                         ),
                         actionLabel = bi("Submit feedback", "إرسال مقترح"),
-                        onAction = { appState.navigateTo(CampusRoute.SubmitComplaint) },
+                        onAction = { appState.navigateTo(SguRoute.SubmitComplaint) },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -510,16 +510,16 @@ fun ComplaintsListScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            start = CampusSpacing.screenHorizontal,
-                            end = CampusSpacing.screenHorizontal,
-                            top = CampusSpacing.md,
+                            start = SguSpacing.screenHorizontal,
+                            end = SguSpacing.screenHorizontal,
+                            top = SguSpacing.md,
                             bottom = 96.dp
                         ),
-                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                        verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
                     ) {
                         item(key = "cmp_search") {
-                            Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-                                CampusSearchBar(
+                            Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
+                                SguSearchBar(
                                     query = searchQuery,
                                     onQueryChange = { searchQuery = it },
                                     placeholder = bi("Search complaints or departments...", "ابحث في الشكاوى أو الإدارات...")
@@ -528,7 +528,7 @@ fun ComplaintsListScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                                    horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                                 ) {
                                     statusFilters.forEachIndexed { idx, st ->
                                         FilterChip(
@@ -537,8 +537,8 @@ fun ComplaintsListScreen(
                                             border = null,
                                             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                             colors = FilterChipDefaults.filterChipColors(
-                                                containerColor = GlassTheme.colors.fillUltraThin,
-                                                labelColor = GlassTheme.colors.textPrimary
+                                                containerColor = SguSurfaceTheme.colors.fillUltraThin,
+                                                labelColor = SguSurfaceTheme.colors.textPrimary
                                             ),
                                             label = {
                                                 Text(
@@ -581,7 +581,7 @@ fun ComplaintsListScreen(
 
     val activeDetail = activeDetailId?.let { id -> complaints.firstOrNull { it.id == id } }
     if (activeDetail != null) {
-        CampusModalBottomSheet(
+        SguModalBottomSheet(
             onDismissRequest = { activeDetailId = null },
             title = bi(activeDetail.subjectEn, activeDetail.subjectAr)
         ) {
@@ -591,15 +591,15 @@ fun ComplaintsListScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CampusTagChip(text = "${activeDetail.id} · ${bi(activeDetail.categoryEn, activeDetail.categoryAr)}")
+                    SguTagChip(text = "${activeDetail.id} · ${bi(activeDetail.categoryEn, activeDetail.categoryAr)}")
                     RequestStatusPill(status = activeDetail.status)
                 }
 
                 if (activeDetail.isAnonymous) {
                     Surface(
                         shape = MaterialTheme.shapes.small,
-                        color = CampusTheme.extendedColors.neutralContainer,
-                        contentColor = CampusTheme.extendedColors.onNeutralContainer
+                        color = SguTheme.extendedColors.neutralContainer,
+                        contentColor = SguTheme.extendedColors.onNeutralContainer
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -638,7 +638,7 @@ fun ComplaintsListScreen(
                 }
 
                 if (isStaffReviewer && activeDetail.status != RequestStatus.COMPLETED) {
-                    CampusTextField(
+                    SguTextField(
                         value = staffResolutionNote,
                         onValueChange = { staffResolutionNote = it },
                         label = bi("Resolution note", "ملاحظة الحل"),
@@ -646,7 +646,7 @@ fun ComplaintsListScreen(
                         singleLine = false,
                         maxLines = 3
                     )
-                    CampusPrimaryButton(
+                    SguPrimaryButton(
                         text = bi("Mark resolved", "تحديد كمحلول"),
                         onClick = {
                             servicesViewModel.updateComplaintStatus(
@@ -663,7 +663,7 @@ fun ComplaintsListScreen(
                     )
                 }
 
-                CampusOutlinedButton(
+                SguOutlinedButton(
                     text = bi("Close", "إغلاق"),
                     onClick = { activeDetailId = null },
                     modifier = Modifier.fillMaxWidth()
@@ -678,9 +678,9 @@ private fun ComplaintCard(
     item: ComplaintItem,
     onClick: () -> Unit
 ) {
-    CampusCard(
+    SguSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        variant = CampusCardVariant.Outlined,
+        variant = SguCardVariant.Outlined,
         onClick = onClick
     ) {
         Row(
@@ -692,12 +692,12 @@ private fun ComplaintCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                CampusTagChip(text = item.id)
+                SguTagChip(text = item.id)
                 if (item.isAnonymous) {
                     Surface(
                         shape = MaterialTheme.shapes.small,
-                        color = CampusTheme.extendedColors.neutralContainer,
-                        contentColor = CampusTheme.extendedColors.onNeutralContainer
+                        color = SguTheme.extendedColors.neutralContainer,
+                        contentColor = SguTheme.extendedColors.onNeutralContainer
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
@@ -751,7 +751,7 @@ private fun ComplaintCard(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubmitComplaintScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     servicesViewModel: ServicesViewModel = viewModel()
 ) {
@@ -789,7 +789,7 @@ fun SubmitComplaintScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Submit complaint or suggestion", "تقديم شكوى أو مقترح"),
                 onBack = { appState.navigateBack() },
                 backContentDescription = bi("Navigate back", "العودة")
@@ -801,7 +801,7 @@ fun SubmitComplaintScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .padding(CampusSpacing.screenHorizontal),
+                    .padding(SguSpacing.screenHorizontal),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -821,17 +821,17 @@ fun SubmitComplaintScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(CampusSpacing.screenHorizontal),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                    .padding(SguSpacing.screenHorizontal),
+                verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
             ) {
                 val types = listOf(bi("Complaint", "شكوى"), bi("Suggestion", "مقترح"))
-                CampusSegmentedControl(options = types, selectedIndex = submissionKind, onOptionSelected = { submissionKind = it })
+                SguSegmentedControl(options = types, selectedIndex = submissionKind, onOptionSelected = { submissionKind = it })
 
-                GlassContainer(
+                SguSectionContainer(
                     title = bi("Submission details", "تفاصيل الشكوى أو المقترح")
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CampusDropdownField(
+                        SguDropdownField(
                             label = bi("Category", "التصنيف"),
                             options = categories,
                             selectedOption = categories.getOrNull(selectedCategoryIdx),
@@ -840,7 +840,7 @@ fun SubmitComplaintScreen(
                         )
 
                         if (departments.isNotEmpty()) {
-                            CampusDropdownField(
+                            SguDropdownField(
                                 label = bi("Target department", "الإدارة المعنية"),
                                 options = departments,
                                 selectedOption = departments.getOrNull(selectedDeptIdx),
@@ -849,7 +849,7 @@ fun SubmitComplaintScreen(
                             )
                         }
 
-                        CampusTextField(
+                        SguTextField(
                             value = subject,
                             onValueChange = { subject = it },
                             label = bi("Subject", "العنوان"),
@@ -860,7 +860,7 @@ fun SubmitComplaintScreen(
                             errorText = subjectError
                         )
 
-                        CampusTextField(
+                        SguTextField(
                             value = description,
                             onValueChange = { description = it },
                             label = bi("Details", "التفاصيل"),
@@ -875,9 +875,9 @@ fun SubmitComplaintScreen(
                     }
                 }
 
-                GlassCard(
+                SguCard(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.Regular
+                    tone = SguSurfaceTone.Regular
                 ) {
                     Row(
                         modifier = Modifier
@@ -890,7 +890,7 @@ fun SubmitComplaintScreen(
                             Text(
                                 text = bi("Submit anonymously", "تقديم بشكل سري"),
                                 style = MaterialTheme.typography.titleSmall,
-                                color = GlassTheme.colors.textPrimary
+                                color = SguSurfaceTheme.colors.textPrimary
                             )
                             Text(
                                 text = bi(
@@ -898,7 +898,7 @@ fun SubmitComplaintScreen(
                                     "إخفاء اسمك ورقمك الجامعي عن الإدارة المستلمة."
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = GlassTheme.colors.textSecondary
+                                color = SguSurfaceTheme.colors.textSecondary
                             )
                         }
                         Switch(
@@ -910,14 +910,14 @@ fun SubmitComplaintScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                    horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
                 ) {
-                    CampusOutlinedButton(
+                    SguOutlinedButton(
                         text = bi("Cancel", "إلغاء"),
                         onClick = { appState.navigateBack() },
                         modifier = Modifier.weight(1f)
                     )
-                    CampusPrimaryButton(
+                    SguPrimaryButton(
                         text = if (submissionKind == 0) {
                             bi("Submit complaint", "إرسال الشكوى")
                         } else {
@@ -950,7 +950,7 @@ fun SubmitComplaintScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(CampusSpacing.lg))
+                Spacer(modifier = Modifier.height(SguSpacing.lg))
             }
         }
     }

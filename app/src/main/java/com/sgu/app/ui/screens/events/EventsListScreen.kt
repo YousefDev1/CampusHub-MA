@@ -57,37 +57,37 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.sgu.app.model.CampusEvent
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.cards.CampusFrostedCircleBadge
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.inputs.CampusSegmentedControl
-import com.sgu.app.ui.components.buttons.CampusSecondaryButton
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.model.SguEvent
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.cards.SguIconBadge
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.components.inputs.SguSegmentedControl
+import com.sgu.app.ui.components.buttons.SguSecondaryButton
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorStateView
 import com.sgu.app.ui.components.feedback.OfflineBanner
 import com.sgu.app.ui.components.feedback.OfflineStateView
-import com.sgu.app.ui.components.glass.GlassHeroBackdropCard
-import com.sgu.app.ui.components.cards.SguMeshStyle
+import com.sgu.app.ui.components.surfaces.SguBannerCard
+import com.sgu.app.ui.components.cards.SguBannerStyle
 import com.sgu.app.ui.components.feedback.SkeletonCardList
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
 import com.sgu.app.ui.theme.CyanAccent
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.OnCyanBrand
 import com.sgu.app.ui.theme.bi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EventsListScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     communicationViewModel: AnnouncementsEventsViewModel = viewModel()
 ) {
@@ -97,7 +97,7 @@ fun EventsListScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategoryEn by rememberSaveable { mutableStateOf("ALL") }
 
-    val events = uiState.data.campusEvents
+    val events = uiState.data.events
     val categories = remember(events) {
         val unique = events.map { it.categoryEn to it.categoryAr }.distinctBy { it.first }
         listOf("ALL" to "الكل") + unique
@@ -131,7 +131,7 @@ fun EventsListScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Campus events", "فعاليات الجامعة"),
                 subtitle = bi(
                     "${events.count { it.isRegistered }} registered · ${events.size} upcoming",
@@ -156,8 +156,8 @@ fun EventsListScreen(
                     onDismiss = { appState.clearBannerMessage() },
                     isError = uiState.isBannerError,
                     modifier = Modifier.padding(
-                        horizontal = CampusSpacing.screenHorizontal,
-                        vertical = CampusSpacing.sm
+                        horizontal = SguSpacing.screenHorizontal,
+                        vertical = SguSpacing.sm
                     )
                 )
             }
@@ -167,7 +167,7 @@ fun EventsListScreen(
                 uiState.isLoading && events.isEmpty() -> {
                     SkeletonCardList(
                         count = 3,
-                        modifier = Modifier.padding(CampusSpacing.screenHorizontal)
+                        modifier = Modifier.padding(SguSpacing.screenHorizontal)
                     )
                 }
 
@@ -179,8 +179,8 @@ fun EventsListScreen(
                                 "أنت غير متصل بالإنترنت. أعد الاتصال لتحميل الفعاليات."
                             ),
                             modifier = Modifier.padding(
-                                horizontal = CampusSpacing.screenHorizontal,
-                                vertical = CampusSpacing.sm
+                                horizontal = SguSpacing.screenHorizontal,
+                                vertical = SguSpacing.sm
                             )
                         )
                         OfflineStateView(
@@ -226,12 +226,12 @@ fun EventsListScreen(
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
-                                start = CampusSpacing.screenHorizontal,
-                                end = CampusSpacing.screenHorizontal,
-                                top = CampusSpacing.md,
-                                bottom = CampusSpacing.xxl
+                                start = SguSpacing.screenHorizontal,
+                                end = SguSpacing.screenHorizontal,
+                                top = SguSpacing.md,
+                                bottom = SguSpacing.xxl
                             ),
-                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                            verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
                         ) {
                             item(key = "mode_selector") {
                                 val segments = listOf(
@@ -242,7 +242,7 @@ fun EventsListScreen(
                                     ),
                                     bi("Calendar", "التقويم")
                                 )
-                                CampusSegmentedControl(
+                                SguSegmentedControl(
                                     options = segments,
                                     selectedIndex = selectedMode,
                                     onOptionSelected = { selectedMode = it }
@@ -250,8 +250,8 @@ fun EventsListScreen(
                             }
 
                             item(key = "search_and_categories") {
-                                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-                                    CampusSearchBar(
+                                Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
+                                    SguSearchBar(
                                         query = searchQuery,
                                         onQueryChange = { searchQuery = it },
                                         placeholder = bi(
@@ -263,7 +263,7 @@ fun EventsListScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                                        horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                                     ) {
                                         categories.forEach { (en, ar) ->
                                             val displayLabel = if (en == "ALL") bi("All", "الكل") else bi(en, ar)
@@ -273,8 +273,8 @@ fun EventsListScreen(
                                                 border = null,
                                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                                 colors = FilterChipDefaults.filterChipColors(
-                                                    containerColor = GlassTheme.colors.fillUltraThin,
-                                                    labelColor = GlassTheme.colors.textPrimary
+                                                    containerColor = SguSurfaceTheme.colors.fillUltraThin,
+                                                    labelColor = SguSurfaceTheme.colors.textPrimary
                                                 ),
                                                 label = {
                                                     Text(
@@ -294,10 +294,10 @@ fun EventsListScreen(
                                     FeaturedEventHeroCard(
                                         event = featuredEvent,
                                         onOpenDetails = {
-                                            appState.navigateTo(CampusRoute.EventDetail(featuredEvent.id))
+                                            appState.navigateTo(SguRoute.EventDetail(featuredEvent.id))
                                         },
                                         onOpenTicket = {
-                                            appState.navigateTo(CampusRoute.EventTicket(featuredEvent.id))
+                                            appState.navigateTo(SguRoute.EventTicket(featuredEvent.id))
                                         },
                                         onToggleRsvp = { communicationViewModel.toggleEventRsvp(featuredEvent.id) }
                                     )
@@ -345,7 +345,7 @@ fun EventsListScreen(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(top = CampusSpacing.xs),
+                                                .padding(top = SguSpacing.xs),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
@@ -383,20 +383,20 @@ fun EventsListScreen(
                                         }
                                     }
                                     items(dayEvents, key = { "cal_${it.id}" }) { ev ->
-                                        CampusEventListCard(
+                                        SguEventListCard(
                                             event = ev,
-                                            onOpenDetails = { appState.navigateTo(CampusRoute.EventDetail(ev.id)) },
-                                            onOpenTicket = { appState.navigateTo(CampusRoute.EventTicket(ev.id)) },
+                                            onOpenDetails = { appState.navigateTo(SguRoute.EventDetail(ev.id)) },
+                                            onOpenTicket = { appState.navigateTo(SguRoute.EventTicket(ev.id)) },
                                             onQuickRsvp = { communicationViewModel.toggleEventRsvp(ev.id) }
                                         )
                                     }
                                 }
                             } else {
                                 items(filteredEvents, key = { it.id }) { ev ->
-                                    CampusEventListCard(
+                                    SguEventListCard(
                                         event = ev,
-                                        onOpenDetails = { appState.navigateTo(CampusRoute.EventDetail(ev.id)) },
-                                        onOpenTicket = { appState.navigateTo(CampusRoute.EventTicket(ev.id)) },
+                                        onOpenDetails = { appState.navigateTo(SguRoute.EventDetail(ev.id)) },
+                                        onOpenTicket = { appState.navigateTo(SguRoute.EventTicket(ev.id)) },
                                         onQuickRsvp = { communicationViewModel.toggleEventRsvp(ev.id) }
                                     )
                                 }
@@ -411,18 +411,18 @@ fun EventsListScreen(
 
 @Composable
 private fun FeaturedEventHeroCard(
-    event: CampusEvent,
+    event: SguEvent,
     onOpenDetails: () -> Unit,
     onOpenTicket: () -> Unit,
     onToggleRsvp: () -> Unit
 ) {
     val fillRatio = (event.attendeesCount.toFloat() / event.capacity.coerceAtLeast(1)).coerceIn(0f, 1f)
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val heroInk = glass.textOnGradient
-    GlassHeroBackdropCard(
+    SguBannerCard(
         modifier = Modifier.fillMaxWidth(),
-        meshStyle = SguMeshStyle.RoyalBlue,
-        shape = GlassShapes.hero,
+        bannerStyle = SguBannerStyle.RoyalBlue,
+        shape = SguSurfaceShapes.hero,
         contentPadding = PaddingValues(20.dp)
     ) {
         Row(
@@ -434,7 +434,7 @@ private fun FeaturedEventHeroCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                CampusFrostedCircleBadge(
+                SguIconBadge(
                     icon = Icons.Filled.Event,
                     size = 34.dp,
                     iconSize = 18.dp
@@ -554,15 +554,15 @@ private fun FeaturedEventHeroCard(
 }
 
 @Composable
-internal fun CampusEventListCard(
-    event: CampusEvent,
+internal fun SguEventListCard(
+    event: SguEvent,
     onOpenDetails: () -> Unit,
     onOpenTicket: () -> Unit,
     onQuickRsvp: () -> Unit
 ) {
-    CampusCard(
+    SguSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        variant = CampusCardVariant.Outlined,
+        variant = SguCardVariant.Outlined,
         onClick = onOpenDetails
     ) {
         Row(
@@ -570,7 +570,7 @@ internal fun CampusEventListCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CampusTagChip(text = bi(event.categoryEn, event.categoryAr))
+            SguTagChip(text = bi(event.categoryEn, event.categoryAr))
             EventStatusPill(
                 isRegistered = event.isRegistered,
                 isCheckedIn = event.isCheckedIn
@@ -657,7 +657,7 @@ internal fun CampusEventListCard(
                 )
             }
             if (event.isRegistered) {
-                CampusSecondaryButton(
+                SguSecondaryButton(
                     text = bi("Event pass", "التذكرة"),
                     onClick = onOpenTicket,
                     leadingIcon = {
@@ -669,7 +669,7 @@ internal fun CampusEventListCard(
                     }
                 )
             } else {
-                CampusOutlinedButton(
+                SguOutlinedButton(
                     text = bi("RSVP", "تسجيل حضور"),
                     onClick = onQuickRsvp
                 )
@@ -683,7 +683,7 @@ internal fun EventStatusPill(
     isRegistered: Boolean,
     isCheckedIn: Boolean
 ) {
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     val (bg, fg, icon, label) = when {
         isCheckedIn -> Quadruple(
             extended.successContainer,
@@ -737,7 +737,7 @@ internal fun EventInlineBanner(
     modifier: Modifier = Modifier,
     isError: Boolean = false
 ) {
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,

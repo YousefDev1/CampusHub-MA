@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.academic
+package com.sgu.app.ui.screens.academic
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,37 +46,37 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.sgu.app.data.CampusRepository
+import com.sgu.app.data.SguRepository
 import com.sgu.app.model.InstructorFeedback
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.state.CampusUiState
-import com.sgu.app.ui.components.cards.CampusAvatar
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.inputs.CampusDropdownField
-import com.sgu.app.ui.components.inputs.CampusFilterChipRow
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.feedback.CampusStateScaffold
-import com.sgu.app.ui.components.feedback.CampusStatus
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.buttons.CampusTextButton
-import com.sgu.app.ui.components.inputs.CampusTextField
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.state.SguUiState
+import com.sgu.app.ui.components.cards.SguAvatar
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.inputs.SguDropdownField
+import com.sgu.app.ui.components.inputs.SguFilterChipRow
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.feedback.SguStateScaffold
+import com.sgu.app.ui.components.feedback.SguStatus
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.buttons.SguTextButton
+import com.sgu.app.ui.components.inputs.SguTextField
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassContainer
-import com.sgu.app.ui.components.glass.GlassHeroBackdropCard
-import com.sgu.app.ui.components.cards.SguMeshStyle
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSectionContainer
+import com.sgu.app.ui.components.surfaces.SguBannerCard
+import com.sgu.app.ui.components.cards.SguBannerStyle
 import com.sgu.app.ui.components.feedback.StatusBadge
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
 import com.sgu.app.ui.theme.CyanAccent
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
-import com.sgu.app.ui.theme.GlassTypography
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
+import com.sgu.app.ui.theme.SguSurfaceTypography
 import com.sgu.app.ui.theme.OnCyanBrand
 import com.sgu.app.ui.theme.bi
 import java.util.Locale
@@ -85,8 +85,8 @@ import kotlin.math.roundToInt
 
 @Composable
 fun TranscriptScreen(
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier
 ) {
     GradesOverviewScreen(
@@ -105,12 +105,12 @@ private data class SimulatedCourseRow(
 
 @Composable
 fun GpaCalculatorScreen(
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier
 ) {
     val isArabic = uiState.isArabic
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val currentGpa = uiState.currentUser.gpa
     val priorCredits = uiState.currentUser.completedCredits
     val gradeOptions = listOf("A+", "A", "A-", "B+", "B", "B-", "C+", "C", "D+", "D", "F")
@@ -129,13 +129,13 @@ fun GpaCalculatorScreen(
     val rows = remember(initialRows) { mutableStateListOf<SimulatedCourseRow>().apply { addAll(initialRows) } }
     var nextRowId by remember(initialRows) { mutableIntStateOf(initialRows.size + 1) }
 
-    val semesterGpa = CampusRepository.calculateGpa(
-        rows.map { it.credits to CampusRepository.letterToGradePoints(it.letterGrade) }
+    val semesterGpa = SguRepository.calculateGpa(
+        rows.map { it.credits to SguRepository.letterToGradePoints(it.letterGrade) }
     )
     val simCredits = rows.sumOf { it.credits }
     val projectedCumulativeGpa = if (priorCredits + simCredits > 0) {
         val totalWeighted = ((currentGpa ?: 0.0) * priorCredits) +
-            rows.sumOf { it.credits * CampusRepository.letterToGradePoints(it.letterGrade) }
+            rows.sumOf { it.credits * SguRepository.letterToGradePoints(it.letterGrade) }
         ((totalWeighted / (priorCredits + simCredits)) * 100.0).roundToInt() / 100.0
     } else 0.0
     val delta = if (currentGpa != null) {
@@ -146,7 +146,7 @@ fun GpaCalculatorScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("GPA calculator", "حاسبة المعدل التراكمي"),
                 subtitle = bi("Simulate your projected semester & cumulative GPA", "محاكاة المعدل الفصلي والتراكمي المتوقع"),
                 onBack = { appState.navigateBack() },
@@ -159,18 +159,18 @@ fun GpaCalculatorScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(
-                horizontal = CampusSpacing.screenHorizontal,
-                vertical = CampusSpacing.lg
+                horizontal = SguSpacing.screenHorizontal,
+                vertical = SguSpacing.lg
             ),
-            verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+            verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
         ) {
             // Live Projected GPA Card (Frosted Hero Glass)
             item(key = "gpa_projection_hero") {
-                val extended = CampusTheme.extendedColors
+                val extended = SguTheme.extendedColors
                 val isPositive = delta >= 0.0
-                GlassCard(
+                SguCard(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.Hero,
+                    tone = SguSurfaceTone.Hero,
                     accentGlow = CyanAccent
                 ) {
                     Row(
@@ -186,7 +186,7 @@ fun GpaCalculatorScreen(
                             )
                             Text(
                                 text = String.format(Locale.US, "%.2f", projectedCumulativeGpa),
-                                style = GlassTypography.heroNumber.copy(fontWeight = FontWeight.Bold),
+                                style = SguSurfaceTypography.heroNumber.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -217,9 +217,9 @@ fun GpaCalculatorScreen(
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(CampusSpacing.md))
+                    Spacer(modifier = Modifier.height(SguSpacing.md))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Spacer(modifier = Modifier.height(CampusSpacing.md))
+                    Spacer(modifier = Modifier.height(SguSpacing.md))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -266,7 +266,7 @@ fun GpaCalculatorScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    CampusTextButton(
+                    SguTextButton(
                         text = bi("Reset", "إعادة ضبط"),
                         onClick = {
                             rows.clear()
@@ -277,16 +277,16 @@ fun GpaCalculatorScreen(
             }
 
             itemsIndexed(rows, key = { _, item -> item.id }) { index, row ->
-                CampusCard(
+                SguSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
-                    variant = CampusCardVariant.Outlined
+                    variant = SguCardVariant.Outlined
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        CampusTextField(
+                        SguTextField(
                             value = row.title,
                             onValueChange = { updated ->
                                 rows[index] = row.copy(title = updated)
@@ -307,10 +307,10 @@ fun GpaCalculatorScreen(
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(CampusSpacing.md))
+                    Spacer(modifier = Modifier.height(SguSpacing.md))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md),
+                        horizontalArrangement = Arrangement.spacedBy(SguSpacing.md),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // Credits Stepper
@@ -323,7 +323,7 @@ fun GpaCalculatorScreen(
                             Spacer(modifier = Modifier.height(4.dp))
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.xs)
+                                horizontalArrangement = Arrangement.spacedBy(SguSpacing.xs)
                             ) {
                                 Surface(
                                     shape = MaterialTheme.shapes.small,
@@ -369,7 +369,7 @@ fun GpaCalculatorScreen(
                         }
 
                         // Grade Dropdown
-                        CampusDropdownField(
+                        SguDropdownField(
                             label = bi("Expected grade", "التقدير المتوقع"),
                             options = gradeOptions,
                             selectedOption = row.letterGrade,
@@ -377,7 +377,7 @@ fun GpaCalculatorScreen(
                                 rows[index] = row.copy(letterGrade = selected)
                             },
                             optionLabel = { grade ->
-                                "$grade (${String.format(Locale.US, "%.1f", CampusRepository.letterToGradePoints(grade))})"
+                                "$grade (${String.format(Locale.US, "%.1f", SguRepository.letterToGradePoints(grade))})"
                             },
                             modifier = Modifier.weight(1.2f)
                         )
@@ -386,7 +386,7 @@ fun GpaCalculatorScreen(
             }
 
             item(key = "add_course_sim_btn") {
-                CampusOutlinedButton(
+                SguOutlinedButton(
                     text = bi("Add another course", "إضافة مقرر آخر"),
                     onClick = {
                         val id = nextRowId++
@@ -415,8 +415,8 @@ fun GpaCalculatorScreen(
 
 @Composable
 fun InstructorFeedbackScreen(
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier
 ) {
     val isArabic = uiState.isArabic
@@ -441,7 +441,7 @@ fun InstructorFeedbackScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Instructor feedback", "ملاحظات المحاضرين"),
                 subtitle = bi("Rubric comments and assessment reviews", "تعليقات التقييم والملاحظات الأكاديمية"),
                 onBack = { appState.navigateBack() },
@@ -449,7 +449,7 @@ fun InstructorFeedbackScreen(
             )
         }
     ) { innerPadding ->
-        CampusStateScaffold(
+        SguStateScaffold(
             isLoading = uiState.isLoading && uiState.data.instructorFeedbacks.isEmpty(),
             isOffline = uiState.isOffline && uiState.data.instructorFeedbacks.isEmpty(),
             errorMessage = if (uiState.data.instructorFeedbacks.isEmpty()) {
@@ -466,13 +466,13 @@ fun InstructorFeedbackScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    horizontal = CampusSpacing.screenHorizontal,
-                    vertical = CampusSpacing.lg
+                    horizontal = SguSpacing.screenHorizontal,
+                    vertical = SguSpacing.lg
                 ),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
             ) {
                 item(key = "feedback_filter_chips") {
-                    CampusFilterChipRow(
+                    SguFilterChipRow(
                         options = chipLabels,
                         selectedIndex = selectedChipIndex,
                         onSelected = { selectedChipIndex = it }
@@ -494,7 +494,7 @@ fun InstructorFeedbackScreen(
                         InstructorFeedbackCard(
                             feedback = fb,
                             isArabic = isArabic,
-                            onOpenCourse = { appState.navigateTo(CampusRoute.CourseDetail(fb.courseId)) }
+                            onOpenCourse = { appState.navigateTo(SguRoute.CourseDetail(fb.courseId)) }
                         )
                     }
                 }
@@ -509,9 +509,9 @@ private fun InstructorFeedbackCard(
     isArabic: Boolean,
     onOpenCourse: () -> Unit
 ) {
-    CampusCard(
+    SguSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        variant = CampusCardVariant.Outlined,
+        variant = SguCardVariant.Outlined,
         onClick = onOpenCourse
     ) {
         Row(
@@ -520,14 +520,14 @@ private fun InstructorFeedbackCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                CampusTagChip(text = feedback.courseCode)
-                CampusTagChip(
+                SguTagChip(text = feedback.courseCode)
+                SguTagChip(
                     text = feedback.scoreLabel,
-                    containerColor = CampusTheme.extendedColors.successContainer,
-                    contentColor = CampusTheme.extendedColors.onSuccessContainer
+                    containerColor = SguTheme.extendedColors.successContainer,
+                    contentColor = SguTheme.extendedColors.onSuccessContainer
                 )
             }
             Text(
@@ -536,13 +536,13 @@ private fun InstructorFeedbackCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Spacer(modifier = Modifier.height(CampusSpacing.sm))
+        Spacer(modifier = Modifier.height(SguSpacing.sm))
         Text(
             text = if (isArabic) feedback.assessmentTitleAr else feedback.assessmentTitleEn,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
-        Spacer(modifier = Modifier.height(CampusSpacing.sm))
+        Spacer(modifier = Modifier.height(SguSpacing.sm))
         Surface(
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceVariant,
@@ -552,15 +552,15 @@ private fun InstructorFeedbackCard(
                 text = if (isArabic) feedback.commentAr else feedback.commentEn,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(CampusSpacing.md)
+                modifier = Modifier.padding(SguSpacing.md)
             )
         }
-        Spacer(modifier = Modifier.height(CampusSpacing.md))
+        Spacer(modifier = Modifier.height(SguSpacing.md))
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+            horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
         ) {
-            CampusAvatar(
+            SguAvatar(
                 initials = feedback.instructorEn.split(" ")
                     .filter { it.isNotBlank() && !it.endsWith(".") }
                     .take(2)

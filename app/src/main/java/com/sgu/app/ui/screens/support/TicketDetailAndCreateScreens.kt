@@ -68,326 +68,38 @@ import com.sgu.app.model.SupportTicket
 import com.sgu.app.model.TicketPriority
 import com.sgu.app.model.TicketStatus
 import com.sgu.app.model.UserRole
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.inputs.CampusDropdownField
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.inputs.CampusTextField
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.inputs.SguDropdownField
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.inputs.SguTextField
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.chat.ChatBubble
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorStateView
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassContainer
-import com.sgu.app.ui.components.glass.GlassSurface
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSectionContainer
+import com.sgu.app.ui.components.surfaces.SguSurface
 import com.sgu.app.ui.components.feedback.OfflineBanner
 import com.sgu.app.ui.components.feedback.OfflineStateView
 import com.sgu.app.ui.components.feedback.SkeletonCardList
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.LocalBottomBarHeight
 import com.sgu.app.ui.theme.bi
 
 @Composable
-fun SupportTicketsScreen(
-    appState: CampusAppState,
-    modifier: Modifier = Modifier,
-    servicesViewModel: ServicesViewModel = viewModel()
-) {
-    val uiState by appState.uiState.collectAsState()
-    val isArabic = uiState.isArabic
-    val isSupportStaff = uiState.currentUser.role == UserRole.STAFF_SUPPORT || uiState.currentUser.role == UserRole.ADMIN
-    val tickets = uiState.data.supportTickets
-
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var selectedStatusIdx by rememberSaveable { mutableIntStateOf(0) }
-
-    val statusFilters: List<TicketStatus?> = listOf(
-        null,
-        TicketStatus.OPEN,
-        TicketStatus.IN_PROGRESS,
-        TicketStatus.RESOLVED,
-        TicketStatus.CLOSED
-    )
-    val activeStatus = statusFilters.getOrNull(selectedStatusIdx)
-
-    val filtered = remember(tickets, searchQuery, activeStatus) {
-        val q = searchQuery.trim().lowercase()
-        tickets.filter { t ->
-            val matchesSt = activeStatus == null || t.status == activeStatus
-            val matchesQ = q.isEmpty() ||
-                t.id.lowercase().contains(q) ||
-                t.subjectEn.lowercase().contains(q) ||
-                t.subjectAr.lowercase().contains(q) ||
-                t.categoryEn.lowercase().contains(q) ||
-                t.categoryAr.lowercase().contains(q) ||
-                t.requesterNameEn.lowercase().contains(q) ||
-                t.requesterNameAr.lowercase().contains(q)
-            matchesSt && matchesQ
-        }
-    }
-
-    val bannerText = if (isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
-
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = Color.Transparent,
-        topBar = {
-            CampusTopBar(
-                title = if (isSupportStaff) {
-                    bi("Support ticket queue", "قائمة تذاكر الدعم الفني")
-                } else {
-                    bi("My support tickets", "تذاكر الدعم الفني")
-                },
-                subtitle = bi(
-                    "${tickets.count { it.status == TicketStatus.OPEN || it.status == TicketStatus.IN_PROGRESS }} active · ${tickets.size} total",
-                    "${tickets.count { it.status == TicketStatus.OPEN || it.status == TicketStatus.IN_PROGRESS }} نشطة · الإجمالي ${tickets.size}"
-                ),
-                onBack = if (uiState.backStack.size > 1) {
-                    { appState.navigateBack() }
-                } else null,
-                backContentDescription = bi("Navigate back", "العودة")
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { appState.navigateTo(CampusRoute.CreateTicket) },
-                modifier = Modifier.padding(bottom = LocalBottomBarHeight.current),
-                icon = { Icon(imageVector = Icons.Filled.Add, contentDescription = null) },
-                text = {
-                    Text(
-                        text = bi("New ticket", "تذكرة جديدة"),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            if (!bannerText.isNullOrBlank()) {
-                SupportInlineBanner(
-                    message = bannerText,
-                    dismissDescription = bi("Dismiss message", "إغلاق الرسالة"),
-                    onDismiss = { appState.clearBannerMessage() },
-                    modifier = Modifier.padding(
-                        horizontal = CampusSpacing.screenHorizontal,
-                        vertical = CampusSpacing.sm
-                    )
-                )
-            }
-
-            val ticketError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
-            when {
-                uiState.isLoading && tickets.isEmpty() -> {
-                    SkeletonCardList(modifier = Modifier.padding(CampusSpacing.screenHorizontal))
-                }
-                uiState.isOffline && tickets.isEmpty() -> Column(modifier = Modifier.fillMaxSize()) {
-                    OfflineBanner(
-                        message = bi("You are offline. Reconnect to sync tickets.", "أنت غير متصل بالإنترنت."),
-                        modifier = Modifier.padding(
-                            horizontal = CampusSpacing.screenHorizontal,
-                            vertical = CampusSpacing.sm
-                        )
-                    )
-                    OfflineStateView(
-                        title = bi("Tickets offline", "التذاكر غير متاحة دون اتصال"),
-                        description = bi("Reconnect to message IT support.", "أعد الاتصال لمراسلة الدعم الفني."),
-                        retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                        onRetry = { appState.refreshCurrentScreen() },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                !ticketError.isNullOrBlank() && tickets.isEmpty() -> ErrorStateView(
-                    title = bi("Unable to load tickets", "تعذر تحميل التذاكر"),
-                    description = ticketError,
-                    retryLabel = bi("Try again", "إعادة المحاولة"),
-                    onRetry = { appState.refreshCurrentScreen() },
-                    modifier = Modifier.fillMaxSize()
-                )
-                tickets.isEmpty() -> EmptyStateView(
-                    icon = Icons.Filled.ConfirmationNumber,
-                    title = bi("No support tickets yet", "لا توجد تذاكر دعم حالياً"),
-                    description = bi(
-                        "Report Wi-Fi issues, classroom AV faults, or campus account requests anytime.",
-                        "أبلغ عن مشكلات الشبكة أو تجهيزات القاعات أو طلبات الحسابات في أي وقت."
-                    ),
-                    actionLabel = bi("Create support ticket", "فتح تذكرة دعم"),
-                    onAction = { appState.navigateTo(CampusRoute.CreateTicket) },
-                    modifier = Modifier.fillMaxSize()
-                )
-                else -> {
-                    Box(modifier = Modifier.fillMaxSize()
-                    ) {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                start = CampusSpacing.screenHorizontal,
-                                end = CampusSpacing.screenHorizontal,
-                                top = CampusSpacing.md,
-                                bottom = 84.dp + LocalBottomBarHeight.current
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
-                        ) {
-                            item(key = "tkt_search_filters") {
-                                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-                                    CampusSearchBar(
-                                        query = searchQuery,
-                                        onQueryChange = { searchQuery = it },
-                                        placeholder = bi("Search by ticket ID or issue...", "ابحث برقم التذكرة أو الموضوع...")
-                                    )
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
-                                    ) {
-                                        statusFilters.forEachIndexed { idx, st ->
-                                            FilterChip(
-                                                selected = selectedStatusIdx == idx,
-                                                onClick = { selectedStatusIdx = idx },
-                                                border = null,
-                                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    containerColor = GlassTheme.colors.fillUltraThin,
-                                                    labelColor = GlassTheme.colors.textPrimary
-                                                ),
-                                                label = {
-                                                    Text(
-                                                        text = st?.let { bi(it.labelEn, it.labelAr) } ?: bi("All", "الكل"),
-                                                        style = MaterialTheme.typography.labelMedium
-                                                    )
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (filtered.isEmpty()) {
-                                item(key = "tkt_empty") {
-                                    EmptyStateView(
-                                        icon = Icons.Filled.SearchOff,
-                                        title = if (searchQuery.isNotBlank()) {
-                                            bi("No tickets for \"$searchQuery\"", "لا توجد تذاكر لـ \"$searchQuery\"")
-                                        } else {
-                                            bi("No tickets with this status", "لا توجد تذاكر بهذه الحالة")
-                                        },
-                                        description = bi("Clear filters or open a new support ticket.", "امسح التصفية أو افتح تذكرة جديدة."),
-                                        actionLabel = bi("Clear filters", "مسح التصفية"),
-                                        onAction = {
-                                            searchQuery = ""
-                                            selectedStatusIdx = 0
-                                        }
-                                    )
-                                }
-                            } else {
-                                items(filtered, key = { it.id }) { ticket ->
-                                    SupportTicketCard(
-                                        ticket = ticket,
-                                        onClick = { appState.navigateTo(CampusRoute.TicketDetail(ticket.id)) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun SupportTicketCard(
-    ticket: SupportTicket,
-    onClick: () -> Unit
-) {
-    CampusCard(
-        modifier = Modifier.fillMaxWidth(),
-        variant = CampusCardVariant.Outlined,
-        onClick = onClick
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = ticket.id,
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = MaterialTheme.colorScheme.primary
-                )
-                TicketPriorityPill(priority = ticket.priority)
-            }
-            TicketStatusPill(status = ticket.status)
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = bi(ticket.subjectEn, ticket.subjectAr),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = bi(ticket.descriptionEn, ticket.descriptionAr),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "${bi(ticket.categoryEn, ticket.categoryAr)} · ${bi(ticket.assignedToEn, ticket.assignedToAr)}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                text = "${ticket.messages.size} ${bi("replies", "ردود")} · ${ticket.updatedAt}",
-                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
 fun TicketDetailScreen(
     ticketId: String,
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     servicesViewModel: ServicesViewModel = viewModel()
 ) {
@@ -413,7 +125,7 @@ fun TicketDetailScreen(
             .imePadding(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Support ticket", "تذكرة الدعم"),
                 subtitle = ticket?.id,
                 onBack = { appState.navigateBack() },
@@ -422,10 +134,10 @@ fun TicketDetailScreen(
         },
         bottomBar = {
             if (ticket != null) {
-                GlassSurface(
+                SguSurface(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.Thick,
-                    shape = GlassShapes.sheet
+                    tone = SguSurfaceTone.Thick,
+                    shape = SguSurfaceShapes.sheet
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         if (ticket.status == TicketStatus.CLOSED) {
@@ -435,7 +147,7 @@ fun TicketDetailScreen(
                                     "هذه التذكرة مغلقة. افتح تذكرة جديدة إذا احتجت لمساعدة إضافية."
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = GlassTheme.colors.textSecondary,
+                                color = SguSurfaceTheme.colors.textSecondary,
                                 modifier = Modifier.padding(16.dp)
                             )
                         } else {
@@ -463,8 +175,8 @@ fun TicketDetailScreen(
                                         unfocusedBorderColor = Color.Transparent,
                                         disabledBorderColor = Color.Transparent,
                                         errorBorderColor = Color.Transparent,
-                                        focusedContainerColor = GlassTheme.colors.inputFill,
-                                        unfocusedContainerColor = GlassTheme.colors.inputFill
+                                        focusedContainerColor = SguSurfaceTheme.colors.inputFill,
+                                        unfocusedContainerColor = SguSurfaceTheme.colors.inputFill
                                     )
                                 )
                                 Surface(
@@ -520,8 +232,8 @@ fun TicketDetailScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                contentPadding = PaddingValues(CampusSpacing.screenHorizontal),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                contentPadding = PaddingValues(SguSpacing.screenHorizontal),
+                verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
             ) {
                 if (!bannerText.isNullOrBlank()) {
                     item(key = "tkt_banner") {
@@ -535,9 +247,9 @@ fun TicketDetailScreen(
 
                 // Metadata card
                 item(key = "tkt_metadata") {
-                    GlassCard(
+                    SguCard(
                         modifier = Modifier.fillMaxWidth(),
-                        intensity = GlassIntensity.Hero
+                        tone = SguSurfaceTone.Hero
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -548,7 +260,7 @@ fun TicketDetailScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                CampusTagChip(text = ticket.id)
+                                SguTagChip(text = ticket.id)
                                 TicketPriorityPill(priority = ticket.priority)
                             }
                             TicketStatusPill(status = ticket.status)
@@ -557,13 +269,13 @@ fun TicketDetailScreen(
                         Text(
                             text = bi(ticket.subjectEn, ticket.subjectAr),
                             style = MaterialTheme.typography.titleLarge,
-                            color = GlassTheme.colors.textPrimary
+                            color = SguSurfaceTheme.colors.textPrimary
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = bi(ticket.descriptionEn, ticket.descriptionAr),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = GlassTheme.colors.textSecondary
+                            color = SguSurfaceTheme.colors.textSecondary
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
@@ -574,7 +286,7 @@ fun TicketDetailScreen(
                         Text(
                             text = "${bi("Opened", "تاريخ الفتح")} ${ticket.createdAt} · ${bi("Updated", "آخر تحديث")} ${ticket.updatedAt}",
                             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                            color = GlassTheme.colors.textSecondary
+                            color = SguSurfaceTheme.colors.textSecondary
                         )
                     }
                 }
@@ -582,7 +294,7 @@ fun TicketDetailScreen(
                 // Staff Status Controls (Strictly gated for Support Agent & Admin)
                 if (isSupportStaff) {
                     item(key = "staff_status_controls") {
-                        GlassContainer(
+                        SguSectionContainer(
                             title = bi("Update ticket status", "تحديث حالة التذكرة"),
                             subtitle = bi("Staff support desk workflow controls", "أدوات إدارة حالة التذكرة للدعم الفني")
                         ) {
@@ -599,8 +311,8 @@ fun TicketDetailScreen(
                                         border = null,
                                         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                         colors = FilterChipDefaults.filterChipColors(
-                                            containerColor = GlassTheme.colors.fillUltraThin,
-                                            labelColor = GlassTheme.colors.textPrimary
+                                            containerColor = SguSurfaceTheme.colors.fillUltraThin,
+                                            labelColor = SguSurfaceTheme.colors.textPrimary
                                         ),
                                         label = {
                                             Text(
@@ -618,13 +330,13 @@ fun TicketDetailScreen(
                 // Rate Support Experience (when resolved or closed)
                 if (ticket.status == TicketStatus.RESOLVED || ticket.status == TicketStatus.CLOSED) {
                     item(key = "rate_support") {
-                        GlassContainer(
+                        SguSectionContainer(
                             title = bi("Rate support experience", "قيّم تجربة الدعم الفني"),
                             subtitle = bi(
                                 "Share how well this issue was resolved",
                                 "شارك تقييمك لمدى سرعة وجودة الحل"
                             ),
-                            intensity = GlassIntensity.Hero
+                            tone = SguSurfaceTone.Hero
                         ) {
                             if (ticket.rating != null && !editingRating) {
                                 Row(
@@ -640,7 +352,7 @@ fun TicketDetailScreen(
                                             Icon(
                                                 imageVector = Icons.Filled.Star,
                                                 contentDescription = null,
-                                                tint = CampusTheme.extendedColors.warning,
+                                                tint = SguTheme.extendedColors.warning,
                                                 modifier = Modifier.size(20.dp)
                                             )
                                         }
@@ -650,7 +362,7 @@ fun TicketDetailScreen(
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                     }
-                                    CampusOutlinedButton(
+                                    SguOutlinedButton(
                                         text = bi("Edit rating", "تعديل"),
                                         onClick = { editingRating = true }
                                     )
@@ -683,13 +395,13 @@ fun TicketDetailScreen(
                                                         "Rate support $star out of 5 stars",
                                                         "تقييم الدعم $star من ٥ نجوم"
                                                     ),
-                                                    tint = if (star <= ratingValue) CampusTheme.extendedColors.warning else MaterialTheme.colorScheme.outline,
+                                                    tint = if (star <= ratingValue) SguTheme.extendedColors.warning else MaterialTheme.colorScheme.outline,
                                                     modifier = Modifier.size(30.dp)
                                                 )
                                             }
                                         }
                                     }
-                                    CampusTextField(
+                                    SguTextField(
                                         value = ratingNote,
                                         onValueChange = { ratingNote = it },
                                         label = bi("Feedback note (optional)", "ملاحظاتك (اختياري)"),
@@ -697,7 +409,7 @@ fun TicketDetailScreen(
                                         singleLine = false,
                                         maxLines = 3
                                     )
-                                    CampusPrimaryButton(
+                                    SguPrimaryButton(
                                         text = bi("Save rating", "حفظ التقييم"),
                                         onClick = {
                                             servicesViewModel.rateSupportTicket(
@@ -758,7 +470,7 @@ fun TicketDetailScreen(
                 }
 
                 item(key = "conv_spacer") {
-                    Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                    Spacer(modifier = Modifier.height(SguSpacing.sm))
                 }
             }
         }
@@ -767,7 +479,7 @@ fun TicketDetailScreen(
 
 @Composable
 fun CreateTicketScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     servicesViewModel: ServicesViewModel = viewModel()
 ) {
@@ -802,7 +514,7 @@ fun CreateTicketScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Create support ticket", "فتح تذكرة دعم فني"),
                 subtitle = bi("SGU Campus IT Helpdesk", "مركز الدعم الفني بجامعة SGU"),
                 onBack = { appState.navigateBack() },
@@ -815,14 +527,14 @@ fun CreateTicketScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(CampusSpacing.screenHorizontal),
-            verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                .padding(SguSpacing.screenHorizontal),
+            verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
         ) {
-            GlassContainer(
+            SguSectionContainer(
                 title = bi("Issue details", "تفاصيل المشكلة")
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CampusDropdownField(
+                    SguDropdownField(
                         label = bi("Support category", "فئة الدعم"),
                         options = categories,
                         selectedOption = categories.getOrNull(selectedCategoryIdx),
@@ -833,7 +545,7 @@ fun CreateTicketScreen(
                     Text(
                         text = bi("Priority level", "مستوى الأولوية"),
                         style = MaterialTheme.typography.labelLarge,
-                        color = GlassTheme.colors.textPrimary
+                        color = SguSurfaceTheme.colors.textPrimary
                     )
 
                     Row(
@@ -849,8 +561,8 @@ fun CreateTicketScreen(
                                 border = null,
                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                 colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = GlassTheme.colors.fillUltraThin,
-                                    labelColor = GlassTheme.colors.textPrimary
+                                    containerColor = SguSurfaceTheme.colors.fillUltraThin,
+                                    labelColor = SguSurfaceTheme.colors.textPrimary
                                 ),
                                 leadingIcon = {
                                     Icon(
@@ -869,7 +581,7 @@ fun CreateTicketScreen(
                         }
                     }
 
-                    CampusTextField(
+                    SguTextField(
                         value = subject,
                         onValueChange = { subject = it },
                         label = bi("Subject", "عنوان المشكلة"),
@@ -880,7 +592,7 @@ fun CreateTicketScreen(
                         errorText = subjectError
                     )
 
-                    CampusTextField(
+                    SguTextField(
                         value = description,
                         onValueChange = { description = it },
                         label = bi("Description", "وصف المشكلة"),
@@ -917,14 +629,14 @@ fun CreateTicketScreen(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
             ) {
-                CampusOutlinedButton(
+                SguOutlinedButton(
                     text = bi("Cancel", "إلغاء"),
                     onClick = { appState.navigateBack() },
                     modifier = Modifier.weight(1f)
                 )
-                CampusPrimaryButton(
+                SguPrimaryButton(
                     text = bi("Open support ticket", "فتح التذكرة"),
                     onClick = {
                         attemptedSubmit = true
@@ -943,7 +655,7 @@ fun CreateTicketScreen(
                                 priority = selectedPriority
                             ) { created ->
                                 if (created != null) {
-                                    appState.navigateTo(CampusRoute.TicketDetail(created.id))
+                                    appState.navigateTo(SguRoute.TicketDetail(created.id))
                                 }
                             }
                         }
@@ -959,14 +671,14 @@ fun CreateTicketScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(CampusSpacing.lg))
+            Spacer(modifier = Modifier.height(SguSpacing.lg))
         }
     }
 }
 
 @Composable
 internal fun TicketStatusPill(status: TicketStatus) {
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     val bg: Color
     val fg: Color
     val icon: ImageVector
@@ -1017,7 +729,7 @@ internal fun TicketStatusPill(status: TicketStatus) {
 
 @Composable
 internal fun TicketPriorityPill(priority: TicketPriority) {
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     val (bg, fg) = when (priority) {
         TicketPriority.URGENT -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
         TicketPriority.HIGH -> extended.warningContainer to extended.onWarningContainer

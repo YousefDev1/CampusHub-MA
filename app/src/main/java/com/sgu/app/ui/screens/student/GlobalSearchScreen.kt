@@ -40,24 +40,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.state.CampusUiState
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.inputs.CampusFilterChipRow
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.feedback.CampusStateScaffold
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.state.SguUiState
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.inputs.SguFilterChipRow
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.components.feedback.SguStateScaffold
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassSurface
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.GlassElevation
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSurface
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguSurfaceElevation
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 
 private data class GlobalSearchResultItem(
@@ -71,13 +71,13 @@ private data class GlobalSearchResultItem(
     val subtitleAr: String,
     val meta: String,
     val icon: ImageVector,
-    val route: CampusRoute
+    val route: SguRoute
 )
 
 @Composable
 fun GlobalSearchScreen(
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier
 ) {
     val isArabic = uiState.isArabic
@@ -109,7 +109,7 @@ fun GlobalSearchScreen(
                         subtitleAr = "${c.instructorAr} · ${c.departmentAr}",
                         meta = "${c.credits} cr · ${c.room}",
                         icon = Icons.Default.School,
-                        route = CampusRoute.CourseDetail(c.id)
+                        route = SguRoute.CourseDetail(c.id)
                     )
                 )
             }
@@ -126,11 +126,11 @@ fun GlobalSearchScreen(
                         subtitleAr = "${a.authorAr} · ${a.scope.labelAr}",
                         meta = a.timestamp,
                         icon = Icons.Default.Campaign,
-                        route = CampusRoute.AnnouncementDetail(a.id)
+                        route = SguRoute.AnnouncementDetail(a.id)
                     )
                 )
             }
-            uiState.data.campusEvents.forEach { e ->
+            uiState.data.events.forEach { e ->
                 add(
                     GlobalSearchResultItem(
                         id = "evt-${e.id}",
@@ -143,7 +143,7 @@ fun GlobalSearchScreen(
                         subtitleAr = "${e.date} · ${e.locationAr}",
                         meta = e.categoryEn,
                         icon = Icons.Default.Event,
-                        route = CampusRoute.EventDetail(e.id)
+                        route = SguRoute.EventDetail(e.id)
                     )
                 )
             }
@@ -160,7 +160,7 @@ fun GlobalSearchScreen(
                         subtitleAr = "${b.authorAr} · ${b.categoryAr}",
                         meta = b.shelfLocation,
                         icon = Icons.AutoMirrored.Filled.MenuBook,
-                        route = CampusRoute.BookDetail(b.id)
+                        route = SguRoute.BookDetail(b.id)
                     )
                 )
             }
@@ -177,7 +177,7 @@ fun GlobalSearchScreen(
                         subtitleAr = "${s.officeAr} · ${s.estimatedDaysAr}",
                         meta = s.feeEn,
                         icon = Icons.Default.RoomService,
-                        route = CampusRoute.ServiceDetail(s.id)
+                        route = SguRoute.ServiceDetail(s.id)
                     )
                 )
             }
@@ -194,7 +194,7 @@ fun GlobalSearchScreen(
                         subtitleAr = "${r.typeAr} · ${r.floorAr}",
                         meta = "${r.capacity} seats",
                         icon = Icons.Default.Apartment,
-                        route = CampusRoute.RoomDetail(r.id)
+                        route = SguRoute.RoomDetail(r.id)
                     )
                 )
             }
@@ -221,7 +221,7 @@ fun GlobalSearchScreen(
     val suggestedQueries = remember(uiState.data) {
         buildList {
             uiState.data.courses.take(2).forEach { add(it.code) }
-            uiState.data.campusEvents.firstOrNull()?.let { add(it.titleEn.split(" ").take(2).joinToString(" ")) }
+            uiState.data.events.firstOrNull()?.let { add(it.titleEn.split(" ").take(2).joinToString(" ")) }
             uiState.data.libraryBooks.firstOrNull()?.let { add(it.titleEn.split(" ").take(2).joinToString(" ")) }
         }.filter { it.isNotBlank() }.distinct()
     }
@@ -230,7 +230,7 @@ fun GlobalSearchScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Global search", "البحث الشامل"),
                 subtitle = bi(
                     "Courses, notices, events, books, services & rooms",
@@ -241,7 +241,7 @@ fun GlobalSearchScreen(
             )
         }
     ) { innerPadding ->
-        CampusStateScaffold(
+        SguStateScaffold(
             isLoading = uiState.isLoading,
             isOffline = uiState.isOffline && allSearchableItems.isEmpty(),
             errorMessage = if (allSearchableItems.isEmpty()) uiState.screenErrorEn else null,
@@ -257,21 +257,21 @@ fun GlobalSearchScreen(
                 modifier = Modifier.fillMaxSize()
             ) {
                 // Frosted Search & Category Header
-                GlassSurface(
+                SguSurface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = CampusSpacing.screenHorizontal, vertical = CampusSpacing.md),
-                    intensity = GlassIntensity.Thick,
-                    shape = GlassShapes.card,
-                    elevation = GlassElevation.subtle
+                        .padding(horizontal = SguSpacing.screenHorizontal, vertical = SguSpacing.md),
+                    tone = SguSurfaceTone.Thick,
+                    shape = SguSurfaceShapes.card,
+                    elevation = SguSurfaceElevation.subtle
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(CampusSpacing.md),
-                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                            .padding(SguSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                     ) {
-                        CampusSearchBar(
+                        SguSearchBar(
                             query = query,
                             onQueryChange = { query = it },
                             placeholder = bi(
@@ -279,7 +279,7 @@ fun GlobalSearchScreen(
                                 "ابحث عن مقرر، قاعة، كتاب، أو خدمة..."
                             )
                         )
-                        CampusFilterChipRow(
+                        SguFilterChipRow(
                             options = categories,
                             selectedIndex = selectedCategory,
                             onSelected = { selectedCategory = it }
@@ -306,37 +306,37 @@ fun GlobalSearchScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            start = CampusSpacing.screenHorizontal,
-                            end = CampusSpacing.screenHorizontal,
-                            bottom = CampusSpacing.xxxl
+                            start = SguSpacing.screenHorizontal,
+                            end = SguSpacing.screenHorizontal,
+                            bottom = SguSpacing.xxxl
                         ),
-                        verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                        verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
                     ) {
                         if (trimmedQuery.isEmpty() && selectedCategory == 0 && suggestedQueries.isNotEmpty()) {
                             item(key = "suggested_searches") {
-                                GlassCard(
+                                SguCard(
                                     modifier = Modifier.fillMaxWidth(),
-                                    intensity = GlassIntensity.UltraThin
+                                    tone = SguSurfaceTone.UltraThin
                                 ) {
                                     Text(
                                         text = bi("Suggested searches", "عمليات بحث مقترحة"),
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = GlassTheme.colors.textSecondary
+                                        color = SguSurfaceTheme.colors.textSecondary
                                     )
                                     suggestedQueries.chunked(3).forEach { rowChips ->
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(top = CampusSpacing.xs),
-                                            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                                                .padding(top = SguSpacing.xs),
+                                            horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                                         ) {
                                             rowChips.forEach { suggestion ->
                                                 AssistChip(
                                                     onClick = { query = suggestion },
                                                     border = null,
                                                     colors = AssistChipDefaults.assistChipColors(
-                                                        containerColor = GlassTheme.colors.fillUltraThin,
-                                                        labelColor = GlassTheme.colors.textPrimary
+                                                        containerColor = SguSurfaceTheme.colors.fillUltraThin,
+                                                        labelColor = SguSurfaceTheme.colors.textPrimary
                                                     ),
                                                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                                     label = {
@@ -362,25 +362,25 @@ fun GlobalSearchScreen(
                                     "${filteredResults.size} نتيجة مطابقة"
                                 ),
                                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                color = GlassTheme.colors.textSecondary
+                                color = SguSurfaceTheme.colors.textSecondary
                             )
                         }
 
                         items(filteredResults, key = { it.id }) { result ->
-                            CampusCard(
+                            SguSurfaceCard(
                                 modifier = Modifier.fillMaxWidth(),
-                                variant = CampusCardVariant.Outlined,
+                                variant = SguCardVariant.Outlined,
                                 onClick = { appState.navigateTo(result.route) }
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                                    horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
                                 ) {
                                     Icon(
                                         imageVector = result.icon,
                                         contentDescription = null,
-                                        tint = GlassTheme.colors.textPrimary,
+                                        tint = SguSurfaceTheme.colors.textPrimary,
                                         modifier = Modifier.size(22.dp)
                                     )
                                     Column(
@@ -388,10 +388,10 @@ fun GlobalSearchScreen(
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Row(
-                                            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
+                                            horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            CampusTagChip(
+                                            SguTagChip(
                                                 text = if (isArabic) result.categoryLabelAr else result.categoryLabelEn
                                             )
                                             Text(

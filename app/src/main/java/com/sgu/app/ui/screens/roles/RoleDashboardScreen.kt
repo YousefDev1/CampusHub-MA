@@ -40,19 +40,19 @@ import com.sgu.app.model.GradeStatus
 import com.sgu.app.model.RequestStatus
 import com.sgu.app.model.TicketStatus
 import com.sgu.app.model.UserRole
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.state.CampusUiState
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusStatTileCard
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.feedback.CampusTagChip
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.state.SguUiState
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguStatTileCard
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.feedback.SguTagChip
 import com.sgu.app.ui.components.feedback.SkeletonBox
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
 import com.sgu.app.ui.theme.LocalBottomBarHeight
 import com.sgu.app.ui.theme.bi
 
@@ -73,16 +73,16 @@ private data class RoleKpiMetric(
  */
 @Composable
 fun RoleDashboardScreen(
-    appState: CampusAppState,
-    uiState: CampusUiState,
+    appState: SguAppState,
+    uiState: SguUiState,
     modifier: Modifier = Modifier
 ) {
     val user = uiState.currentUser
     val role = user.role
     val data = uiState.data
-    val semantic = CampusTheme.extendedColors
+    val semantic = SguTheme.extendedColors
     val primary = MaterialTheme.colorScheme.primary
-    val bottomPadding = LocalBottomBarHeight.current + CampusSpacing.lg
+    val bottomPadding = LocalBottomBarHeight.current + SguSpacing.lg
 
     val kpis = when (role) {
         UserRole.ADMIN -> {
@@ -205,12 +205,12 @@ fun RoleDashboardScreen(
     LazyColumn(
         modifier = modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(
-            start = CampusSpacing.md,
-            end = CampusSpacing.md,
-            top = CampusSpacing.lg,
+            start = SguSpacing.md,
+            end = SguSpacing.md,
+            top = SguSpacing.lg,
             bottom = bottomPadding
         ),
-        verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+        verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
     ) {
         item(key = "header") {
             Row(
@@ -226,7 +226,7 @@ fun RoleDashboardScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    CampusTagChip(
+                    SguTagChip(
                         text = bi(role.displayNameEn, role.displayNameAr),
                         containerColor = primary.copy(alpha = 0.14f),
                         contentColor = primary
@@ -259,19 +259,19 @@ fun RoleDashboardScreen(
 
         item(key = "kpi_grid") {
             if (isInitialLoading) {
-                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
+                Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
                     repeat(2) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                            horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                         ) {
                             repeat(2) {
-                                CampusCard(
+                                SguSurfaceCard(
                                     modifier = Modifier.weight(1f),
-                                    variant = CampusCardVariant.Elevated
+                                    variant = SguCardVariant.Elevated
                                 ) {
                                     SkeletonBox(modifier = Modifier.size(24.dp), height = 24.dp)
-                                    Spacer(modifier = Modifier.height(CampusSpacing.xs))
+                                    Spacer(modifier = Modifier.height(SguSpacing.xs))
                                     SkeletonBox(modifier = Modifier.fillMaxWidth(0.5f), height = 28.dp)
                                     Spacer(modifier = Modifier.height(4.dp))
                                     SkeletonBox(modifier = Modifier.fillMaxWidth(0.75f), height = 14.dp)
@@ -281,14 +281,14 @@ fun RoleDashboardScreen(
                     }
                 }
             } else {
-            Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
+            Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
                 kpis.chunked(2).forEach { rowItems ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                        horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                     ) {
                         rowItems.forEach { metric ->
-                            CampusStatTileCard(
+                            SguStatTileCard(
                                 icon = metric.icon,
                                 value = metric.value,
                                 label = bi(metric.labelEn, metric.labelAr),
@@ -306,12 +306,12 @@ fun RoleDashboardScreen(
         }
 
         item(key = "quick_actions") {
-            CampusCard(variant = CampusCardVariant.Outlined) {
+            SguSurfaceCard(variant = SguCardVariant.Outlined) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(CampusSpacing.md),
-                    verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                        .padding(SguSpacing.md),
+                    verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                 ) {
                     Text(
                         text = bi("Quick Operations", "عمليات سريعة"),
@@ -327,21 +327,21 @@ fun RoleDashboardScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(2.dp))
-                    CampusPrimaryButton(
+                    SguPrimaryButton(
                         text = bi("Open Management & CRUD", "فتح الإدارة والعمليات"),
-                        onClick = { appState.navigateTo(CampusRoute.RoleManage) },
+                        onClick = { appState.navigateTo(SguRoute.RoleManage) },
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (role.canPostOfficialAnnouncements) {
-                        CampusOutlinedButton(
+                        SguOutlinedButton(
                             text = bi("Publish New Announcement", "نشر إعلان جديد"),
-                            onClick = { appState.navigateTo(CampusRoute.CreateAnnouncement()) },
+                            onClick = { appState.navigateTo(SguRoute.CreateAnnouncement()) },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-                    CampusOutlinedButton(
+                    SguOutlinedButton(
                         text = bi("Messages", "المحادثات"),
-                        onClick = { appState.navigateTo(CampusRoute.ChatList) },
+                        onClick = { appState.navigateTo(SguRoute.ChatList) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

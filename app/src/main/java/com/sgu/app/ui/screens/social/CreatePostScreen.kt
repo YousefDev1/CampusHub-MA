@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.social
+package com.sgu.app.ui.screens.social
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.CommunityViewModel
@@ -25,6 +25,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,24 +38,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.sgu.app.network.ApiResult
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.buttons.CampusSecondaryButton
-import com.sgu.app.ui.components.cards.CampusAvatar
-import com.sgu.app.ui.components.feedback.CampusTagChip
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.buttons.SguSecondaryButton
+import com.sgu.app.ui.components.cards.SguAvatar
+import com.sgu.app.ui.components.feedback.SguTagChip
 import com.sgu.app.ui.components.feedback.ErrorBanner
-import com.sgu.app.ui.components.glass.GlassButton
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassSurface
-import com.sgu.app.ui.components.inputs.CampusTextField
+import com.sgu.app.ui.components.surfaces.SguActionButton
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSurface
+import com.sgu.app.ui.components.inputs.SguTextField
 import com.sgu.app.ui.components.media.SafeUriReadResult
 import com.sgu.app.ui.components.media.SafeUriReader
 import com.sgu.app.ui.components.media.prepareMediaBytesForUpload
-import com.sgu.app.ui.components.navigation.CampusTopBar
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.GlassElevation
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.components.navigation.SguTopBar
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguSurfaceElevation
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -62,16 +63,16 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun CreatePostScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     onBack: () -> Unit,
     onPostCreated: () -> Unit,
     modifier: Modifier = Modifier,
     communicationViewModel: CommunityViewModel = viewModel()
 ) {
-    val uiState by appState.uiState.collectAsState()
+    val uiState by appState.uiState.collectAsStateWithLifecycle()
     val isArabic = uiState.isArabic
     val currentUser = uiState.currentUser
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -200,7 +201,7 @@ fun CreatePostScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Create post", "إنشاء منشور"),
                 subtitle = bi(
                     "Share insights with SGU scholars",
@@ -218,25 +219,25 @@ fun CreatePostScreen(
                     .imePadding()
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
-                GlassSurface(
+                SguSurface(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.Thick,
-                    shape = GlassShapes.card,
-                    elevation = GlassElevation.floating
+                    tone = SguSurfaceTone.Thick,
+                    shape = SguSurfaceShapes.card,
+                    elevation = SguSurfaceElevation.floating
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                        horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                     ) {
-                        GlassButton(
+                        SguActionButton(
                             text = bi("Cancel", "إلغاء"),
                             onClick = onBack,
                             prominent = false,
                             modifier = Modifier.weight(1f)
                         )
-                        GlassButton(
+                        SguActionButton(
                             text = bi("Publish post", "نشر المنشور"),
                             prominent = true,
                             enabled = isContentValid && !isUploadingMedia && !uiState.isLoading,
@@ -265,18 +266,18 @@ fun CreatePostScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(CampusSpacing.screenHorizontal),
-            verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                .padding(SguSpacing.screenHorizontal),
+            verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
         ) {
-            GlassCard(
+            SguCard(
                 modifier = Modifier.fillMaxWidth(),
-                intensity = GlassIntensity.Regular
+                tone = SguSurfaceTone.Regular
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    CampusAvatar(
+                    SguAvatar(
                         initials = currentUser.avatarInitials,
                         size = 44.dp,
                         isOnline = true,
@@ -294,7 +295,7 @@ fun CreatePostScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            CampusTagChip(text = currentUser.role.displayName(isArabic))
+                            SguTagChip(text = currentUser.role.displayName(isArabic))
                             Text(
                                 text = currentUser.displayDepartment(isArabic),
                                 style = MaterialTheme.typography.bodySmall,
@@ -305,12 +306,12 @@ fun CreatePostScreen(
                 }
             }
 
-            GlassCard(
+            SguCard(
                 modifier = Modifier.fillMaxWidth(),
-                intensity = GlassIntensity.Regular
+                tone = SguSurfaceTone.Regular
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)) {
-                    CampusTextField(
+                Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.md)) {
+                    SguTextField(
                         value = contentText,
                         onValueChange = {
                             if (it.length <= maxChars + 20) {
@@ -334,11 +335,11 @@ fun CreatePostScreen(
                 }
             }
 
-            GlassCard(
+            SguCard(
                 modifier = Modifier.fillMaxWidth(),
-                intensity = GlassIntensity.Regular
+                tone = SguSurfaceTone.Regular
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)) {
+                Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.md)) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = bi("Attach file (optional)", "إرفاق ملف (اختياري)"),
@@ -349,7 +350,7 @@ fun CreatePostScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            CampusSecondaryButton(
+                            SguSecondaryButton(
                                 text = if (isUploadingMedia) {
                                     bi("Uploading...", "جاري الرفع...")
                                 } else {
@@ -363,7 +364,7 @@ fun CreatePostScreen(
                                 },
                                 modifier = Modifier.weight(1f)
                             )
-                            CampusSecondaryButton(
+                            SguSecondaryButton(
                                 text = bi("Attach file", "إرفاق ملف"),
                                 enabled = !isUploadingMedia && !uiState.isLoading,
                                 onClick = { mediaPicker.launch(arrayOf("*/*")) },
@@ -371,7 +372,7 @@ fun CreatePostScreen(
                             )
                         }
                         if (attachedFileName != null) {
-                            CampusTagChip(text = attachedFileName!!)
+                            SguTagChip(text = attachedFileName!!)
                         }
                         if (!uploadError.isNullOrBlank()) {
                             ErrorBanner(message = uploadError!!)
@@ -384,7 +385,7 @@ fun CreatePostScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(CampusSpacing.lg))
+            Spacer(modifier = Modifier.height(SguSpacing.lg))
         }
     }
 }

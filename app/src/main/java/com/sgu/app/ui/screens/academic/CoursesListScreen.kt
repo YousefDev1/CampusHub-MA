@@ -34,14 +34,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.state.CampusUiState
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.navigation.CampusTopBar
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.state.SguUiState
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.navigation.SguTopBar
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.LocalBottomBarHeight
 import com.sgu.app.ui.theme.bi
 
@@ -52,13 +52,13 @@ private data class AcademicMenuTile(
     val subtitleAr: String,
     val icon: ImageVector,
     val accentColor: Color,
-    val route: CampusRoute
+    val route: SguRoute
 )
 
 @Composable
 fun CoursesListScreen(
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier
 ) {
     val isArabic = uiState.isArabic
@@ -71,7 +71,7 @@ fun CoursesListScreen(
             subtitleAr = "الجدول الدراسي والامتحانات",
             icon = Icons.Default.CalendarMonth,
             accentColor = Color(0xFF2563EB),
-            route = CampusRoute.Timetable
+            route = SguRoute.Timetable
         ),
         AcademicMenuTile(
             titleEn = "Grades",
@@ -80,7 +80,7 @@ fun CoursesListScreen(
             subtitleAr = "الميدتيرم والعملي ودرجات الفصول",
             icon = Icons.Default.Grade,
             accentColor = Color(0xFF059669),
-            route = CampusRoute.GradesOverview
+            route = SguRoute.GradesOverview
         ),
         AcademicMenuTile(
             titleEn = "Attendance",
@@ -89,7 +89,7 @@ fun CoursesListScreen(
             subtitleAr = "سجل الحضور ونسب الغياب",
             icon = Icons.AutoMirrored.Filled.FactCheck,
             accentColor = Color(0xFFD97706),
-            route = CampusRoute.AttendanceOverview
+            route = SguRoute.AttendanceOverview
         ),
         AcademicMenuTile(
             titleEn = "Registration",
@@ -98,7 +98,7 @@ fun CoursesListScreen(
             subtitleAr = "إضافة وحذف المقررات المسجلة",
             icon = Icons.Default.HowToReg,
             accentColor = Color(0xFF7C3AED),
-            route = CampusRoute.CourseRegistration
+            route = SguRoute.CourseRegistration
         ),
         AcademicMenuTile(
             titleEn = "GPA Calculator",
@@ -107,7 +107,7 @@ fun CoursesListScreen(
             subtitleAr = "احسب معدلك التراكمي المتوقع",
             icon = Icons.Default.Calculate,
             accentColor = Color(0xFF4F46E5),
-            route = CampusRoute.GpaCalculator
+            route = SguRoute.GpaCalculator
         ),
         AcademicMenuTile(
             titleEn = "Room Directory",
@@ -116,7 +116,7 @@ fun CoursesListScreen(
             subtitleAr = "المباني والمدرجات والمعامل",
             icon = Icons.Default.MeetingRoom,
             accentColor = Color(0xFF0D9488),
-            route = CampusRoute.RoomDirectory
+            route = SguRoute.RoomDirectory
         )
     )
 
@@ -124,7 +124,7 @@ fun CoursesListScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Academics", "الشؤون الأكاديمية", isArabic = isArabic),
                 subtitle = bi("Grades, timetable & study tools", "الدرجات والجدول والأدوات الدراسية", isArabic = isArabic)
             )
@@ -136,13 +136,13 @@ fun CoursesListScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(
-                start = CampusSpacing.screenHorizontal,
-                end = CampusSpacing.screenHorizontal,
-                top = CampusSpacing.sm,
-                bottom = LocalBottomBarHeight.current + CampusSpacing.xl
+                start = SguSpacing.screenHorizontal,
+                end = SguSpacing.screenHorizontal,
+                top = SguSpacing.sm,
+                bottom = LocalBottomBarHeight.current + SguSpacing.xl
             ),
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+            horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)
         ) {
             items(menuItems, key = { it.titleEn }) { item ->
                 AcademicMenuGridCard(
@@ -161,12 +161,12 @@ private fun AcademicMenuGridCard(
     isArabic: Boolean,
     onClick: () -> Unit
 ) {
-    val monoInk = GlassTheme.colors.textPrimary
-    CampusCard(
+    val monoInk = SguSurfaceTheme.colors.textPrimary
+    SguSurfaceCard(
         modifier = Modifier
             .fillMaxWidth()
             .height(112.dp),
-        variant = CampusCardVariant.Outlined,
+        variant = SguCardVariant.Outlined,
         onClick = onClick
     ) {
         Column(
@@ -196,7 +196,7 @@ private fun AcademicMenuGridCard(
                 Text(
                     text = if (isArabic) item.subtitleAr else item.subtitleEn,
                     style = MaterialTheme.typography.bodySmall,
-                    color = GlassTheme.colors.textSecondary,
+                    color = SguSurfaceTheme.colors.textSecondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )

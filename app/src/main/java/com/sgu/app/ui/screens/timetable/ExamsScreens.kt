@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.timetable
+package com.sgu.app.ui.screens.timetable
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.NotificationsViewModel
@@ -36,35 +36,35 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sgu.app.model.ExamNotification
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.state.CampusUiState
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.cards.SguMeshStyle
-import com.sgu.app.ui.components.feedback.CampusStateScaffold
-import com.sgu.app.ui.components.feedback.CampusStatus
-import com.sgu.app.ui.components.feedback.CampusTagChip
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.state.SguUiState
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.cards.SguBannerStyle
+import com.sgu.app.ui.components.feedback.SguStateScaffold
+import com.sgu.app.ui.components.feedback.SguStatus
+import com.sgu.app.ui.components.feedback.SguTagChip
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.StatusBadge
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassContainer
-import com.sgu.app.ui.components.glass.GlassHeroBackdropCard
-import com.sgu.app.ui.components.navigation.CampusTopBar
-import com.sgu.app.ui.theme.CampusSpacing
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSectionContainer
+import com.sgu.app.ui.components.surfaces.SguBannerCard
+import com.sgu.app.ui.components.navigation.SguTopBar
+import com.sgu.app.ui.theme.SguSpacing
 import com.sgu.app.ui.theme.CyanAccent
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.OnCyanBrand
 import com.sgu.app.ui.theme.bi
 
 @Composable
 fun ExamsScheduleScreen(
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     @Suppress("UNUSED_PARAMETER") communicationViewModel: NotificationsViewModel = viewModel()
 ) {
@@ -79,13 +79,13 @@ fun ExamsScheduleScreen(
 @Composable
 fun ExamDetailScreen(
     examId: String,
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     @Suppress("UNUSED_PARAMETER") communicationViewModel: NotificationsViewModel = viewModel()
 ) {
     val isArabic = uiState.isArabic
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val exam = remember(uiState.data.exams, examId) {
         uiState.data.exams.firstOrNull { it.id == examId }
     }
@@ -94,7 +94,7 @@ fun ExamDetailScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Exam details", "تفاصيل الامتحان"),
                 subtitle = exam?.courseCode,
                 onBack = { appState.navigateBack() },
@@ -102,7 +102,7 @@ fun ExamDetailScreen(
             )
         }
     ) { innerPadding ->
-        CampusStateScaffold(
+        SguStateScaffold(
             isLoading = uiState.isLoading && exam == null,
             isOffline = uiState.isOffline && exam == null,
             errorMessage = if (exam == null) {
@@ -127,17 +127,17 @@ fun ExamDetailScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        horizontal = CampusSpacing.screenHorizontal,
-                        vertical = CampusSpacing.lg
+                        horizontal = SguSpacing.screenHorizontal,
+                        vertical = SguSpacing.lg
                     ),
-                    verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                    verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
                 ) {
                     // Digital Exam Admit Header (True Haze Backdrop Glass + Seat Badge)
                     item(key = "exam_admit_header") {
-                        GlassHeroBackdropCard(
+                        SguBannerCard(
                             modifier = Modifier.fillMaxWidth(),
-                            meshStyle = SguMeshStyle.RoyalBlue,
-                            shape = GlassShapes.hero,
+                            bannerStyle = SguBannerStyle.RoyalBlue,
+                            shape = SguSurfaceShapes.hero,
                             contentPadding = PaddingValues(20.dp)
                         ) {
                             Row(
@@ -150,7 +150,7 @@ fun ExamDetailScreen(
                                     .joinToString(" · ")
                                 if (detailTag.isNotBlank()) {
                                     Surface(
-                                        shape = GlassShapes.pill,
+                                        shape = SguSurfaceShapes.pill,
                                         color = Color(0x9908142E),
                                         shadowElevation = 0.dp
                                     ) {
@@ -164,7 +164,7 @@ fun ExamDetailScreen(
                                 }
                                 if (exam.seatNumber.isNotBlank()) {
                                     Surface(
-                                        shape = GlassShapes.pill,
+                                        shape = SguSurfaceShapes.pill,
                                         color = CyanAccent,
                                         shadowElevation = 0.dp
                                     ) {
@@ -180,7 +180,7 @@ fun ExamDetailScreen(
                                     }
                                 }
                             }
-                            Spacer(modifier = Modifier.height(CampusSpacing.md))
+                            Spacer(modifier = Modifier.height(SguSpacing.md))
                             Text(
                                 text = if (isArabic) exam.courseNameAr else exam.courseNameEn,
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
@@ -200,14 +200,14 @@ fun ExamDetailScreen(
 
                     // Digital Exam Admit Specs Card (Frosted Hero Glass)
                     item(key = "exam_admit_card") {
-                        GlassCard(
+                        SguCard(
                             modifier = Modifier.fillMaxWidth(),
-                            intensity = GlassIntensity.Hero,
+                            tone = SguSurfaceTone.Hero,
                             accentGlow = CyanAccent
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                                horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
                             ) {
                                 ExamAdmitSpecCell(
                                     label = bi("Date", "التاريخ"),
@@ -220,10 +220,10 @@ fun ExamDetailScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
-                            Spacer(modifier = Modifier.height(CampusSpacing.md))
+                            Spacer(modifier = Modifier.height(SguSpacing.md))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                                horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
                             ) {
                                 ExamAdmitSpecCell(
                                     label = bi("Duration", "المدة"),
@@ -239,16 +239,16 @@ fun ExamDetailScreen(
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.height(CampusSpacing.md))
+                            Spacer(modifier = Modifier.height(SguSpacing.md))
                             Surface(
                                 shape = MaterialTheme.shapes.medium,
                                 color = MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(CampusSpacing.md),
+                                    modifier = Modifier.padding(SguSpacing.md),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                                    horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.LocationOn,
@@ -274,14 +274,14 @@ fun ExamDetailScreen(
 
                     // Exam Rules & Instructions (Frosted Glass Container)
                     item(key = "exam_rules_card") {
-                        GlassContainer(
+                        SguSectionContainer(
                             title = bi("Exam rules & instructions", "تعليمات وقواعد الامتحان"),
-                            intensity = GlassIntensity.Regular
+                            tone = SguSurfaceTone.Regular
                         ) {
                             val instrText = (if (isArabic) exam.instructionsAr else exam.instructionsEn).trim()
                             if (instrText.isNotBlank()) {
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
+                                    horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
                                     verticalAlignment = Alignment.Top
                                 ) {
                                     Icon(
@@ -296,10 +296,10 @@ fun ExamDetailScreen(
                                         color = glass.textPrimary
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(CampusSpacing.md))
+                                Spacer(modifier = Modifier.height(SguSpacing.md))
                             }
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
+                                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
@@ -322,9 +322,9 @@ fun ExamDetailScreen(
 
                     // Reminder Toggle Card (Frosted Glass Card)
                     item(key = "exam_reminder_toggle") {
-                        GlassCard(
+                        SguCard(
                             modifier = Modifier.fillMaxWidth(),
-                            intensity = GlassIntensity.Regular
+                            tone = SguSurfaceTone.Regular
                         ) {
                             Row(
                                 modifier = Modifier
@@ -360,16 +360,16 @@ fun ExamDetailScreen(
                     item(key = "exam_detail_actions") {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                            horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                         ) {
-                            CampusOutlinedButton(
+                            SguOutlinedButton(
                                 text = bi("Exam alerts", "تنبيهات الامتحانات"),
-                                onClick = { appState.navigateTo(CampusRoute.ExamNotifications) },
+                                onClick = { appState.navigateTo(SguRoute.ExamNotifications) },
                                 modifier = Modifier.weight(1f)
                             )
-                            CampusPrimaryButton(
+                            SguPrimaryButton(
                                 text = bi("Open course", "فتح المقرر"),
-                                onClick = { appState.navigateTo(CampusRoute.CourseDetail(exam.courseId)) },
+                                onClick = { appState.navigateTo(SguRoute.CourseDetail(exam.courseId)) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -387,7 +387,7 @@ private fun ExamAdmitSpecCell(
     modifier: Modifier = Modifier,
     highlight: Boolean = false
 ) {
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     Column(modifier = modifier) {
         Text(
             text = label,
@@ -408,8 +408,8 @@ private fun ExamAdmitSpecCell(
 
 @Composable
 fun ExamNotificationsScreen(
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     communicationViewModel: NotificationsViewModel = viewModel()
 ) {
@@ -419,7 +419,7 @@ fun ExamNotificationsScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Exam notifications", "تنبيهات الامتحانات"),
                 subtitle = bi("Seating, hall updates & examiner rules", "المقاعد وتحديثات القاعات وتعليمات المراقبين"),
                 onBack = { appState.navigateBack() },
@@ -427,7 +427,7 @@ fun ExamNotificationsScreen(
             )
         }
     ) { innerPadding ->
-        CampusStateScaffold(
+        SguStateScaffold(
             isLoading = uiState.isLoading && uiState.data.examNotifications.isEmpty(),
             isOffline = uiState.isOffline && uiState.data.examNotifications.isEmpty(),
             errorMessage = if (uiState.data.examNotifications.isEmpty()) {
@@ -452,10 +452,10 @@ fun ExamNotificationsScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        horizontal = CampusSpacing.screenHorizontal,
-                        vertical = CampusSpacing.lg
+                        horizontal = SguSpacing.screenHorizontal,
+                        vertical = SguSpacing.lg
                     ),
-                    verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                    verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
                 ) {
                     items(uiState.data.examNotifications, key = { it.id }) { alert ->
                         ExamNotificationCard(
@@ -463,7 +463,7 @@ fun ExamNotificationsScreen(
                             isArabic = isArabic,
                             onClick = {
                                 communicationViewModel.markNotificationRead(alert.id)
-                                appState.navigateTo(CampusRoute.ExamDetail(alert.examId))
+                                appState.navigateTo(SguRoute.ExamDetail(alert.examId))
                             }
                         )
                     }
@@ -479,12 +479,12 @@ private fun ExamNotificationCard(
     isArabic: Boolean,
     onClick: () -> Unit
 ) {
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     if (!notification.isRead) {
-        GlassCard(
+        SguCard(
             onClick = onClick,
             modifier = Modifier.fillMaxWidth(),
-            intensity = GlassIntensity.Hero,
+            tone = SguSurfaceTone.Hero,
             accentGlow = CyanAccent
         ) {
             ExamNotificationCardBody(
@@ -495,9 +495,9 @@ private fun ExamNotificationCard(
             )
         }
     } else {
-        CampusCard(
+        SguSurfaceCard(
             modifier = Modifier.fillMaxWidth(),
-            variant = CampusCardVariant.Elevated,
+            variant = SguCardVariant.Elevated,
             onClick = onClick
         ) {
             ExamNotificationCardBody(
@@ -523,10 +523,10 @@ private fun ExamNotificationCardBody(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CampusTagChip(text = notification.courseCode)
+            SguTagChip(text = notification.courseCode)
             if (notification.isUrgent) {
                 Surface(
                     shape = MaterialTheme.shapes.extraLarge,
@@ -553,7 +553,7 @@ private fun ExamNotificationCardBody(
             }
             if (!notification.isRead) {
                 StatusBadge(
-                    status = CampusStatus.Published,
+                    status = SguStatus.Published,
                     label = bi("New", "جديد")
                 )
             }
@@ -564,7 +564,7 @@ private fun ExamNotificationCardBody(
             color = bodyColor
         )
     }
-    Spacer(modifier = Modifier.height(CampusSpacing.sm))
+    Spacer(modifier = Modifier.height(SguSpacing.sm))
     Text(
         text = if (isArabic) notification.titleAr else notification.titleEn,
         style = MaterialTheme.typography.titleSmall,

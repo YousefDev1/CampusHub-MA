@@ -60,20 +60,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sgu.app.model.ExamItem
 import com.sgu.app.model.TimetableEntry
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.state.CampusUiState
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.feedback.CampusStateScaffold
-import com.sgu.app.ui.components.feedback.CampusTagChip
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.state.SguUiState
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.feedback.SguStateScaffold
+import com.sgu.app.ui.components.feedback.SguTagChip
 import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.glass.GlassBottomSheet
-import com.sgu.app.ui.components.glass.GlassIconButton
-import com.sgu.app.ui.components.inputs.CampusSegmentedControl
-import com.sgu.app.ui.components.navigation.CampusTopBar
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.components.surfaces.SguBottomSheet
+import com.sgu.app.ui.components.surfaces.SguIconButton
+import com.sgu.app.ui.components.inputs.SguSegmentedControl
+import com.sgu.app.ui.components.navigation.SguTopBar
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 
 enum class ScheduleTab {
@@ -87,8 +87,8 @@ enum class ScheduleTab {
  */
 @Composable
 fun TimetableScreen(
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     initialTab: ScheduleTab = ScheduleTab.TIMETABLE
 ) {
@@ -166,7 +166,7 @@ fun TimetableScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Schedules", "الجداول"),
                 subtitle = uiState.data.currentTermLabel.takeIf { it.isNotBlank() }
                     ?: bi("Timetable & exams", "الجدول الدراسي والامتحانات"),
@@ -183,7 +183,7 @@ fun TimetableScreen(
                         }
                     }
                     if (!isExamsTab) {
-                        IconButton(onClick = { appState.navigateTo(CampusRoute.RoomDirectory) }) {
+                        IconButton(onClick = { appState.navigateTo(SguRoute.RoomDirectory) }) {
                             Icon(
                                 imageVector = Icons.Default.Apartment,
                                 contentDescription = bi("Room directory", "دليل القاعات"),
@@ -191,8 +191,8 @@ fun TimetableScreen(
                             )
                         }
                     } else {
-                        GlassIconButton(
-                            onClick = { appState.navigateTo(CampusRoute.ExamNotifications) },
+                        SguIconButton(
+                            onClick = { appState.navigateTo(SguRoute.ExamNotifications) },
                             icon = Icons.Default.Notifications,
                             contentDescription = bi("Exam alerts", "تنبيهات الامتحانات"),
                             badgeCount = unreadExamAlerts
@@ -202,7 +202,7 @@ fun TimetableScreen(
             )
         }
     ) { innerPadding ->
-        CampusStateScaffold(
+        SguStateScaffold(
             isLoading = uiState.isLoading && !hasAnyScheduleData,
             isOffline = uiState.isOffline && !hasAnyScheduleData,
             errorMessage = if (!hasAnyScheduleData) {
@@ -231,7 +231,7 @@ fun TimetableScreen(
             ) {
                 // Clear, simple borderless schedule type selector
                 item(key = "schedule_tab_switcher") {
-                    CampusSegmentedControl(
+                    SguSegmentedControl(
                         options = listOf(
                             bi("Timetable", "الجدول الدراسي"),
                             bi("Exams", "جدول الامتحانات")
@@ -450,33 +450,33 @@ fun TimetableScreen(
 
     // Lecture Details Bottom Sheet
     selectedLecture?.let { entry ->
-        GlassBottomSheet(
+        SguBottomSheet(
             onDismissRequest = { selectedLecture = null },
             title = bi("Class details", "تفاصيل المحاضرة")
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (entry.courseCode.isNotBlank()) {
-                    CampusTagChip(text = entry.courseCode)
+                    SguTagChip(text = entry.courseCode)
                 }
                 val typeLabel = (if (isArabic) entry.typeAr else entry.typeEn).trim()
                 if (typeLabel.isNotBlank()) {
-                    CampusTagChip(
+                    SguTagChip(
                         text = typeLabel,
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(CampusSpacing.sm))
+            Spacer(modifier = Modifier.height(SguSpacing.sm))
             Text(
                 text = (if (isArabic) entry.courseNameAr else entry.courseNameEn).ifBlank { entry.courseCode },
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = GlassTheme.colors.textPrimary
+                color = SguSurfaceTheme.colors.textPrimary
             )
-            Spacer(modifier = Modifier.height(CampusSpacing.md))
+            Spacer(modifier = Modifier.height(SguSpacing.md))
             TimetableMetaRow(
                 icon = Icons.Default.Schedule,
                 label = bi(
@@ -493,20 +493,20 @@ fun TimetableScreen(
                 else -> "$locRoom · $locBldg"
             }
             if (locLabel.isNotBlank()) {
-                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                Spacer(modifier = Modifier.height(SguSpacing.sm))
                 TimetableMetaRow(icon = Icons.Default.LocationOn, label = locLabel)
             }
             val instrName = (if (isArabic) entry.instructorAr else entry.instructorEn).trim()
             if (instrName.isNotBlank()) {
-                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                Spacer(modifier = Modifier.height(SguSpacing.sm))
                 TimetableMetaRow(icon = Icons.Default.School, label = instrName)
             }
-            Spacer(modifier = Modifier.height(CampusSpacing.lg))
+            Spacer(modifier = Modifier.height(SguSpacing.lg))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
             ) {
-                CampusOutlinedButton(
+                SguOutlinedButton(
                     text = bi("Room info", "تفاصيل القاعة"),
                     onClick = {
                         selectedLecture = null
@@ -514,18 +514,18 @@ fun TimetableScreen(
                             it.roomCode.equals(entry.room, ignoreCase = true)
                         }
                         if (room != null) {
-                            appState.navigateTo(CampusRoute.RoomDetail(room.id))
+                            appState.navigateTo(SguRoute.RoomDetail(room.id))
                         } else {
-                            appState.navigateTo(CampusRoute.RoomDirectory)
+                            appState.navigateTo(SguRoute.RoomDirectory)
                         }
                     },
                     modifier = Modifier.weight(1f)
                 )
-                CampusPrimaryButton(
+                SguPrimaryButton(
                     text = bi("Open course", "فتح المقرر"),
                     onClick = {
                         selectedLecture = null
-                        appState.navigateTo(CampusRoute.CourseDetail(entry.courseId))
+                        appState.navigateTo(SguRoute.CourseDetail(entry.courseId))
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -535,33 +535,33 @@ fun TimetableScreen(
 
     // Exam Details Bottom Sheet
     selectedExam?.let { exam ->
-        GlassBottomSheet(
+        SguBottomSheet(
             onDismissRequest = { selectedExam = null },
             title = bi("Exam details", "تفاصيل الامتحان")
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (exam.courseCode.isNotBlank()) {
-                    CampusTagChip(text = exam.courseCode)
+                    SguTagChip(text = exam.courseCode)
                 }
                 val typeLabel = (if (isArabic) exam.examTypeAr else exam.examTypeEn).trim()
                 if (typeLabel.isNotBlank()) {
-                    CampusTagChip(
+                    SguTagChip(
                         text = typeLabel,
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(CampusSpacing.sm))
+            Spacer(modifier = Modifier.height(SguSpacing.sm))
             Text(
                 text = (if (isArabic) exam.courseNameAr else exam.courseNameEn).ifBlank { exam.courseCode },
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = GlassTheme.colors.textPrimary
+                color = SguSurfaceTheme.colors.textPrimary
             )
-            Spacer(modifier = Modifier.height(CampusSpacing.md))
+            Spacer(modifier = Modifier.height(SguSpacing.md))
             val timeRange = formatExamTimeRange(exam.time, exam.durationMinutes)
             val dateTimeLabel = listOf(exam.date.trim(), timeRange).filter { it.isNotBlank() }.joinToString(" · ")
             if (dateTimeLabel.isNotBlank()) {
@@ -572,34 +572,34 @@ fun TimetableScreen(
                 (if (isArabic) exam.buildingAr else exam.buildingEn).trim()
             ).filter { it.isNotBlank() }.distinct().joinToString(" · ")
             if (hallBldg.isNotBlank()) {
-                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                Spacer(modifier = Modifier.height(SguSpacing.sm))
                 TimetableMetaRow(icon = Icons.Default.LocationOn, label = hallBldg)
             }
             if (exam.seatNumber.isNotBlank()) {
-                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                Spacer(modifier = Modifier.height(SguSpacing.sm))
                 TimetableMetaRow(
                     icon = Icons.Default.EventSeat,
                     label = bi("Seat ${exam.seatNumber}", "رقم المقعد: ${exam.seatNumber}")
                 )
             }
-            Spacer(modifier = Modifier.height(CampusSpacing.lg))
+            Spacer(modifier = Modifier.height(SguSpacing.lg))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
             ) {
-                CampusOutlinedButton(
+                SguOutlinedButton(
                     text = bi("Admit card", "بطاقة الدخول"),
                     onClick = {
                         selectedExam = null
-                        appState.navigateTo(CampusRoute.ExamDetail(exam.id))
+                        appState.navigateTo(SguRoute.ExamDetail(exam.id))
                     },
                     modifier = Modifier.weight(1f)
                 )
-                CampusPrimaryButton(
+                SguPrimaryButton(
                     text = bi("Open course", "فتح المقرر"),
                     onClick = {
                         selectedExam = null
-                        appState.navigateTo(CampusRoute.CourseDetail(exam.courseId))
+                        appState.navigateTo(SguRoute.CourseDetail(exam.courseId))
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -900,7 +900,7 @@ private fun TimetableMetaRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = GlassTheme.colors.textPrimary
+            color = SguSurfaceTheme.colors.textPrimary
         )
     }
 }

@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.student
+package com.sgu.app.ui.screens.student
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -65,33 +65,33 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sgu.app.model.TimetableEntry
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.state.CampusUiState
-import com.sgu.app.ui.components.feedback.GlassAccentLabel
-import com.sgu.app.ui.components.feedback.SectionAccentBar
-import com.sgu.app.ui.components.cards.CampusAvatar
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.feedback.CampusTagChip
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.state.SguUiState
+import com.sgu.app.ui.components.feedback.SguSectionAccentBar
+import com.sgu.app.ui.components.cards.SguAvatar
+import com.sgu.app.ui.components.cards.SguSectionHeader
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.feedback.SguTagChip
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorStateView
-import com.sgu.app.ui.components.glass.GlassBottomSheet
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassHeroBackdropCard
-import com.sgu.app.ui.components.glass.GlassIconButton
+import com.sgu.app.ui.components.surfaces.SguBottomSheet
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguBannerCard
+import com.sgu.app.ui.components.surfaces.SguIconButton
 import com.sgu.app.ui.components.feedback.OfflineBanner
-import com.sgu.app.ui.components.feedback.SalheyaLoopingLoader
-import com.sgu.app.ui.components.cards.SguMeshStyle
+import com.sgu.app.ui.components.feedback.SguLoopingLoader
+import com.sgu.app.ui.components.cards.SguBannerStyle
 import com.sgu.app.ui.components.feedback.SkeletonBox
 import com.sgu.app.ui.components.feedback.SkeletonCardList
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassShapes
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceShapes
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.LocalBottomBarHeight
 import com.sgu.app.ui.theme.bi
 import kotlinx.coroutines.delay
@@ -102,14 +102,14 @@ private data class QuickShortcutItem(
     val labelEn: String,
     val labelAr: String,
     val icon: ImageVector,
-    val route: CampusRoute,
+    val route: SguRoute,
     val badgeCount: Int = 0
 )
 
 @Composable
 fun StudentDashboardScreen(
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier
 ) {
     val isArabic = uiState.isArabic
@@ -140,7 +140,7 @@ fun StudentDashboardScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(CampusSpacing.screenHorizontal),
+                        .padding(SguSpacing.screenHorizontal),
                     contentAlignment = Alignment.Center
                 ) {
                     com.sgu.app.ui.components.feedback.OfflineStateView(
@@ -158,23 +158,23 @@ fun StudentDashboardScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = CampusSpacing.screenHorizontal,
-                        end = CampusSpacing.screenHorizontal,
-                        top = CampusSpacing.md,
-                        bottom = CampusSpacing.xxxl
+                        start = SguSpacing.screenHorizontal,
+                        end = SguSpacing.screenHorizontal,
+                        top = SguSpacing.md,
+                        bottom = SguSpacing.xxxl
                     ),
-                    verticalArrangement = Arrangement.spacedBy(CampusSpacing.xl)
+                    verticalArrangement = Arrangement.spacedBy(SguSpacing.xl)
                 ) {
                     if (uiState.isOffline) {
                         item(key = "offline_banner") {
-                            Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
                                 OfflineBanner(
                                     message = bi(
                                         "Offline mode · Unable to reach server.",
                                         "وضع عدم الاتصال · تعذر الوصول إلى الخادم."
                                     )
                                 )
-                                CampusOutlinedButton(
+                                SguOutlinedButton(
                                     text = bi("Reconnect now", "إعادة الاتصال"),
                                     onClick = { appState.refreshCurrentScreen() },
                                     modifier = Modifier.fillMaxWidth()
@@ -193,9 +193,9 @@ fun StudentDashboardScreen(
                             avatarUrl = user.avatarUrl,
                             universityId = user.universityId,
                             semesterLabel = uiState.data.currentTermLabel.ifBlank { bi("Current Term", "الفصل الحالي") },
-                            onProfileClick = { appState.navigateTo(CampusRoute.Profile) },
-                            onSearchClick = { appState.navigateTo(CampusRoute.GlobalSearch) },
-                            onServicesHubClick = { appState.navigateTo(CampusRoute.NotificationsCenter) }
+                            onProfileClick = { appState.navigateTo(SguRoute.Profile) },
+                            onSearchClick = { appState.navigateTo(SguRoute.GlobalSearch) },
+                            onServicesHubClick = { appState.navigateTo(SguRoute.NotificationsCenter) }
                         )
                     }
 
@@ -206,10 +206,10 @@ fun StudentDashboardScreen(
                             user.completedCredits == 0 &&
                             uiState.data.timetable.isEmpty()
                         if (isHeroInitialLoading) {
-                            GlassCard(
+                            SguCard(
                                 modifier = Modifier.fillMaxWidth(),
-                                intensity = GlassIntensity.Regular,
-                                shape = GlassShapes.card,
+                                tone = SguSurfaceTone.Regular,
+                                shape = SguSurfaceShapes.card,
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -223,8 +223,8 @@ fun StudentDashboardScreen(
                                 completedCredits = user.completedCredits,
                                 totalRequiredCredits = user.totalRequiredCredits,
                                 semesterLabel = uiState.data.currentTermLabel,
-                                onGradesClick = { appState.navigateTo(CampusRoute.GradesOverview) },
-                                onTranscriptClick = { appState.navigateTo(CampusRoute.GradesOverview) }
+                                onGradesClick = { appState.navigateTo(SguRoute.GradesOverview) },
+                                onTranscriptClick = { appState.navigateTo(SguRoute.GradesOverview) }
                             )
                         }
                     }
@@ -244,7 +244,7 @@ fun StudentDashboardScreen(
                                 DashboardSectionHeader(
                                     title = if (hasClassesToday) bi("Today's schedule", "جدول اليوم") else bi("Upcoming classes", "المحاضرات القادمة"),
                                     actionLabel = bi("Timetable", "الجدول"),
-                                    onAction = { appState.navigateTo(CampusRoute.Timetable) }
+                                    onAction = { appState.navigateTo(SguRoute.Timetable) }
                                 )
                                 todaySchedule.forEach { slot ->
                                     TodayLectureRowCard(
@@ -272,28 +272,28 @@ fun StudentDashboardScreen(
 
     // Lecture Details Quick Sheet (Frosted Glass Bottom Sheet)
     selectedLecture?.let { entry ->
-        GlassBottomSheet(
+        SguBottomSheet(
             onDismissRequest = { selectedLecture = null },
             title = bi("Lecture details", "تفاصيل المحاضرة")
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                CampusTagChip(text = entry.courseCode)
-                CampusTagChip(
+                SguTagChip(text = entry.courseCode)
+                SguTagChip(
                     text = if (isArabic) entry.typeAr else entry.typeEn,
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                     contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                 )
             }
-            Spacer(modifier = Modifier.height(CampusSpacing.sm))
+            Spacer(modifier = Modifier.height(SguSpacing.sm))
             Text(
                 text = if (isArabic) entry.courseNameAr else entry.courseNameEn,
                 style = MaterialTheme.typography.titleMedium,
-                color = GlassTheme.colors.textPrimary
+                color = SguSurfaceTheme.colors.textPrimary
             )
-            Spacer(modifier = Modifier.height(CampusSpacing.md))
+            Spacer(modifier = Modifier.height(SguSpacing.md))
             LectureDetailMetaRow(
                 icon = Icons.Default.Schedule,
                 label = bi(
@@ -310,7 +310,7 @@ fun StudentDashboardScreen(
                 else -> "$locRoom · $locBldg"
             }
             if (locLabel.isNotBlank()) {
-                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                Spacer(modifier = Modifier.height(SguSpacing.sm))
                 LectureDetailMetaRow(
                     icon = Icons.Default.LocationOn,
                     label = locLabel
@@ -318,18 +318,18 @@ fun StudentDashboardScreen(
             }
             val instrName = (if (isArabic) entry.instructorAr else entry.instructorEn).trim()
             if (instrName.isNotBlank()) {
-                Spacer(modifier = Modifier.height(CampusSpacing.sm))
+                Spacer(modifier = Modifier.height(SguSpacing.sm))
                 LectureDetailMetaRow(
                     icon = Icons.Default.School,
                     label = instrName
                 )
             }
-            Spacer(modifier = Modifier.height(CampusSpacing.lg))
+            Spacer(modifier = Modifier.height(SguSpacing.lg))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
             ) {
-                CampusOutlinedButton(
+                SguOutlinedButton(
                     text = bi("Room info", "تفاصيل القاعة"),
                     onClick = {
                         selectedLecture = null
@@ -337,18 +337,18 @@ fun StudentDashboardScreen(
                             it.roomCode.equals(entry.room, ignoreCase = true)
                         }
                         if (room != null) {
-                            appState.navigateTo(CampusRoute.RoomDetail(room.id))
+                            appState.navigateTo(SguRoute.RoomDetail(room.id))
                         } else {
-                            appState.navigateTo(CampusRoute.RoomDirectory)
+                            appState.navigateTo(SguRoute.RoomDirectory)
                         }
                     },
                     modifier = Modifier.weight(1f)
                 )
-                CampusPrimaryButton(
+                SguPrimaryButton(
                     text = bi("Open course", "فتح المقرر"),
                     onClick = {
                         selectedLecture = null
-                        appState.navigateTo(CampusRoute.CourseDetail(entry.courseId))
+                        appState.navigateTo(SguRoute.CourseDetail(entry.courseId))
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -373,7 +373,7 @@ private fun StudentIdentityHeader(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+        horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
     ) {
         Box(
             modifier = Modifier
@@ -383,7 +383,7 @@ private fun StudentIdentityHeader(
                 .clickable(onClick = onProfileClick),
             contentAlignment = Alignment.Center
         ) {
-            CampusAvatar(
+            SguAvatar(
                 initials = avatarInitials,
                 size = 46.dp,
                 isOnline = false,
@@ -396,35 +396,35 @@ private fun StudentIdentityHeader(
             Text(
                 text = bi("Welcome back,", "مرحباً بعودتك،"),
                 style = MaterialTheme.typography.labelMedium,
-                color = GlassTheme.colors.textSecondary
+                color = SguSurfaceTheme.colors.textSecondary
             )
             Text(
                 text = userName,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = GlassTheme.colors.textPrimary,
+                color = SguSurfaceTheme.colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = bi("ID $universityId · $semesterLabel", "الرقم $universityId · $semesterLabel"),
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                color = GlassTheme.colors.textSecondary,
+                color = SguSurfaceTheme.colors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(CampusSpacing.xs)) {
-            GlassIconButton(
+        Row(horizontalArrangement = Arrangement.spacedBy(SguSpacing.xs)) {
+            SguIconButton(
                 onClick = onSearchClick,
                 icon = Icons.Default.Search,
                 contentDescription = bi("Global search", "البحث الشامل"),
-                tint = GlassTheme.colors.textPrimary
+                tint = SguSurfaceTheme.colors.textPrimary
             )
-            GlassIconButton(
+            SguIconButton(
                 onClick = onServicesHubClick,
                 icon = Icons.Default.Notifications,
                 contentDescription = bi("Services hub", "مركز الخدمات"),
-                tint = GlassTheme.colors.textPrimary
+                tint = SguSurfaceTheme.colors.textPrimary
             )
         }
     }
@@ -443,7 +443,7 @@ private fun AcademicOverviewHeroCard(
     onGradesClick: () -> Unit,
     onTranscriptClick: () -> Unit
 ) {
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val safeTotal = totalRequiredCredits.coerceAtLeast(1)
     val safeCompleted = completedCredits.coerceIn(0, safeTotal)
     val rawProgress = if (totalRequiredCredits > 0) {
@@ -456,11 +456,11 @@ private fun AcademicOverviewHeroCard(
     )
     val creditPercent = (rawProgress * 100).toInt()
 
-    GlassCard(
+    SguCard(
         onClick = onGradesClick,
         modifier = Modifier.fillMaxWidth(),
-        intensity = GlassIntensity.Regular,
-        shape = GlassShapes.card,
+        tone = SguSurfaceTone.Regular,
+        shape = SguSurfaceShapes.card,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Row(
@@ -559,22 +559,22 @@ private fun AcademicOverviewHeroCard(
 @Composable
 private fun QuickAccessSection(
     unreadMessages: Int,
-    onNavigate: (CampusRoute) -> Unit
+    onNavigate: (SguRoute) -> Unit
 ) {
-    val monoInk = GlassTheme.colors.textPrimary
+    val monoInk = SguSurfaceTheme.colors.textPrimary
     val shortcuts = listOf(
-        QuickShortcutItem("Timetable", "الجدول", Icons.Default.CalendarMonth, CampusRoute.Timetable),
-        QuickShortcutItem("Attendance", "الحضور", Icons.Default.CheckCircle, CampusRoute.AttendanceOverview),
-        QuickShortcutItem("Messages", "الرسائل", Icons.AutoMirrored.Filled.Chat, CampusRoute.ChatList, unreadMessages),
-        QuickShortcutItem("New request", "طلب جديد", Icons.Default.Add, CampusRoute.ServiceCatalog)
+        QuickShortcutItem("Timetable", "الجدول", Icons.Default.CalendarMonth, SguRoute.Timetable),
+        QuickShortcutItem("Attendance", "الحضور", Icons.Default.CheckCircle, SguRoute.AttendanceOverview),
+        QuickShortcutItem("Messages", "الرسائل", Icons.AutoMirrored.Filled.Chat, SguRoute.ChatList, unreadMessages),
+        QuickShortcutItem("New request", "طلب جديد", Icons.Default.Add, SguRoute.ServiceCatalog)
     )
 
-    Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
+    Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
         DashboardSectionHeader(title = bi("Quick access", "الوصول السريع"), actionLabel = "", onAction = {})
-        GlassCard(
+        SguCard(
             modifier = Modifier.fillMaxWidth(),
-            intensity = GlassIntensity.Regular,
-            shape = GlassShapes.card,
+            tone = SguSurfaceTone.Regular,
+            shape = SguSurfaceShapes.card,
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
         ) {
             Row(
@@ -640,7 +640,7 @@ private fun TodayLectureRowCard(
     showDayLabel: Boolean = false,
     onClick: () -> Unit
 ) {
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     val dayLabel = if (showDayLabel) {
         (if (isArabic) entry.dayOfWeekAr else entry.dayOfWeekEn.take(3)).trim()
     } else ""
@@ -652,10 +652,10 @@ private fun TodayLectureRowCard(
         .filter { it.isNotBlank() }
         .joinToString(" · ")
 
-    GlassCard(
+    SguCard(
         modifier = Modifier.fillMaxWidth(),
-        intensity = GlassIntensity.Regular,
-        shape = GlassShapes.card,
+        tone = SguSurfaceTone.Regular,
+        shape = SguSurfaceShapes.card,
         onClick = onClick,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
     ) {
@@ -727,32 +727,11 @@ private fun DashboardSectionHeader(
     actionLabel: String,
     onAction: () -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            SectionAccentBar(color = MaterialTheme.colorScheme.primary)
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = GlassTheme.colors.textPrimary
-            )
-        }
-        TextButton(
-            onClick = onAction,
-            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-        ) {
-            Text(
-                text = actionLabel,
-                style = MaterialTheme.typography.labelLarge
-            )
-        }
-    }
+    SguSectionHeader(
+        title = title,
+        actionLabel = actionLabel,
+        onAction = onAction
+    )
 }
 
 @Composable
@@ -762,7 +741,7 @@ private fun LectureDetailMetaRow(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+        horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
     ) {
         Icon(
             imageVector = icon,
@@ -773,7 +752,7 @@ private fun LectureDetailMetaRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-            color = GlassTheme.colors.textSecondary
+            color = SguSurfaceTheme.colors.textSecondary
         )
     }
 }
@@ -783,8 +762,8 @@ private fun DashboardLoadingSkeleton() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(CampusSpacing.screenHorizontal),
-        verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+            .padding(SguSpacing.screenHorizontal),
+        verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
     ) {
         Box(
             modifier = Modifier
@@ -792,12 +771,12 @@ private fun DashboardLoadingSkeleton() {
                 .padding(top = 8.dp),
             contentAlignment = Alignment.Center
         ) {
-            SalheyaLoopingLoader(size = 112.dp)
+            SguLoopingLoader(size = 112.dp)
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+            horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
         ) {
             SkeletonBox(modifier = Modifier.size(48.dp), height = 48.dp)
             Column(
@@ -811,7 +790,7 @@ private fun DashboardLoadingSkeleton() {
         SkeletonBox(modifier = Modifier.fillMaxWidth(), height = 148.dp)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+            horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
         ) {
             repeat(4) {
                 SkeletonBox(modifier = Modifier.weight(1f), height = 72.dp)

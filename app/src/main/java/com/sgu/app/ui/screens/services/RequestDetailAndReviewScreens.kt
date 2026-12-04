@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.services
+package com.sgu.app.ui.screens.services
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.services.ServicesViewModel
@@ -63,382 +63,41 @@ import androidx.compose.ui.unit.dp
 import com.sgu.app.model.AdminRequest
 import com.sgu.app.model.RequestStatus
 import com.sgu.app.model.UserRole
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.feedback.CampusConfirmationDialog
-import com.sgu.app.ui.components.buttons.CampusDestructiveButton
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.buttons.CampusSecondaryButton
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.inputs.CampusTextField
-import com.sgu.app.ui.components.cards.CampusTimeline
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.feedback.SguConfirmationDialog
+import com.sgu.app.ui.components.buttons.SguDestructiveButton
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.components.buttons.SguSecondaryButton
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.inputs.SguTextField
+import com.sgu.app.ui.components.cards.SguTimeline
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorStateView
-import com.sgu.app.ui.components.glass.GlassCard
-import com.sgu.app.ui.components.glass.GlassContainer
+import com.sgu.app.ui.components.surfaces.SguCard
+import com.sgu.app.ui.components.surfaces.SguSectionContainer
 import com.sgu.app.ui.components.feedback.OfflineBanner
 import com.sgu.app.ui.components.feedback.OfflineStateView
 import com.sgu.app.ui.components.feedback.PermissionDeniedView
 import com.sgu.app.ui.components.feedback.SkeletonCardList
 import com.sgu.app.ui.components.cards.TimelineItemData
 import com.sgu.app.ui.components.cards.TimelineStepState
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.LocalBottomBarHeight
 import com.sgu.app.ui.theme.bi
 
 @Composable
-fun MyRequestsScreen(
-    appState: CampusAppState,
-    modifier: Modifier = Modifier,
-    servicesViewModel: ServicesViewModel = viewModel()
-) {
-    val uiState by appState.uiState.collectAsState()
-    val isArabic = uiState.isArabic
-    val isStaffReviewer = uiState.currentUser.role.isStaff || uiState.currentUser.role == UserRole.ADMIN
-    val requests = uiState.data.adminRequests
-
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var selectedStatusIndex by rememberSaveable { mutableIntStateOf(0) }
-
-    val statusFilters: List<RequestStatus?> = listOf(
-        null,
-        RequestStatus.PENDING,
-        RequestStatus.IN_REVIEW,
-        RequestStatus.INFO_REQUESTED,
-        RequestStatus.APPROVED,
-        RequestStatus.REJECTED,
-        RequestStatus.COMPLETED
-    )
-    val activeStatus = statusFilters.getOrNull(selectedStatusIndex)
-
-    val filtered = remember(requests, searchQuery, activeStatus) {
-        val q = searchQuery.trim().lowercase()
-        requests.filter { req ->
-            val matchesStatus = activeStatus == null || req.status == activeStatus
-            val matchesQuery = q.isEmpty() ||
-                req.id.lowercase().contains(q) ||
-                req.titleEn.lowercase().contains(q) ||
-                req.titleAr.lowercase().contains(q) ||
-                req.requesterNameEn.lowercase().contains(q) ||
-                req.requesterNameAr.lowercase().contains(q) ||
-                req.assignedOfficeEn.lowercase().contains(q) ||
-                req.assignedOfficeAr.lowercase().contains(q)
-            matchesStatus && matchesQuery
-        }
-    }
-
-    val bannerText = if (isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
-
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = Color.Transparent,
-        topBar = {
-            CampusTopBar(
-                title = if (isStaffReviewer) {
-                    bi("Administrative requests", "الطلبات الإدارية")
-                } else {
-                    bi("My requests", "طلباتي")
-                },
-                subtitle = bi(
-                    "${requests.size} total · ${requests.count { it.status == RequestStatus.INFO_REQUESTED }} need response",
-                    "إجمالي ${requests.size} · ${requests.count { it.status == RequestStatus.INFO_REQUESTED }} بانتظار استكمال"
-                ),
-                onBack = if (uiState.backStack.size > 1) {
-                    { appState.navigateBack() }
-                } else null,
-                backContentDescription = bi("Navigate back", "العودة")
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { appState.navigateTo(CampusRoute.SubmitServiceRequest(null)) },
-                modifier = Modifier.padding(bottom = LocalBottomBarHeight.current),
-                icon = { Icon(imageVector = Icons.Filled.Add, contentDescription = null) },
-                text = {
-                    Text(
-                        text = bi("New request", "طلب جديد"),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            if (!bannerText.isNullOrBlank()) {
-                ServiceInlineBanner(
-                    message = bannerText,
-                    dismissDescription = bi("Dismiss message", "إغلاق الرسالة"),
-                    onDismiss = { appState.clearBannerMessage() },
-                    isError = uiState.isBannerError,
-                    modifier = Modifier.padding(
-                        horizontal = CampusSpacing.screenHorizontal,
-                        vertical = CampusSpacing.sm
-                    )
-                )
-            }
-
-            val reqError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
-            when {
-                uiState.isLoading && requests.isEmpty() -> {
-                    SkeletonCardList(
-                        count = 4,
-                        modifier = Modifier.padding(CampusSpacing.screenHorizontal)
-                    )
-                }
-
-                uiState.isOffline && requests.isEmpty() -> {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        OfflineBanner(
-                            message = bi(
-                                "You are offline. Status updates will sync when reconnected.",
-                                "أنت غير متصل. ستتحدث حالة الطلبات فور عودة الاتصال."
-                            ),
-                            modifier = Modifier.padding(
-                                horizontal = CampusSpacing.screenHorizontal,
-                                vertical = CampusSpacing.sm
-                            )
-                        )
-                        OfflineStateView(
-                            title = bi("Requests unavailable offline", "الطلبات غير متاحة دون اتصال"),
-                            description = bi(
-                                "Reconnect to track live approvals and submit documents.",
-                                "أعد الاتصال لمتابعة الموافقات وإرسال المستندات."
-                            ),
-                            retryLabel = bi("Reconnect", "إعادة الاتصال"),
-                            onRetry = { appState.refreshCurrentScreen() },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                !reqError.isNullOrBlank() && requests.isEmpty() -> {
-                    ErrorStateView(
-                        title = bi("Unable to load requests", "تعذر تحميل الطلبات"),
-                        description = reqError,
-                        retryLabel = bi("Try again", "إعادة المحاولة"),
-                        onRetry = { appState.refreshCurrentScreen() },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                requests.isEmpty() -> {
-                    EmptyStateView(
-                        icon = Icons.AutoMirrored.Filled.Assignment,
-                        title = bi("No service requests yet", "لا توجد طلبات حالياً"),
-                        description = bi(
-                            "Request official enrollment letters, transcripts, or petitions online.",
-                            "قدّم طلبات شهادات القيد وبيانات الدرجات والالتماسات إلكترونياً."
-                        ),
-                        actionLabel = bi("Browse services", "تصفح الخدمات"),
-                        onAction = { appState.navigateTo(CampusRoute.ServiceCatalog) },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                else -> {
-                    Box(modifier = Modifier.fillMaxSize()
-                    ) {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                start = CampusSpacing.screenHorizontal,
-                                end = CampusSpacing.screenHorizontal,
-                                top = CampusSpacing.md,
-                                bottom = 84.dp + LocalBottomBarHeight.current
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
-                        ) {
-                            item(key = "search_filters") {
-                                Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-                                    CampusSearchBar(
-                                        query = searchQuery,
-                                        onQueryChange = { searchQuery = it },
-                                        placeholder = bi(
-                                            "Search by request ID, title, or office...",
-                                            "ابحث برقم الطلب أو العنوان أو المكتب..."
-                                        )
-                                    )
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
-                                    ) {
-                                        statusFilters.forEachIndexed { idx, st ->
-                                            val label = st?.let { bi(it.labelEn, it.labelAr) } ?: bi("All", "الكل")
-                                            FilterChip(
-                                                selected = selectedStatusIndex == idx,
-                                                onClick = { selectedStatusIndex = idx },
-                                                border = null,
-                                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    containerColor = GlassTheme.colors.fillUltraThin,
-                                                    labelColor = GlassTheme.colors.textPrimary
-                                                ),
-                                                label = {
-                                                    Text(
-                                                        text = label,
-                                                        style = MaterialTheme.typography.labelMedium
-                                                    )
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (filtered.isEmpty()) {
-                                item(key = "no_requests_match") {
-                                    EmptyStateView(
-                                        icon = Icons.Filled.SearchOff,
-                                        title = if (searchQuery.isNotBlank()) {
-                                            bi("No results for \"$searchQuery\"", "لا توجد نتائج لـ \"$searchQuery\"")
-                                        } else {
-                                            bi("No requests with this status", "لا توجد طلبات بهذه الحالة")
-                                        },
-                                        description = bi(
-                                            "Clear your filters or submit a new university service request.",
-                                            "امسح عوامل التصفية أو قدم طلب خدمة جامعية جديداً."
-                                        ),
-                                        actionLabel = bi("Clear filters", "مسح التصفية"),
-                                        onAction = {
-                                            searchQuery = ""
-                                            selectedStatusIndex = 0
-                                        }
-                                    )
-                                }
-                            } else {
-                                items(filtered, key = { it.id }) { req ->
-                                    AdminRequestCard(
-                                        request = req,
-                                        isStaffReviewer = isStaffReviewer,
-                                        onOpenDetail = { appState.navigateTo(CampusRoute.RequestDetail(req.id)) },
-                                        onOpenStaffReview = { appState.navigateTo(CampusRoute.StaffRequestReview(req.id)) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AdminRequestCard(
-    request: AdminRequest,
-    isStaffReviewer: Boolean,
-    onOpenDetail: () -> Unit,
-    onOpenStaffReview: () -> Unit
-) {
-    CampusCard(
-        modifier = Modifier.fillMaxWidth(),
-        variant = if (request.status == RequestStatus.INFO_REQUESTED) CampusCardVariant.Tonal else CampusCardVariant.Outlined,
-        onClick = onOpenDetail
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val shortRef = if (request.id.length > 14) "#${request.id.takeLast(8)}" else request.id
-            Text(
-                text = shortRef,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            RequestStatusPill(status = request.status)
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = bi(request.titleEn, request.titleAr),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        val officeText = bi(request.assignedOfficeEn, request.assignedOfficeAr).trim()
-        val requesterText = bi(request.requesterNameEn, request.requesterNameAr).trim()
-        val metaLine = listOf(officeText, requesterText).filter { it.isNotBlank() }.joinToString(" · ")
-        if (metaLine.isNotBlank()) {
-            Text(
-                text = metaLine,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        if (request.status == RequestStatus.INFO_REQUESTED && !request.staffNoteEn.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.small,
-                color = CampusTheme.extendedColors.warningContainer,
-                contentColor = CampusTheme.extendedColors.onWarningContainer
-            ) {
-                Text(
-                    text = "${bi("Action needed:", "مطلوب إجراء:")} ${bi(request.staffNoteEn, request.staffNoteAr ?: request.staffNoteEn)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val stepsSuffix = if (request.timeline.isNotEmpty()) {
-                " · ${request.timeline.size} ${bi("steps", "خطوات")}"
-            } else ""
-            Text(
-                text = "${bi("Updated", "تحديث")} ${request.updatedAt}$stepsSuffix",
-                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (isStaffReviewer) {
-                CampusSecondaryButton(
-                    text = bi("Review", "مراجعة"),
-                    onClick = onOpenStaffReview
-                )
-            }
-        }
-    }
-}
-
-@Composable
 fun RequestDetailScreen(
     requestId: String,
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     servicesViewModel: ServicesViewModel = viewModel()
 ) {
@@ -453,7 +112,7 @@ fun RequestDetailScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Request details", "تفاصيل الطلب"),
                 subtitle = request?.id,
                 onBack = { appState.navigateBack() },
@@ -499,8 +158,8 @@ fun RequestDetailScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(CampusSpacing.screenHorizontal),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                    .padding(SguSpacing.screenHorizontal),
+                verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
             ) {
                 if (!bannerText.isNullOrBlank()) {
                     ServiceInlineBanner(
@@ -512,29 +171,29 @@ fun RequestDetailScreen(
                 }
 
                 // Request Header Card
-                GlassCard(
+                SguCard(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.Hero
+                    tone = SguSurfaceTone.Hero
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CampusTagChip(text = request.id)
+                        SguTagChip(text = request.id)
                         RequestStatusPill(status = request.status)
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = bi(request.titleEn, request.titleAr),
                         style = MaterialTheme.typography.titleLarge,
-                        color = GlassTheme.colors.textPrimary
+                        color = SguSurfaceTheme.colors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = bi(request.descriptionEn, request.descriptionAr),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = GlassTheme.colors.textSecondary
+                        color = SguSurfaceTheme.colors.textSecondary
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(
@@ -550,7 +209,7 @@ fun RequestDetailScreen(
                         Text(
                             text = bi(request.assignedOfficeEn, request.assignedOfficeAr),
                             style = MaterialTheme.typography.labelMedium,
-                            color = GlassTheme.colors.textPrimary
+                            color = SguSurfaceTheme.colors.textPrimary
                         )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
@@ -562,19 +221,19 @@ fun RequestDetailScreen(
                             imageVector = Icons.Filled.Person,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
-                            tint = GlassTheme.colors.textSecondary
+                            tint = SguSurfaceTheme.colors.textSecondary
                         )
                         Text(
                             text = "${bi(request.requesterNameEn, request.requesterNameAr)} · ${request.requesterId}",
                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                            color = GlassTheme.colors.textSecondary
+                            color = SguSurfaceTheme.colors.textSecondary
                         )
                     }
                 }
 
                 // Additional Information Request Response Card (when staff requests extra info)
                 if (request.status == RequestStatus.INFO_REQUESTED) {
-                    val extended = CampusTheme.extendedColors
+                    val extended = SguTheme.extendedColors
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = MaterialTheme.shapes.large,
@@ -608,7 +267,7 @@ fun RequestDetailScreen(
                                 )
                             }
                             var additionalResponse by rememberSaveable(request.id) { mutableStateOf("") }
-                            CampusTextField(
+                            SguTextField(
                                 value = additionalResponse,
                                 onValueChange = { additionalResponse = it },
                                 label = bi("Provide additional information", "إضافة البيانات المطلوبة"),
@@ -616,7 +275,7 @@ fun RequestDetailScreen(
                                 singleLine = false,
                                 maxLines = 3
                             )
-                            CampusPrimaryButton(
+                            SguPrimaryButton(
                                 text = bi("Send response", "إرسال الاستكمال"),
                                 enabled = additionalResponse.trim().length >= 3,
                                 onClick = {
@@ -633,19 +292,19 @@ fun RequestDetailScreen(
                 }
 
                 // Vertical Request Timeline
-                GlassContainer(
+                SguSectionContainer(
                     title = bi("Request timeline", "المسار الزمني للطلب"),
                     subtitle = bi(
                         "Live audit trail across university offices",
                         "سجل فوري لجميع خطوات المراجعة والموافقة"
                     )
                 ) {
-                    CampusTimeline(items = timelineItems)
+                    SguTimeline(items = timelineItems)
                 }
 
                 // Attachments
                 if (request.attachments.isNotEmpty()) {
-                    GlassContainer(
+                    SguSectionContainer(
                         title = bi("Submitted documents", "المستندات المرفقة")
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -663,7 +322,7 @@ fun RequestDetailScreen(
                                     Text(
                                         text = file,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = GlassTheme.colors.textPrimary
+                                        color = SguSurfaceTheme.colors.textPrimary
                                     )
                                 }
                             }
@@ -673,9 +332,9 @@ fun RequestDetailScreen(
 
                 // Staff Review Gate
                 if (isStaffReviewer) {
-                    CampusPrimaryButton(
+                    SguPrimaryButton(
                         text = bi("Open staff review actions", "فتح إجراءات مراجعة الموظف"),
-                        onClick = { appState.navigateTo(CampusRoute.StaffRequestReview(request.id)) },
+                        onClick = { appState.navigateTo(SguRoute.StaffRequestReview(request.id)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Filled.RateReview,
@@ -687,7 +346,7 @@ fun RequestDetailScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(CampusSpacing.lg))
+                Spacer(modifier = Modifier.height(SguSpacing.lg))
             }
         }
     }
@@ -696,7 +355,7 @@ fun RequestDetailScreen(
 @Composable
 fun StaffRequestReviewScreen(
     requestId: String,
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     servicesViewModel: ServicesViewModel = viewModel()
 ) {
@@ -709,7 +368,7 @@ fun StaffRequestReviewScreen(
             modifier = modifier.fillMaxSize(),
             containerColor = Color.Transparent,
             topBar = {
-                CampusTopBar(
+                SguTopBar(
                     title = bi("Staff request review", "مراجعة الطلب"),
                     onBack = { appState.navigateBack() },
                     backContentDescription = bi("Navigate back", "العودة")
@@ -742,7 +401,7 @@ fun StaffRequestReviewScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Staff request review", "مراجعة الطلب الإداري"),
                 subtitle = request?.id,
                 onBack = { appState.navigateBack() },
@@ -772,26 +431,26 @@ fun StaffRequestReviewScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(CampusSpacing.screenHorizontal),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                    .padding(SguSpacing.screenHorizontal),
+                verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
             ) {
-                GlassCard(
+                SguCard(
                     modifier = Modifier.fillMaxWidth(),
-                    intensity = GlassIntensity.Hero
+                    tone = SguSurfaceTone.Hero
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CampusTagChip(text = request.id)
+                        SguTagChip(text = request.id)
                         RequestStatusPill(status = request.status)
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = bi(request.titleEn, request.titleAr),
                         style = MaterialTheme.typography.titleLarge,
-                        color = GlassTheme.colors.textPrimary
+                        color = SguSurfaceTheme.colors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
@@ -803,11 +462,11 @@ fun StaffRequestReviewScreen(
                     Text(
                         text = bi(request.descriptionEn, request.descriptionAr),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = GlassTheme.colors.textSecondary
+                        color = SguSurfaceTheme.colors.textSecondary
                     )
                 }
 
-                GlassContainer(
+                SguSectionContainer(
                     title = bi("Reviewer decision & note", "قرار المراجع والملاحظات"),
                     subtitle = bi(
                         "A clear note is required when requesting more info or rejecting",
@@ -815,7 +474,7 @@ fun StaffRequestReviewScreen(
                     )
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CampusTextField(
+                        SguTextField(
                             value = staffNote,
                             onValueChange = {
                                 staffNote = it
@@ -831,7 +490,7 @@ fun StaffRequestReviewScreen(
                             errorText = noteValidationError
                         )
 
-                        CampusPrimaryButton(
+                        SguPrimaryButton(
                             text = if (nextApproveStatus == RequestStatus.COMPLETED) {
                                 bi("Mark request completed", "تحديد الطلب كمكتمل")
                             } else {
@@ -848,7 +507,7 @@ fun StaffRequestReviewScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        CampusSecondaryButton(
+                        SguSecondaryButton(
                             text = bi("Request additional info", "طلب استكمال بيانات"),
                             onClick = {
                                 if (staffNote.trim().length < 5) {
@@ -876,7 +535,7 @@ fun StaffRequestReviewScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        CampusDestructiveButton(
+                        SguDestructiveButton(
                             text = bi("Reject request", "رفض الطلب"),
                             onClick = {
                                 if (staffNote.trim().length < 5) {
@@ -901,11 +560,11 @@ fun StaffRequestReviewScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(CampusSpacing.lg))
+                Spacer(modifier = Modifier.height(SguSpacing.lg))
             }
 
             if (showApproveDialog) {
-                CampusConfirmationDialog(
+                SguConfirmationDialog(
                     title = if (nextApproveStatus == RequestStatus.COMPLETED) {
                         bi("Complete request ${request.id}?", "إكمال الطلب ${request.id}؟")
                     } else {
@@ -935,7 +594,7 @@ fun StaffRequestReviewScreen(
             }
 
             if (showRejectDialog) {
-                CampusConfirmationDialog(
+                SguConfirmationDialog(
                     title = bi("Reject request ${request.id}?", "رفض الطلب ${request.id}؟"),
                     message = bi(
                         "This marks the request as Rejected and sends your reason to ${request.requesterNameEn}.",
@@ -962,7 +621,7 @@ fun StaffRequestReviewScreen(
 
 @Composable
 internal fun RequestStatusPill(status: RequestStatus) {
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     val bg: Color
     val fg: Color
     val icon: ImageVector

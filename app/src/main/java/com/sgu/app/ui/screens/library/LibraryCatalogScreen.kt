@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.library
+package com.sgu.app.ui.screens.library
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.LibraryViewModel
@@ -56,28 +56,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sgu.app.model.LibraryBook
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.feedback.CampusConfirmationDialog
-import com.sgu.app.ui.components.cards.CampusMetricCard
-import com.sgu.app.ui.components.buttons.CampusOutlinedButton
-import com.sgu.app.ui.components.inputs.CampusSearchBar
-import com.sgu.app.ui.components.buttons.CampusSecondaryButton
-import com.sgu.app.ui.components.navigation.CampusTabBar
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.feedback.SguConfirmationDialog
+import com.sgu.app.ui.components.cards.SguMetricCard
+import com.sgu.app.ui.components.buttons.SguOutlinedButton
+import com.sgu.app.ui.components.inputs.SguSearchBar
+import com.sgu.app.ui.components.buttons.SguSecondaryButton
+import com.sgu.app.ui.components.navigation.SguTabBar
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
 import com.sgu.app.ui.components.feedback.ErrorStateView
-import com.sgu.app.ui.components.glass.GlassContainer
+import com.sgu.app.ui.components.surfaces.SguSectionContainer
 import com.sgu.app.ui.components.feedback.OfflineBanner
 import com.sgu.app.ui.components.feedback.OfflineStateView
 import com.sgu.app.ui.components.feedback.SkeletonCardList
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
 import com.sgu.app.ui.theme.CyanAccentContainerDark
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.NavyPrimary
 import com.sgu.app.ui.theme.NavyPrimaryLight
 import com.sgu.app.ui.theme.OnNavyPrimaryLight
@@ -86,7 +86,7 @@ import com.sgu.app.ui.theme.bi
 
 @Composable
 fun LibraryCatalogScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     communicationViewModel: LibraryViewModel = viewModel()
 ) {
@@ -134,7 +134,7 @@ fun LibraryCatalogScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Central library", "المكتبة المركزية"),
                 subtitle = bi(
                     "${books.count { it.isAvailable }} titles available · ${borrowedBooks.size}/4 borrowed",
@@ -152,7 +152,7 @@ fun LibraryCatalogScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            CampusTabBar(
+            SguTabBar(
                 tabs = listOf(
                     bi("Catalog", "الفهرس"),
                     bi("Borrowed (${borrowedBooks.size})", "المستعارة (${borrowedBooks.size})"),
@@ -169,8 +169,8 @@ fun LibraryCatalogScreen(
                     onDismiss = { appState.clearBannerMessage() },
                     isError = uiState.isBannerError,
                     modifier = Modifier.padding(
-                        horizontal = CampusSpacing.screenHorizontal,
-                        vertical = CampusSpacing.sm
+                        horizontal = SguSpacing.screenHorizontal,
+                        vertical = SguSpacing.sm
                     )
                 )
             }
@@ -179,7 +179,7 @@ fun LibraryCatalogScreen(
             when {
                 uiState.isLoading && books.isEmpty() -> SkeletonCardList(
                     count = 4,
-                    modifier = Modifier.padding(CampusSpacing.screenHorizontal)
+                    modifier = Modifier.padding(SguSpacing.screenHorizontal)
                 )
                 uiState.isOffline && books.isEmpty() -> Column(modifier = Modifier.fillMaxSize()) {
                     OfflineBanner(
@@ -188,8 +188,8 @@ fun LibraryCatalogScreen(
                             "أنت غير متصل. أعد الاتصال لعرض الكتب المتاحة."
                         ),
                         modifier = Modifier.padding(
-                            horizontal = CampusSpacing.screenHorizontal,
-                            vertical = CampusSpacing.sm
+                            horizontal = SguSpacing.screenHorizontal,
+                            vertical = SguSpacing.sm
                         )
                     )
                     OfflineStateView(
@@ -226,12 +226,12 @@ fun LibraryCatalogScreen(
                                 // Catalog Tab
                                 LazyColumn(
                                     modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(CampusSpacing.screenHorizontal),
-                                    verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                                    contentPadding = PaddingValues(SguSpacing.screenHorizontal),
+                                    verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
                                 ) {
                                     item(key = "lib_search_filters") {
-                                        Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-                                            CampusSearchBar(
+                                        Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
+                                            SguSearchBar(
                                                 query = searchQuery,
                                                 onQueryChange = { searchQuery = it },
                                                 placeholder = bi(
@@ -243,7 +243,7 @@ fun LibraryCatalogScreen(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .horizontalScroll(rememberScrollState()),
-                                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                                                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                                             ) {
                                                 categories.forEach { (en, ar) ->
                                                     FilterChip(
@@ -252,8 +252,8 @@ fun LibraryCatalogScreen(
                                                         border = null,
                                                         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                                         colors = FilterChipDefaults.filterChipColors(
-                                                            containerColor = GlassTheme.colors.fillUltraThin,
-                                                            labelColor = GlassTheme.colors.textPrimary
+                                                            containerColor = SguSurfaceTheme.colors.fillUltraThin,
+                                                            labelColor = SguSurfaceTheme.colors.textPrimary
                                                         ),
                                                         label = {
                                                             Text(
@@ -268,7 +268,7 @@ fun LibraryCatalogScreen(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .horizontalScroll(rememberScrollState()),
-                                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
+                                                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                                             ) {
                                                 val availLabels = listOf(
                                                     bi("All statuses", "جميع الحالات"),
@@ -282,8 +282,8 @@ fun LibraryCatalogScreen(
                                                         border = null,
                                                         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                                         colors = FilterChipDefaults.filterChipColors(
-                                                            containerColor = GlassTheme.colors.fillUltraThin,
-                                                            labelColor = GlassTheme.colors.textPrimary
+                                                            containerColor = SguSurfaceTheme.colors.fillUltraThin,
+                                                            labelColor = SguSurfaceTheme.colors.textPrimary
                                                         ),
                                                         label = {
                                                             Text(
@@ -322,7 +322,7 @@ fun LibraryCatalogScreen(
                                         items(filteredCatalog, key = { it.id }) { book ->
                                             LibraryBookCard(
                                                 book = book,
-                                                onClick = { appState.navigateTo(CampusRoute.BookDetail(book.id)) }
+                                                onClick = { appState.navigateTo(SguRoute.BookDetail(book.id)) }
                                             )
                                         }
                                     }
@@ -334,7 +334,7 @@ fun LibraryCatalogScreen(
                                 BorrowedBooksContent(
                                     borrowedBooks = borrowedBooks,
                                     reservedBooks = reservedBooks,
-                                    onOpenBook = { appState.navigateTo(CampusRoute.BookDetail(it.id)) },
+                                    onOpenBook = { appState.navigateTo(SguRoute.BookDetail(it.id)) },
                                     onRequestReturn = { pendingReturnBook = it },
                                     onCancelReserve = { communicationViewModel.reserveBook(it.id) },
                                     onBrowseCatalog = { selectedTab = 0 }
@@ -345,8 +345,8 @@ fun LibraryCatalogScreen(
                                 // Borrowing History & Active Requests Tab
                                 LazyColumn(
                                     modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(CampusSpacing.screenHorizontal),
-                                    verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                                    contentPadding = PaddingValues(SguSpacing.screenHorizontal),
+                                    verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
                                 ) {
                                     if (reservedBooks.isNotEmpty()) {
                                         item(key = "active_reservations_header") {
@@ -362,7 +362,7 @@ fun LibraryCatalogScreen(
                                         items(reservedBooks, key = { "res_${it.id}" }) { book ->
                                             LibraryBookCard(
                                                 book = book,
-                                                onClick = { appState.navigateTo(CampusRoute.BookDetail(book.id)) }
+                                                onClick = { appState.navigateTo(SguRoute.BookDetail(book.id)) }
                                             )
                                         }
                                     }
@@ -391,9 +391,9 @@ fun LibraryCatalogScreen(
                                         }
                                     } else {
                                         items(uiState.data.libraryLoanHistory, key = { "hist_${it.id}" }) { hist ->
-                                            CampusCard(
+                                            SguSurfaceCard(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                variant = CampusCardVariant.Outlined
+                                                variant = SguCardVariant.Outlined
                                             ) {
                                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                     Text(
@@ -422,7 +422,7 @@ fun LibraryCatalogScreen(
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             modifier = Modifier.weight(1f)
                                                         )
-                                                        CampusTagChip(text = bi(hist.statusEn, hist.statusAr))
+                                                        SguTagChip(text = bi(hist.statusEn, hist.statusAr))
                                                     }
                                                 }
                                             }
@@ -438,7 +438,7 @@ fun LibraryCatalogScreen(
     }
 
     pendingReturnBook?.let { target ->
-        CampusConfirmationDialog(
+        SguConfirmationDialog(
             title = bi("Return library book?", "إرجاع الكتاب للمكتبة؟"),
             message = bi(
                 "Confirm returning \"${target.titleEn}\" to the SGU Central Library shelf ${target.shelfLocation}.",
@@ -457,7 +457,7 @@ fun LibraryCatalogScreen(
 
 @Composable
 fun MyBorrowedBooksScreen(
-    appState: CampusAppState,
+    appState: SguAppState,
     modifier: Modifier = Modifier,
     communicationViewModel: LibraryViewModel = viewModel()
 ) {
@@ -471,7 +471,7 @@ fun MyBorrowedBooksScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("My borrowed books", "الكتب المستعارة"),
                 subtitle = bi(
                     "${borrowedBooks.size} of 4 borrowing slots used",
@@ -490,16 +490,16 @@ fun MyBorrowedBooksScreen(
             BorrowedBooksContent(
                 borrowedBooks = borrowedBooks,
                 reservedBooks = reservedBooks,
-                onOpenBook = { appState.navigateTo(CampusRoute.BookDetail(it.id)) },
+                onOpenBook = { appState.navigateTo(SguRoute.BookDetail(it.id)) },
                 onRequestReturn = { pendingReturnBook = it },
                 onCancelReserve = { communicationViewModel.reserveBook(it.id) },
-                onBrowseCatalog = { appState.navigateTo(CampusRoute.LibraryCatalog) }
+                onBrowseCatalog = { appState.navigateTo(SguRoute.LibraryCatalog) }
             )
         }
     }
 
     pendingReturnBook?.let { target ->
-        CampusConfirmationDialog(
+        SguConfirmationDialog(
             title = bi("Return library book?", "إرجاع الكتاب للمكتبة؟"),
             message = bi(
                 "Confirm returning \"${target.titleEn}\" to shelf ${target.shelfLocation}.",
@@ -527,21 +527,21 @@ private fun BorrowedBooksContent(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(CampusSpacing.screenHorizontal),
-        verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+        contentPadding = PaddingValues(SguSpacing.screenHorizontal),
+        verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
     ) {
         item(key = "loan_summary") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
             ) {
-                CampusMetricCard(
+                SguMetricCard(
                     label = bi("Active loans", "استعارات نشطة"),
                     value = "${borrowedBooks.size}/4",
                     supportingText = bi("14-day period", "مدة ١٤ يوماً"),
                     modifier = Modifier.weight(1f)
                 )
-                CampusMetricCard(
+                SguMetricCard(
                     label = bi("Reserved", "محجوزة"),
                     value = reservedBooks.size.toString(),
                     supportingText = bi("Hold queue", "قائمة الحجز"),
@@ -566,9 +566,9 @@ private fun BorrowedBooksContent(
             }
         } else {
             items(borrowedBooks, key = { "loan_${it.id}" }) { book ->
-                CampusCard(
+                SguSurfaceCard(
                     modifier = Modifier.fillMaxWidth(),
-                    variant = CampusCardVariant.Outlined,
+                    variant = SguCardVariant.Outlined,
                     onClick = { onOpenBook(book) }
                 ) {
                     Row(
@@ -576,7 +576,7 @@ private fun BorrowedBooksContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CampusTagChip(text = book.shelfLocation)
+                        SguTagChip(text = book.shelfLocation)
                         BookAvailabilityPill(book = book)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
@@ -599,7 +599,7 @@ private fun BorrowedBooksContent(
                             Icon(
                                 imageVector = Icons.Filled.Schedule,
                                 contentDescription = null,
-                                tint = CampusTheme.extendedColors.warning,
+                                tint = SguTheme.extendedColors.warning,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
@@ -614,12 +614,12 @@ private fun BorrowedBooksContent(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        CampusSecondaryButton(
+                        SguSecondaryButton(
                             text = bi("Book details", "التفاصيل"),
                             onClick = { onOpenBook(book) },
                             modifier = Modifier.weight(1f)
                         )
-                        CampusOutlinedButton(
+                        SguOutlinedButton(
                             text = bi("Return book", "إرجاع الكتاب"),
                             onClick = { onRequestReturn(book) },
                             modifier = Modifier.weight(1f)
@@ -631,7 +631,7 @@ private fun BorrowedBooksContent(
 
         if (reservedBooks.isNotEmpty()) {
             item(key = "reserved_heading") {
-                GlassContainer(
+                SguSectionContainer(
                     title = bi("Reserved books", "الكتب المحجوزة"),
                     subtitle = bi("Pickup holds at Central Library desk", "محجوزة للاستلام من مكتب المكتبة")
                 ) {
@@ -654,7 +654,7 @@ private fun BorrowedBooksContent(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                CampusOutlinedButton(
+                                SguOutlinedButton(
                                     text = bi("Cancel hold", "إلغاء الحجز"),
                                     onClick = { onCancelReserve(book) }
                                 )
@@ -687,9 +687,9 @@ internal fun LibraryBookCard(
         .joinToString("")
         .ifBlank { "BK" }
 
-    CampusCard(
+    SguSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        variant = CampusCardVariant.Outlined,
+        variant = SguCardVariant.Outlined,
         onClick = onClick
     ) {
         Row(
@@ -741,7 +741,7 @@ internal fun LibraryBookCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CampusTagChip(text = bi(book.categoryEn, book.categoryAr))
+                    SguTagChip(text = bi(book.categoryEn, book.categoryAr))
                     BookAvailabilityPill(book = book)
                 }
 
@@ -804,7 +804,7 @@ internal fun LibraryBookCard(
 
 @Composable
 internal fun BookAvailabilityPill(book: LibraryBook) {
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     val bg: Color
     val fg: Color
     val icon: ImageVector
@@ -866,7 +866,7 @@ internal fun LibraryInlineBanner(
     modifier: Modifier = Modifier,
     isError: Boolean = false
 ) {
-    val extended = CampusTheme.extendedColors
+    val extended = SguTheme.extendedColors
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,

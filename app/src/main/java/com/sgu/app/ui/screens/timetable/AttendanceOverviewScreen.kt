@@ -47,23 +47,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sgu.app.model.AttendanceRecord
 import com.sgu.app.model.AttendanceStatus
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.state.CampusUiState
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
-import com.sgu.app.ui.components.inputs.CampusFilterChipRow
-import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.feedback.CampusStateScaffold
-import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.navigation.CampusTopBar
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.state.SguUiState
+import com.sgu.app.ui.components.cards.SguSurfaceCard
+import com.sgu.app.ui.components.cards.SguCardVariant
+import com.sgu.app.ui.components.inputs.SguFilterChipRow
+import com.sgu.app.ui.components.buttons.SguPrimaryButton
+import com.sgu.app.ui.components.feedback.SguStateScaffold
+import com.sgu.app.ui.components.feedback.SguTagChip
+import com.sgu.app.ui.components.navigation.SguTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.glass.GlassBottomSheet
-import com.sgu.app.ui.components.glass.GlassContainer
-import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassIntensity
-import com.sgu.app.ui.theme.GlassTheme
+import com.sgu.app.ui.components.surfaces.SguBottomSheet
+import com.sgu.app.ui.components.surfaces.SguSectionContainer
+import com.sgu.app.ui.theme.SguSpacing
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguSurfaceTone
+import com.sgu.app.ui.theme.SguSurfaceTheme
 import com.sgu.app.ui.theme.bi
 import kotlin.math.roundToInt
 
@@ -76,12 +76,12 @@ private data class SessionAttendanceLog(
 
 @Composable
 fun AttendanceOverviewScreen(
-    uiState: CampusUiState,
-    appState: CampusAppState,
+    uiState: SguUiState,
+    appState: SguAppState,
     modifier: Modifier = Modifier
 ) {
     val isArabic = uiState.isArabic
-    val glass = GlassTheme.colors
+    val glass = SguSurfaceTheme.colors
     var selectedFilterIndex by rememberSaveable { mutableIntStateOf(0) }
     var selectedRecord by remember { mutableStateOf<AttendanceRecord?>(null) }
 
@@ -114,7 +114,7 @@ fun AttendanceOverviewScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
-            CampusTopBar(
+            SguTopBar(
                 title = bi("Attendance", "سجل الحضور والغياب"),
                 subtitle = uiState.data.currentTermLabel.takeIf { it.isNotBlank() }?.let {
                     bi("$it · Minimum policy 75%", "$it · الحد الأدنى المطلوب ٧٥٪")
@@ -124,7 +124,7 @@ fun AttendanceOverviewScreen(
             )
         }
     ) { innerPadding ->
-        CampusStateScaffold(
+        SguStateScaffold(
             isLoading = uiState.isLoading && uiState.data.attendanceRecords.isEmpty(),
             isOffline = uiState.isOffline && uiState.data.attendanceRecords.isEmpty(),
             errorMessage = if (uiState.data.attendanceRecords.isEmpty()) {
@@ -141,22 +141,22 @@ fun AttendanceOverviewScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    horizontal = CampusSpacing.screenHorizontal,
-                    vertical = CampusSpacing.lg
+                    horizontal = SguSpacing.screenHorizontal,
+                    vertical = SguSpacing.lg
                 ),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
             ) {
                 // Overall Attendance Summary Card (Frosted Hero Glass + Circular Progress Ring)
                 item(key = "attendance_overall_summary") {
-                    val extended = CampusTheme.extendedColors
+                    val extended = SguTheme.extendedColors
                     val isSafe = overallPercent >= 75
                     val ringColor = if (isSafe) extended.success else MaterialTheme.colorScheme.error
                     val trackColor = MaterialTheme.colorScheme.surfaceVariant
 
-                    GlassContainer(
+                    SguSectionContainer(
                         title = bi("Overall attendance", "معدل الحضور الإجمالي"),
                         subtitle = bi("Minimum requirement: 75%", "الحد الأدنى المطلوب: ٧٥٪"),
-                        intensity = GlassIntensity.Hero,
+                        tone = SguSurfaceTone.Hero,
                         trailing = {
                             AttendanceStatusPill(
                                 status = if (isSafe) AttendanceStatus.PRESENT else AttendanceStatus.ABSENT,
@@ -167,7 +167,7 @@ fun AttendanceOverviewScreen(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
+                            horizontalArrangement = Arrangement.spacedBy(SguSpacing.lg)
                         ) {
                             Box(
                                 modifier = Modifier.size(80.dp),
@@ -247,7 +247,7 @@ fun AttendanceOverviewScreen(
 
                 // Course Filter Chips
                 item(key = "attendance_course_chips") {
-                    CampusFilterChipRow(
+                    SguFilterChipRow(
                         options = filterLabels,
                         selectedIndex = selectedFilterIndex,
                         onSelected = { selectedFilterIndex = it }
@@ -291,7 +291,7 @@ fun AttendanceOverviewScreen(
         }
         val pct = ((record.attendedSessions.toFloat() / record.totalSessions.coerceAtLeast(1)) * 100f).roundToInt()
 
-        GlassBottomSheet(
+        SguBottomSheet(
             onDismissRequest = { selectedRecord = null },
             title = bi("${record.courseCode} · Attendance details", "${record.courseCode} · تفاصيل الحضور")
         ) {
@@ -300,7 +300,7 @@ fun AttendanceOverviewScreen(
                 style = MaterialTheme.typography.titleMedium,
                 color = glass.textPrimary
             )
-            Spacer(modifier = Modifier.height(CampusSpacing.xs))
+            Spacer(modifier = Modifier.height(SguSpacing.xs))
             Text(
                 text = bi(
                     "Attended ${record.attendedSessions} / ${record.totalSessions} sessions ($pct%)",
@@ -309,13 +309,13 @@ fun AttendanceOverviewScreen(
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = glass.textSecondary
             )
-            Spacer(modifier = Modifier.height(CampusSpacing.md))
+            Spacer(modifier = Modifier.height(SguSpacing.md))
 
             sessionLogs.forEachIndexed { idx, log ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = CampusSpacing.sm),
+                        .padding(vertical = SguSpacing.sm),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -338,12 +338,12 @@ fun AttendanceOverviewScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(CampusSpacing.lg))
-            CampusPrimaryButton(
+            Spacer(modifier = Modifier.height(SguSpacing.lg))
+            SguPrimaryButton(
                 text = bi("Open course details", "فتح تفاصيل المقرر"),
                 onClick = {
                     selectedRecord = null
-                    appState.navigateTo(CampusRoute.CourseDetail(record.courseId))
+                    appState.navigateTo(SguRoute.CourseDetail(record.courseId))
                 },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -359,11 +359,11 @@ private fun CourseAttendanceCard(
 ) {
     val ratio = (record.attendedSessions.toFloat() / record.totalSessions.coerceAtLeast(1)).coerceIn(0f, 1f)
     val percent = (ratio * 100f).roundToInt()
-    val barColor = if (percent >= 75) CampusTheme.extendedColors.success else MaterialTheme.colorScheme.error
+    val barColor = if (percent >= 75) SguTheme.extendedColors.success else MaterialTheme.colorScheme.error
 
-    CampusCard(
+    SguSurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        variant = CampusCardVariant.Outlined,
+        variant = SguCardVariant.Outlined,
         onClick = onClick
     ) {
         Row(
@@ -372,13 +372,13 @@ private fun CourseAttendanceCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (record.courseCode.isNotBlank()) {
-                CampusTagChip(text = record.courseCode)
+                SguTagChip(text = record.courseCode)
             } else {
                 Spacer(modifier = Modifier.size(1.dp))
             }
             AttendanceStatusPill(status = record.status)
         }
-        Spacer(modifier = Modifier.height(CampusSpacing.sm))
+        Spacer(modifier = Modifier.height(SguSpacing.sm))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -407,7 +407,7 @@ private fun CourseAttendanceCard(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Spacer(modifier = Modifier.height(CampusSpacing.md))
+        Spacer(modifier = Modifier.height(SguSpacing.md))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -451,8 +451,8 @@ private fun AttendanceStatusPill(
     status: AttendanceStatus,
     customLabel: String? = null
 ) {
-    val extended = CampusTheme.extendedColors
-    val isArabic = CampusTheme.isArabic
+    val extended = SguTheme.extendedColors
+    val isArabic = SguTheme.isArabic
     val label = customLabel ?: if (isArabic) status.labelAr else status.labelEn
 
     val (icon, containerColor, contentColor) = when (status) {
