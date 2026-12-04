@@ -4,9 +4,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.ChatViewModel
 import com.sgu.app.feature.communication.CommunityViewModel
 
-import androidx.compose.foundation.BorderStroke
+
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Bookmark
@@ -182,8 +182,10 @@ fun PostDetailScreen(
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = glass.textPrimary,
                                 unfocusedTextColor = glass.textPrimary,
-                                focusedBorderColor = glass.inputBorderFocused,
-                                unfocusedBorderColor = glass.inputBorder,
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent,
+                                disabledBorderColor = Color.Transparent,
+                                errorBorderColor = Color.Transparent,
                                 focusedContainerColor = glass.inputFill,
                                 unfocusedContainerColor = glass.inputFill
                             )
@@ -192,14 +194,14 @@ fun PostDetailScreen(
                         Box(
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                .clip(CircleShape)
+                                .clip(RectangleShape)
                                 .then(
                                     if (canSend) {
                                         Modifier
-                                            .background(CampusGradients.primary, CircleShape)
-                                            .border(BorderStroke(1.dp, glass.borderHighlight), CircleShape)
+                                            .background(CampusGradients.primary, RectangleShape)
+
                                     } else {
-                                        Modifier.background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                                        Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RectangleShape)
                                     }
                                 )
                                 .semantics {

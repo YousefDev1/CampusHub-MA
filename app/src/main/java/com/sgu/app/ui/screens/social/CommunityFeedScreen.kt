@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.social
+package com.sgu.app.ui.screens.social
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.ChatViewModel
@@ -7,10 +7,12 @@ import com.sgu.app.feature.communication.CommunityViewModel
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import androidx.compose.foundation.BorderStroke
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,11 +27,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.CheckCircle
@@ -45,7 +50,6 @@ import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -70,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -141,30 +146,18 @@ fun CommunityFeedScreen(
     val glass = GlassTheme.colors
     val context = LocalContext.current
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var feedFilterIndex by rememberSaveable { mutableIntStateOf(0) }
     var feedQuery by rememberSaveable { mutableStateOf("") }
-    var peopleQuery by rememberSaveable { mutableStateOf("") }
-    var peopleFilterIndex by rememberSaveable { mutableIntStateOf(0) }
-    var groupsQuery by rememberSaveable { mutableStateOf("") }
-    var clubsQuery by rememberSaveable { mutableStateOf("") }
 
     var pendingDeletePost by remember { mutableStateOf<SocialPost?>(null) }
     var pendingLeaveGroup by remember { mutableStateOf<StudentGroup?>(null) }
     var pendingLeaveClub by remember { mutableStateOf<UniversityClub?>(null) }
     var inspectedUser by remember { mutableStateOf<User?>(null) }
 
-    val topTabs = listOf(
-        bi("Feed", "المنشورات"),
-        bi("Groups", "المجموعات"),
-        bi("Clubs", "الأندية"),
-        bi("People", "الطلاب")
-    )
-
     val feedFilters = listOf(
         bi("All", "الكل"),
-        bi("Saved", "المحفوظة"),
-        bi("My posts", "منشوراتي")
+        bi("Saved", "المحفوظ"),
+        bi("Mine", "مشاركاتي")
     )
 
     val filteredPosts = remember(uiState.data.socialPosts, feedFilterIndex, feedQuery, uiState.currentUser.id) {
@@ -185,76 +178,84 @@ fun CommunityFeedScreen(
         }
     }
 
-    val filteredGroups = remember(uiState.data.studentGroups, groupsQuery) {
-        val q = groupsQuery.trim().lowercase()
-        if (q.isEmpty()) uiState.data.studentGroups else uiState.data.studentGroups.filter { grp ->
-            grp.nameEn.lowercase().contains(q) ||
-                grp.nameAr.lowercase().contains(q) ||
-                grp.descriptionEn.lowercase().contains(q) ||
-                grp.descriptionAr.lowercase().contains(q) ||
-                (grp.courseCode?.lowercase()?.contains(q) == true)
-        }
-    }
-
-    val filteredClubs = remember(uiState.data.universityClubs, clubsQuery) {
-        val q = clubsQuery.trim().lowercase()
-        if (q.isEmpty()) uiState.data.universityClubs else uiState.data.universityClubs.filter { club ->
-            club.nameEn.lowercase().contains(q) ||
-                club.nameAr.lowercase().contains(q) ||
-                club.categoryEn.lowercase().contains(q) ||
-                club.categoryAr.lowercase().contains(q) ||
-                club.presidentEn.lowercase().contains(q) ||
-                club.presidentAr.lowercase().contains(q)
-        }
-    }
-
-    val peopleFilters = listOf(
-        bi("All", "الكل"),
-        bi("Students", "الطلاب"),
-        bi("CS & AI", "الحاسبات والذكاء"),
-        bi("Instructors", "هيئة التدريس")
-    )
-
-    val filteredPeople = remember(uiState.data.users, peopleQuery, peopleFilterIndex) {
-        val q = peopleQuery.trim().lowercase()
-        uiState.data.users.filter { user ->
-            val matchesRole = when (peopleFilterIndex) {
-                1 -> user.role == UserRole.STUDENT
-                2 -> user.facultyEn.contains("Computer Science", true) || user.departmentEn.contains("AI", true)
-                3 -> user.role == UserRole.TEACHING_ASSISTANT || user.role == UserRole.STAFF_DEPT_HEAD
-                else -> true
-            }
-            val matchesQuery = q.isEmpty() ||
-                user.nameEn.lowercase().contains(q) ||
-                user.nameAr.lowercase().contains(q) ||
-                user.departmentEn.lowercase().contains(q) ||
-                user.departmentAr.lowercase().contains(q) ||
-                user.facultyEn.lowercase().contains(q) ||
-                user.facultyAr.lowercase().contains(q) ||
-                user.universityId.lowercase().contains(q)
-            matchesRole && matchesQuery
-        }
-    }
-
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
-            CampusTopBar(
-                title = bi("Academic community", "المجتمع الأكاديمي"),
-                subtitle = bi(
-                    "Scholarly discussions, study groups & campus clubs",
-                    "النقاشات الأكاديمية ومجموعات الدراسة والأندية"
-                ),
-                onBack = onBack,
-                backContentDescription = bi("Go back", "رجوع")
-            )
+            val isDarkHeader = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            val chipUnselectedBg = if (isDarkHeader) Color(0xFF182238) else Color(0xFFE8EEF8)
+            val chipHairline = if (isDarkHeader) Color(0x2294A3B8) else Color(0x180F172A)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(glass.fallbackFillThick)
+                    .statusBarsPadding()
+                    .padding(horizontal = CampusSpacing.screenHorizontal, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (onBack != null) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = bi("Go back", "رجوع"),
+                            tint = glass.textPrimary
+                        )
+                    }
+                }
+                Text(
+                    text = bi("Posts", "بوستس"),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = glass.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    feedFilters.forEachIndexed { index, label ->
+                        val isSelected = index == feedFilterIndex
+                        Surface(
+                            onClick = { feedFilterIndex = index },
+                            shape = RectangleShape,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else chipUnselectedBg,
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 34.dp)
+                                .then(
+                                    if (!isSelected) Modifier.border(0.5.dp, chipHairline, RectangleShape)
+                                    else Modifier
+                                )
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    ),
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else glass.textPrimary,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         },
         floatingActionButton = {
-            if (selectedTab == 0 && !uiState.isLoading && filteredPosts.isNotEmpty()) {
+            if (!uiState.isLoading && filteredPosts.isNotEmpty()) {
                 ExtendedFloatingActionButton(
                     onClick = onCreatePost,
+                    shape = RectangleShape,
                     modifier = Modifier.padding(bottom = LocalBottomBarHeight.current),
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -263,7 +264,7 @@ fun CommunityFeedScreen(
                     },
                     text = {
                         Text(
-                            text = bi("New post", "منشور جديد"),
+                            text = bi("New", "جديد"),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -276,15 +277,6 @@ fun CommunityFeedScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            SocialFrostedTabRow(
-                tabs = topTabs,
-                selectedIndex = selectedTab,
-                onTabSelected = { selectedTab = it },
-                modifier = Modifier.padding(
-                    horizontal = CampusSpacing.screenHorizontal,
-                    vertical = CampusSpacing.sm
-                )
-            )
 
             val feedError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
             val postsList = uiState.data.socialPosts
@@ -336,13 +328,13 @@ fun CommunityFeedScreen(
 
                 postsList.isEmpty() -> {
                     EmptyStateView(
-                        title = bi("Community feed is quiet", "لا توجد منشورات بعد"),
+                        title = bi("Nothing shared yet", "لا توجد مشاركات بعد"),
                         description = bi(
                             "Share a research question, study tip, or project update with fellow SGU scholars.",
                             "شارك سؤالاً بحثياً أو نصيحة دراسية أو تحديثاً لمشروعك مع زملائك في الجامعة."
                         ),
                         icon = Icons.Default.Forum,
-                        actionLabel = bi("Create first post", "إنشاء أول منشور"),
+                        actionLabel = bi("Start sharing", "ابدأ المشاركة"),
                         onAction = onCreatePost,
                         modifier = Modifier
                             .fillMaxSize()
@@ -351,345 +343,109 @@ fun CommunityFeedScreen(
                 }
 
                 else -> {
-                    when (selectedTab) {
-                        0 -> {
-                            GlassSurface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(
-                                        start = CampusSpacing.screenHorizontal,
-                                        end = CampusSpacing.screenHorizontal,
-                                        bottom = CampusSpacing.sm
-                                    ),
-                                intensity = GlassIntensity.UltraThin,
-                                shape = GlassShapes.control,
-                                elevation = GlassElevation.subtle
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    CampusSearchBar(
-                                        query = feedQuery,
-                                        onQueryChange = { feedQuery = it },
-                                        placeholder = bi(
-                                            "Search posts or authors...",
-                                            "ابحث في المنشورات أو المؤلفين..."
-                                        )
-                                    )
-                                    CampusFilterChipRow(
-                                        options = feedFilters,
-                                        selectedIndex = feedFilterIndex,
-                                        onSelected = { feedFilterIndex = it }
-                                    )
-                                }
-                            }
+                    CampusSearchBar(
+                        query = feedQuery,
+                        onQueryChange = { feedQuery = it },
+                        placeholder = bi("Search...", "بحث..."),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = CampusSpacing.screenHorizontal,
+                                end = CampusSpacing.screenHorizontal,
+                                top = CampusSpacing.xs,
+                                bottom = CampusSpacing.sm
+                            )
+                    )
 
-                            if (filteredPosts.isEmpty()) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(CampusSpacing.screenHorizontal),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    EmptyStateView(
-                                        title = bi("No matching posts", "لا توجد منشورات مطابقة"),
-                                        description = bi(
-                                            "Try clearing your filter or start a new discussion.",
-                                            "جرّب مسح عامل التصفية أو ابدأ نقاشاً جديداً."
-                                        ),
-                                        icon = Icons.Default.Forum,
-                                        actionLabel = bi("Write a post", "كتابة منشور"),
-                                        onAction = onCreatePost
-                                    )
-                                }
-                            } else {
-                                LazyColumn(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(
-                                        start = CampusSpacing.screenHorizontal,
-                                        end = CampusSpacing.screenHorizontal,
-                                        top = CampusSpacing.xs,
-                                        bottom = 84.dp + LocalBottomBarHeight.current
-                                    ),
-                                    verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
-                                ) {
-                                    items(items = filteredPosts, key = { it.id }) { post ->
-                                        val canDelete = post.authorId == uiState.currentUser.id ||
-                                            uiState.currentUser.role == UserRole.ADMIN
-                                        AcademicPostCard(
-                                            post = post,
-                                            isArabic = isArabic,
-                                            canDelete = canDelete,
-                                            onClick = { onOpenPost(post.id) },
-                                            onAuthorClick = {
-                                                inspectedUser = resolveUserForAuthor(
-                                                    users = uiState.data.users,
-                                                    authorId = post.authorId,
-                                                    authorNameEn = post.authorNameEn,
-                                                    authorNameAr = post.authorNameAr,
-                                                    authorRole = post.authorRole,
-                                                    initials = post.authorAvatarInitials
-                                                )
-                                            },
-                                            onToggleLike = { communicationViewModel.togglePostLike(post.id) },
-                                            onToggleSave = { communicationViewModel.togglePostSave(post.id) },
-                                            onShare = {
-                                                val authorLabel = bi(post.authorNameEn, post.authorNameAr, isArabic)
-                                                val bodyLabel = bi(post.contentEn, post.contentAr, isArabic)
-                                                val shareText = buildString {
-                                                    if (authorLabel.isNotBlank()) {
-                                                        append(authorLabel)
-                                                        append(":\n")
-                                                    }
-                                                    append(bodyLabel)
-                                                    if (post.id.isNotBlank()) {
-                                                        append("\n\nsgu://community/posts/${post.id}")
-                                                    }
-                                                }
-                                                context.getSystemService(ClipboardManager::class.java)
-                                                    ?.setPrimaryClip(ClipData.newPlainText("SGU Post", shareText))
-                                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                                    type = "text/plain"
-                                                    putExtra(
-                                                        Intent.EXTRA_SUBJECT,
-                                                        bi("SGU Community Post", "منشور من مجتمع جامعة SGU", isArabic)
-                                                    )
-                                                    putExtra(Intent.EXTRA_TEXT, shareText)
-                                                }
-                                                val chooser = Intent.createChooser(
-                                                    sendIntent,
-                                                    bi("Share post", "مشاركة المنشور", isArabic)
-                                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                runCatching { context.startActivity(chooser) }
-                                                scope.launch {
-                                                    snackbarHostState.showSnackbar(
-                                                        bi(
-                                                            "Post copied to clipboard.",
-                                                            "تم نسخ نص المنشور إلى الحافظة.",
-                                                            isArabic
-                                                        )
-                                                    )
-                                                }
-                                            },
-                                            onDeleteRequest = { pendingDeletePost = post }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        1 -> {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(
-                                    horizontal = CampusSpacing.screenHorizontal,
-                                    vertical = CampusSpacing.xs
+                    if (filteredPosts.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(CampusSpacing.screenHorizontal),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            EmptyStateView(
+                                title = bi("No matching results", "لا توجد نتائج مطابقة"),
+                                description = bi(
+                                    "Try clearing your filter or start a new discussion.",
+                                    "جرّب مسح عامل التصفية أو ابدأ نقاشاً جديداً."
                                 ),
-                                verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
-                            ) {
-                                item(key = "groups_header") {
-                                    Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-                                        CampusSearchBar(
-                                            query = groupsQuery,
-                                            onQueryChange = { groupsQuery = it },
-                                            placeholder = bi(
-                                                "Search study groups or courses...",
-                                                "ابحث عن مجموعة دراسية أو مقرر..."
-                                            )
+                                icon = Icons.Default.Forum,
+                                actionLabel = bi("New", "جديد"),
+                                onAction = onCreatePost
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                start = CampusSpacing.screenHorizontal,
+                                end = CampusSpacing.screenHorizontal,
+                                top = CampusSpacing.xs,
+                                bottom = 84.dp + LocalBottomBarHeight.current
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
+                        ) {
+                            items(items = filteredPosts, key = { it.id }) { post ->
+                                val canDelete = post.authorId == uiState.currentUser.id ||
+                                    uiState.currentUser.role == UserRole.ADMIN
+                                AcademicPostCard(
+                                    post = post,
+                                    isArabic = isArabic,
+                                    canDelete = canDelete,
+                                    onClick = { onOpenPost(post.id) },
+                                    onAuthorClick = {
+                                        inspectedUser = resolveUserForAuthor(
+                                            users = uiState.data.users,
+                                            authorId = post.authorId,
+                                            authorNameEn = post.authorNameEn,
+                                            authorNameAr = post.authorNameAr,
+                                            authorRole = post.authorRole,
+                                            initials = post.authorAvatarInitials
                                         )
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = bi("Academic study groups", "مجموعات الدراسة الأكاديمية"),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = glass.textPrimary
-                                            )
-                                            CampusTextButton(
-                                                text = bi("View all", "عرض الكل"),
-                                                onClick = onOpenAllGroups
-                                            )
-                                        }
-                                    }
-                                }
-
-                                if (filteredGroups.isEmpty()) {
-                                    item(key = "groups_empty") {
-                                        EmptyStateView(
-                                            title = bi("No groups found", "لم يتم العثور على مجموعات"),
-                                            description = bi(
-                                                "Try searching for another course code or keyword.",
-                                                "جرّب البحث بكود مقرر أو كلمة مفتاحية أخرى."
-                                            ),
-                                            icon = Icons.Default.Groups,
-                                            actionLabel = bi("Clear search", "مسح البحث"),
-                                            onAction = { groupsQuery = "" }
-                                        )
-                                    }
-                                } else {
-                                    items(items = filteredGroups, key = { it.id }) { group ->
-                                        StudyGroupSummaryCard(
-                                            group = group,
-                                            isArabic = isArabic,
-                                            onOpen = { onOpenGroup(group.id) },
-                                            onJoinOrLeave = {
-                                                if (group.isJoined) {
-                                                    pendingLeaveGroup = group
-                                                } else {
-                                                    communicationViewModel.toggleJoinGroup(group.id)
-                                                }
+                                    },
+                                    onToggleLike = { communicationViewModel.togglePostLike(post.id) },
+                                    onToggleSave = { communicationViewModel.togglePostSave(post.id) },
+                                    onShare = {
+                                        val authorLabel = bi(post.authorNameEn, post.authorNameAr, isArabic)
+                                        val bodyLabel = bi(post.contentEn, post.contentAr, isArabic)
+                                        val shareText = buildString {
+                                            if (authorLabel.isNotBlank()) {
+                                                append(authorLabel)
+                                                append(":\n")
                                             }
-                                        )
-                                    }
-                                }
-                                item { Spacer(modifier = Modifier.height(CampusSpacing.lg + LocalBottomBarHeight.current)) }
-                            }
-                        }
-
-                        2 -> {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(
-                                    horizontal = CampusSpacing.screenHorizontal,
-                                    vertical = CampusSpacing.xs
-                                ),
-                                verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
-                            ) {
-                                item(key = "clubs_header") {
-                                    Column(verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)) {
-                                        CampusSearchBar(
-                                            query = clubsQuery,
-                                            onQueryChange = { clubsQuery = it },
-                                            placeholder = bi(
-                                                "Search student clubs or activities...",
-                                                "ابحث عن الأندية أو الأنشطة الطلابية..."
-                                            )
-                                        )
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = bi("Student clubs & societies", "الأندية والجمعيات الطلابية"),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = glass.textPrimary
-                                            )
-                                            CampusTextButton(
-                                                text = bi("View all", "عرض الكل"),
-                                                onClick = onOpenAllClubs
-                                            )
-                                        }
-                                    }
-                                }
-
-                                if (filteredClubs.isEmpty()) {
-                                    item(key = "clubs_empty") {
-                                        EmptyStateView(
-                                            title = bi("No clubs match your search", "لا توجد أندية مطابقة لبحثك"),
-                                            description = bi(
-                                                "Try searching by club name, category, or president.",
-                                                "جرّب البحث باسم النادي أو التصنيف أو الرئيس."
-                                            ),
-                                            icon = Icons.Default.School,
-                                            actionLabel = bi("Clear search", "مسح البحث"),
-                                            onAction = { clubsQuery = "" }
-                                        )
-                                    }
-                                } else {
-                                    items(items = filteredClubs, key = { it.id }) { club ->
-                                        UniversityClubSummaryCard(
-                                            club = club,
-                                            isArabic = isArabic,
-                                            onOpen = { onOpenClub(club.id) },
-                                            onJoinOrLeave = {
-                                                if (club.isMember) {
-                                                    pendingLeaveClub = club
-                                                } else {
-                                                    communicationViewModel.toggleJoinClub(club.id)
-                                                }
+                                            append(bodyLabel)
+                                            if (post.id.isNotBlank()) {
+                                                append("\n\nsgu://community/posts/${post.id}")
                                             }
-                                        )
-                                    }
-                                }
-                                item { Spacer(modifier = Modifier.height(CampusSpacing.lg + LocalBottomBarHeight.current)) }
-                            }
-                        }
-
-                        else -> {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(
-                                    horizontal = CampusSpacing.screenHorizontal,
-                                    vertical = CampusSpacing.xs
-                                ),
-                                verticalArrangement = Arrangement.spacedBy(CampusSpacing.listItemGap)
-                            ) {
-                                item(key = "people_controls") {
-                                    GlassSurface(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        intensity = GlassIntensity.UltraThin,
-                                        shape = GlassShapes.card,
-                                        elevation = GlassElevation.subtle
-                                    ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 10.dp, vertical = 10.dp),
-                                            verticalArrangement = Arrangement.spacedBy(CampusSpacing.sm)
-                                        ) {
-                                            CampusSearchBar(
-                                                query = peopleQuery,
-                                                onQueryChange = { peopleQuery = it },
-                                                placeholder = bi(
-                                                    "Search students by name, major, or ID...",
-                                                    "ابحث عن طالب بالاسم أو التخصص أو الرقم الجامعي..."
+                                        }
+                                        context.getSystemService(ClipboardManager::class.java)
+                                            ?.setPrimaryClip(ClipData.newPlainText("SGU Post", shareText))
+                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(
+                                                Intent.EXTRA_SUBJECT,
+                                                bi("SGU Community", "مجتمع جامعة SGU", isArabic)
+                                            )
+                                            putExtra(Intent.EXTRA_TEXT, shareText)
+                                        }
+                                        val chooser = Intent.createChooser(
+                                            sendIntent,
+                                            bi("Share", "مشاركة", isArabic)
+                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        runCatching { context.startActivity(chooser) }
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar(
+                                                bi(
+                                                    "Copied to clipboard.",
+                                                    "تم النسخ إلى الحافظة.",
+                                                    isArabic
                                                 )
                                             )
-                                            CampusFilterChipRow(
-                                                options = peopleFilters,
-                                                selectedIndex = peopleFilterIndex,
-                                                onSelected = { peopleFilterIndex = it }
-                                            )
                                         }
-                                    }
-                                }
-
-                                if (filteredPeople.isEmpty()) {
-                                    item(key = "people_empty") {
-                                        EmptyStateView(
-                                            title = bi(
-                                                "No students match \"$peopleQuery\"",
-                                                "لا يوجد طلاب مطابقون لـ \"$peopleQuery\""
-                                            ),
-                                            description = bi(
-                                                "Try another name, major, or clear filters.",
-                                                "جرّب اسماً أو تخصصاً آخر أو امسح الفلاتر."
-                                            ),
-                                            icon = Icons.Default.PersonSearch,
-                                            actionLabel = bi("Clear search", "مسح البحث"),
-                                            onAction = {
-                                                peopleQuery = ""
-                                                peopleFilterIndex = 0
-                                            }
-                                        )
-                                    }
-                                } else {
-                                    items(items = filteredPeople, key = { it.id }) { person ->
-                                        StudentDirectoryRowCard(
-                                            user = person,
-                                            isCurrentUser = person.id == uiState.currentUser.id,
-                                            isArabic = isArabic,
-                                            onClick = { inspectedUser = person }
-                                        )
-                                    }
-                                }
-                                item { Spacer(modifier = Modifier.height(CampusSpacing.lg + LocalBottomBarHeight.current)) }
+                                    },
+                                    onDeleteRequest = { pendingDeletePost = post }
+                                )
                             }
                         }
                     }
@@ -697,7 +453,6 @@ fun CommunityFeedScreen(
             }
         }
     }
-
     pendingDeletePost?.let { post ->
         CampusConfirmationDialog(
             title = bi("Delete post?", "حذف المنشور؟"),
@@ -771,67 +526,7 @@ fun CommunityFeedScreen(
     }
 }
 
-@Composable
-private fun SocialFrostedTabRow(
-    tabs: List<String>,
-    selectedIndex: Int,
-    onTabSelected: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    communicationViewModel: CommunityViewModel = viewModel(),
-    chatViewModel: ChatViewModel = viewModel()
-) {
-    val glass = GlassTheme.colors
-    val itemShape = RoundedCornerShape(12.dp)
-    GlassSurface(
-        modifier = modifier.fillMaxWidth(),
-        intensity = GlassIntensity.Regular,
-        shape = GlassShapes.control,
-        elevation = GlassElevation.subtle
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            tabs.forEachIndexed { index, title ->
-                val isSelected = index == selectedIndex
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 48.dp)
-                        .clip(itemShape)
-                        .then(
-                            if (isSelected) {
-                                Modifier.background(CampusGradients.primary, itemShape)
-                            } else {
-                                Modifier
-                            }
-                        )
-                        .semantics {
-                            role = Role.Tab
-                            selected = isSelected
-                        }
-                        .clickable { onTabSelected(index) }
-                        .padding(horizontal = 6.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                        ),
-                        color = if (isSelected) Color.White else glass.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    }
-}
-
+@Suppress("UNUSED_PARAMETER")
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AcademicPostCard(
@@ -922,6 +617,15 @@ internal fun AcademicPostCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = glass.textSecondary
                         )
+                        if (category.isNotBlank()) {
+                            Text(
+                                text = "· $category",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -933,25 +637,10 @@ internal fun AcademicPostCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = bi("Delete post", "حذف المنشور"),
+                        contentDescription = bi("Delete", "حذف"),
                         tint = MaterialTheme.colorScheme.error
                     )
                 }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        if (category.isNotBlank()) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CampusTagChip(
-                    text = category,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
             }
         }
 
@@ -972,7 +661,7 @@ internal fun AcademicPostCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(188.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RectangleShape)
             )
         }
 
@@ -981,7 +670,7 @@ internal fun AcademicPostCard(
             Surface(
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = BorderStroke(1.dp, glass.borderSubtle),
+
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -1028,7 +717,7 @@ internal fun AcademicPostCard(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             val likeDesc = if (post.isLiked) {
@@ -1109,17 +798,6 @@ internal fun AcademicPostCard(
                     color = glass.textSecondary
                 )
             }
-
-            IconButton(
-                onClick = onShare,
-                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Share,
-                    contentDescription = bi("Share post", "مشاركة المنشور"),
-                    tint = glass.textSecondary
-                )
-            }
         }
     }
 }
@@ -1177,7 +855,7 @@ internal fun StudentProfileModalSheet(
             Surface(
                 shape = GlassShapes.control,
                 color = glass.fillRegular,
-                border = BorderStroke(1.dp, glass.borderSubtle),
+
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -1362,7 +1040,7 @@ internal fun StudyGroupSummaryCard(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -1533,7 +1211,7 @@ internal fun UniversityClubSummaryCard(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
