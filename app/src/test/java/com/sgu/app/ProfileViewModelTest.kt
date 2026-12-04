@@ -1,8 +1,8 @@
-﻿package com.sgu.app
+package com.sgu.app
 
-import com.sgu.app.data.CampusDataSnapshot
-import com.sgu.app.data.CampusRepository
-import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.SguDataSnapshot
+import com.sgu.app.data.SguRepository
+import com.sgu.app.data.*
 import com.sgu.app.data.SessionLifecycleSignal
 import com.sgu.app.data.UserSessionStore
 import com.sgu.app.feature.profile.PersonalDossierViewModel
@@ -14,7 +14,7 @@ import com.sgu.app.model.PrivacySettings
 import com.sgu.app.model.User
 import com.sgu.app.model.UserRole
 import com.sgu.app.network.ApiResult
-import com.sgu.app.network.CampusApiClient
+import com.sgu.app.network.*
 import com.sgu.app.network.InMemoryAppPreferences
 import com.sgu.app.network.InMemoryTokenStorage
 import com.sgu.app.network.UpsertStudentPersonalDetailsRequest
@@ -98,19 +98,19 @@ class ProfileViewModelTest {
 
     private fun newFixture(
         isNetworkAvailable: () -> Boolean = { true },
-        initialSnapshot: CampusDataSnapshot = CampusDataSnapshot(),
+        initialSnapshot: SguDataSnapshot = SguDataSnapshot(),
         user: User = sampleUser(),
     ): Triple<ProfileViewModel, InMemoryAppPreferences, UserSessionStore> {
         val storage = InMemoryTokenStorage("tok-1", "ref-1")
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = storage,
             baseUrl = server.url("/api/v1").toString(),
             isNetworkAvailable = isNetworkAvailable,
         )
-        val sync = RemoteCampusSyncService(client, storage)
+        val sync = SguRemoteSyncService(client, storage)
         val prefs = InMemoryAppPreferences()
         val sessionStore = UserSessionStore("dev-fixed-1")
-        val repo = CampusRepository(initialSnapshot)
+        val repo = SguRepository(initialSnapshot)
         val vm = ProfileViewModel(
             syncService = sync,
             snapshotStore = repo,
@@ -124,15 +124,15 @@ class ProfileViewModelTest {
 
     private fun newSecurityFixture(
         isNetworkAvailable: () -> Boolean = { true },
-        initialSnapshot: CampusDataSnapshot = CampusDataSnapshot(),
+        initialSnapshot: SguDataSnapshot = SguDataSnapshot(),
         user: User = sampleUser(),
     ): Triple<SecurityViewModel, InMemoryAppPreferences, UserSessionStore> {
         val storage = InMemoryTokenStorage("tok-1", "ref-1")
-        val client = CampusApiClient(tokenStorage = storage, baseUrl = server.url("/api/v1").toString(), isNetworkAvailable = isNetworkAvailable)
-        val sync = RemoteCampusSyncService(client, storage)
+        val client = SguApiClient(tokenStorage = storage, baseUrl = server.url("/api/v1").toString(), isNetworkAvailable = isNetworkAvailable)
+        val sync = SguRemoteSyncService(client, storage)
         val prefs = InMemoryAppPreferences()
         val sessionStore = UserSessionStore("dev-fixed-1")
-        val repo = CampusRepository(initialSnapshot)
+        val repo = SguRepository(initialSnapshot)
         val vm = SecurityViewModel(sync, repo, prefs, sessionStore).apply { bindInitialState(user) }
         return Triple(vm, prefs, sessionStore)
     }
@@ -142,11 +142,11 @@ class ProfileViewModelTest {
         user: User = sampleUser(),
     ): PersonalDossierViewModel {
         val storage = InMemoryTokenStorage("tok-1", "ref-1")
-        val client = CampusApiClient(tokenStorage = storage, baseUrl = server.url("/api/v1").toString(), isNetworkAvailable = isNetworkAvailable)
-        val sync = RemoteCampusSyncService(client, storage)
+        val client = SguApiClient(tokenStorage = storage, baseUrl = server.url("/api/v1").toString(), isNetworkAvailable = isNetworkAvailable)
+        val sync = SguRemoteSyncService(client, storage)
         val prefs = InMemoryAppPreferences()
         val sessionStore = UserSessionStore("dev-fixed-1")
-        val repo = CampusRepository()
+        val repo = SguRepository()
         return PersonalDossierViewModel(sync, repo, prefs, sessionStore).apply { bindInitialState(user) }
     }
 
@@ -160,7 +160,7 @@ class ProfileViewModelTest {
         }
 
         val (vm, prefs, sessionStore) = newFixture(
-            initialSnapshot = CampusDataSnapshot(users = listOf(sampleUser()))
+            initialSnapshot = SguDataSnapshot(users = listOf(sampleUser()))
         )
         val latch = CountDownLatch(1)
         var ok = false
@@ -461,11 +461,11 @@ class ProfileViewModelTest {
             ActiveSession("s-1", "Pixel", "Pixel", "Android", "Cairo", "القاهرة", "Now", "الآن", "1.1.1.1", true),
             ActiveSession("s-2", "Chrome", "Chrome", "Web", "Alex", "الإسكندرية", "Yesterday", "أمس", "2.2.2.2", false),
         )
-        val (vm, _, sessionStore) = newFixture(initialSnapshot = CampusDataSnapshot(activeSessions = sessions))
+        val (vm, _, sessionStore) = newFixture(initialSnapshot = SguDataSnapshot(activeSessions = sessions))
 
         // 2FA setup -> confirm -> disable
         var setupSecret: String? = null
-        val (secVm, _, _) = newSecurityFixture(initialSnapshot = CampusDataSnapshot(activeSessions = listOf(ActiveSession(id = "s-1", deviceNameEn = "Phone", deviceNameAr = "هاتف", osVersion = "Android", locationEn = "Cairo", locationAr = "القاهرة", lastActiveEn = "Now", lastActiveAr = "الآن", ipAddress = "1.1.1.1", isCurrent = true), ActiveSession(id = "s-2", deviceNameEn = "Web", deviceNameAr = "ويب", osVersion = "Chrome", locationEn = "Cairo", locationAr = "القاهرة", lastActiveEn = "Now", lastActiveAr = "الآن", ipAddress = "1.1.1.2", isCurrent = false))))
+        val (secVm, _, _) = newSecurityFixture(initialSnapshot = SguDataSnapshot(activeSessions = listOf(ActiveSession(id = "s-1", deviceNameEn = "Phone", deviceNameAr = "هاتف", osVersion = "Android", locationEn = "Cairo", locationAr = "القاهرة", lastActiveEn = "Now", lastActiveAr = "الآن", ipAddress = "1.1.1.1", isCurrent = true), ActiveSession(id = "s-2", deviceNameEn = "Web", deviceNameAr = "ويب", osVersion = "Chrome", locationEn = "Cairo", locationAr = "القاهرة", lastActiveEn = "Now", lastActiveAr = "الآن", ipAddress = "1.1.1.2", isCurrent = false))))
         val dosVm = newDossierFixture()
         secVm.initiateTwoFactorSetup { setupSecret = it?.secret }
         awaitCondition { setupSecret == "SEC123" }
@@ -520,7 +520,7 @@ class ProfileViewModelTest {
             ActiveSession(id = "s-2", deviceNameEn = "Laptop", deviceNameAr = "حاسوب", osVersion = "Web", locationEn = "Cairo", locationAr = "القاهرة", lastActiveEn = "1h", lastActiveAr = "ساعة", ipAddress = "10.0.0.2", isCurrent = false),
         )
         val (vm, _, _) = newSecurityFixture(
-            initialSnapshot = CampusDataSnapshot(activeSessions = fallbackSessions)
+            initialSnapshot = SguDataSnapshot(activeSessions = fallbackSessions)
         )
 
         vm.revokeAllOtherSessions()
@@ -604,7 +604,7 @@ class ProfileViewModelTest {
             com.sgu.app.network.NotificationPreferenceRowDto(channel = "push", category = "social", is_enabled = false),
             com.sgu.app.network.NotificationPreferenceRowDto(channel = "email", category = "digest", is_enabled = true),
         )
-        val mapped = com.sgu.app.data.BackendMapper.mapNotificationPreferences(rows)
+        val mapped = com.sgu.app.data.SguBackendMapper.mapNotificationPreferences(rows)
         assertFalse(mapped.chatMessages)
         assertFalse(mapped.socialActivity)
         assertTrue(mapped.emailDigest)
@@ -654,7 +654,7 @@ class ProfileViewModelTest {
             ),
         )
 
-        val merged = com.sgu.app.data.BackendMapper.mergeActiveSessions(
+        val merged = com.sgu.app.data.SguBackendMapper.mergeActiveSessions(
             devices = devices,
             authSessions = authSessions,
             currentDeviceUuid = "uuid-me",
@@ -684,11 +684,11 @@ class ProfileViewModelTest {
             }
         }
         val storage = InMemoryTokenStorage("tok-1", "ref-1")
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = storage,
             baseUrl = server.url("/api/v1").toString(),
         )
-        val syncService = RemoteCampusSyncService(client, storage)
+        val syncService = SguRemoteSyncService(client, storage)
 
         val result = syncService.fetchSessionsOnly("uuid-me")
         assertTrue(result is ApiResult.Success)
@@ -716,7 +716,7 @@ class ProfileViewModelTest {
             ActiveSession("dev-current", "RMX3195", "RMX3195", "Android", "", "", "1.1.1.1", "Now", "الآن", true),
             ActiveSession("auth-other", "Chrome", "Chrome", "Web", "", "", "2.2.2.2", "Yesterday", "أمس", false),
         )
-        val (secVm, _, _) = newSecurityFixture(initialSnapshot = CampusDataSnapshot(activeSessions = initialSessions))
+        val (secVm, _, _) = newSecurityFixture(initialSnapshot = SguDataSnapshot(activeSessions = initialSessions))
 
         // Attempting to revoke current device must no-op without calling API
         secVm.revokeSession("dev-current")

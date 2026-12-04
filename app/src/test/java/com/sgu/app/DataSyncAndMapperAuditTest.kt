@@ -1,14 +1,14 @@
 package com.sgu.app
 
-import com.sgu.app.data.BackendMapper
-import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.*
+import com.sgu.app.data.*
 import com.sgu.app.data.mapper.MapperUtils
 import com.sgu.app.model.RequestStatus
 import com.sgu.app.model.User
 import com.sgu.app.model.UserRole
 import com.sgu.app.network.ApiResult
 import com.sgu.app.network.AssignmentDto
-import com.sgu.app.network.CampusApiClient
+import com.sgu.app.network.*
 import com.sgu.app.network.CommunityPostDto
 import com.sgu.app.network.CourseDto
 import com.sgu.app.network.CourseOfferingDto
@@ -44,8 +44,8 @@ class DataSyncAndMapperAuditTest {
 
     private lateinit var server: MockWebServer
     private lateinit var tokenStorage: InMemoryTokenStorage
-    private lateinit var apiClient: CampusApiClient
-    private lateinit var syncService: RemoteCampusSyncService
+    private lateinit var apiClient: SguApiClient
+    private lateinit var syncService: SguRemoteSyncService
     private lateinit var originalDefaultTimeZone: TimeZone
 
     @Before
@@ -57,11 +57,11 @@ class DataSyncAndMapperAuditTest {
             initialAccessToken = "test-access-token",
             initialRefreshToken = "test-refresh-token",
         )
-        apiClient = CampusApiClient(
+        apiClient = SguApiClient(
             tokenStorage = tokenStorage,
             baseUrl = server.url("/api/v1").toString(),
         )
-        syncService = RemoteCampusSyncService(apiClient, tokenStorage)
+        syncService = SguRemoteSyncService(apiClient, tokenStorage)
     }
 
     @After
@@ -118,7 +118,7 @@ class DataSyncAndMapperAuditTest {
         val singleOffering = mapOf("off-1" to CourseOfferingDto(id = "off-1", course_id = "crs-1", term_id = "term-1"))
         val singleBook = mapOf("bk-1" to LibraryBookDto(id = "bk-1", title = "Clean Code", author = "Uncle Bob"))
 
-        val mappedCourse = BackendMapper.mapCourse(
+        val mappedCourse = SguBackendMapper.mapCourse(
             dto = CourseDto(id = "crs-99", department_id = "dept-999", code = "CS999", title = "Compilers"),
             offerings = listOf(CourseOfferingDto(id = "off-1", course_id = "crs-1", term_id = "term-1")),
             enrolledOfferingIds = setOf("off-1"),
@@ -132,7 +132,7 @@ class DataSyncAndMapperAuditTest {
         assertEquals("", mappedCourse.departmentEn)
         assertEquals("", mappedCourse.semesterEn)
 
-        val mappedEnrollment = BackendMapper.mapEnrollment(
+        val mappedEnrollment = SguBackendMapper.mapEnrollment(
             dto = EnrollmentDto(id = "enr-9", course_offering_id = "off-999", status = "enrolled"),
             coursesById = singleCourse,
             offeringsById = singleOffering,
@@ -142,7 +142,7 @@ class DataSyncAndMapperAuditTest {
         assertEquals("", mappedEnrollment.courseNameEn)
         assertEquals("", mappedEnrollment.semesterEn)
 
-        val mappedGrade = BackendMapper.mapGrade(
+        val mappedGrade = SguBackendMapper.mapGrade(
             dto = GradeDto(id = "grd-9", course_offering_id = "off-999", numeric_score = 88.0),
             coursesById = singleCourse,
             offeringsById = singleOffering,
@@ -152,21 +152,21 @@ class DataSyncAndMapperAuditTest {
         assertEquals("", mappedGrade.courseNameEn)
         assertEquals("", mappedGrade.semesterEn)
 
-        val mappedAssignment = BackendMapper.mapAssignment(
+        val mappedAssignment = SguBackendMapper.mapAssignment(
             dto = AssignmentDto(id = "asg-9", course_offering_id = "off-999", title = "HW 1"),
             coursesById = singleCourse,
             offeringsById = singleOffering,
         )
         assertEquals("off-999", mappedAssignment.courseCode)
 
-        val mappedLoan = BackendMapper.mapLibraryLoanHistory(
+        val mappedLoan = SguBackendMapper.mapLibraryLoanHistory(
             dto = LibraryLoanDto(id = "ln-9", book_id = "bk-999", status = "borrowed"),
             booksById = singleBook,
         )
         assertEquals("", mappedLoan.titleEn)
         assertEquals("", mappedLoan.authorEn)
 
-        val mappedDepartment = BackendMapper.mapDepartment(
+        val mappedDepartment = SguBackendMapper.mapDepartment(
             dto = DepartmentDto(id = "dep-9", faculty_id = "fac-999", name = "AI", code = "AI"),
             facultiesById = singleFaculty,
         )
@@ -179,7 +179,7 @@ class DataSyncAndMapperAuditTest {
         val studentUser = testUser(id = "stu-1", nameEn = "Nour Tarek", nameAr = "نور طارق", role = UserRole.STUDENT)
 
         // Staff viewer with no requester in DTO payload -> must NOT stamp Staff Member
-        val reqNoPayloadRequester = BackendMapper.mapServiceRequest(
+        val reqNoPayloadRequester = SguBackendMapper.mapServiceRequest(
             dto = ServiceRequestDto(id = "sr-1", title = "Transcript", status = "payment_pending"),
             currentUser = staffUser,
         )
@@ -188,7 +188,7 @@ class DataSyncAndMapperAuditTest {
         assertEquals(RequestStatus.INFO_REQUESTED, reqNoPayloadRequester.status)
 
         // Staff viewer with requester in payload -> resolves payload requester (and usersById)
-        val reqWithPayload = BackendMapper.mapServiceRequest(
+        val reqWithPayload = SguBackendMapper.mapServiceRequest(
             dto = ServiceRequestDto(
                 id = "sr-2",
                 title = "Certificate",
@@ -207,7 +207,7 @@ class DataSyncAndMapperAuditTest {
         assertEquals(RequestStatus.INFO_REQUESTED, reqWithPayload.status)
 
         // Student viewer fallback remains intact when viewing own request
-        val studentOwnReq = BackendMapper.mapServiceRequest(
+        val studentOwnReq = SguBackendMapper.mapServiceRequest(
             dto = ServiceRequestDto(id = "sr-3", title = "Enrollment Proof", status = "pending"),
             currentUser = studentUser,
         )
@@ -215,13 +215,13 @@ class DataSyncAndMapperAuditTest {
         assertEquals("Nour Tarek", studentOwnReq.requesterNameEn)
 
         // Support ticket for staff viewer must NOT stamp staff user, and detail resolves from user message
-        val staffTicketView = BackendMapper.mapSupportTicket(
+        val staffTicketView = SguBackendMapper.mapSupportTicket(
             dto = SupportTicketDto(id = "tk-1", subject = "Portal error"),
             currentUser = staffUser,
         )
         assertEquals("", staffTicketView.requesterNameEn)
 
-        val detailTicket = BackendMapper.mapSupportTicketDetail(
+        val detailTicket = SguBackendMapper.mapSupportTicketDetail(
             detail = SupportTicketDetailData(
                 ticket = SupportTicketDto(id = "tk-1", subject = "Portal error"),
                 messages = listOf(
@@ -242,7 +242,7 @@ class DataSyncAndMapperAuditTest {
     fun timestampFormatting_convertsUtcAndOffsetsToDefaultTimezoneDeterministically() {
         TimeZone.setDefault(TimeZone.getTimeZone("GMT+02:00"))
 
-        assertEquals("2026-12-01 12:00", BackendMapper.formatTimestamp("2026-12-01T10:00:00Z"))
+        assertEquals("2026-12-01 12:00", SguBackendMapper.formatTimestamp("2026-12-01T10:00:00Z"))
         assertEquals("2026-12-01 12:00", MapperUtils.formatTimestamp("2026-12-01T10:00:00.123456Z"))
         assertEquals("2026-12-02 01:30", MapperUtils.formatTimestamp("2026-12-01T23:30:00Z"))
         assertEquals("2026-12-01 09:00", MapperUtils.formatTimestamp("2026-12-01T10:00:00+03:00"))
@@ -264,7 +264,7 @@ class DataSyncAndMapperAuditTest {
 
     @Test
     fun mapCommunityPost_extractsHashtagsAndInfersCategory() {
-        val taggedPost = BackendMapper.mapCommunityPost(
+        val taggedPost = SguBackendMapper.mapCommunityPost(
             CommunityPostDto(
                 id = "post-1",
                 content = "Sharing our #Research findings on #AI models",
@@ -273,7 +273,7 @@ class DataSyncAndMapperAuditTest {
         assertEquals(listOf("Research", "AI"), taggedPost.tags)
         assertEquals("Research", taggedPost.categoryEn)
 
-        val plainPost = BackendMapper.mapCommunityPost(
+        val plainPost = SguBackendMapper.mapCommunityPost(
             CommunityPostDto(id = "post-2", content = "Hello campus!")
         )
         assertTrue(plainPost.tags.isEmpty())

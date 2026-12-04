@@ -1,9 +1,9 @@
 package com.sgu.app
 
-import com.sgu.app.data.CampusDataSnapshot
-import com.sgu.app.data.CampusRepository
-import com.sgu.app.data.CampusSnapshotStore
-import com.sgu.app.data.SnapshotDiskCacheCodec
+import com.sgu.app.data.SguDataSnapshot
+import com.sgu.app.data.SguRepository
+import com.sgu.app.data.SguSnapshotStore
+import com.sgu.app.data.SguSnapshotCacheCodec
 import com.sgu.app.data.mapper.toDomain
 import com.sgu.app.network.FinanceAssessmentDto
 import com.sgu.app.network.ProgramDto
@@ -47,16 +47,16 @@ class DomainMappersTest {
     }
 
     @Test
-    fun `SnapshotDiskCacheCodec round-trips domain financeAssessments, programs, and terms`() {
-        val snapshot = CampusDataSnapshot(
+    fun `SguSnapshotCacheCodec round-trips domain financeAssessments, programs, and terms`() {
+        val snapshot = SguDataSnapshot(
             financeAssessments = listOf(
                 FinanceAssessmentDto(id = "f-1", title = "Tuition", total_amount = 2000.0, paid_amount = 500.0).toDomain()
             ),
             programs = listOf(ProgramDto(id = "p-1", name = "Engineering", code = "ENG").toDomain()),
             terms = listOf(TermDto(id = "t-1", name = "Spring 2027", code = "2027S").toDomain()),
         )
-        val encoded = SnapshotDiskCacheCodec.encode(snapshot)!!
-        val decoded = SnapshotDiskCacheCodec.decode(encoded)!!
+        val encoded = SguSnapshotCacheCodec.encode(snapshot)!!
+        val decoded = SguSnapshotCacheCodec.decode(encoded)!!
 
         assertEquals(1, decoded.financeAssessments.size)
         assertEquals("Tuition", decoded.financeAssessments.first().title)
@@ -67,8 +67,8 @@ class DomainMappersTest {
     }
 
     @Test
-    fun `CampusRepository implements CampusSnapshotStore contract`() {
-        val store: CampusSnapshotStore = CampusRepository()
+    fun `SguRepository implements SguSnapshotStore contract`() {
+        val store: SguSnapshotStore = SguRepository()
         store.update { it.copy(currentTermLabel = "Fall 2026") }
         assertEquals("Fall 2026", store.current().currentTermLabel)
         store.clear()

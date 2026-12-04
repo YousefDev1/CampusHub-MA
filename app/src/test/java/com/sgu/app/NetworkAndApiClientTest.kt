@@ -1,18 +1,18 @@
 package com.sgu.app
 
 import android.content.SharedPreferences
-import com.sgu.app.data.BackendMapper
-import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.*
+import com.sgu.app.data.*
 import com.sgu.app.network.AnnouncementDto
 import com.sgu.app.network.ApiErrorResponse
 import com.sgu.app.network.ApiResponse
 import com.sgu.app.network.ApiResult
 import com.sgu.app.network.AuthMeDto
-import com.sgu.app.navigation.CampusRoute
+import com.sgu.app.navigation.SguRoute
 import com.sgu.app.network.*
 import com.sgu.app.notifications.SguFirebaseMessagingService
 import com.sgu.app.notifications.SguNotificationDeepLinkRouter
-import com.sgu.app.network.CampusApiClient
+import com.sgu.app.network.*
 import com.sgu.app.network.CommunityPostDto
 import com.sgu.app.network.CourseDto
 import com.sgu.app.network.CreateEnrollmentRequest
@@ -22,7 +22,7 @@ import com.sgu.app.network.InMemoryTokenStorage
 import com.sgu.app.network.LoginResponseData
 import com.sgu.app.network.PaginatedApiResponse
 import com.sgu.app.network.RefreshResponseData
-import com.sgu.app.network.campusApiJson
+import com.sgu.app.network.sguApiJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -97,7 +97,7 @@ class NetworkAndApiClientTest {
             }
         """.trimIndent()
 
-        val parsed = campusApiJson.decodeFromString(
+        val parsed = sguApiJson.decodeFromString(
             ApiResponse.serializer(LoginResponseData.serializer()),
             json,
         )
@@ -125,7 +125,7 @@ class NetworkAndApiClientTest {
               }
             }
         """.trimIndent()
-        val parsed = campusApiJson.decodeFromString(
+        val parsed = sguApiJson.decodeFromString(
             ApiResponse.serializer(LoginResponseData.serializer()),
             json,
         )
@@ -177,7 +177,7 @@ class NetworkAndApiClientTest {
             }
         """.trimIndent()
 
-        val parsed = campusApiJson.decodeFromString(
+        val parsed = sguApiJson.decodeFromString(
             ApiResponse.serializer(AuthMeDto.serializer()),
             json,
         )
@@ -207,7 +207,7 @@ class NetworkAndApiClientTest {
             }
         """.trimIndent()
 
-        val parsed = campusApiJson.decodeFromString(
+        val parsed = sguApiJson.decodeFromString(
             ApiResponse.serializer(RefreshResponseData.serializer()),
             json,
         )
@@ -255,7 +255,7 @@ class NetworkAndApiClientTest {
             }
         """.trimIndent()
 
-        val parsed = campusApiJson.decodeFromString(
+        val parsed = sguApiJson.decodeFromString(
             PaginatedApiResponse.serializer(AnnouncementDto.serializer()),
             json,
         )
@@ -302,7 +302,7 @@ class NetworkAndApiClientTest {
             }
         """.trimIndent()
 
-        val parsed = campusApiJson.decodeFromString(
+        val parsed = sguApiJson.decodeFromString(
             PaginatedApiResponse.serializer(CourseDto.serializer()),
             json,
         )
@@ -372,7 +372,7 @@ class NetworkAndApiClientTest {
             }
         """.trimIndent()
 
-        val parsed = campusApiJson.decodeFromString(
+        val parsed = sguApiJson.decodeFromString(
             ApiResponse.serializer(DeltaSyncResponseData.serializer()),
             json,
         )
@@ -407,7 +407,7 @@ class NetworkAndApiClientTest {
             }
         """.trimIndent()
 
-        val parsed = campusApiJson.decodeFromString(ApiErrorResponse.serializer(), json)
+        val parsed = sguApiJson.decodeFromString(ApiErrorResponse.serializer(), json)
 
         assertEquals("VALIDATION_ERROR", parsed.error?.code)
         assertEquals("The given data was invalid.", parsed.error?.message)
@@ -449,7 +449,7 @@ class NetworkAndApiClientTest {
     }
 
     // -----------------------------------------------------------------------
-    // 3. CampusApiClient + MockWebServer
+    // 3. SguApiClient + MockWebServer
     // -----------------------------------------------------------------------
 
     @Test
@@ -473,7 +473,7 @@ class NetworkAndApiClientTest {
                 )
         )
 
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = storage,
             baseUrl = server.url("/api/api/v1").toString(),
         )
@@ -545,7 +545,7 @@ class NetworkAndApiClientTest {
                 )
         )
 
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = storage,
             baseUrl = server.url("/api/api/v1").toString(),
         )
@@ -620,7 +620,7 @@ class NetworkAndApiClientTest {
             }
         }
 
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = storage,
             baseUrl = server.url("/api/api/v1").toString(),
         )
@@ -656,7 +656,7 @@ class NetworkAndApiClientTest {
                 .setBody("""{"error":{"code":"UNAUTHENTICATED","message":"Refresh token revoked."}}""")
         )
 
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = storage,
             baseUrl = server.url("/api/api/v1").toString(),
             onSessionExpired = { sessionExpiredCount.incrementAndGet() },
@@ -697,7 +697,7 @@ class NetworkAndApiClientTest {
                 )
         )
 
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = storage,
             baseUrl = server.url("/api/api/v1").toString(),
         )
@@ -737,11 +737,11 @@ class NetworkAndApiClientTest {
                 )
         )
 
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = storage,
             baseUrl = server.url("/api/api/v1").toString(),
         )
-        val syncService = RemoteCampusSyncService(client, storage)
+        val syncService = SguRemoteSyncService(client, storage)
         val result = syncService.uploadMediaToR2(
             filename = "avatar.jpg",
             mimeType = "image/jpeg",
@@ -800,11 +800,11 @@ class NetworkAndApiClientTest {
                 )
         )
 
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = storage,
             baseUrl = server.url("/api/api/v1").toString(),
         )
-        val syncService = RemoteCampusSyncService(client, storage)
+        val syncService = SguRemoteSyncService(client, storage)
         val result = syncService.uploadMediaToR2(
             filename = "avatar.jpg",
             mimeType = "image/jpeg",
@@ -835,12 +835,12 @@ class NetworkAndApiClientTest {
               "meta": {"pagination": {"current_page": 1, "per_page": 20, "total": 1, "last_page": 1}}
             }
         """.trimIndent()
-        val parsedPosts = campusApiJson.decodeFromString(
+        val parsedPosts = sguApiJson.decodeFromString(
             PaginatedApiResponse.serializer(CommunityPostDto.serializer()),
             postJson,
         )
         assertEquals(1, parsedPosts.data.size)
-        assertEquals("", BackendMapper.mapCommunityPost(parsedPosts.data.first()).contentEn)
+        assertEquals("", SguBackendMapper.mapCommunityPost(parsedPosts.data.first()).contentEn)
 
         val userJson = """
             {
@@ -849,11 +849,11 @@ class NetworkAndApiClientTest {
               ]
             }
         """.trimIndent()
-        val parsedUsers = campusApiJson.decodeFromString(
+        val parsedUsers = sguApiJson.decodeFromString(
             PaginatedApiResponse.serializer(DirectoryUserDto.serializer()),
             userJson,
         )
-        val mapped = BackendMapper.mapDirectoryUser(parsedUsers.data.first())
+        val mapped = SguBackendMapper.mapDirectoryUser(parsedUsers.data.first())
         assertEquals("Dr. Sara Hassan", mapped.nameEn)
         assertEquals(com.sgu.app.model.UserRole.TEACHING_ASSISTANT, mapped.role)
         assertTrue(mapped.isActive)
@@ -868,11 +868,11 @@ class NetworkAndApiClientTest {
               ]
             }
         """.trimIndent()
-        val parsedCourses = campusApiJson.decodeFromString(
+        val parsedCourses = sguApiJson.decodeFromString(
             PaginatedApiResponse.serializer(CourseDto.serializer()),
             courseJson,
         )
-        assertEquals(3, BackendMapper.mapCourse(parsedCourses.data.first()).credits)
+        assertEquals(3, SguBackendMapper.mapCourse(parsedCourses.data.first()).credits)
 
         val storage = InMemoryTokenStorage(initialAccessToken = "tok-1")
         server.enqueue(
@@ -896,7 +896,7 @@ class NetworkAndApiClientTest {
                 .setBody("""{"data":{"id":"loan-7","book_id":"bk-1","status":"returned","returned_at":"2026-11-27T18:00:00Z"}}""")
         )
 
-        val client = CampusApiClient(tokenStorage = storage, baseUrl = server.url("/api/api/v1").toString())
+        val client = SguApiClient(tokenStorage = storage, baseUrl = server.url("/api/api/v1").toString())
         val otpRes = client.verifyOtp("student@cu.edu.eg", "123456")
         assertTrue(otpRes is ApiResult.Success<*>)
         assertEquals("rst-abc-999", (otpRes as ApiResult.Success).data.reset_token)
@@ -927,23 +927,23 @@ class NetworkAndApiClientTest {
     @Test
     fun resolveNotificationDeepLinkRoutes() {
         assertEquals(
-            CampusRoute.ChatRoom("conv-123"),
+            SguRoute.ChatRoom("conv-123"),
             SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("type" to "chat", "conversation_id" to "conv-123"))
         )
         assertEquals(
-            CampusRoute.RequestDetail("req-456"),
+            SguRoute.RequestDetail("req-456"),
             SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("service_request_id" to "req-456"))
         )
         assertEquals(
-            CampusRoute.TicketDetail("tkt-789"),
+            SguRoute.TicketDetail("tkt-789"),
             SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("ticket_id" to "tkt-789"))
         )
         assertEquals(
-            CampusRoute.ComplaintsList,
+            SguRoute.ComplaintsList,
             SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("complaint_id" to "cmp-1"))
         )
         assertEquals(
-            CampusRoute.AnnouncementDetail("ann-42"),
+            SguRoute.AnnouncementDetail("ann-42"),
             SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("announcement_id" to "ann-42"))
         )
     }
@@ -959,7 +959,7 @@ class NetworkAndApiClientTest {
                     .setBody("""{"data":{"id":"01JDEV01","device_uuid":"android-abc","platform":"android","push_token":"real-fcm-token-123"}}""")
             )
             val storage = InMemoryTokenStorage(initialAccessToken = "jwt-token-xyz")
-            val client = CampusApiClient(
+            val client = SguApiClient(
                 baseUrl = server.url("/api/v1").toString(),
                 tokenStorage = storage,
             )
@@ -1014,7 +1014,7 @@ class NetworkAndApiClientTest {
                     .setResponseCode(201)
                     .setBody("""{"data":{"id":"01M8CONV000000000000000001","type":"direct","title":"Dr. Sara"}}""")
             )
-            val client = CampusApiClient(
+            val client = SguApiClient(
                 baseUrl = server.url("/api/v1").toString(),
                 tokenStorage = InMemoryTokenStorage(initialAccessToken = "jwt-chat-1"),
             )
@@ -1149,7 +1149,7 @@ class NetworkAndApiClientTest {
             }
         }
 
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = InMemoryTokenStorage(initialAccessToken = "valid-tok", initialRefreshToken = "valid-rt"),
             baseUrl = server.url("/api/api/v1").toString(),
             getCacheTtlMs = 30_000L,
@@ -1202,7 +1202,7 @@ class NetworkAndApiClientTest {
                 .setBody("""{"error":{"code":"UNAUTHENTICATED","message":"Session revoked."}}""")
         )
 
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = storage,
             baseUrl = server.url("/api/api/v1").toString(),
             onSessionExpired = { sessionExpiredCount.incrementAndGet() },
@@ -1233,7 +1233,7 @@ class NetworkAndApiClientTest {
         // 3) Retried /auth/me -> 304 empty body
         server.enqueue(MockResponse().setResponseCode(304))
 
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = storage,
             baseUrl = server.url("/api/api/v1").toString(),
         )
@@ -1270,7 +1270,7 @@ class NetworkAndApiClientTest {
         // 4) Retried /sync/delta -> 304 Not Modified
         server.enqueue(MockResponse().setResponseCode(304))
 
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = storage,
             baseUrl = server.url("/api/api/v1").toString(),
         )

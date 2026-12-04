@@ -1,12 +1,12 @@
 package com.sgu.app
 
-import com.sgu.app.data.CampusDataSnapshot
-import com.sgu.app.data.CampusRepository
+import com.sgu.app.data.SguDataSnapshot
+import com.sgu.app.data.SguRepository
 import com.sgu.app.model.Announcement
 import com.sgu.app.model.AnnouncementScope
 import com.sgu.app.model.UserRole
 import com.sgu.app.network.InMemoryAppPreferences
-import com.sgu.app.state.CampusAppState
+import com.sgu.app.state.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -36,8 +36,8 @@ class SessionGenerationRaceTest {
     @Test
     fun `stale generation snapshot write is rejected after logout`() {
         val prefs = InMemoryAppPreferences()
-        val state = CampusAppState(
-            repository = CampusRepository(),
+        val state = SguAppState(
+            repository = SguRepository(),
             syncService = null,
             appPreferences = prefs,
         )
@@ -46,7 +46,7 @@ class SessionGenerationRaceTest {
         state.logout()
         assertNull(prefs.getCachedSnapshotJson())
 
-        val staleSnapshot = CampusDataSnapshot(
+        val staleSnapshot = SguDataSnapshot(
             announcements = listOf(
                 Announcement(
                     id = "ann-1",
@@ -79,8 +79,8 @@ class SessionGenerationRaceTest {
     fun `stale session lifecycle signal is ignored after generation advance`() {
         val prefs = InMemoryAppPreferences()
         val store = com.sgu.app.data.UserSessionStore("dev-1")
-        val state = CampusAppState(
-            repository = CampusRepository(),
+        val state = SguAppState(
+            repository = SguRepository(),
             syncService = null,
             appPreferences = prefs,
             userSessionStore = store,

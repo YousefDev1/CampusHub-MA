@@ -1,12 +1,12 @@
 package com.sgu.app
 
-import com.sgu.app.data.CampusDataSnapshot
-import com.sgu.app.data.SnapshotDiskCacheCodec
+import com.sgu.app.data.SguDataSnapshot
+import com.sgu.app.data.SguSnapshotCacheCodec
 import com.sgu.app.model.ChatConversation
 import com.sgu.app.model.ChatMessage
 import com.sgu.app.model.AttendanceRecord
 import com.sgu.app.model.AttendanceStatus
-import com.sgu.app.model.CampusEvent
+import com.sgu.app.model.SguEvent
 import com.sgu.app.model.ExamItem
 import com.sgu.app.model.GradeItem
 import com.sgu.app.model.GradeStatus
@@ -90,7 +90,7 @@ class UpcomingClassesAndCacheTest {
 
     @Test
     fun `snapshot disk cache persists conversations and chat messages`() {
-        val snapshot = CampusDataSnapshot(
+        val snapshot = SguDataSnapshot(
             conversations = listOf(
                 ChatConversation(
                     id = "c1",
@@ -122,9 +122,9 @@ class UpcomingClassesAndCacheTest {
                 )
             )
         )
-        val encoded = SnapshotDiskCacheCodec.encode(snapshot)
+        val encoded = SguSnapshotCacheCodec.encode(snapshot)
         assertNotNull(encoded)
-        val decoded = SnapshotDiskCacheCodec.decode(encoded)
+        val decoded = SguSnapshotCacheCodec.decode(encoded)
         assertNotNull(decoded)
         assertEquals(1, decoded!!.conversations.size)
         assertEquals(1, decoded.chatMessages.size)
@@ -133,7 +133,7 @@ class UpcomingClassesAndCacheTest {
 
     @Test
     fun `snapshot disk cache persists grades exams attendance events posts and rooms`() {
-        val snapshot = CampusDataSnapshot(
+        val snapshot = SguDataSnapshot(
             grades = listOf(
                 GradeItem(
                     id = "g1", courseId = "c1", courseCode = "CS101",
@@ -161,8 +161,8 @@ class UpcomingClassesAndCacheTest {
                     attendedSessions = 8, totalSessions = 10
                 )
             ),
-            campusEvents = listOf(
-                CampusEvent(
+            events = listOf(
+                SguEvent(
                     id = "ev1", titleEn = "Tech Day", titleAr = "يوم التقنية",
                     descriptionEn = "Annual summit", descriptionAr = "ملتقى سنوي",
                     date = "2026-12-10", time = "10:00", locationEn = "Aud 1", locationAr = "مدرج 1",
@@ -186,15 +186,15 @@ class UpcomingClassesAndCacheTest {
                 )
             )
         )
-        val encoded = SnapshotDiskCacheCodec.encode(snapshot)
+        val encoded = SguSnapshotCacheCodec.encode(snapshot)
         assertNotNull(encoded)
-        val decoded = SnapshotDiskCacheCodec.decode(encoded)
+        val decoded = SguSnapshotCacheCodec.decode(encoded)
         assertNotNull(decoded)
         assertEquals(1, decoded!!.grades.size)
         assertEquals("CS101", decoded.grades.first().courseCode)
         assertEquals(1, decoded.exams.size)
         assertEquals(1, decoded.attendanceRecords.size)
-        assertEquals(1, decoded.campusEvents.size)
+        assertEquals(1, decoded.events.size)
         assertEquals(1, decoded.socialPosts.size)
         assertEquals(1, decoded.roomsAndBuildings.size)
     }

@@ -1,13 +1,13 @@
 package com.sgu.app
 
-import com.sgu.app.data.BackendMapper
+import com.sgu.app.data.*
 import com.sgu.app.data.mapper.MapperUtils
 import com.sgu.app.model.User
 import com.sgu.app.model.UserRole
-import com.sgu.app.navigation.CampusRbac
-import com.sgu.app.navigation.CampusRoute
+import com.sgu.app.navigation.SguRbac
+import com.sgu.app.navigation.SguRoute
 import com.sgu.app.network.ApiResult
-import com.sgu.app.network.CampusApiClient
+import com.sgu.app.network.*
 import com.sgu.app.network.ChatMessageDto
 import com.sgu.app.network.InMemoryTokenStorage
 import com.sgu.app.network.MessageAttachmentDto
@@ -33,7 +33,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import com.sgu.app.data.CampusRepository
+import com.sgu.app.data.SguRepository
 import com.sgu.app.network.getConversations
 import com.sgu.app.notifications.SguNotificationDeepLinkRouter
 import kotlinx.coroutines.async
@@ -52,7 +52,7 @@ class ComprehensiveQaAndRegressionTest {
 
     private lateinit var server: MockWebServer
     private lateinit var tokenStorage: InMemoryTokenStorage
-    private lateinit var apiClient: CampusApiClient
+    private lateinit var apiClient: SguApiClient
 
     @Before
     fun setup() {
@@ -61,7 +61,7 @@ class ComprehensiveQaAndRegressionTest {
         tokenStorage = InMemoryTokenStorage().apply {
             saveTokens("valid-access-token", "valid-refresh-token")
         }
-        apiClient = CampusApiClient(
+        apiClient = SguApiClient(
             baseUrl = server.url("/api/v1").toString().trimEnd('/'),
             tokenStorage = tokenStorage,
         )
@@ -247,7 +247,7 @@ class ComprehensiveQaAndRegressionTest {
     @Test
     fun auth401_refreshFailure_doesNotLoopInfinitelyAndClearsSession() = runTest {
         var sessionExpiredCount = 0
-        val client = CampusApiClient(
+        val client = SguApiClient(
             baseUrl = server.url("/api/v1").toString().trimEnd('/'),
             tokenStorage = tokenStorage,
             onSessionExpired = { sessionExpiredCount++ },
@@ -349,7 +349,7 @@ class ComprehensiveQaAndRegressionTest {
                 )
             ),
         )
-        val mappedMe = BackendMapper.mapChatMessage(dtoByEmail, "01CONV1", currentUser)
+        val mappedMe = SguBackendMapper.mapChatMessage(dtoByEmail, "01CONV1", currentUser)
         assertTrue(mappedMe.isFromMe)
         assertTrue(mappedMe.isRead)
         assertEquals("https://r2.example.com/photo.jpg", mappedMe.attachment?.previewUrl)
@@ -364,7 +364,7 @@ class ComprehensiveQaAndRegressionTest {
             read_at = null,
             is_read = false,
         )
-        val mappedOther = BackendMapper.mapChatMessage(dtoOther, "01CONV1", currentUser)
+        val mappedOther = SguBackendMapper.mapChatMessage(dtoOther, "01CONV1", currentUser)
         assertFalse(mappedOther.isFromMe)
         assertFalse(mappedOther.isRead)
     }
@@ -375,13 +375,13 @@ class ComprehensiveQaAndRegressionTest {
 
     @Test
     fun rbac_enforcesPersonalDossierStudentOnly_andBlocksAdminRoutesForStudents() {
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.PersonalDossier))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.ADMIN, CampusRoute.PersonalDossier))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STAFF_STUDENT_AFFAIRS, CampusRoute.PersonalDossier))
+        assertTrue(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.PersonalDossier))
+        assertFalse(SguRbac.canAccessRoute(UserRole.ADMIN, SguRoute.PersonalDossier))
+        assertFalse(SguRbac.canAccessRoute(UserRole.STAFF_STUDENT_AFFAIRS, SguRoute.PersonalDossier))
 
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.AdminHome))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.AdminDashboard))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.RoleManage))
+        assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.AdminHome))
+        assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.AdminDashboard))
+        assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.RoleManage))
     }
 
     @Test
@@ -486,7 +486,7 @@ class ComprehensiveQaAndRegressionTest {
                 .setBody("""{"data":null}""")
         )
         // Shutdown server to force immediate connection failure after setup check
-        val deadClient = CampusApiClient(
+        val deadClient = SguApiClient(
             baseUrl = "http://127.0.0.1:1/api/v1",
             tokenStorage = tokenStorage,
         )
@@ -501,39 +501,39 @@ class ComprehensiveQaAndRegressionTest {
     @Test
     fun notificationDeepLinkRouter_resolvesAllEntityPayloadsAndFallbacks() {
         assertEquals(
-            CampusRoute.ChatRoom("01CONV1"),
+            SguRoute.ChatRoom("01CONV1"),
             SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("conversation_id" to "01CONV1"))
         )
         assertEquals(
-            CampusRoute.RequestDetail("01REQ1"),
+            SguRoute.RequestDetail("01REQ1"),
             SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("service_request_id" to "01REQ1"))
         )
         assertEquals(
-            CampusRoute.TicketDetail("01TKT1"),
+            SguRoute.TicketDetail("01TKT1"),
             SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("ticket_id" to "01TKT1"))
         )
         assertEquals(
-            CampusRoute.ComplaintsList,
+            SguRoute.ComplaintsList,
             SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("complaint_id" to "01CMP1"))
         )
         assertEquals(
-            CampusRoute.AnnouncementDetail("01ANN1"),
+            SguRoute.AnnouncementDetail("01ANN1"),
             SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("announcement_id" to "01ANN1"))
         )
         assertEquals(
-            CampusRoute.EventDetail("01EVT1"),
+            SguRoute.EventDetail("01EVT1"),
             SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("event_id" to "01EVT1"))
         )
         assertEquals(
-            CampusRoute.PostDetail("01PST1"),
+            SguRoute.PostDetail("01PST1"),
             SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("post_id" to "01PST1"))
         )
         assertEquals(
-            CampusRoute.CourseDetail("01CRS1"),
+            SguRoute.CourseDetail("01CRS1"),
             SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("course_id" to "01CRS1"))
         )
         assertEquals(
-            CampusRoute.ChatList,
+            SguRoute.ChatList,
             SguNotificationDeepLinkRouter.resolveRouteFromData(mapOf("type" to "chat_message"))
         )
         assertNull(SguNotificationDeepLinkRouter.resolveRouteFromData(emptyMap()))
@@ -546,7 +546,7 @@ class ComprehensiveQaAndRegressionTest {
 
     @Test
     fun repositoryReset_isolatesUserSessionsCompletely() {
-        val repo = CampusRepository()
+        val repo = SguRepository()
         repo.update { snap ->
             snap.copy(studentNumericId = "STU-USER-A")
         }

@@ -1,13 +1,13 @@
-﻿package com.sgu.app
+package com.sgu.app
 
 import com.sgu.app.feature.academic.AcademicViewModel
 
 import com.sgu.app.feature.profile.ProfileViewModel
 
-import com.sgu.app.data.CampusDataSnapshot
-import com.sgu.app.data.CampusRepository
-import com.sgu.app.data.RemoteCampusSyncService
-import com.sgu.app.data.SnapshotDiskCacheCodec
+import com.sgu.app.data.SguDataSnapshot
+import com.sgu.app.data.SguRepository
+import com.sgu.app.data.*
+import com.sgu.app.data.SguSnapshotCacheCodec
 import com.sgu.app.model.AdminRequest
 import com.sgu.app.model.AttendanceStatus
 import com.sgu.app.model.ComplaintItem
@@ -21,12 +21,12 @@ import com.sgu.app.model.TicketStatus
 import com.sgu.app.model.TimetableEntry
 import com.sgu.app.model.User
 import com.sgu.app.model.UserRole
-import com.sgu.app.navigation.CampusRoute
-import com.sgu.app.network.CampusApiClient
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.network.*
 import com.sgu.app.network.InMemoryAppPreferences
 import com.sgu.app.network.InMemoryTokenStorage
 import com.sgu.app.notifications.SguServerUpdateBus
-import com.sgu.app.state.CampusAppState
+import com.sgu.app.state.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -55,17 +55,17 @@ import java.util.concurrent.atomic.AtomicInteger
 @OptIn(ExperimentalCoroutinesApi::class)
 class StateAndActionsAuditTest {
 
-    private fun commVm(s: CampusAppState) =
+    private fun commVm(s: SguAppState) =
         com.sgu.app.feature.communication.NotificationsViewModel(s.syncService, s.repository, s.userSessionStore)
-    private fun servicesVm(s: CampusAppState) =
+    private fun servicesVm(s: SguAppState) =
         com.sgu.app.feature.services.ServicesViewModel(s.syncService, s.repository, s.userSessionStore)
 
-    private fun adminVm(s: CampusAppState) =
+    private fun adminVm(s: SguAppState) =
         com.sgu.app.feature.admin.AdminViewModel(s.syncService, s.repository, s.userSessionStore)
-    private fun academicVm(s: CampusAppState) =
+    private fun academicVm(s: SguAppState) =
         AcademicViewModel(s.syncService, s.repository, s.userSessionStore)
 
-    private fun profileVm(s: CampusAppState) =
+    private fun profileVm(s: SguAppState) =
         ProfileViewModel(s.syncService!!, s.repository, s.appPreferences, s.userSessionStore)
 
     private val mainDispatcher = UnconfinedTestDispatcher()
@@ -112,16 +112,16 @@ class StateAndActionsAuditTest {
     private fun newConnectedAppState(
         storage: InMemoryTokenStorage = InMemoryTokenStorage("tok-init", "ref-init"),
         prefs: InMemoryAppPreferences = InMemoryAppPreferences(),
-        initialData: CampusDataSnapshot = CampusDataSnapshot(),
+        initialData: SguDataSnapshot = SguDataSnapshot(),
         initialDeviceId: String? = null,
-    ): CampusAppState {
-        val client = CampusApiClient(
+    ): SguAppState {
+        val client = SguApiClient(
             tokenStorage = storage,
             baseUrl = server.url("/api/v1").toString(),
         )
-        return CampusAppState(
-            repository = CampusRepository(initialData),
-            syncService = RemoteCampusSyncService(client, storage),
+        return SguAppState(
+            repository = SguRepository(initialData),
+            syncService = SguRemoteSyncService(client, storage),
             appPreferences = prefs,
             initialDeviceId = initialDeviceId,
         )
@@ -166,7 +166,7 @@ class StateAndActionsAuditTest {
             }
         }
 
-        val seed = CampusDataSnapshot(
+        val seed = SguDataSnapshot(
             adminRequests = listOf(
                 AdminRequest(
                     id = "sr-1", titleEn = "Transcript", titleAr = "بيان درجات",
@@ -313,7 +313,7 @@ class StateAndActionsAuditTest {
         assertNotNull(prefs.getCachedUserJson())
 
         // Navigate so sessionLoadedRouteKeys contains "courses"
-        assertTrue(state.navigateTo(CampusRoute.CoursesList))
+        assertTrue(state.navigateTo(SguRoute.CoursesList))
         awaitCondition { state.uiState.value.data.courses.isNotEmpty() }
 
         // Logout with slow network /auth/logout, then immediately log in as user 2
@@ -335,7 +335,7 @@ class StateAndActionsAuditTest {
 
         // Clear courses locally and verify sessionLoadedRouteKeys was cleared on logout so navigation reloads them
         state.updateDataSnapshot { it.copy(courses = emptyList()) }
-        assertTrue(state.navigateTo(CampusRoute.CoursesList))
+        assertTrue(state.navigateTo(SguRoute.CoursesList))
         awaitCondition { state.uiState.value.data.courses.isNotEmpty() }
     }
 
@@ -385,7 +385,7 @@ class StateAndActionsAuditTest {
 
         assertEquals(0, logoutCalls.get())
         assertEquals(1, loginCalls.get())
-        assertEquals(CampusRoute.Login, state.uiState.value.currentRoute)
+        assertEquals(SguRoute.Login, state.uiState.value.currentRoute)
         assertFalse(state.uiState.value.isAuthenticated)
 
         state.submitTwoFactorLoginCode("123456")
@@ -477,7 +477,7 @@ class StateAndActionsAuditTest {
 
         // Silent navigation to CoursesList loads courses (T-017)
         state.updateDataSnapshot { it.copy(courses = emptyList()) }
-        assertTrue(state.navigateTo(CampusRoute.CoursesList))
+        assertTrue(state.navigateTo(SguRoute.CoursesList))
         awaitCondition { state.uiState.value.data.courses.size == 1 }
 
         // Manual refresh when server returns 200 OK [] clears stale courses (T-016)
@@ -486,7 +486,7 @@ class StateAndActionsAuditTest {
         awaitCondition { !state.uiState.value.isSyncing && state.uiState.value.data.courses.isEmpty() }
 
         // mergePreservingLoadedData preserves ONLY failed endpoints while honoring 200 OK [] on succeeded endpoints
-        val existing = CampusDataSnapshot(
+        val existing = SguDataSnapshot(
             courses = listOf(
                 Course(
                     id = "c-old", code = "CS1", nameEn = "Old", nameAr = "قديم",
@@ -508,7 +508,7 @@ class StateAndActionsAuditTest {
         )
         val merged = state.mergePreservingLoadedData(
             existing = existing,
-            incoming = CampusDataSnapshot(),
+            incoming = SguDataSnapshot(),
             syncWarnings = listOf("/class-sessions: 500 Internal Server Error"),
         )
         assertTrue("Succeeded /courses [] must clear stale courses", merged.courses.isEmpty())
@@ -519,7 +519,7 @@ class StateAndActionsAuditTest {
         state.syncDelta()
         awaitCondition { state.uiState.value.data.announcements.any { it.id == "ann-delta" } }
         awaitCondition {
-            val cached = SnapshotDiskCacheCodec.decode(prefs.getCachedSnapshotJson())
+            val cached = SguSnapshotCacheCodec.decode(prefs.getCachedSnapshotJson())
             cached?.announcements?.any { it.id == "ann-delta" } == true
         }
     }
@@ -533,7 +533,7 @@ class StateAndActionsAuditTest {
         val prevTz = TimeZone.getDefault()
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("Africa/Cairo")) // UTC+2
-            val state = CampusAppState()
+            val state = SguAppState()
             assertEquals("2026-12-01 12:30", state.formatIsoToLocalTimestamp("2026-12-01T10:30:00Z"))
             assertEquals("2026-12-01 12:30", state.formatIsoToLocalTimestamp("2026-12-01T10:30:00.000000Z"))
             assertEquals("2026-12-01 12:30", state.formatIsoToLocalTimestamp("2026-12-01T10:30:00+00:00"))
@@ -607,7 +607,7 @@ class StateAndActionsAuditTest {
         awaitCondition { state.uiState.value.isAuthenticated }
         requestedPages.clear()
 
-        state.navigateTo(CampusRoute.NotificationsCenter)
+        state.navigateTo(SguRoute.NotificationsCenter)
         awaitCondition { !state.uiState.value.isSyncing }
         state.refreshCurrentScreen(silent = false)
         awaitCondition { requestedPages.any { it.first == "1" } && !state.uiState.value.isSyncing }
@@ -674,8 +674,8 @@ class StateAndActionsAuditTest {
         assertTrue(gradePost.second.contains("enr-real-1"))
 
         // Student cannot save attendance session (MANAGE_ATTENDANCE check)
-        val studentState = CampusAppState(
-            repository = CampusRepository(),
+        val studentState = SguAppState(
+            repository = SguRepository(),
             syncService = null,
         )
         studentState.updateDataSnapshot(
@@ -728,7 +728,7 @@ class StateAndActionsAuditTest {
                 }
             }
 
-            val seed = CampusDataSnapshot(
+            val seed = SguDataSnapshot(
                 assignments = listOf(
                     com.sgu.app.model.Assignment(
                         id = "a-1", courseId = "c-1", courseCode = "CS101",
@@ -834,9 +834,9 @@ class StateAndActionsAuditTest {
         val student = sampleUser(role = UserRole.STUDENT).copy(studentNumericId = "1")
         state.updateDataSnapshot(
             updateUi = { s, snap -> s.copy(isAuthenticated = true, currentUser = student, data = snap) }
-        ) { CampusDataSnapshot() }
+        ) { SguDataSnapshot() }
 
-        assertTrue(state.navigateTo(CampusRoute.CourseRegistration))
+        assertTrue(state.navigateTo(SguRoute.CourseRegistration))
         awaitCondition { state.uiState.value.data.courses.size == 2 && state.uiState.value.data.enrollmentRecords.size == 1 }
 
         // Course with blank offeringId must be rejected cleanly without calling POST /enrollments

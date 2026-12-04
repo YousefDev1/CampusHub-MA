@@ -2,22 +2,22 @@ package com.sgu.app
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.sgu.app.data.BackendMapper
-import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.*
+import com.sgu.app.data.*
 import com.sgu.app.model.UserRole
-import com.sgu.app.navigation.CampusPermission
-import com.sgu.app.navigation.CampusRbac
-import com.sgu.app.navigation.CampusRoute
+import com.sgu.app.navigation.SguPermission
+import com.sgu.app.navigation.SguRbac
+import com.sgu.app.navigation.SguRoute
 import com.sgu.app.network.ApiResult
 import com.sgu.app.network.BackendConfig
 import com.sgu.app.network.getFaculties
-import com.sgu.app.network.CampusApiClient
+import com.sgu.app.network.*
 import com.sgu.app.network.InMemoryAppPreferences
 import com.sgu.app.network.InMemoryTokenStorage
 import com.sgu.app.network.ConversationDto
 import com.sgu.app.network.ConversationMemberDto
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.data.CampusRepository
+import com.sgu.app.state.*
+import com.sgu.app.data.SguRepository
 import com.sgu.app.network.LoginRequest
 import com.sgu.app.network.login
 import com.sgu.app.network.updateProfile
@@ -51,19 +51,19 @@ class AuthRbacResponsiveE2ETest {
 
     private lateinit var server: MockWebServer
     private lateinit var storage: InMemoryTokenStorage
-    private lateinit var client: CampusApiClient
-    private lateinit var syncService: RemoteCampusSyncService
+    private lateinit var client: SguApiClient
+    private lateinit var syncService: SguRemoteSyncService
 
     @Before
     fun setUp() {
         server = MockWebServer()
         server.start()
         storage = InMemoryTokenStorage()
-        client = CampusApiClient(
+        client = SguApiClient(
             baseUrl = server.url("/api/v1").toString(),
             tokenStorage = storage,
         )
-        syncService = RemoteCampusSyncService(client, storage)
+        syncService = SguRemoteSyncService(client, storage)
     }
 
     @After
@@ -205,58 +205,58 @@ class AuthRbacResponsiveE2ETest {
 
     @Test
     fun roleMapping_coversAll14StaffFacultyAndStudentRoles() {
-        assertEquals(UserRole.ADMIN, BackendMapper.mapRoleSlug("super_admin"))
-        assertEquals(UserRole.ADMIN, BackendMapper.mapRoleSlug("university_admin"))
-        assertEquals(UserRole.ADMIN, BackendMapper.mapRoleSlug("campus_admin"))
-        assertEquals(UserRole.ADMIN, BackendMapper.mapRoleSlug("dean"))
-        assertEquals(UserRole.ADMIN, BackendMapper.mapRoleSlug("faculty_admin"))
-        assertEquals(UserRole.STAFF_DEPT_HEAD, BackendMapper.mapRoleSlug("department_head"))
-        assertEquals(UserRole.TEACHING_ASSISTANT, BackendMapper.mapRoleSlug("instructor"))
-        assertEquals(UserRole.TEACHING_ASSISTANT, BackendMapper.mapRoleSlug("teaching_assistant"))
-        assertEquals(UserRole.STAFF_ACADEMIC_AFFAIRS, BackendMapper.mapRoleSlug("registrar"))
-        assertEquals(UserRole.STAFF_ACADEMIC_AFFAIRS, BackendMapper.mapRoleSlug("finance_officer"))
-        assertEquals(UserRole.STAFF_STUDENT_AFFAIRS, BackendMapper.mapRoleSlug("student_affairs_staff"))
-        assertEquals(UserRole.STAFF_SUPPORT, BackendMapper.mapRoleSlug("support_agent"))
-        assertEquals(UserRole.STAFF_SUPPORT, BackendMapper.mapRoleSlug("it_support"))
-        assertEquals(UserRole.STUDENT, BackendMapper.mapRoleSlug("student"))
+        assertEquals(UserRole.ADMIN, SguBackendMapper.mapRoleSlug("super_admin"))
+        assertEquals(UserRole.ADMIN, SguBackendMapper.mapRoleSlug("university_admin"))
+        assertEquals(UserRole.ADMIN, SguBackendMapper.mapRoleSlug("campus_admin"))
+        assertEquals(UserRole.ADMIN, SguBackendMapper.mapRoleSlug("dean"))
+        assertEquals(UserRole.ADMIN, SguBackendMapper.mapRoleSlug("faculty_admin"))
+        assertEquals(UserRole.STAFF_DEPT_HEAD, SguBackendMapper.mapRoleSlug("department_head"))
+        assertEquals(UserRole.TEACHING_ASSISTANT, SguBackendMapper.mapRoleSlug("instructor"))
+        assertEquals(UserRole.TEACHING_ASSISTANT, SguBackendMapper.mapRoleSlug("teaching_assistant"))
+        assertEquals(UserRole.STAFF_ACADEMIC_AFFAIRS, SguBackendMapper.mapRoleSlug("registrar"))
+        assertEquals(UserRole.STAFF_ACADEMIC_AFFAIRS, SguBackendMapper.mapRoleSlug("finance_officer"))
+        assertEquals(UserRole.STAFF_STUDENT_AFFAIRS, SguBackendMapper.mapRoleSlug("student_affairs_staff"))
+        assertEquals(UserRole.STAFF_SUPPORT, SguBackendMapper.mapRoleSlug("support_agent"))
+        assertEquals(UserRole.STAFF_SUPPORT, SguBackendMapper.mapRoleSlug("it_support"))
+        assertEquals(UserRole.STUDENT, SguBackendMapper.mapRoleSlug("student"))
     }
 
     @Test
     fun rbacMatrix_strictlyEnforcesRoleBoundariesAcrossRoutesAndActions() {
         // Student blocked from all privileged actions & admin/staff/instructor routes
-        assertFalse(CampusRbac.canPerform(UserRole.STUDENT, CampusPermission.MANAGE_GRADES))
-        assertFalse(CampusRbac.canPerform(UserRole.STUDENT, CampusPermission.APPROVE_GRADES))
-        assertFalse(CampusRbac.canPerform(UserRole.STUDENT, CampusPermission.PUBLISH_GRADES))
-        assertFalse(CampusRbac.canPerform(UserRole.STUDENT, CampusPermission.MANAGE_ATTENDANCE))
-        assertFalse(CampusRbac.canPerform(UserRole.STUDENT, CampusPermission.POST_OFFICIAL_ANNOUNCEMENTS))
-        assertFalse(CampusRbac.canPerform(UserRole.STUDENT, CampusPermission.ADMIN_GOVERNANCE))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.AdminDashboard))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.RoleManage))
+        assertFalse(SguRbac.canPerform(UserRole.STUDENT, SguPermission.MANAGE_GRADES))
+        assertFalse(SguRbac.canPerform(UserRole.STUDENT, SguPermission.APPROVE_GRADES))
+        assertFalse(SguRbac.canPerform(UserRole.STUDENT, SguPermission.PUBLISH_GRADES))
+        assertFalse(SguRbac.canPerform(UserRole.STUDENT, SguPermission.MANAGE_ATTENDANCE))
+        assertFalse(SguRbac.canPerform(UserRole.STUDENT, SguPermission.POST_OFFICIAL_ANNOUNCEMENTS))
+        assertFalse(SguRbac.canPerform(UserRole.STUDENT, SguPermission.ADMIN_GOVERNANCE))
+        assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.AdminDashboard))
+        assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.RoleManage))
 
         // Instructor / TA can manage grades, attendance, events, but NOT approve/publish/admin
-        assertTrue(CampusRbac.canPerform(UserRole.TEACHING_ASSISTANT, CampusPermission.MANAGE_GRADES))
-        assertTrue(CampusRbac.canPerform(UserRole.TEACHING_ASSISTANT, CampusPermission.MANAGE_ATTENDANCE))
-        assertTrue(CampusRbac.canPerform(UserRole.TEACHING_ASSISTANT, CampusPermission.CHECK_IN_EVENTS))
-        assertFalse(CampusRbac.canPerform(UserRole.TEACHING_ASSISTANT, CampusPermission.APPROVE_GRADES))
-        assertFalse(CampusRbac.canPerform(UserRole.TEACHING_ASSISTANT, CampusPermission.PUBLISH_GRADES))
-        assertFalse(CampusRbac.canPerform(UserRole.TEACHING_ASSISTANT, CampusPermission.ADMIN_GOVERNANCE))
+        assertTrue(SguRbac.canPerform(UserRole.TEACHING_ASSISTANT, SguPermission.MANAGE_GRADES))
+        assertTrue(SguRbac.canPerform(UserRole.TEACHING_ASSISTANT, SguPermission.MANAGE_ATTENDANCE))
+        assertTrue(SguRbac.canPerform(UserRole.TEACHING_ASSISTANT, SguPermission.CHECK_IN_EVENTS))
+        assertFalse(SguRbac.canPerform(UserRole.TEACHING_ASSISTANT, SguPermission.APPROVE_GRADES))
+        assertFalse(SguRbac.canPerform(UserRole.TEACHING_ASSISTANT, SguPermission.PUBLISH_GRADES))
+        assertFalse(SguRbac.canPerform(UserRole.TEACHING_ASSISTANT, SguPermission.ADMIN_GOVERNANCE))
 
         // Department Head can approve grades, not publish or admin
-        assertTrue(CampusRbac.canPerform(UserRole.STAFF_DEPT_HEAD, CampusPermission.APPROVE_GRADES))
-        assertFalse(CampusRbac.canPerform(UserRole.STAFF_DEPT_HEAD, CampusPermission.PUBLISH_GRADES))
-        assertFalse(CampusRbac.canPerform(UserRole.STAFF_DEPT_HEAD, CampusPermission.ADMIN_GOVERNANCE))
+        assertTrue(SguRbac.canPerform(UserRole.STAFF_DEPT_HEAD, SguPermission.APPROVE_GRADES))
+        assertFalse(SguRbac.canPerform(UserRole.STAFF_DEPT_HEAD, SguPermission.PUBLISH_GRADES))
+        assertFalse(SguRbac.canPerform(UserRole.STAFF_DEPT_HEAD, SguPermission.ADMIN_GOVERNANCE))
 
         // Registrar / Academic Affairs can publish grades
-        assertTrue(CampusRbac.canPerform(UserRole.STAFF_ACADEMIC_AFFAIRS, CampusPermission.PUBLISH_GRADES))
-        assertFalse(CampusRbac.canPerform(UserRole.STAFF_ACADEMIC_AFFAIRS, CampusPermission.ADMIN_GOVERNANCE))
+        assertTrue(SguRbac.canPerform(UserRole.STAFF_ACADEMIC_AFFAIRS, SguPermission.PUBLISH_GRADES))
+        assertFalse(SguRbac.canPerform(UserRole.STAFF_ACADEMIC_AFFAIRS, SguPermission.ADMIN_GOVERNANCE))
 
         // Support agent can manage tickets, not admin governance
-        assertTrue(CampusRbac.canPerform(UserRole.STAFF_SUPPORT, CampusPermission.MANAGE_SUPPORT_TICKETS))
-        assertFalse(CampusRbac.canPerform(UserRole.STAFF_SUPPORT, CampusPermission.ADMIN_GOVERNANCE))
+        assertTrue(SguRbac.canPerform(UserRole.STAFF_SUPPORT, SguPermission.MANAGE_SUPPORT_TICKETS))
+        assertFalse(SguRbac.canPerform(UserRole.STAFF_SUPPORT, SguPermission.ADMIN_GOVERNANCE))
 
         // Admin has full governance & audit rights
-        CampusPermission.entries.forEach { perm ->
-            assertTrue("Admin should have $perm", CampusRbac.canPerform(UserRole.ADMIN, perm))
+        SguPermission.entries.forEach { perm ->
+            assertTrue("Admin should have $perm", SguRbac.canPerform(UserRole.ADMIN, perm))
         }
     }
 
@@ -402,7 +402,7 @@ class AuthRbacResponsiveE2ETest {
     @Test
     fun offlineMode_servesCachedGetAndFastFailsUncachedCalls() = runBlocking {
         var online = true
-        val offlineAwareClient = CampusApiClient(
+        val offlineAwareClient = SguApiClient(
             baseUrl = server.url("/api/v1").toString(),
             tokenStorage = storage,
             isNetworkAvailable = { online },
@@ -434,7 +434,7 @@ class AuthRbacResponsiveE2ETest {
     @Test
     fun languagePreference_persistsAcrossAppRestarts() {
         val prefs = InMemoryAppPreferences()
-        val firstLaunch = CampusAppState(repository = CampusRepository(), syncService = null, appPreferences = prefs)
+        val firstLaunch = SguAppState(repository = SguRepository(), syncService = null, appPreferences = prefs)
         assertFalse(firstLaunch.uiState.value.isArabic)
 
         firstLaunch.setArabic(true)
@@ -442,7 +442,7 @@ class AuthRbacResponsiveE2ETest {
         assertEquals(true, prefs.getIsArabic())
 
         // Simulate killing and reopening the app with the same persisted storage
-        val secondLaunch = CampusAppState(repository = CampusRepository(), syncService = null, appPreferences = prefs)
+        val secondLaunch = SguAppState(repository = SguRepository(), syncService = null, appPreferences = prefs)
         assertTrue("Arabic preference must be restored synchronously on cold start", secondLaunch.uiState.value.isArabic)
     }
 
@@ -472,7 +472,7 @@ class AuthRbacResponsiveE2ETest {
             is_group = true,
             members = listOf(ConversationMemberDto(id = "m1", user_id = "u2", name = "Random Member"))
         )
-        val mapped = BackendMapper.mapConversation(groupDto, emptyMap(), currentUserId = "u1")
+        val mapped = SguBackendMapper.mapConversation(groupDto, emptyMap(), currentUserId = "u1")
         assertEquals("CS401 Algorithms Study Group", mapped.participantNameEn)
         assertTrue(mapped.isGroup)
     }
@@ -480,14 +480,14 @@ class AuthRbacResponsiveE2ETest {
     @Test
     fun darkModePreference_persistsAcrossAppRestarts() {
         val prefs = InMemoryAppPreferences()
-        val first = CampusAppState(repository = CampusRepository(), syncService = null, appPreferences = prefs)
+        val first = SguAppState(repository = SguRepository(), syncService = null, appPreferences = prefs)
         assertFalse(first.uiState.value.isDarkTheme)
 
         first.setDarkTheme(true)
         assertTrue(first.uiState.value.isDarkTheme)
         assertEquals(true, prefs.getIsDarkTheme())
 
-        val reopened = CampusAppState(repository = CampusRepository(), syncService = null, appPreferences = prefs)
+        val reopened = SguAppState(repository = SguRepository(), syncService = null, appPreferences = prefs)
         assertTrue("Dark Mode preference must persist across app restarts", reopened.uiState.value.isDarkTheme)
     }
 
@@ -504,7 +504,7 @@ class AuthRbacResponsiveE2ETest {
     @Test
     fun instantColdStart_opensDirectlyToHomeWhenCachedUserExists() {
         val prefs = InMemoryAppPreferences()
-        val first = CampusAppState(repository = CampusRepository(), syncService = null, appPreferences = prefs)
+        val first = SguAppState(repository = SguRepository(), syncService = null, appPreferences = prefs)
         val cachedUser = com.sgu.app.model.User(
             id = "u_260002",
             nameEn = "Mariam Tarek",
@@ -524,18 +524,18 @@ class AuthRbacResponsiveE2ETest {
         storage.saveTokens("tok_saved", "ref_saved")
 
         // Next cold start opens IMMEDIATELY to StudentHome with zero restoring-session blocker
-        val reopened = CampusAppState(repository = CampusRepository(), syncService = syncService, appPreferences = prefs)
+        val reopened = SguAppState(repository = SguRepository(), syncService = syncService, appPreferences = prefs)
         assertTrue(reopened.uiState.value.isAuthenticated)
         assertFalse(reopened.uiState.value.isRestoringSession)
-        assertEquals(CampusRoute.StudentHome, reopened.uiState.value.currentRoute)
+        assertEquals(SguRoute.StudentHome, reopened.uiState.value.currentRoute)
         assertEquals("Mariam Tarek", reopened.uiState.value.currentUser.nameEn)
     }
 
     @Test
     fun academicProfileRoute_isRestrictedToStudentsOnly() {
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.AcademicProfile))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.ADMIN, CampusRoute.AcademicProfile))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.AcademicProfile))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STAFF_SUPPORT, CampusRoute.AcademicProfile))
+        assertTrue(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.AcademicProfile))
+        assertFalse(SguRbac.canAccessRoute(UserRole.ADMIN, SguRoute.AcademicProfile))
+        assertFalse(SguRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, SguRoute.AcademicProfile))
+        assertFalse(SguRbac.canAccessRoute(UserRole.STAFF_SUPPORT, SguRoute.AcademicProfile))
     }
 }

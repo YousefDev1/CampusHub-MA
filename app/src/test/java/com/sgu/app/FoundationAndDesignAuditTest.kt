@@ -1,22 +1,22 @@
-﻿package com.sgu.app
+package com.sgu.app
 
 import com.sgu.app.feature.academic.AcademicViewModel
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.sgu.app.data.CampusDataSnapshot
-import com.sgu.app.data.CampusRepository
-import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.SguDataSnapshot
+import com.sgu.app.data.SguRepository
+import com.sgu.app.data.*
 import com.sgu.app.model.*
-import com.sgu.app.navigation.CampusRbac
-import com.sgu.app.navigation.CampusRoute
+import com.sgu.app.navigation.SguRbac
+import com.sgu.app.navigation.SguRoute
 import com.sgu.app.navigation.bottomNavTabsForRole
 import com.sgu.app.navigation.homeRouteForRole
-import com.sgu.app.network.CampusApiClient
+import com.sgu.app.network.*
 import com.sgu.app.network.InMemoryTokenStorage
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.state.CampusUiState
+import com.sgu.app.state.*
+import com.sgu.app.state.SguUiState
 import com.sgu.app.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,16 +42,16 @@ import kotlin.math.pow
  * 3. Strict RBAC isolation across all 7 UserRoles (routes, bottom nav tabs, and fail-closed unauthenticated guards).
  * 4. Complete Grade Governance lifecycle (Draft -> Submitted -> Approved -> Published) & student visibility isolation.
  * 5. Bilingual EN/AR completeness & zero Lorem Ipsum across domain enums and bi() helpers.
- * 6. Fail-closed CampusAppState & live RemoteCampusSyncService HTTP integration.
+ * 6. Fail-closed SguAppState & live SguRemoteSyncService HTTP integration.
  */
 class FoundationAndDesignAuditTest {
 
-    private fun servicesVm(s: CampusAppState) =
+    private fun servicesVm(s: SguAppState) =
         com.sgu.app.feature.services.ServicesViewModel(s.syncService, s.repository, s.userSessionStore)
 
-    private fun adminVm(s: CampusAppState) =
+    private fun adminVm(s: SguAppState) =
         com.sgu.app.feature.admin.AdminViewModel(s.syncService, s.repository, s.userSessionStore)
-    private fun academicVm(s: CampusAppState) =
+    private fun academicVm(s: SguAppState) =
         AcademicViewModel(s.syncService, s.repository, s.userSessionStore)
 
     // ========================================================================
@@ -219,24 +219,24 @@ class FoundationAndDesignAuditTest {
     }
 
     @Test
-    fun lightGlassColors_compositedOverLightBackdrops_meetWcagAA() {
+    fun lightSguSurfaceColors_compositedOverLightBackdrops_meetWcagAA() {
         val backdrops = listOf(
             "LightBackground (#F8FAFC)" to LightBackground,
             "SoftBlue (#DBEAFE)" to Color(0xFFDBEAFE),
             "BrightOrbPeak (#BFDBFE)" to Color(0xFFBFDBFE)
         )
         val glassFills = listOf(
-            "fillUltraThin" to LightGlassColors.fillUltraThin,
-            "fillRegular" to LightGlassColors.fillRegular,
-            "fillThick" to LightGlassColors.fillThick,
-            "fillHero" to LightGlassColors.fillHero,
-            "inputFill" to LightGlassColors.inputFill
+            "fillUltraThin" to LightSguSurfaceColors.fillUltraThin,
+            "fillRegular" to LightSguSurfaceColors.fillRegular,
+            "fillThick" to LightSguSurfaceColors.fillThick,
+            "fillHero" to LightSguSurfaceColors.fillHero,
+            "inputFill" to LightSguSurfaceColors.inputFill
         )
         val fallbackFills = listOf(
-            "fallbackFillUltraThin" to LightGlassColors.fallbackFillUltraThin,
-            "fallbackFillRegular" to LightGlassColors.fallbackFillRegular,
-            "fallbackFillThick" to LightGlassColors.fallbackFillThick,
-            "fallbackFillHero" to LightGlassColors.fallbackFillHero
+            "fallbackFillUltraThin" to LightSguSurfaceColors.fallbackFillUltraThin,
+            "fallbackFillRegular" to LightSguSurfaceColors.fallbackFillRegular,
+            "fallbackFillThick" to LightSguSurfaceColors.fallbackFillThick,
+            "fallbackFillHero" to LightSguSurfaceColors.fallbackFillHero
         )
 
         backdrops.forEach { (bgName, backdrop) ->
@@ -244,27 +244,27 @@ class FoundationAndDesignAuditTest {
                 val compositedSurface = alphaComposite(fill, backdrop)
                 assertContrastAtLeast(
                     "LightGlass $fillName/$bgName vs textPrimary",
-                    LightGlassColors.textPrimary,
+                    LightSguSurfaceColors.textPrimary,
                     compositedSurface,
                     4.5
                 )
                 assertContrastAtLeast(
                     "LightGlass $fillName/$bgName vs textSecondary",
-                    LightGlassColors.textSecondary,
+                    LightSguSurfaceColors.textSecondary,
                     compositedSurface,
                     4.5
                 )
             }
-            val compositedInput = alphaComposite(LightGlassColors.inputFill, backdrop)
+            val compositedInput = alphaComposite(LightSguSurfaceColors.inputFill, backdrop)
             assertContrastAtLeast(
                 "LightGlass inputBorder on inputFill/$bgName",
-                LightGlassColors.inputBorder,
+                LightSguSurfaceColors.inputBorder,
                 compositedInput,
                 3.0
             )
             assertContrastAtLeast(
                 "LightGlass inputBorderFocused on inputFill/$bgName",
-                LightGlassColors.inputBorderFocused,
+                LightSguSurfaceColors.inputBorderFocused,
                 compositedInput,
                 3.0
             )
@@ -272,24 +272,24 @@ class FoundationAndDesignAuditTest {
     }
 
     @Test
-    fun darkGlassColors_compositedOverDarkBackdrops_meetWcagAA() {
+    fun darkSguSurfaceColors_compositedOverDarkBackdrops_meetWcagAA() {
         val backdrops = listOf(
             "DarkBackground (#090F1E)" to DarkBackground,
             "RoyalSecondary (#1E3A8A)" to RoyalSecondary,
             "BrightOrbPeak (#2563EB)" to Color(0xFF2563EB)
         )
         val glassFills = listOf(
-            "fillUltraThin" to DarkGlassColors.fillUltraThin,
-            "fillRegular" to DarkGlassColors.fillRegular,
-            "fillThick" to DarkGlassColors.fillThick,
-            "fillHero" to DarkGlassColors.fillHero,
-            "inputFill" to DarkGlassColors.inputFill
+            "fillUltraThin" to DarkSguSurfaceColors.fillUltraThin,
+            "fillRegular" to DarkSguSurfaceColors.fillRegular,
+            "fillThick" to DarkSguSurfaceColors.fillThick,
+            "fillHero" to DarkSguSurfaceColors.fillHero,
+            "inputFill" to DarkSguSurfaceColors.inputFill
         )
         val fallbackFills = listOf(
-            "fallbackFillUltraThin" to DarkGlassColors.fallbackFillUltraThin,
-            "fallbackFillRegular" to DarkGlassColors.fallbackFillRegular,
-            "fallbackFillThick" to DarkGlassColors.fallbackFillThick,
-            "fallbackFillHero" to DarkGlassColors.fallbackFillHero
+            "fallbackFillUltraThin" to DarkSguSurfaceColors.fallbackFillUltraThin,
+            "fallbackFillRegular" to DarkSguSurfaceColors.fallbackFillRegular,
+            "fallbackFillThick" to DarkSguSurfaceColors.fallbackFillThick,
+            "fallbackFillHero" to DarkSguSurfaceColors.fallbackFillHero
         )
 
         backdrops.forEach { (bgName, backdrop) ->
@@ -297,27 +297,27 @@ class FoundationAndDesignAuditTest {
                 val compositedSurface = alphaComposite(fill, backdrop)
                 assertContrastAtLeast(
                     "DarkGlass $fillName/$bgName vs textPrimary",
-                    DarkGlassColors.textPrimary,
+                    DarkSguSurfaceColors.textPrimary,
                     compositedSurface,
                     4.5
                 )
                 assertContrastAtLeast(
                     "DarkGlass $fillName/$bgName vs textSecondary",
-                    DarkGlassColors.textSecondary,
+                    DarkSguSurfaceColors.textSecondary,
                     compositedSurface,
                     4.5
                 )
             }
-            val compositedInput = alphaComposite(DarkGlassColors.inputFill, backdrop)
+            val compositedInput = alphaComposite(DarkSguSurfaceColors.inputFill, backdrop)
             assertContrastAtLeast(
                 "DarkGlass inputBorder on inputFill/$bgName",
-                DarkGlassColors.inputBorder,
+                DarkSguSurfaceColors.inputBorder,
                 compositedInput,
                 3.0
             )
             assertContrastAtLeast(
                 "DarkGlass inputBorderFocused on inputFill/$bgName",
-                DarkGlassColors.inputBorderFocused,
+                DarkSguSurfaceColors.inputBorderFocused,
                 compositedInput,
                 3.0
             )
@@ -325,8 +325,8 @@ class FoundationAndDesignAuditTest {
     }
 
     @Test
-    fun glassHeroBackdropCard_sapphireFrostOverBrightOrbs_meetsWcagAA() {
-        // GlassHeroBackdropCard uses Color(0xFF0E2352).copy(alpha = 0.44f) as its Haze tint
+    fun sguBannerCard_sapphireFrostOverBrightOrbs_meetsWcagAA() {
+        // SguBannerCard uses Color(0xFF0E2352).copy(alpha = 0.44f) as its Haze tint
         val heroTint = Color(0xFF0E2352).copy(alpha = 0.44f)
         val heroFallbackTint = Color(0xFF0E2352).copy(alpha = 0.78f)
         // Brightest orbs inside the hero card backdrop
@@ -357,7 +357,7 @@ class FoundationAndDesignAuditTest {
     }
 
     @Test
-    fun glassHeroBackdropCard_lightPastelOverBrightOrbs_meetsWcagAA() {
+    fun sguBannerCard_lightPastelOverBrightOrbs_meetsWcagAA() {
         val pastelVeil = Color.White.copy(alpha = 0.46f)
         val pastelOrbs = listOf(
             "SkyOrb (#BFDBFE)" to Color(0xFFBFDBFE),
@@ -399,37 +399,37 @@ class FoundationAndDesignAuditTest {
 
         brandStops.forEach { (stopName, stopColor) ->
             val lightScrimMid = alphaComposite(
-                LightGlassColors.readabilityScrim.copy(alpha = LightGlassColors.readabilityScrim.alpha * 0.65f),
+                LightSguSurfaceColors.readabilityScrim.copy(alpha = LightSguSurfaceColors.readabilityScrim.alpha * 0.65f),
                 stopColor
             )
-            val lightScrimBottom = alphaComposite(LightGlassColors.readabilityScrim, stopColor)
+            val lightScrimBottom = alphaComposite(LightSguSurfaceColors.readabilityScrim, stopColor)
             assertContrastAtLeast(
                 "Light readabilityScrim mid/$stopName vs textOnGradient",
-                LightGlassColors.textOnGradient,
+                LightSguSurfaceColors.textOnGradient,
                 lightScrimMid,
                 4.5
             )
             assertContrastAtLeast(
                 "Light readabilityScrim bottom/$stopName vs textOnGradient",
-                LightGlassColors.textOnGradient,
+                LightSguSurfaceColors.textOnGradient,
                 lightScrimBottom,
                 4.5
             )
 
             val darkScrimMid = alphaComposite(
-                DarkGlassColors.readabilityScrim.copy(alpha = DarkGlassColors.readabilityScrim.alpha * 0.65f),
+                DarkSguSurfaceColors.readabilityScrim.copy(alpha = DarkSguSurfaceColors.readabilityScrim.alpha * 0.65f),
                 stopColor
             )
-            val darkScrimBottom = alphaComposite(DarkGlassColors.readabilityScrim, stopColor)
+            val darkScrimBottom = alphaComposite(DarkSguSurfaceColors.readabilityScrim, stopColor)
             assertContrastAtLeast(
                 "Dark readabilityScrim mid/$stopName vs textOnGradient",
-                DarkGlassColors.textOnGradient,
+                DarkSguSurfaceColors.textOnGradient,
                 darkScrimMid,
                 4.5
             )
             assertContrastAtLeast(
                 "Dark readabilityScrim bottom/$stopName vs textOnGradient",
-                DarkGlassColors.textOnGradient,
+                DarkSguSurfaceColors.textOnGradient,
                 darkScrimBottom,
                 4.5
             )
@@ -443,21 +443,21 @@ class FoundationAndDesignAuditTest {
     @Test
     fun typographyAndSpacing_meetAppleDesignAndMaterialAccessibilityFloors() {
         val allStyles = listOf(
-            CampusTypography.displayLarge,
-            CampusTypography.displayMedium,
-            CampusTypography.displaySmall,
-            CampusTypography.headlineLarge,
-            CampusTypography.headlineMedium,
-            CampusTypography.headlineSmall,
-            CampusTypography.titleLarge,
-            CampusTypography.titleMedium,
-            CampusTypography.titleSmall,
-            CampusTypography.bodyLarge,
-            CampusTypography.bodyMedium,
-            CampusTypography.bodySmall,
-            CampusTypography.labelLarge,
-            CampusTypography.labelMedium,
-            CampusTypography.labelSmall
+            SguTypography.displayLarge,
+            SguTypography.displayMedium,
+            SguTypography.displaySmall,
+            SguTypography.headlineLarge,
+            SguTypography.headlineMedium,
+            SguTypography.headlineSmall,
+            SguTypography.titleLarge,
+            SguTypography.titleMedium,
+            SguTypography.titleSmall,
+            SguTypography.bodyLarge,
+            SguTypography.bodyMedium,
+            SguTypography.bodySmall,
+            SguTypography.labelLarge,
+            SguTypography.labelMedium,
+            SguTypography.labelSmall
         )
 
         val disallowedWeights = setOf(FontWeight.Thin, FontWeight.ExtraLight, FontWeight.Light)
@@ -467,16 +467,16 @@ class FoundationAndDesignAuditTest {
             assertFalse("Avoid Thin/Light weights for legibility", style.fontWeight in disallowedWeights)
         }
 
-        assertTrue("bodyMedium must be >= 14sp", CampusTypography.bodyMedium.fontSize.value >= 14f)
-        assertTrue("bodyLarge must be >= 16sp", CampusTypography.bodyLarge.fontSize.value >= 16f)
-        assertTrue("minTouchTarget must be >= 48dp", CampusSpacing.minTouchTarget >= 48.dp)
+        assertTrue("bodyMedium must be >= 14sp", SguTypography.bodyMedium.fontSize.value >= 14f)
+        assertTrue("bodyLarge must be >= 16sp", SguTypography.bodyLarge.fontSize.value >= 16f)
+        assertTrue("minTouchTarget must be >= 48dp", SguSpacing.minTouchTarget >= 48.dp)
 
         // Tabular numeral feature settings on data styles
-        assertEquals("tnum", CampusTextStyles.tabularDisplay.fontFeatureSettings)
-        assertEquals("tnum", CampusTextStyles.tabularMetric.fontFeatureSettings)
-        assertEquals("tnum", CampusTextStyles.tabularBody.fontFeatureSettings)
-        assertEquals("tnum", CampusTextStyles.tabularLabel.fontFeatureSettings)
-        assertEquals("tnum", CampusTextStyles.courseCode.fontFeatureSettings)
+        assertEquals("tnum", SguTextStyles.tabularDisplay.fontFeatureSettings)
+        assertEquals("tnum", SguTextStyles.tabularMetric.fontFeatureSettings)
+        assertEquals("tnum", SguTextStyles.tabularBody.fontFeatureSettings)
+        assertEquals("tnum", SguTextStyles.tabularLabel.fontFeatureSettings)
+        assertEquals("tnum", SguTextStyles.courseCode.fontFeatureSettings)
     }
 
     // ========================================================================
@@ -486,8 +486,8 @@ class FoundationAndDesignAuditTest {
     @Test
     fun rbac_allSevenRoles_enforceStrictRouteAndNavIsolation() {
         val adminOnlyRoutes = listOf(
-            CampusRoute.AdminDashboard,
-            CampusRoute.AdminHome
+            SguRoute.AdminDashboard,
+            SguRoute.AdminHome
         )
 
         // Every role's bottom nav has 3..5 tabs, bilingual labels, and only authorized routes
@@ -499,11 +499,11 @@ class FoundationAndDesignAuditTest {
                 assertEquals("Non-student role $role must have 3 lightweight bottom nav tabs", 3, tabs.size)
             }
             tabs.forEach { tab ->
-                assertTrue("Role $role must be allowed to access own tab ${tab.route}", CampusRbac.canAccessRoute(role, tab.route))
+                assertTrue("Role $role must be allowed to access own tab ${tab.route}", SguRbac.canAccessRoute(role, tab.route))
                 assertTrue("Tab EN label blank for $role", tab.labelEn.isNotBlank())
                 assertTrue("Tab AR label blank for $role", tab.labelAr.isNotBlank())
             }
-            assertTrue("Role $role must be allowed to access its home route", CampusRbac.canAccessRoute(role, homeRouteForRole(role)))
+            assertTrue("Role $role must be allowed to access its home route", SguRbac.canAccessRoute(role, homeRouteForRole(role)))
         }
 
         // Student exact 5 bottom nav tabs with Home centered: Academics, Community, Home, Notifications, Profile
@@ -513,36 +513,36 @@ class FoundationAndDesignAuditTest {
         // Non-admin roles are strictly blocked from Admin routes
         UserRole.entries.filter { it != UserRole.ADMIN }.forEach { nonAdmin ->
             adminOnlyRoutes.forEach { route ->
-                assertFalse("$nonAdmin must NOT access $route", CampusRbac.canAccessRoute(nonAdmin, route))
+                assertFalse("$nonAdmin must NOT access $route", SguRbac.canAccessRoute(nonAdmin, route))
             }
         }
         adminOnlyRoutes.forEach { route ->
-            assertTrue("ADMIN must access $route", CampusRbac.canAccessRoute(UserRole.ADMIN, route))
+            assertTrue("ADMIN must access $route", SguRbac.canAccessRoute(UserRole.ADMIN, route))
         }
 
         // Student restrictions
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.InstructorHome))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.StaffHome))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.RoleManage))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.CreateAnnouncement()))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.StaffRequestReview("REQ-1001")))
+        assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.InstructorHome))
+        assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.StaffHome))
+        assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.RoleManage))
+        assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.CreateAnnouncement()))
+        assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.StaffRequestReview("REQ-1001")))
 
         // Non-student roles can access RoleManage and their respective homes
-        assertTrue(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.InstructorHome))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.RoleManage))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.CreateAnnouncement()))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, CampusRoute.StaffHome))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, CampusRoute.RoleManage))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_ACADEMIC_AFFAIRS, CampusRoute.StaffHome))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_STUDENT_AFFAIRS, CampusRoute.StaffHome))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_STUDENT_AFFAIRS, CampusRoute.StaffRequestReview("REQ-1")))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_SUPPORT, CampusRoute.StaffHome))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.ADMIN, CampusRoute.RoleManage))
+        assertTrue(SguRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, SguRoute.InstructorHome))
+        assertTrue(SguRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, SguRoute.RoleManage))
+        assertTrue(SguRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, SguRoute.CreateAnnouncement()))
+        assertTrue(SguRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, SguRoute.StaffHome))
+        assertTrue(SguRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, SguRoute.RoleManage))
+        assertTrue(SguRbac.canAccessRoute(UserRole.STAFF_ACADEMIC_AFFAIRS, SguRoute.StaffHome))
+        assertTrue(SguRbac.canAccessRoute(UserRole.STAFF_STUDENT_AFFAIRS, SguRoute.StaffHome))
+        assertTrue(SguRbac.canAccessRoute(UserRole.STAFF_STUDENT_AFFAIRS, SguRoute.StaffRequestReview("REQ-1")))
+        assertTrue(SguRbac.canAccessRoute(UserRole.STAFF_SUPPORT, SguRoute.StaffHome))
+        assertTrue(SguRbac.canAccessRoute(UserRole.ADMIN, SguRoute.RoleManage))
     }
 
     @Test
     fun appState_startsUnauthenticated_blocksProtectedNavigationAndMutations() {
-        val state = CampusAppState()
+        val state = SguAppState()
         val initial = state.uiState.value
 
         assertFalse(initial.isAuthenticated)
@@ -552,9 +552,9 @@ class FoundationAndDesignAuditTest {
         assertTrue(initial.data.adminRequests.isEmpty())
         assertTrue(initial.data.users.isEmpty())
 
-        val allowed = state.navigateTo(CampusRoute.AdminDashboard)
+        val allowed = state.navigateTo(SguRoute.AdminDashboard)
         assertFalse("Unauthenticated navigation to AdminDashboard must be denied", allowed)
-        assertEquals(CampusRoute.Welcome, state.uiState.value.currentRoute)
+        assertEquals(SguRoute.Welcome, state.uiState.value.currentRoute)
         assertTrue(state.uiState.value.isBannerError)
 
         var createdUser: User? = User.empty()
@@ -601,18 +601,18 @@ class FoundationAndDesignAuditTest {
             sampleGrade("gr-app", 86.0, "B+", GradeStatus.APPROVED),
             sampleGrade("gr-pub", 95.0, "A+", GradeStatus.PUBLISHED)
         )
-        val snapshot = CampusDataSnapshot(grades = allGrades)
+        val snapshot = SguDataSnapshot(grades = allGrades)
         val studentUser = User.empty().copy(id = "stu-1", role = UserRole.STUDENT)
         val taUser = User.empty().copy(id = "ta-1", role = UserRole.TEACHING_ASSISTANT)
         val deptHeadUser = User.empty().copy(id = "dh-1", role = UserRole.STAFF_DEPT_HEAD)
 
-        val studentState = CampusUiState(isAuthenticated = true, currentUser = studentUser, data = snapshot)
+        val studentState = SguUiState(isAuthenticated = true, currentUser = studentUser, data = snapshot)
         assertEquals(listOf("gr-pub"), studentState.visibleGradesForCurrentUser.map { it.id })
 
-        val taState = CampusUiState(isAuthenticated = true, currentUser = taUser, data = snapshot)
+        val taState = SguUiState(isAuthenticated = true, currentUser = taUser, data = snapshot)
         assertEquals(4, taState.visibleGradesForCurrentUser.size)
 
-        val deptHeadState = CampusUiState(isAuthenticated = true, currentUser = deptHeadUser, data = snapshot)
+        val deptHeadState = SguUiState(isAuthenticated = true, currentUser = deptHeadUser, data = snapshot)
         assertEquals(4, deptHeadState.visibleGradesForCurrentUser.size)
     }
 
@@ -650,18 +650,18 @@ class FoundationAndDesignAuditTest {
 
     @Test
     fun repositoryDomainHelpers_gpaAndLetterGrades_areAccurate() {
-        assertEquals("A+", CampusRepository.scoreToLetterGrade(96.0))
-        assertEquals("A", CampusRepository.scoreToLetterGrade(91.5))
-        assertEquals("B+", CampusRepository.scoreToLetterGrade(82.0))
-        assertEquals("F", CampusRepository.scoreToLetterGrade(44.0))
+        assertEquals("A+", SguRepository.scoreToLetterGrade(96.0))
+        assertEquals("A", SguRepository.scoreToLetterGrade(91.5))
+        assertEquals("B+", SguRepository.scoreToLetterGrade(82.0))
+        assertEquals("F", SguRepository.scoreToLetterGrade(44.0))
 
-        assertEquals(4.0, CampusRepository.letterToGradePoints("A"), 0.001)
-        assertEquals(3.7, CampusRepository.letterToGradePoints("A-"), 0.001)
-        assertEquals(3.3, CampusRepository.letterToGradePoints("B+"), 0.001)
+        assertEquals(4.0, SguRepository.letterToGradePoints("A"), 0.001)
+        assertEquals(3.7, SguRepository.letterToGradePoints("A-"), 0.001)
+        assertEquals(3.3, SguRepository.letterToGradePoints("B+"), 0.001)
 
-        val gpa = CampusRepository.calculateGpa(listOf(3 to 4.0, 3 to 3.7, 3 to 3.3, 3 to 4.0))
+        val gpa = SguRepository.calculateGpa(listOf(3 to 4.0, 3 to 3.7, 3 to 3.3, 3 to 4.0))
         assertEquals(3.75, gpa, 0.01)
-        assertEquals(0.0, CampusRepository.calculateGpa(emptyList()), 0.001)
+        assertEquals(0.0, SguRepository.calculateGpa(emptyList()), 0.001)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -780,19 +780,19 @@ class FoundationAndDesignAuditTest {
             }
 
             val tokens = InMemoryTokenStorage()
-            val apiClient = CampusApiClient(
+            val apiClient = SguApiClient(
                 tokenStorage = tokens,
                 baseUrl = server.url("/api/api/v1").toString()
             )
-            val state = CampusAppState(
-                repository = CampusRepository(),
-                syncService = RemoteCampusSyncService(apiClient, tokens)
+            val state = SguAppState(
+                repository = SguRepository(),
+                syncService = SguRemoteSyncService(apiClient, tokens)
             )
 
             assertTrue(state.loginWithCredentials("admin@sgu.edu.eg", "AdminPass123!"))
             awaitUntil { state.uiState.value.isAuthenticated }
             assertEquals(UserRole.ADMIN, state.uiState.value.currentUser.role)
-            assertEquals(CampusRoute.AdminDashboard, state.uiState.value.currentRoute)
+            assertEquals(SguRoute.AdminDashboard, state.uiState.value.currentRoute)
 
             // Theme & locale toggles flip cleanly.
             state.toggleDarkTheme()
@@ -826,7 +826,7 @@ class FoundationAndDesignAuditTest {
 
             state.logout()
             assertFalse(state.uiState.value.isAuthenticated)
-            assertEquals(CampusRoute.Welcome, state.uiState.value.currentRoute)
+            assertEquals(SguRoute.Welcome, state.uiState.value.currentRoute)
             assertTrue(state.uiState.value.data.grades.isEmpty())
         } finally {
             server.shutdown()

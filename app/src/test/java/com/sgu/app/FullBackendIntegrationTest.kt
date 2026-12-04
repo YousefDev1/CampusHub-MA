@@ -1,20 +1,20 @@
-﻿package com.sgu.app
+package com.sgu.app
 
 import com.sgu.app.feature.profile.ProfileViewModel
 
-import com.sgu.app.data.BackendMapper
-import com.sgu.app.data.CampusRepository
-import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.*
+import com.sgu.app.data.SguRepository
+import com.sgu.app.data.*
 import com.sgu.app.model.NotificationPreferences
 import com.sgu.app.model.PrivacySettings
 import com.sgu.app.model.TicketPriority
 import com.sgu.app.model.UserRole
-import com.sgu.app.navigation.CampusRoute
+import com.sgu.app.navigation.SguRoute
 import com.sgu.app.network.ApiResult
 import com.sgu.app.network.*
-import com.sgu.app.network.CampusApiClient
+import com.sgu.app.network.*
 import com.sgu.app.network.InMemoryTokenStorage
-import com.sgu.app.state.CampusAppState
+import com.sgu.app.state.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -40,12 +40,12 @@ import java.util.concurrent.atomic.AtomicInteger
 @OptIn(ExperimentalCoroutinesApi::class)
 class FullBackendIntegrationTest {
 
-    private fun servicesVm(s: CampusAppState) =
+    private fun servicesVm(s: SguAppState) =
         com.sgu.app.feature.services.ServicesViewModel(s.syncService, s.repository, s.userSessionStore)
 
-    private fun adminVm(s: CampusAppState) =
+    private fun adminVm(s: SguAppState) =
         com.sgu.app.feature.admin.AdminViewModel(s.syncService, s.repository, s.userSessionStore)
-    private fun profileVm(s: CampusAppState) =
+    private fun profileVm(s: SguAppState) =
         ProfileViewModel(s.syncService!!, s.repository, s.appPreferences, s.userSessionStore)
 
     private val mainDispatcher = UnconfinedTestDispatcher()
@@ -221,8 +221,8 @@ class FullBackendIntegrationTest {
         }
 
         val tokenStorage = InMemoryTokenStorage()
-        var appStateRef: CampusAppState? = null
-        val apiClient = CampusApiClient(
+        var appStateRef: SguAppState? = null
+        val apiClient = SguApiClient(
             tokenStorage = tokenStorage,
             baseUrl = server.url("/api/v1").toString(),
             onSessionExpired = {
@@ -230,8 +230,8 @@ class FullBackendIntegrationTest {
                 appStateRef?.onSessionExpired()
             },
         )
-        val syncService = RemoteCampusSyncService(apiClient, tokenStorage)
-        val appState = CampusAppState(CampusRepository(), syncService).also { appStateRef = it }
+        val syncService = SguRemoteSyncService(apiClient, tokenStorage)
+        val appState = SguAppState(SguRepository(), syncService).also { appStateRef = it }
 
         assertTrue(appState.loginWithCredentials("student@cu.edu.eg", "Secret123!"))
         awaitCondition { appState.uiState.value.isAuthenticated }
@@ -244,7 +244,7 @@ class FullBackendIntegrationTest {
             maxConcurrentObserved.get() <= 4,
         )
         assertEquals(0, sessionExpiredCount.get())
-        assertEquals(CampusRoute.StudentHome, appState.uiState.value.currentRoute)
+        assertEquals(SguRoute.StudentHome, appState.uiState.value.currentRoute)
         // Verify privacy & notification preferences were hydrated
         assertFalse(appState.uiState.value.privacySettings.showEmail)
         assertTrue(appState.uiState.value.privacySettings.showPhone)
@@ -301,7 +301,7 @@ class FullBackendIntegrationTest {
         // 2) Refresh endpoint returns transient 503 Service Unavailable
         server.enqueue(MockResponse().setResponseCode(503).setBody("""{"error":{"code":"SERVICE_UNAVAILABLE","message":"Temporarily busy"}}"""))
 
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = storage,
             baseUrl = server.url("/api/v1").toString(),
             onSessionExpired = { expiredCalls.incrementAndGet() },
@@ -329,7 +329,7 @@ class FullBackendIntegrationTest {
         server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"code":"UNAUTHENTICATED","message":"Expired"}}"""))
         server.enqueue(MockResponse().setResponseCode(500).setBody("""{"error":{"code":"INTERNAL_SERVER_ERROR","message":"AUTH_TOKEN_INVALID"}}"""))
 
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = storage,
             baseUrl = server.url("/api/v1").toString(),
             onSessionExpired = { expiredCalls.incrementAndGet() },
@@ -367,7 +367,7 @@ class FullBackendIntegrationTest {
                     """.trimIndent()
                 )
         )
-        val client = CampusApiClient(storage, server.url("/api/v1").toString())
+        val client = SguApiClient(storage, server.url("/api/v1").toString())
         val result = client.forgotPassword("dup@cu.edu.eg")
         assertTrue(result is ApiResult.HttpError)
         assertEquals("The email has already been taken.", (result as ApiResult.HttpError).message)
@@ -413,8 +413,8 @@ class FullBackendIntegrationTest {
         }
 
         val storage = InMemoryTokenStorage()
-        val client = CampusApiClient(storage, server.url("/api/v1").toString())
-        val appState = CampusAppState(CampusRepository(), RemoteCampusSyncService(client, storage))
+        val client = SguApiClient(storage, server.url("/api/v1").toString())
+        val appState = SguAppState(SguRepository(), SguRemoteSyncService(client, storage))
 
         appState.loginWithCredentials("student@cu.edu.eg", "Secret123!")
         awaitCondition { appState.uiState.value.isAuthenticated }
@@ -456,7 +456,7 @@ class FullBackendIntegrationTest {
                 ),
             ),
         )
-        val mapped = BackendMapper.mapConversation(dto, emptyMap(), currentUserId = "01ME")
+        val mapped = SguBackendMapper.mapConversation(dto, emptyMap(), currentUserId = "01ME")
         assertEquals("Dr. Sara Hassan", mapped.participantNameEn)
         assertEquals("01DR", mapped.participantId)
     }
@@ -494,12 +494,12 @@ class FullBackendIntegrationTest {
         }
 
         val storage = InMemoryTokenStorage()
-        val client = CampusApiClient(storage, server.url("/api/v1").toString())
+        val client = SguApiClient(storage, server.url("/api/v1").toString())
         runBlocking {
             assertTrue(client.checkHealth() is ApiResult.Success)
         }
 
-        val appState = CampusAppState(CampusRepository(), RemoteCampusSyncService(client, storage))
+        val appState = SguAppState(SguRepository(), SguRemoteSyncService(client, storage))
         appState.loginWithCredentials("student@cu.edu.eg", "Secret123!")
         awaitCondition { appState.uiState.value.isAuthenticated }
 
@@ -578,8 +578,8 @@ class FullBackendIntegrationTest {
         }
 
         val storage = InMemoryTokenStorage()
-        val client = CampusApiClient(storage, server.url("/api/v1").toString())
-        val appState = CampusAppState(CampusRepository(), RemoteCampusSyncService(client, storage))
+        val client = SguApiClient(storage, server.url("/api/v1").toString())
+        val appState = SguAppState(SguRepository(), SguRemoteSyncService(client, storage))
 
         appState.loginWithCredentials("student@cu.edu.eg", "Secret123!")
         awaitCondition { appState.uiState.value.isAuthenticated }

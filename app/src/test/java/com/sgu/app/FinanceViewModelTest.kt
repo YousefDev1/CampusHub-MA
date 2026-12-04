@@ -1,9 +1,9 @@
 package com.sgu.app
 
-import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.*
 import com.sgu.app.data.UserSessionStore
 import com.sgu.app.feature.finance.FinanceViewModel
-import com.sgu.app.network.CampusApiClient
+import com.sgu.app.network.*
 import com.sgu.app.network.InMemoryTokenStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,9 +46,9 @@ class FinanceViewModelTest {
 
     private fun newVm(isOnline: () -> Boolean = { true }): Pair<FinanceViewModel, UserSessionStore> {
         val storage = InMemoryTokenStorage("tok-1", "ref-1")
-        val client = CampusApiClient(tokenStorage = storage, baseUrl = server.url("/api/v1").toString(), isNetworkAvailable = isOnline)
+        val client = SguApiClient(tokenStorage = storage, baseUrl = server.url("/api/v1").toString(), isNetworkAvailable = isOnline)
         val store = UserSessionStore("dev-1")
-        return FinanceViewModel(RemoteCampusSyncService(client, storage), store) to store
+        return FinanceViewModel(SguRemoteSyncService(client, storage), store) to store
     }
 
     @Test

@@ -1,19 +1,19 @@
-﻿package com.sgu.app
+package com.sgu.app
 
 import com.sgu.app.feature.academic.AcademicViewModel
 
-import com.sgu.app.data.CampusRepository
-import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.SguRepository
+import com.sgu.app.data.*
 import com.sgu.app.model.AdminRequest
 import com.sgu.app.model.UserRole
-import com.sgu.app.navigation.CampusRbac
-import com.sgu.app.navigation.CampusRoute
+import com.sgu.app.navigation.SguRbac
+import com.sgu.app.navigation.SguRoute
 import com.sgu.app.navigation.bottomNavTabsForRole
 import com.sgu.app.navigation.homeRouteForRole
 import com.sgu.app.network.*
-import com.sgu.app.network.CampusApiClient
+import com.sgu.app.network.*
 import com.sgu.app.network.InMemoryTokenStorage
-import com.sgu.app.state.CampusAppState
+import com.sgu.app.state.*
 import com.sgu.app.ui.theme.bi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,12 +38,12 @@ import java.util.concurrent.TimeUnit
 @OptIn(ExperimentalCoroutinesApi::class)
 class WorkflowAndLocalizationTest {
 
-    private fun servicesVm(s: CampusAppState) =
+    private fun servicesVm(s: SguAppState) =
         com.sgu.app.feature.services.ServicesViewModel(s.syncService, s.repository, s.userSessionStore)
 
-    private fun adminVm(s: CampusAppState) =
+    private fun adminVm(s: SguAppState) =
         com.sgu.app.feature.admin.AdminViewModel(s.syncService, s.repository, s.userSessionStore)
-    private fun academicVm(s: CampusAppState) =
+    private fun academicVm(s: SguAppState) =
         AcademicViewModel(s.syncService, s.repository, s.userSessionStore)
 
     private val mainDispatcher = UnconfinedTestDispatcher()
@@ -89,7 +89,7 @@ class WorkflowAndLocalizationTest {
                 }
                 """.trimIndent()
             )
-    ): CampusAppState {
+    ): SguAppState {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.requestUrl?.encodedPath.orEmpty()
@@ -141,23 +141,23 @@ class WorkflowAndLocalizationTest {
             }
         }
         val tokens = InMemoryTokenStorage()
-        val apiClient = CampusApiClient(
+        val apiClient = SguApiClient(
             tokenStorage = tokens,
             baseUrl = server.url("/api/api/v1").toString()
         )
-        return CampusAppState(
-            repository = CampusRepository(),
-            syncService = RemoteCampusSyncService(apiClient, tokens)
+        return SguAppState(
+            repository = SguRepository(),
+            syncService = SguRemoteSyncService(apiClient, tokens)
         )
     }
 
     @Test
     fun appState_startsUnauthenticatedWithEmptySnapshotAndFailsClosedWithoutBackend() {
-        val state = CampusAppState()
+        val state = SguAppState()
         val initial = state.uiState.value
 
         assertFalse(initial.isAuthenticated)
-        assertEquals(CampusRoute.Splash, initial.currentRoute)
+        assertEquals(SguRoute.Splash, initial.currentRoute)
         assertTrue(initial.data.courses.isEmpty())
         assertTrue(initial.data.grades.isEmpty())
         assertTrue(initial.data.announcements.isEmpty())
@@ -165,8 +165,8 @@ class WorkflowAndLocalizationTest {
         assertTrue(initial.data.users.isEmpty())
         assertTrue(initial.data.socialPosts.isEmpty())
 
-        assertFalse(state.navigateTo(CampusRoute.CoursesList))
-        assertEquals(CampusRoute.Welcome, state.uiState.value.currentRoute)
+        assertFalse(state.navigateTo(SguRoute.CoursesList))
+        assertEquals(SguRoute.Welcome, state.uiState.value.currentRoute)
 
         var createdRequest: AdminRequest? = null
         var requestCallbackCalled = false
@@ -200,7 +200,7 @@ class WorkflowAndLocalizationTest {
         val authed = state.uiState.value
         assertEquals("01JU1", authed.currentUser.id)
         assertEquals(UserRole.STUDENT, authed.currentUser.role)
-        assertEquals(CampusRoute.StudentHome, authed.currentRoute)
+        assertEquals(SguRoute.StudentHome, authed.currentRoute)
         assertFalse(authed.isBannerError)
 
         val latch = CountDownLatch(1)
@@ -218,7 +218,7 @@ class WorkflowAndLocalizationTest {
         state.logout()
         val loggedOut = state.uiState.value
         assertFalse(loggedOut.isAuthenticated)
-        assertEquals(CampusRoute.Welcome, loggedOut.currentRoute)
+        assertEquals(SguRoute.Welcome, loggedOut.currentRoute)
         assertTrue(loggedOut.data.adminRequests.isEmpty())
         assertTrue(loggedOut.currentUser.id.isBlank())
     }
@@ -264,18 +264,18 @@ class WorkflowAndLocalizationTest {
 
     @Test
     fun rbacNavigationAndBilingualLocalization_allRolesProtectedAndBiSelectsLocale() {
-        assertTrue(CampusRbac.isAuthRoute(CampusRoute.Splash))
-        assertTrue(CampusRbac.isAuthRoute(CampusRoute.Login))
-        assertFalse(CampusRbac.isAuthRoute(CampusRoute.StudentHome))
-        assertFalse(CampusRbac.isAuthRoute(CampusRoute.AdminDashboard))
+        assertTrue(SguRbac.isAuthRoute(SguRoute.Splash))
+        assertTrue(SguRbac.isAuthRoute(SguRoute.Login))
+        assertFalse(SguRbac.isAuthRoute(SguRoute.StudentHome))
+        assertFalse(SguRbac.isAuthRoute(SguRoute.AdminDashboard))
 
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.StudentHome))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.AdminDashboard))
-        assertFalse(CampusRbac.canAccessRoute(UserRole.STUDENT, CampusRoute.RoleManage))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, CampusRoute.RoleManage))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, CampusRoute.StaffHome))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.STAFF_ACADEMIC_AFFAIRS, CampusRoute.StaffHome))
-        assertTrue(CampusRbac.canAccessRoute(UserRole.ADMIN, CampusRoute.AdminDashboard))
+        assertTrue(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.StudentHome))
+        assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.AdminDashboard))
+        assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.RoleManage))
+        assertTrue(SguRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, SguRoute.RoleManage))
+        assertTrue(SguRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, SguRoute.StaffHome))
+        assertTrue(SguRbac.canAccessRoute(UserRole.STAFF_ACADEMIC_AFFAIRS, SguRoute.StaffHome))
+        assertTrue(SguRbac.canAccessRoute(UserRole.ADMIN, SguRoute.AdminDashboard))
 
         UserRole.entries.forEach { role ->
             val tabs = bottomNavTabsForRole(role)

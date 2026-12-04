@@ -1,14 +1,14 @@
 package com.sgu.app
 
-import com.sgu.app.data.CampusDataSnapshot
-import com.sgu.app.data.CampusRepository
-import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.SguDataSnapshot
+import com.sgu.app.data.SguRepository
+import com.sgu.app.data.*
 import com.sgu.app.data.UserSessionStore
 import com.sgu.app.feature.academic.AcademicViewModel
 import com.sgu.app.model.GradeStatus
 import com.sgu.app.model.User
 import com.sgu.app.model.UserRole
-import com.sgu.app.network.CampusApiClient
+import com.sgu.app.network.*
 import com.sgu.app.network.InMemoryTokenStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,10 +51,10 @@ class AcademicViewModelTest {
     private fun newVm(
         role: UserRole = UserRole.STUDENT,
         isOnline: () -> Boolean = { true },
-        snapshot: CampusDataSnapshot = CampusDataSnapshot(),
-    ): Triple<AcademicViewModel, CampusRepository, UserSessionStore> {
+        snapshot: SguDataSnapshot = SguDataSnapshot(),
+    ): Triple<AcademicViewModel, SguRepository, UserSessionStore> {
         val storage = InMemoryTokenStorage("tok-1", "ref-1")
-        val client = CampusApiClient(tokenStorage = storage, baseUrl = server.url("/api/v1").toString(), isNetworkAvailable = isOnline)
+        val client = SguApiClient(tokenStorage = storage, baseUrl = server.url("/api/v1").toString(), isNetworkAvailable = isOnline)
         val store = UserSessionStore("dev-1").apply {
             update {
                 it.copy(
@@ -63,8 +63,8 @@ class AcademicViewModelTest {
                 )
             }
         }
-        val repo = CampusRepository(snapshot)
-        return Triple(AcademicViewModel(RemoteCampusSyncService(client, storage), repo, store), repo, store)
+        val repo = SguRepository(snapshot)
+        return Triple(AcademicViewModel(SguRemoteSyncService(client, storage), repo, store), repo, store)
     }
 
     @Test

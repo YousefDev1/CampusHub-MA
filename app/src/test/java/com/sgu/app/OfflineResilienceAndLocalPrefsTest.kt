@@ -1,9 +1,9 @@
-﻿package com.sgu.app
+package com.sgu.app
 
-import com.sgu.app.data.CampusDataSnapshot
-import com.sgu.app.data.CampusRepository
-import com.sgu.app.data.RemoteCampusSyncService
-import com.sgu.app.data.SnapshotDiskCacheCodec
+import com.sgu.app.data.SguDataSnapshot
+import com.sgu.app.data.SguRepository
+import com.sgu.app.data.*
+import com.sgu.app.data.SguSnapshotCacheCodec
 import com.sgu.app.model.Assignment
 import com.sgu.app.model.AssignmentStatus
 import com.sgu.app.model.ChatConversation
@@ -13,14 +13,14 @@ import com.sgu.app.model.TranscriptEntry
 import com.sgu.app.model.User
 import com.sgu.app.model.UserRole
 import com.sgu.app.network.ApiResult
-import com.sgu.app.network.CampusApiClient
+import com.sgu.app.network.*
 import com.sgu.app.data.mapper.toDomain
 import com.sgu.app.network.FinanceAssessmentDto
 import com.sgu.app.network.InMemoryAppPreferences
 import com.sgu.app.network.InMemoryTokenStorage
 import com.sgu.app.network.PusherChatClient
 import com.sgu.app.network.getCourses
-import com.sgu.app.state.CampusAppState
+import com.sgu.app.state.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -51,7 +51,7 @@ import java.util.concurrent.atomic.AtomicInteger
 @OptIn(ExperimentalCoroutinesApi::class)
 class OfflineResilienceAndLocalPrefsTest {
 
-    private fun commVm(s: CampusAppState) =
+    private fun commVm(s: SguAppState) =
         com.sgu.app.feature.communication.NotificationsViewModel(s.syncService, s.repository, s.userSessionStore)
     private val mainDispatcher = UnconfinedTestDispatcher()
     private lateinit var server: MockWebServer
@@ -80,13 +80,13 @@ class OfflineResilienceAndLocalPrefsTest {
         }
         val storage = InMemoryTokenStorage("tok-1", "ref-1")
         val prefs = InMemoryAppPreferences()
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = storage,
             baseUrl = server.url("/api/v1").toString(),
         )
-        val state = CampusAppState(
-            repository = CampusRepository(),
-            syncService = RemoteCampusSyncService(client, storage),
+        val state = SguAppState(
+            repository = SguRepository(),
+            syncService = SguRemoteSyncService(client, storage),
             appPreferences = prefs,
         )
         val before = requestCount.get()
@@ -107,19 +107,19 @@ class OfflineResilienceAndLocalPrefsTest {
     @Test
     fun onboardingPersistsAcrossRestarts() {
         val prefs = InMemoryAppPreferences()
-        val first = CampusAppState(repository = CampusRepository(), syncService = null, appPreferences = prefs)
+        val first = SguAppState(repository = SguRepository(), syncService = null, appPreferences = prefs)
         assertFalse(first.uiState.value.hasCompletedOnboarding)
         first.completeOnboarding()
         assertTrue(first.uiState.value.hasCompletedOnboarding)
         assertTrue(prefs.getHasCompletedOnboarding())
 
-        val second = CampusAppState(repository = CampusRepository(), syncService = null, appPreferences = prefs)
+        val second = SguAppState(repository = SguRepository(), syncService = null, appPreferences = prefs)
         assertTrue(second.uiState.value.hasCompletedOnboarding)
     }
 
     @Test
     fun snapshotDiskCacheRoundTripsAllCollectionsAndCleansCorruptCache() {
-        val snapshot = CampusDataSnapshot(
+        val snapshot = SguDataSnapshot(
             courses = listOf(
                 Course(
                     id = "c1", code = "CS101", nameEn = "Intro", nameAr = "مقدمة",
@@ -164,9 +164,9 @@ class OfflineResilienceAndLocalPrefsTest {
                 )
             ),
         )
-        val encoded = SnapshotDiskCacheCodec.encode(snapshot)
+        val encoded = SguSnapshotCacheCodec.encode(snapshot)
         assertNotNull(encoded)
-        val decoded = SnapshotDiskCacheCodec.decode(encoded)
+        val decoded = SguSnapshotCacheCodec.decode(encoded)
         assertNotNull(decoded)
         assertEquals("off-1", decoded!!.courses.first().offeringId)
         assertEquals(1, decoded.assignments.size)
@@ -181,10 +181,10 @@ class OfflineResilienceAndLocalPrefsTest {
             initialCachedSnapshotJson = "{corrupt-json",
         )
         val storage = InMemoryTokenStorage("tok", "ref")
-        val client = CampusApiClient(tokenStorage = storage, baseUrl = server.url("/api/v1").toString())
-        CampusAppState(
-            repository = CampusRepository(),
-            syncService = RemoteCampusSyncService(client, storage),
+        val client = SguApiClient(tokenStorage = storage, baseUrl = server.url("/api/v1").toString())
+        SguAppState(
+            repository = SguRepository(),
+            syncService = SguRemoteSyncService(client, storage),
             appPreferences = prefs,
         )
         assertNull(prefs.getCachedSnapshotJson())
@@ -248,7 +248,7 @@ class OfflineResilienceAndLocalPrefsTest {
     fun apiClientRetriesTransient503OnGetWhenEnabled() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(503).setBody("Busy"))
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":[]}"""))
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = InMemoryTokenStorage("tok", "ref"),
             baseUrl = server.url("/api/v1").toString(),
             maxTransientGetRetries = 2,
@@ -270,14 +270,14 @@ class OfflineResilienceAndLocalPrefsTest {
         }
         val online = AtomicBoolean(false)
         val storage = InMemoryTokenStorage("tok", "ref")
-        val client = CampusApiClient(
+        val client = SguApiClient(
             tokenStorage = storage,
             baseUrl = server.url("/api/v1").toString(),
             isNetworkAvailable = { online.get() },
         )
-        val state = CampusAppState(
-            repository = CampusRepository(),
-            syncService = RemoteCampusSyncService(client, storage),
+        val state = SguAppState(
+            repository = SguRepository(),
+            syncService = SguRemoteSyncService(client, storage),
             appPreferences = InMemoryAppPreferences(),
         )
         state.updateNetworkStatus(false)
