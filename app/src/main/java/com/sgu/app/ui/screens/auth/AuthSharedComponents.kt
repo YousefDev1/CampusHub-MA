@@ -1,6 +1,5 @@
 package com.sgu.app.ui.screens.auth
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -130,8 +129,7 @@ internal fun QuickUtilityControls(
             onClick = onToggleLanguage,
             modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
             shape = GlassShapes.control,
-            color = glass.fillRegular,
-            border = BorderStroke(1.dp, glass.borderHighlight)
+            color = glass.fillRegular
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -518,8 +516,7 @@ internal fun InlineFeedbackBanner(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = GlassShapes.control,
-        color = container,
-        border = BorderStroke(1.dp, content.copy(alpha = 0.16f))
+        color = container
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),

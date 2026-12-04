@@ -185,7 +185,7 @@ fun AttendanceOverviewScreen(
                                         useCenter = false,
                                         topLeft = topLeft,
                                         size = arcSize,
-                                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                                        style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
                                     )
                                     drawArc(
                                         color = ringColor,
@@ -194,7 +194,7 @@ fun AttendanceOverviewScreen(
                                         useCenter = false,
                                         topLeft = topLeft,
                                         size = arcSize,
-                                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                                        style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
                                     )
                                 }
                                 Text(
@@ -238,7 +238,7 @@ fun AttendanceOverviewScreen(
                                         .clip(MaterialTheme.shapes.extraLarge),
                                     color = ringColor,
                                     trackColor = trackColor,
-                                    strokeCap = StrokeCap.Round
+                                    strokeCap = StrokeCap.Butt
                                 )
                             }
                         }
@@ -438,7 +438,7 @@ private fun CourseAttendanceCard(
                 .clip(MaterialTheme.shapes.extraLarge),
             color = barColor,
             trackColor = MaterialTheme.colorScheme.surfaceVariant,
-            strokeCap = StrokeCap.Round
+            strokeCap = StrokeCap.Butt
         )
     }
 }

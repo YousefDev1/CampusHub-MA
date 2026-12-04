@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.support
+package com.sgu.app.ui.screens.support
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.services.ServicesViewModel
@@ -45,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -258,6 +259,7 @@ fun SupportTicketsScreen(
                                             FilterChip(
                                                 selected = selectedStatusIdx == idx,
                                                 onClick = { selectedStatusIdx = idx },
+                                                border = null,
                                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     containerColor = GlassTheme.colors.fillUltraThin,
@@ -455,7 +457,15 @@ fun TicketDetailScreen(
                                         )
                                     },
                                     maxLines = 3,
-                                    shape = MaterialTheme.shapes.extraLarge
+                                    shape = MaterialTheme.shapes.extraLarge,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = Color.Transparent,
+                                        unfocusedBorderColor = Color.Transparent,
+                                        disabledBorderColor = Color.Transparent,
+                                        errorBorderColor = Color.Transparent,
+                                        focusedContainerColor = GlassTheme.colors.inputFill,
+                                        unfocusedContainerColor = GlassTheme.colors.inputFill
+                                    )
                                 )
                                 Surface(
                                     modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
@@ -586,6 +596,7 @@ fun TicketDetailScreen(
                                     FilterChip(
                                         selected = ticket.status == st,
                                         onClick = { servicesViewModel.updateTicketStatus(ticket.id, st) },
+                                        border = null,
                                         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                         colors = FilterChipDefaults.filterChipColors(
                                             containerColor = GlassTheme.colors.fillUltraThin,
@@ -835,6 +846,7 @@ fun CreateTicketScreen(
                             FilterChip(
                                 selected = selectedPriority == prio,
                                 onClick = { selectedPriorityName = prio.name },
+                                border = null,
                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                 colors = FilterChipDefaults.filterChipColors(
                                     containerColor = GlassTheme.colors.fillUltraThin,

@@ -344,7 +344,7 @@ fun AssignmentDetailScreen(
                                         .clip(MaterialTheme.shapes.extraLarge),
                                     color = CampusTheme.extendedColors.success,
                                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    strokeCap = StrokeCap.Round
+                                    strokeCap = StrokeCap.Butt
                                 )
                                 Spacer(modifier = Modifier.height(CampusSpacing.md))
                                 Text(

@@ -1,9 +1,8 @@
-﻿package com.sgu.app.ui.screens.events
+package com.sgu.app.ui.screens.events
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.AnnouncementsEventsViewModel
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -41,9 +40,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +65,7 @@ import com.sgu.app.ui.components.cards.CampusCardVariant
 import com.sgu.app.ui.components.cards.CampusFrostedCircleBadge
 import com.sgu.app.ui.components.buttons.CampusOutlinedButton
 import com.sgu.app.ui.components.inputs.CampusSearchBar
+import com.sgu.app.ui.components.inputs.CampusSegmentedControl
 import com.sgu.app.ui.components.buttons.CampusSecondaryButton
 import com.sgu.app.ui.components.feedback.CampusTagChip
 import com.sgu.app.ui.components.navigation.CampusTopBar
@@ -245,28 +242,11 @@ fun EventsListScreen(
                                     ),
                                     bi("Calendar", "التقويم")
                                 )
-                                SingleChoiceSegmentedButtonRow(
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    segments.forEachIndexed { index, label ->
-                                        SegmentedButton(
-                                            selected = selectedMode == index,
-                                            onClick = { selectedMode = index },
-                                            shape = SegmentedButtonDefaults.itemShape(
-                                                index = index,
-                                                count = segments.size
-                                            ),
-                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                                        ) {
-                                            Text(
-                                                text = label,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
+                                CampusSegmentedControl(
+                                    options = segments,
+                                    selectedIndex = selectedMode,
+                                    onOptionSelected = { selectedMode = it }
+                                )
                             }
 
                             item(key = "search_and_categories") {
@@ -290,6 +270,7 @@ fun EventsListScreen(
                                             FilterChip(
                                                 selected = selectedCategoryEn == en,
                                                 onClick = { selectedCategoryEn = en },
+                                                border = null,
                                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     containerColor = GlassTheme.colors.fillUltraThin,
@@ -460,8 +441,7 @@ private fun FeaturedEventHeroCard(
                 )
                 Surface(
                     shape = MaterialTheme.shapes.extraLarge,
-                    color = Color(0x9908142E),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
+                    color = Color(0x9908142E)
                 ) {
                     Text(
                         text = "${bi("Featured", "مميز")} · ${bi(event.categoryEn, event.categoryAr)}",
@@ -557,8 +537,7 @@ private fun FeaturedEventHeroCard(
                     .defaultMinSize(minHeight = 48.dp),
                 shape = MaterialTheme.shapes.medium,
                 color = Color(0x5208142E),
-                contentColor = heroInk,
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.34f))
+                contentColor = heroInk
             ) {
                 Box(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),

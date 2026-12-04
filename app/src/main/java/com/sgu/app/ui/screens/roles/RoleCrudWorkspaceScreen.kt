@@ -30,11 +30,12 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Publish
 import androidx.compose.material.icons.filled.Reply
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.sgu.app.ui.components.inputs.CampusTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -402,14 +403,20 @@ private fun AdminSimpleCrudContent(
             },
             onDismiss = { showCreateUser = false }
         ) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(bi("Full Name", "الاسم الكامل")) }, singleLine = true)
-                    OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text(bi("Email", "البريد الإلكتروني")) }, singleLine = true)
-                    OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text(bi("Password (min 8)", "كلمة المرور (8 أحرف+)")) }, singleLine = true)
+                    CampusTextField(value = name, onValueChange = { name = it }, label = bi("Full Name", "الاسم الكامل"), singleLine = true)
+                    CampusTextField(value = email, onValueChange = { email = it }, label = bi("Email", "البريد الإلكتروني"), singleLine = true)
+                    CampusTextField(value = password, onValueChange = { password = it }, label = bi("Password (min 8)", "كلمة المرور (8 أحرف+)"), singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf(UserRole.STUDENT, UserRole.TEACHING_ASSISTANT, UserRole.STAFF_STUDENT_AFFAIRS).forEach { r ->
                             FilterChip(
                                 selected = role == r,
                                 onClick = { role = r },
+                                border = null,
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                ),
                                 label = { Text(bi(r.displayNameEn.take(8), r.displayNameAr.take(8)), maxLines = 1) }
                             )
                         }
@@ -430,8 +437,8 @@ private fun AdminSimpleCrudContent(
             },
             onDismiss = { showCreateFaculty = false }
         ) {
-            OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text(bi("Code (e.g. FCI)", "الكود (مثال: FCI)")) }, singleLine = true)
-            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(bi("Faculty Name", "اسم الكلية")) }, singleLine = true)
+            CampusTextField(value = code, onValueChange = { code = it }, label = bi("Code (e.g. FCI)", "الكود (مثال: FCI)"), singleLine = true)
+            CampusTextField(value = name, onValueChange = { name = it }, label = bi("Faculty Name", "اسم الكلية"), singleLine = true)
         }
     }
 }
@@ -549,9 +556,9 @@ private fun InstructorSimpleCrudContent(
             },
             onDismiss = { showAddGrade = false }
         ) {
-            OutlinedTextField(value = courseId, onValueChange = { courseId = it }, label = { Text(bi("Course ID", "رقم المقرر")) }, singleLine = true)
-            OutlinedTextField(value = studentId, onValueChange = { studentId = it }, label = { Text(bi("Student ID", "رقم الطالب")) }, singleLine = true)
-            OutlinedTextField(value = scoreText, onValueChange = { scoreText = it }, label = { Text(bi("Score (0–100)", "الدرجة (0–100)")) }, singleLine = true)
+            CampusTextField(value = courseId, onValueChange = { courseId = it }, label = bi("Course ID", "رقم المقرر"), singleLine = true)
+            CampusTextField(value = studentId, onValueChange = { studentId = it }, label = bi("Student ID", "رقم الطالب"), singleLine = true)
+            CampusTextField(value = scoreText, onValueChange = { scoreText = it }, label = bi("Score (0–100)", "الدرجة (0–100)"), singleLine = true)
         }
     }
 }

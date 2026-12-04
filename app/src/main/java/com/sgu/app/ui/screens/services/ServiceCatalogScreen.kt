@@ -285,6 +285,7 @@ fun ServiceCatalogScreen(
                                             FilterChip(
                                                 selected = selectedCategory == key,
                                                 onClick = { selectedCategory = key },
+                                                border = null,
                                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     containerColor = GlassTheme.colors.fillUltraThin,

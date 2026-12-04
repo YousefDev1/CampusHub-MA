@@ -2,10 +2,8 @@ package com.sgu.app.ui.screens.auth
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -146,7 +144,6 @@ fun SplashScreen(
                                 .ambientGlow(color = CyanAccent, radiusFraction = 0.85f, alpha = 0.18f)
                                 .clip(GlassShapes.hero)
                                 .background(LoaderVideoCanvasColor, GlassShapes.hero)
-                                .border(BorderStroke(1.5.dp, glass.borderHighlight), GlassShapes.hero)
                         ) {
                             SalheyaVideoLoader(
                                 modifier = Modifier
@@ -443,7 +440,7 @@ fun OnboardingScreen(
                                         Box(
                                             modifier = Modifier
                                                 .size(8.dp)
-                                                .background(MaterialTheme.colorScheme.secondary, CircleShape)
+                                                .background(MaterialTheme.colorScheme.secondary, RectangleShape)
                                         )
                                         Text(
                                             text = bullet,
@@ -491,7 +488,7 @@ fun OnboardingScreen(
                                 modifier = Modifier
                                     .height(8.dp)
                                     .width(width)
-                                    .background(color = color, shape = CircleShape)
+                                    .background(color = color, shape = RectangleShape)
                             )
                         }
                     }
@@ -585,13 +582,13 @@ private fun OnboardingIllustrationCard(
                             color = Color.White.copy(alpha = 0.14f),
                             topLeft = Offset(w * 0.12f, h * 0.24f),
                             size = Size(w * 0.30f, h * 0.16f),
-                            cornerRadius = CornerRadius(18f, 18f)
+                            cornerRadius = CornerRadius.Zero
                         )
                         drawRoundRect(
                             color = accent.copy(alpha = 0.34f),
                             topLeft = Offset(w * 0.58f, h * 0.62f),
                             size = Size(w * 0.28f, h * 0.16f),
-                            cornerRadius = CornerRadius(18f, 18f)
+                            cornerRadius = CornerRadius.Zero
                         )
                     }
                     1 -> {
@@ -608,13 +605,13 @@ private fun OnboardingIllustrationCard(
                             color = Color.White.copy(alpha = 0.16f),
                             topLeft = Offset(w * 0.10f, h * 0.60f),
                             size = Size(w * 0.32f, h * 0.20f),
-                            cornerRadius = CornerRadius(24f, 24f)
+                            cornerRadius = CornerRadius.Zero
                         )
                         drawRoundRect(
                             color = accent.copy(alpha = 0.28f),
                             topLeft = Offset(w * 0.60f, h * 0.22f),
                             size = Size(w * 0.28f, h * 0.18f),
-                            cornerRadius = CornerRadius(24f, 24f)
+                            cornerRadius = CornerRadius.Zero
                         )
                     }
                 }
@@ -625,7 +622,7 @@ private fun OnboardingIllustrationCard(
                     .size(72.dp)
                     .align(Alignment.Center),
                 intensity = GlassIntensity.Thick,
-                shape = CircleShape,
+                shape = RectangleShape,
                 elevation = GlassElevation.card
             ) {
                 Box(

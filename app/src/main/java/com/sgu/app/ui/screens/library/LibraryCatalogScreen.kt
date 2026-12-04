@@ -249,6 +249,7 @@ fun LibraryCatalogScreen(
                                                     FilterChip(
                                                         selected = selectedCategory == en,
                                                         onClick = { selectedCategory = en },
+                                                        border = null,
                                                         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                                         colors = FilterChipDefaults.filterChipColors(
                                                             containerColor = GlassTheme.colors.fillUltraThin,
@@ -278,6 +279,7 @@ fun LibraryCatalogScreen(
                                                     FilterChip(
                                                         selected = availabilityFilter == idx,
                                                         onClick = { availabilityFilter = idx },
+                                                        border = null,
                                                         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                                         colors = FilterChipDefaults.filterChipColors(
                                                             containerColor = GlassTheme.colors.fillUltraThin,

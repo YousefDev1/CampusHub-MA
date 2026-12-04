@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.notifications
+package com.sgu.app.ui.screens.notifications
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.NotificationsViewModel
@@ -6,7 +6,6 @@ import com.sgu.app.feature.communication.NotificationsViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,10 +26,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -400,7 +398,7 @@ fun NotificationsCenterScreen(
                                 FilterChip(
                                     selected = selected,
                                     onClick = { selectedFilter = filter },
-                                    shape = CircleShape,
+                                    shape = RectangleShape,
                                     colors = FilterChipDefaults.filterChipColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
                                         labelColor = GlassTheme.colors.textPrimary,
@@ -408,12 +406,7 @@ fun NotificationsCenterScreen(
                                         selectedLabelColor = MaterialTheme.colorScheme.primary,
                                         selectedLeadingIconColor = MaterialTheme.colorScheme.primary
                                     ),
-                                    border = FilterChipDefaults.filterChipBorder(
-                                        enabled = true,
-                                        selected = selected,
-                                        borderColor = Color.White.copy(alpha = 0.6f),
-                                        selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                                    ),
+                                    border = null,
                                     label = {
                                         Text(
                                             text = bi(filter.labelEn, filter.labelAr),
@@ -564,11 +557,7 @@ fun NotificationsCenterScreen(
                                                     .padding(vertical = 8.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                OutlinedButton(
-                                                    onClick = { communicationViewModel.loadMoreNotifications() }
-                                                ) {
-                                                    Text(text = bi("Load older notifications", "تحميل إشعارات أقدم"))
-                                                }
+                                                CampusOutlinedButton(text = bi("Load older notifications", "تحميل إشعارات أقدم"), onClick = { communicationViewModel.loadMoreNotifications() })
                                             }
                                         }
                                     }
@@ -601,10 +590,6 @@ private fun NotificationRichCard(
         modifier = Modifier.fillMaxWidth(),
         shape = GlassShapes.card,
         color = if (isUnread) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(
-            width = 0.8.dp,
-            color = if (isUnread) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant
-        ),
         shadowElevation = if (isUnread) 2.dp else 0.dp
     ) {
         Row(
@@ -652,7 +637,7 @@ private fun NotificationRichCard(
                             modifier = Modifier.weight(1f)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RectangleShape,
                                 color = style.containerColor
                             ) {
                                 Text(
@@ -677,7 +662,7 @@ private fun NotificationRichCard(
                                 Box(
                                     modifier = Modifier
                                         .size(6.dp)
-                                        .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary, RectangleShape)
                                 )
                             }
                         }
@@ -719,7 +704,7 @@ private fun NotificationRichCard(
 
                     Text(
                         text = bi(item.titleEn, item.titleAr),
-                        style = MaterialTheme.typography.titleSmall.copy(
+                        style = MaterialTheme.typography.titleSmall.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content).copy(
                             fontWeight = if (isUnread) FontWeight.Bold else FontWeight.Medium,
                             textDirection = TextDirection.Content
                         ),

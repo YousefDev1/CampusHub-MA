@@ -3,7 +3,7 @@
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.LibraryViewModel
 
-import androidx.compose.foundation.BorderStroke
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -159,8 +159,8 @@ fun BookDetailScreen(
                             ) {
                                 Surface(
                                     shape = MaterialTheme.shapes.extraLarge,
-                                    color = Color(0x9908142E),
-                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
+                                    color = Color(0x9908142E)
+
                                 ) {
                                     Text(
                                         text = bi(book.categoryEn, book.categoryAr),

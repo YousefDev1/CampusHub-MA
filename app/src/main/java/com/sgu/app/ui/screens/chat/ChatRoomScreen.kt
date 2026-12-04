@@ -19,7 +19,7 @@ import com.sgu.app.ui.components.media.SafeUriReadResult
 import com.sgu.app.ui.components.media.SafeUriReader
 import com.sgu.app.ui.components.media.prepareMediaBytesForUpload
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
+
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -55,7 +55,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextDirection
@@ -538,7 +538,7 @@ fun ChatRoomScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         intensity = GlassIntensity.Thick,
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RectangleShape,
                         elevation = GlassElevation.subtle
                     ) {
                         Column(
@@ -819,7 +819,7 @@ fun ChatRoomScreen(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(16.dp)
-                        .background(Color.Black.copy(alpha = 0.55f), CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f), RectangleShape)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -881,15 +881,15 @@ private fun AcademicMessageItem(
     // Always place sender (me) on the Right and receiver (other) on the Left in both Arabic & English
     val alignment = if (isFromMe) AbsoluteAlignment.Right else AbsoluteAlignment.Left
     val bubbleShape = if (isFromMe) {
-        AbsoluteRoundedCornerShape(topLeft = 14.dp, topRight = 3.dp, bottomLeft = 14.dp, bottomRight = 14.dp)
+        RectangleShape
     } else {
-        AbsoluteRoundedCornerShape(topLeft = 3.dp, topRight = 14.dp, bottomLeft = 14.dp, bottomRight = 14.dp)
+        RectangleShape
     }
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val outgoingBg = if (isDark) Color(0xFF005C4B) else Color(0xFFD9FDD3)
     val incomingBg = if (isDark) Color(0xFF202C33) else Color(0xFFFFFFFF)
-    val incomingBorder = if (isDark) BorderStroke(0.4.dp, Color(0xFF2A3942)) else BorderStroke(0.5.dp, Color(0xFFE2E8F0))
+
     val bodyColor = if (isDark) Color(0xFFE9EDEF) else Color(0xFF111B21)
     val metaColor = if (isFromMe) {
         if (isDark) Color(0xFFE9EDEF).copy(alpha = 0.68f) else Color(0xFF667781)
@@ -906,9 +906,9 @@ private fun AcademicMessageItem(
     val replyTextColor = if (isFromMe) Color.White.copy(alpha = 0.92f) else glass.textPrimary
     val replyAccentBarColor = if (isFromMe) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.primary
 
-    val matchBorder = when {
-        isFocusedMatch -> BorderStroke(2.dp, MaterialTheme.colorScheme.tertiary)
-        isHighlightedMatch -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary)
+    val matchContainerTint = when {
+        isFocusedMatch -> MaterialTheme.colorScheme.tertiaryContainer
+        isHighlightedMatch -> MaterialTheme.colorScheme.secondaryContainer
         else -> null
     }
 
@@ -951,7 +951,7 @@ private fun AcademicMessageItem(
                             modifier = Modifier
                                 .width(3.dp)
                                 .height(28.dp)
-                                .background(color = replyAccentBarColor, shape = CircleShape)
+                                .background(color = replyAccentBarColor, shape = RectangleShape)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         val replyDir = messageLayoutDirection(replyPreview, isArabic)
@@ -1052,9 +1052,9 @@ private fun AcademicMessageItem(
                     onLongClick = onReplyClick
                 ),
             shape = bubbleShape,
-            color = if (isFromMe) outgoingBg else incomingBg,
-            contentColor = bodyColor,
-            border = matchBorder ?: if (!isFromMe) incomingBorder else null
+            color = matchContainerTint ?: if (isFromMe) outgoingBg else incomingBg,
+            contentColor = bodyColor
+
         ) {
             bubbleContent()
         }
@@ -1122,7 +1122,7 @@ private fun AttachmentPreviewCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 165.dp, max = 260.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RectangleShape)
                 .background(Color(0xFF0F172A).copy(alpha = 0.25f))
                 .clickable {
                     if (loadedBitmap != null) onPhotoClick(loadedBitmap) else onClick()
@@ -1181,7 +1181,7 @@ private fun AttachmentPreviewCard(
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Surface(
                         color = Color.Black.copy(alpha = 0.52f),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RectangleShape,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(8.dp)
@@ -1223,7 +1223,7 @@ private fun AttachmentPreviewCard(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
         color = glass.fillThick,
-        border = BorderStroke(1.dp, glass.borderSubtle),
+
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
@@ -1310,7 +1310,7 @@ private fun ChatComposerBar(
                             modifier = Modifier
                                 .width(3.dp)
                                 .height(34.dp)
-                                .background(MaterialTheme.colorScheme.onPrimaryContainer, CircleShape)
+                                .background(MaterialTheme.colorScheme.onPrimaryContainer, RectangleShape)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -1384,7 +1384,7 @@ private fun ChatComposerBar(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(48.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RectangleShape)
                             )
                         } else {
                             Icon(
@@ -1445,12 +1445,14 @@ private fun ChatComposerBar(
                             )
                         },
                         maxLines = 4,
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RectangleShape,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = glass.textPrimary,
                             unfocusedTextColor = glass.textPrimary,
-                            focusedBorderColor = glass.inputBorderFocused,
-                            unfocusedBorderColor = glass.inputBorder,
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            disabledBorderColor = Color.Transparent,
+                            errorBorderColor = Color.Transparent,
                             focusedContainerColor = glass.inputFill,
                             unfocusedContainerColor = glass.inputFill
                         )
@@ -1461,8 +1463,8 @@ private fun ChatComposerBar(
                     Box(
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            .clip(CircleShape)
-                            .background(if (canSend) waGreen else waGreen.copy(alpha = 0.45f), CircleShape)
+                            .clip(RectangleShape)
+                            .background(if (canSend) waGreen else waGreen.copy(alpha = 0.45f), RectangleShape)
                             .semantics {
                                 contentDescription = sendDesc
                                 role = Role.Button
@@ -1537,9 +1539,9 @@ private fun ConversationInfoModalSheet(
             }
 
             Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = glass.fillRegular,
-                border = BorderStroke(1.dp, glass.borderSubtle)
+                shape = RectangleShape,
+                color = glass.fillRegular
+
             ) {
                 Column {
                     Row(

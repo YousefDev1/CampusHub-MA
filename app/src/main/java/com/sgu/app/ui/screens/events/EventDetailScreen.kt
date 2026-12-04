@@ -3,7 +3,7 @@
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.AnnouncementsEventsViewModel
 
-import androidx.compose.foundation.BorderStroke
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -153,8 +153,8 @@ fun EventDetailScreen(
                     ) {
                         Surface(
                             shape = MaterialTheme.shapes.extraLarge,
-                            color = Color(0x9908142E),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
+                            color = Color(0x9908142E)
+
                         ) {
                             Text(
                                 text = bi(event.categoryEn, event.categoryAr),
@@ -319,7 +319,7 @@ fun EventDetailScreen(
                                 ) {
                                     Surface(
                                         modifier = Modifier.size(26.dp),
-                                        shape = CircleShape,
+                                        shape = RectangleShape,
                                         color = MaterialTheme.colorScheme.secondaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                                     ) {

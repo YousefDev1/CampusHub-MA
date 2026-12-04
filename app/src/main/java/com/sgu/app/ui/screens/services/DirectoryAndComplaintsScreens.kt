@@ -1,4 +1,4 @@
-﻿package com.sgu.app.ui.screens.services
+package com.sgu.app.ui.screens.services
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.services.ServicesViewModel
@@ -38,9 +38,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -72,6 +69,7 @@ import com.sgu.app.ui.components.cards.CampusCardVariant
 import com.sgu.app.ui.components.inputs.CampusDropdownField
 import com.sgu.app.ui.components.navigation.CampusModalBottomSheet
 import com.sgu.app.ui.components.buttons.CampusOutlinedButton
+import com.sgu.app.ui.components.inputs.CampusSegmentedControl
 import com.sgu.app.ui.components.buttons.CampusPrimaryButton
 import com.sgu.app.ui.components.inputs.CampusSearchBar
 import com.sgu.app.ui.components.buttons.CampusSecondaryButton
@@ -224,6 +222,7 @@ fun DepartmentDirectoryScreen(
                                         FilterChip(
                                             selected = selectedFaculty == en,
                                             onClick = { selectedFaculty = en },
+                                            border = null,
                                             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                             colors = FilterChipDefaults.filterChipColors(
                                                 containerColor = GlassTheme.colors.fillUltraThin,
@@ -535,6 +534,7 @@ fun ComplaintsListScreen(
                                         FilterChip(
                                             selected = selectedStatusIdx == idx,
                                             onClick = { selectedStatusIdx = idx },
+                                            border = null,
                                             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                             colors = FilterChipDefaults.filterChipColors(
                                                 containerColor = GlassTheme.colors.fillUltraThin,
@@ -824,19 +824,8 @@ fun SubmitComplaintScreen(
                     .padding(CampusSpacing.screenHorizontal),
                 verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
             ) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    val types = listOf(bi("Complaint", "شكوى"), bi("Suggestion", "مقترح"))
-                    types.forEachIndexed { idx, label ->
-                        SegmentedButton(
-                            selected = submissionKind == idx,
-                            onClick = { submissionKind = idx },
-                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = types.size),
-                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                        ) {
-                            Text(text = label, style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                }
+                val types = listOf(bi("Complaint", "شكوى"), bi("Suggestion", "مقترح"))
+                CampusSegmentedControl(options = types, selectedIndex = submissionKind, onOptionSelected = { submissionKind = it })
 
                 GlassContainer(
                     title = bi("Submission details", "تفاصيل الشكوى أو المقترح")

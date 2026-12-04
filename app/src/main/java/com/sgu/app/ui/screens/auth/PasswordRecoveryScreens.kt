@@ -1,7 +1,6 @@
 package com.sgu.app.ui.screens.auth
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -128,7 +127,7 @@ fun ForgotPasswordScreen(
             ) {
                 Surface(
                     modifier = Modifier.size(60.dp),
-                    shape = CircleShape,
+                    shape = RectangleShape,
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -250,7 +249,7 @@ fun OtpVerificationScreen(
             ) {
                 Surface(
                     modifier = Modifier.size(60.dp),
-                    shape = CircleShape,
+                    shape = RectangleShape,
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -322,20 +321,15 @@ fun OtpVerificationScreen(
                                     repeat(6) { index ->
                                         val char = otpCode.getOrNull(index)?.toString() ?: ""
                                         val focused = index == otpCode.length || (otpCode.length == 6 && index == 5)
-                                        val cellBg = if (char.isNotEmpty()) {
-                                            MaterialTheme.colorScheme.primaryContainer
-                                        } else {
-                                            glass.inputFill
+                                        val cellBg = when {
+                                            errorMessageEn != null -> MaterialTheme.colorScheme.errorContainer
+                                            char.isNotEmpty() || focused -> MaterialTheme.colorScheme.primaryContainer
+                                            else -> MaterialTheme.colorScheme.surfaceContainerHigh
                                         }
-                                        val cellBorderColor = when {
-                                            errorMessageEn != null -> MaterialTheme.colorScheme.error
-                                            focused -> glass.inputBorderFocused
-                                            else -> glass.inputBorder
-                                        }
-                                        val digitColor = if (char.isNotEmpty()) {
-                                            MaterialTheme.colorScheme.onPrimaryContainer
-                                        } else {
-                                            glass.textSecondary
+                                        val digitColor = when {
+                                            errorMessageEn != null -> MaterialTheme.colorScheme.onErrorContainer
+                                            char.isNotEmpty() || focused -> MaterialTheme.colorScheme.onPrimaryContainer
+                                            else -> glass.textSecondary
                                         }
                                         Box(
                                             modifier = Modifier
@@ -343,11 +337,6 @@ fun OtpVerificationScreen(
                                                 .defaultMinSize(minHeight = 56.dp)
                                                 .background(
                                                     color = cellBg,
-                                                    shape = GlassShapes.control
-                                                )
-                                                .border(
-                                                    width = if (focused || errorMessageEn != null) 2.dp else 1.dp,
-                                                    color = cellBorderColor,
                                                     shape = GlassShapes.control
                                                 ),
                                             contentAlignment = Alignment.Center
@@ -481,7 +470,7 @@ fun ResetPasswordScreen(
             ) {
                 Surface(
                     modifier = Modifier.size(60.dp),
-                    shape = CircleShape,
+                    shape = RectangleShape,
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -664,7 +653,7 @@ fun AccountPendingScreen(
                     ) {
                         Surface(
                             modifier = Modifier.size(52.dp),
-                            shape = CircleShape,
+                            shape = RectangleShape,
                             color = CampusTheme.extendedColors.warningContainer
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -803,7 +792,7 @@ fun RoleSelectionScreen(
                 GlassSurface(
                     modifier = Modifier.fillMaxWidth(),
                     intensity = GlassIntensity.Thick,
-                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                    shape = RectangleShape,
                     elevation = GlassElevation.floating
                 ) {
                     Box(

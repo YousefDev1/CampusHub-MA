@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AccountBalance
@@ -314,6 +314,7 @@ fun AnnouncementsFeedScreen(
                                             FilterChip(
                                                 selected = selectedScopeIndex == index,
                                                 onClick = { selectedScopeIndex = index },
+                                                border = null,
                                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     containerColor = GlassTheme.colors.fillUltraThin,
@@ -354,6 +355,7 @@ fun AnnouncementsFeedScreen(
                                             FilterChip(
                                                 selected = selectedCategoryIndex == idx,
                                                 onClick = { selectedCategoryIndex = idx },
+                                                border = null,
                                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     containerColor = GlassTheme.colors.fillUltraThin,
@@ -519,7 +521,7 @@ internal fun AnnouncementFeedCard(
                             Box(
                                 modifier = Modifier
                                     .size(6.dp)
-                                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary, RectangleShape)
                             )
                             Text(
                                 text = bi("Unread", "جديد"),

@@ -283,6 +283,7 @@ fun MyRequestsScreen(
                                             FilterChip(
                                                 selected = selectedStatusIndex == idx,
                                                 onClick = { selectedStatusIndex = idx },
+                                                border = null,
                                                 modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     containerColor = GlassTheme.colors.fillUltraThin,

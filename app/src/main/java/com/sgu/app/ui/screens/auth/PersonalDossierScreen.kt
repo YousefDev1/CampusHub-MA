@@ -1,7 +1,8 @@
 ﻿package com.sgu.app.ui.screens.auth
 
-import androidx.compose.foundation.BorderStroke
+
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
@@ -24,10 +25,12 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -76,7 +79,7 @@ fun PersonalDossierScreen(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val pageBg = if (isDark) Color(0xFF0A0F1C) else Color(0xFFF5F7FA)
     val cardBg = if (isDark) Color(0xFF131C2E) else Color.White
-    val cardBorder = if (isDark) Color(0xFF24324A) else Color(0xFFE2E8F0)
+    val cardBorder = Color.Transparent
     val primaryBlue = if (isDark) Color(0xFF2563EB) else Color(0xFF1D4ED8)
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -217,7 +220,7 @@ fun PersonalDossierScreen(
             ) {
                 Text(text = loadError, color = MaterialTheme.colorScheme.error)
                 Spacer(modifier = Modifier.height(12.dp))
-                Button(onClick = { loadAttempt++ }) {
+                Button(onClick = { loadAttempt++ }, shape = RectangleShape) {
                     Text(bi("Retry", "إعادة المحاولة", isArabic))
                 }
             }
@@ -232,6 +235,7 @@ fun PersonalDossierScreen(
                 item {
                     DossierSectionCard(
                         title = bi("Identity", "الهوية الشخصية", isArabic),
+                        initiallyExpanded = true,
                         cardBg = cardBg,
                         cardBorder = cardBorder
                     ) {
@@ -249,6 +253,12 @@ fun PersonalDossierScreen(
                                 FilterChip(
                                     selected = gender == key,
                                     onClick = { gender = if (gender == key) "" else key },
+                        border = null,
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = if (isDark) Color(0xFF182238) else Color(0xFFE8EEF8),
+                            selectedContainerColor = primaryBlue,
+                            selectedLabelColor = Color.White
+                        ),
                                     label = { Text(label) }
                                 )
                             }
@@ -279,6 +289,12 @@ fun PersonalDossierScreen(
                                 FilterChip(
                                     selected = housingType == key,
                                     onClick = { housingType = if (housingType == key) "" else key },
+                        border = null,
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = if (isDark) Color(0xFF182238) else Color(0xFFE8EEF8),
+                            selectedContainerColor = primaryBlue,
+                            selectedLabelColor = Color.White
+                        ),
                                     label = { Text(label) }
                                 )
                             }
@@ -320,6 +336,12 @@ fun PersonalDossierScreen(
                                 FilterChip(
                                     selected = militaryEduStatus == key,
                                     onClick = { militaryEduStatus = if (militaryEduStatus == key) "" else key },
+                        border = null,
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = if (isDark) Color(0xFF182238) else Color(0xFFE8EEF8),
+                            selectedContainerColor = primaryBlue,
+                            selectedLabelColor = Color.White
+                        ),
                                     label = { Text(label) }
                                 )
                             }
@@ -410,7 +432,7 @@ fun PersonalDossierScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RectangleShape,
                         colors = ButtonDefaults.buttonColors(containerColor = primaryBlue)
                     ) {
                         if (isSaving) {
@@ -439,24 +461,43 @@ private fun DossierSectionCard(
     title: String,
     cardBg: Color,
     cardBorder: Color,
+    initiallyExpanded: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = cardBg,
-        border = BorderStroke(1.dp, cardBorder)
+        shape = RectangleShape,
+        color = cardBg
+
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            content()
+                        Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = if (expanded) "▲" else "▼",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            androidx.compose.animation.AnimatedVisibility(visible = expanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    content()
+                }
+            }
         }
     }
 }
@@ -468,13 +509,23 @@ private fun DossierField(
     label: String,
     maxLines: Int = 1,
 ) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val fill = if (isDark) Color(0xFF1A253D) else Color(0xFFEFF3F8)
     OutlinedTextField(
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Color.Transparent,
+            unfocusedBorderColor = Color.Transparent,
+            disabledBorderColor = Color.Transparent,
+            errorBorderColor = Color.Transparent,
+            focusedContainerColor = fill,
+            unfocusedContainerColor = fill
+        ),
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
         maxLines = maxLines,
         singleLine = maxLines == 1,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp)
+        shape = RectangleShape,
     )
 }

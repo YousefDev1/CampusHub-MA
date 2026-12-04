@@ -297,6 +297,7 @@ fun SupportHomeScreen(
                                     FilterChip(
                                         selected = selectedCategory == en,
                                         onClick = { selectedCategory = en },
+                                    border = null,
                                         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                         colors = FilterChipDefaults.filterChipColors(
                                             containerColor = GlassTheme.colors.fillUltraThin,
@@ -513,6 +514,7 @@ fun FaqListScreen(
                                 FilterChip(
                                     selected = selectedCategory == en,
                                     onClick = { selectedCategory = en },
+                                    border = null,
                                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                     colors = FilterChipDefaults.filterChipColors(
                                         containerColor = GlassTheme.colors.fillUltraThin,

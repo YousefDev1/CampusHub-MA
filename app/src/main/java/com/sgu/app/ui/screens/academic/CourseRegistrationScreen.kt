@@ -218,7 +218,7 @@ fun CourseRegistrationScreen(
                                 .clip(MaterialTheme.shapes.extraLarge),
                             color = MaterialTheme.colorScheme.primary,
                             trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            strokeCap = StrokeCap.Round
+                            strokeCap = StrokeCap.Butt
                         )
                     }
                 }

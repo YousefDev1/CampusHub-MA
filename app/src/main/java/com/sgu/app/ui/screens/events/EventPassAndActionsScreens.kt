@@ -3,7 +3,7 @@
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.AnnouncementsEventsViewModel
 
-import androidx.compose.foundation.BorderStroke
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -179,7 +179,7 @@ fun EventTicketScreen(
                         GlassHeroBackdropCard(
                             modifier = Modifier.fillMaxWidth(),
                             meshStyle = SguMeshStyle.RoyalBlue,
-                            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                            shape = RectangleShape,
                             contentPadding = PaddingValues(20.dp)
                         ) {
                             Row(
@@ -281,8 +281,8 @@ fun EventTicketScreen(
                             Surface(
                                 shape = MaterialTheme.shapes.medium,
                                 color = Color.White,
-                                shadowElevation = 0.dp,
-                                border = BorderStroke(1.dp, glass.borderSubtle)
+                                shadowElevation = 0.dp
+
                             ) {
                                 Box(modifier = Modifier.padding(14.dp)) {
                                     EventQrCodeCanvas(

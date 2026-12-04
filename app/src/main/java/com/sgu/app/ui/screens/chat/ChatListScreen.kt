@@ -1,7 +1,7 @@
 package com.sgu.app.ui.screens.chat
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Edit
@@ -396,8 +396,7 @@ private fun ConversationRowCard(
                         modifier = Modifier
                             .size(18.dp)
                             .align(Alignment.BottomEnd)
-                            .background(MaterialTheme.colorScheme.secondary, CircleShape)
-                            .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape),
+                            .background(MaterialTheme.colorScheme.secondary, RectangleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -522,7 +521,7 @@ private fun ConversationRowCard(
                             isArabic
                         )
                         Surface(
-                            shape = CircleShape,
+                            shape = RectangleShape,
                             color = Color(0xFF00A884),
                             contentColor = Color.White,
                             modifier = Modifier

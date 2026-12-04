@@ -505,7 +505,7 @@ private fun CourseOverviewTab(
                     .clip(MaterialTheme.shapes.extraLarge),
                 color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                strokeCap = StrokeCap.Round
+                strokeCap = StrokeCap.Butt
             )
             Spacer(modifier = Modifier.height(CampusSpacing.md))
             Row(

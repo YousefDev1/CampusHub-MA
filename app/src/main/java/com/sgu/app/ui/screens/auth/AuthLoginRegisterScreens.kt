@@ -1,4 +1,4 @@
-package com.sgu.app.ui.screens.auth
+﻿package com.sgu.app.ui.screens.auth
 
 import android.content.Intent
 import android.net.Uri
@@ -23,12 +23,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.ui.graphics.drawscope.Stroke
 import com.sgu.app.network.BackendConfig
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -50,7 +47,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -137,7 +134,6 @@ import com.sgu.app.ui.components.glass.GlassCard
 import com.sgu.app.ui.components.glass.GlassContainer
 import com.sgu.app.ui.components.glass.GlassSurface
 import com.sgu.app.ui.components.glass.GradientBackground
-import com.sgu.app.ui.components.glass.buildSmoothGlassStyle
 import com.sgu.app.ui.components.glass.outwardAmbientShadow
 import com.sgu.app.ui.theme.CampusGradients
 import com.sgu.app.ui.theme.CampusTheme
@@ -149,14 +145,8 @@ import com.sgu.app.ui.theme.GlassIntensity
 import com.sgu.app.ui.theme.GlassShapes
 import com.sgu.app.ui.theme.GlassTheme
 import com.sgu.app.ui.theme.GoldAccent
-import com.sgu.app.ui.theme.LocalHazeState
+import com.sgu.app.ui.theme.LocalAny
 import com.sgu.app.ui.theme.bi
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
-import dev.chrisbanes.haze.glass.hazeGlass
-import dev.chrisbanes.haze.glass.hazeGlassContainer
 
 private enum class LoginInfoSheet {
     CONTACT_US,
@@ -268,7 +258,6 @@ fun WelcomeLoginScreen(
 
     val pageBackground = if (isDark) Color(0xFF111827) else Color(0xFFFFFFFF)
     val cardBackground = if (isDark) Color(0xFF111827) else Color(0xFFFFFFFF)
-    val cardBorder = if (isDark) Color(0xFF24324A) else Color(0xFFDCE8F7)
     val primaryLinkColor = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
     val heroBrush = Brush.verticalGradient(
         colors = if (isDark) {
@@ -332,19 +321,6 @@ fun WelcomeLoginScreen(
                                     radius = w * 0.24f,
                                     center = Offset(w * 0.64f, h * 0.58f)
                                 )
-                                // Crisp subtle architectural rings
-                                drawCircle(
-                                    color = Color.White.copy(alpha = 0.06f),
-                                    radius = w * 0.29f,
-                                    center = center,
-                                    style = Stroke(width = 1.dp.toPx())
-                                )
-                                drawCircle(
-                                    color = Color.White.copy(alpha = 0.035f),
-                                    radius = w * 0.43f,
-                                    center = center,
-                                    style = Stroke(width = 1.dp.toPx())
-                                )
                             }
                     ) {
                         Column(
@@ -404,7 +380,7 @@ fun WelcomeLoginScreen(
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                val crestShape = RoundedCornerShape(16.dp)
+                                val crestShape = RectangleShape
                                 Box(
                                     modifier = Modifier
                                         .size(56.dp)
@@ -415,10 +391,6 @@ fun WelcomeLoginScreen(
                                         )
                                         .clip(crestShape)
                                         .background(Color.White, crestShape)
-                                        .border(
-                                            BorderStroke(1.5.dp, Color.White.copy(alpha = 0.70f)),
-                                            crestShape
-                                        )
                                         .padding(5.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -520,7 +492,7 @@ fun WelcomeLoginScreen(
                             .navigationBarsPadding(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                        val sheetShape = RectangleShape
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = sheetShape,
@@ -559,12 +531,8 @@ fun WelcomeLoginScreen(
 
                                     if (uiState.isOffline) {
                                         Surface(
-                                            shape = CircleShape,
-                                            color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
-                                            border = BorderStroke(
-                                                1.dp,
-                                                MaterialTheme.colorScheme.error.copy(alpha = 0.30f)
-                                            )
+                                            shape = RectangleShape,
+                                            color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
@@ -729,7 +697,7 @@ fun WelcomeLoginScreen(
                                         ),
                                         color = primaryLinkColor,
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
+                                            .clip(RectangleShape)
                                             .clickable(onClick = onNavigateToForgotPassword)
                                             .padding(horizontal = 6.dp, vertical = 6.dp)
                                     )
@@ -759,7 +727,7 @@ fun WelcomeLoginScreen(
                                     ),
                                     label = "loginBtnScale"
                                 )
-                                val buttonShape = RoundedCornerShape(14.dp)
+                                val buttonShape = RectangleShape
                                 Surface(
                                     onClick = ::attemptSignIn,
                                     enabled = !uiState.isLoading,
@@ -825,7 +793,7 @@ fun WelcomeLoginScreen(
                         ) {
                             Row(
                                 modifier = Modifier
-                                    .clip(CircleShape)
+                                    .clip(RectangleShape)
                                     .clickable { activeSheet = LoginInfoSheet.LOCATION }
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1029,7 +997,7 @@ private fun TopBarTextAction(
     Row(
         modifier = Modifier
             .defaultMinSize(minHeight = 36.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RectangleShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -1078,7 +1046,7 @@ private fun TopBarIconAction(
     Box(
         modifier = Modifier
             .size(36.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RectangleShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -1120,25 +1088,16 @@ private fun LoginCompactField(
     }
 
     val focusBlue = if (isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
-    val idleBorder = if (isDark) Color(0xFF28354D) else Color(0xFFD6E2F0)
     val fillColor by animateColorAsState(
         targetValue = when {
-            isFocused && isDark -> Color(0xFF172236)
-            isFocused -> Color(0xFFFFFFFF)
+            isError -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+            isFocused && isDark -> Color(0xFF1D2B48)
+            isFocused -> Color(0xFFE7EFFA)
             isDark -> Color(0xFF162033)
-            else -> Color(0xFFF6F9FE)
+            else -> Color(0xFFF1F5FA)
         },
         animationSpec = tween(180),
         label = "fieldFill"
-    )
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            isError -> MaterialTheme.colorScheme.error
-            isFocused -> focusBlue
-            else -> idleBorder
-        },
-        animationSpec = tween(180),
-        label = "fieldBorder"
     )
     val iconTint by animateColorAsState(
         targetValue = when {
@@ -1149,15 +1108,13 @@ private fun LoginCompactField(
         animationSpec = tween(180),
         label = "fieldIconTint"
     )
-    val borderWidth = if (isFocused || isError) 1.6.dp else 1.dp
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = fillColor,
-        border = BorderStroke(borderWidth, borderColor)
+        shape = RectangleShape,
+        color = fillColor
     ) {
         Row(
             modifier = Modifier
@@ -1456,9 +1413,12 @@ fun RegisterScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 56.dp)
-                            .border(
-                                width = if (termsError != null) 1.5.dp else 0.dp,
-                                color = if (termsError != null) MaterialTheme.colorScheme.error else Color.Transparent,
+                            .background(
+                                color = if (termsError != null) {
+                                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
+                                } else {
+                                    Color.Transparent
+                                },
                                 shape = GlassShapes.control
                             )
                             .clickable(
