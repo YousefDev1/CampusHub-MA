@@ -6,6 +6,8 @@ import com.sgu.app.data.CampusDataSnapshot
 import com.sgu.app.model.*
 import com.sgu.app.navigation.CampusRoute
 import com.sgu.app.network.ApiResult
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -305,16 +307,58 @@ internal fun CampusAppState.execRefreshCurrentScreen(silent: Boolean = false) {
             CampusRoute.TranscriptView -> {
                 executeScopedRefresh(silent = silent, 
                     call = { service.fetchGradesOnly(_uiState.value.currentUser) },
-                    reduce = { data, (grades, rows) -> data.copy(grades = grades, studentGradeRows = rows) }
+                    reduce = { data, (grades, rows) ->
+                        val published = grades.filter { it.status == GradeStatus.PUBLISHED }
+                        val updatedTranscript = if (published.isNotEmpty()) {
+                            published.map { grade ->
+                                val credits = data.courses.firstOrNull { it.id == grade.courseId }?.credits?.takeIf { it > 0 } ?: 3
+                                BackendMapper.mapTranscriptEntry(grade, credits)
+                            }
+                        } else {
+                            data.transcriptEntries
+                        }
+                        data.copy(
+                            grades = grades,
+                            studentGradeRows = rows,
+                            transcriptEntries = updatedTranscript
+                        )
+                    }
                 )
             }
-            CampusRoute.Timetable -> {
+            CampusRoute.Timetable,
+            CampusRoute.ExamsSchedule -> {
                 executeScopedRefresh(silent = silent, 
-                    call = { service.fetchTimetableOnly() },
-                    reduce = { data, entries -> data.copy(timetable = entries) }
+                    call = {
+                        coroutineScope {
+                            val ttDeferred = async { service.fetchTimetableOnly() }
+                            val exDeferred = async { service.fetchExamsOnly() }
+                            val ttRes = ttDeferred.await()
+                            val exRes = exDeferred.await()
+                            val res: ApiResult<Pair<List<TimetableEntry>?, List<ExamItem>?>> = when {
+                                ttRes is ApiResult.Success && exRes is ApiResult.Success ->
+                                    ApiResult.Success(ttRes.data to exRes.data)
+                                ttRes is ApiResult.Success ->
+                                    ApiResult.Success(ttRes.data to null)
+                                exRes is ApiResult.Success ->
+                                    ApiResult.Success(null to exRes.data)
+                                ttRes is ApiResult.HttpError -> ttRes
+                                ttRes is ApiResult.NetworkError -> ttRes
+                                exRes is ApiResult.HttpError -> exRes
+                                exRes is ApiResult.NetworkError -> exRes
+                                else -> ApiResult.Success(null to null)
+                            }
+                            res
+                        }
+                    },
+                    reduce = { data, (entries, exams) ->
+                        data.copy(
+                            timetable = entries ?: data.timetable,
+                            exams = exams ?: data.exams
+                        )
+                    }
                 )
             }
-            CampusRoute.ExamsSchedule,
+
             is CampusRoute.ExamDetail -> {
                 executeScopedRefresh(silent = silent, 
                     call = { service.fetchExamsOnly() },

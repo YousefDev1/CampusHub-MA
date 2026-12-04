@@ -3,7 +3,6 @@
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.NotificationsViewModel
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,54 +18,41 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.EventNote
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PriorityHigh
-import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.sgu.app.model.ExamItem
 import com.sgu.app.model.ExamNotification
 import com.sgu.app.navigation.CampusRoute
 import com.sgu.app.state.CampusAppState
 import com.sgu.app.state.CampusUiState
-import com.sgu.app.ui.components.cards.CampusCard
-import com.sgu.app.ui.components.cards.CampusCardVariant
 import com.sgu.app.ui.components.buttons.CampusOutlinedButton
 import com.sgu.app.ui.components.buttons.CampusPrimaryButton
-import com.sgu.app.ui.components.inputs.CampusSearchBar
+import com.sgu.app.ui.components.cards.CampusCard
+import com.sgu.app.ui.components.cards.CampusCardVariant
+import com.sgu.app.ui.components.cards.SguMeshStyle
 import com.sgu.app.ui.components.feedback.CampusStateScaffold
 import com.sgu.app.ui.components.feedback.CampusStatus
 import com.sgu.app.ui.components.feedback.CampusTagChip
-import com.sgu.app.ui.components.navigation.CampusTopBar
 import com.sgu.app.ui.components.feedback.EmptyStateView
+import com.sgu.app.ui.components.feedback.StatusBadge
 import com.sgu.app.ui.components.glass.GlassCard
 import com.sgu.app.ui.components.glass.GlassContainer
 import com.sgu.app.ui.components.glass.GlassHeroBackdropCard
-import com.sgu.app.ui.components.glass.GlassIconButton
-import com.sgu.app.ui.components.cards.SguMeshStyle
-import com.sgu.app.ui.components.feedback.StatusBadge
+import com.sgu.app.ui.components.navigation.CampusTopBar
 import com.sgu.app.ui.theme.CampusSpacing
 import com.sgu.app.ui.theme.CyanAccent
 import com.sgu.app.ui.theme.GlassIntensity
@@ -80,308 +66,14 @@ fun ExamsScheduleScreen(
     uiState: CampusUiState,
     appState: CampusAppState,
     modifier: Modifier = Modifier,
-    communicationViewModel: NotificationsViewModel = viewModel()
+    @Suppress("UNUSED_PARAMETER") communicationViewModel: NotificationsViewModel = viewModel()
 ) {
-    val isArabic = uiState.isArabic
-    val glass = GlassTheme.colors
-    var query by rememberSaveable { mutableStateOf("") }
-    val unreadExamAlerts = uiState.data.examNotifications.count { !it.isRead }
-    val nextExam = uiState.data.exams.firstOrNull()
-
-    val filteredExams = remember(uiState.data.exams, query) {
-        val q = query.trim().lowercase()
-        uiState.data.exams.filter { exam ->
-            q.isEmpty() ||
-                exam.courseCode.lowercase().contains(q) ||
-                exam.courseNameEn.lowercase().contains(q) ||
-                exam.courseNameAr.contains(query.trim()) ||
-                exam.hall.lowercase().contains(q) ||
-                exam.seatNumber.lowercase().contains(q)
-        }
-    }
-
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = Color.Transparent,
-        topBar = {
-            CampusTopBar(
-                title = bi("Exams schedule", "جدول الامتحانات"),
-                subtitle = uiState.data.currentTermLabel.takeIf { it.isNotBlank() }?.let {
-                    bi("$it final examinations", "الامتحانات النهائية · $it")
-                } ?: bi("Final examinations", "جدول الامتحانات"),
-                onBack = { appState.navigateBack() },
-                backContentDescription = bi("Back", "رجوع"),
-                actions = {
-                    GlassIconButton(
-                        onClick = { appState.navigateTo(CampusRoute.ExamNotifications) },
-                        icon = Icons.Default.Notifications,
-                        contentDescription = bi("Exam alerts", "تنبيهات الامتحانات"),
-                        badgeCount = unreadExamAlerts
-                    )
-                }
-            )
-        }
-    ) { innerPadding ->
-        CampusStateScaffold(
-            isLoading = uiState.isLoading && uiState.data.exams.isEmpty(),
-            isOffline = uiState.isOffline && uiState.data.exams.isEmpty(),
-            errorMessage = if (uiState.data.exams.isEmpty()) {
-                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
-            } else null,
-            isEmpty = uiState.data.exams.isEmpty(),
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            emptyTitle = bi("No exams scheduled", "لا توجد امتحانات مجدولة"),
-            emptyDescription = bi("Exam dates and seat assignments will appear here once finalized.", "ستظهر مواعيد الامتحانات وأرقام المقاعد هنا بعد اعتمادها."),
-            onRetry = { appState.refreshCurrentScreen() }
-        ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    horizontal = CampusSpacing.screenHorizontal,
-                    vertical = CampusSpacing.lg
-                ),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.lg)
-            ) {
-                // Next Exam Admit Summary (Frosted Hero Glass)
-                if (nextExam != null) {
-                    item(key = "next_exam_summary") {
-                        GlassCard(
-                            onClick = { appState.navigateTo(CampusRoute.ExamDetail(nextExam.id)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            intensity = GlassIntensity.Hero,
-                            accentGlow = CyanAccent
-                        ) {
-                            val nextTag = if (nextExam.courseCode.isNotBlank()) {
-                                bi("Next exam · ${nextExam.courseCode}", "الامتحان القادم · ${nextExam.courseCode}")
-                            } else {
-                                bi("Next exam", "الامتحان القادم")
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                CampusTagChip(text = nextTag)
-                                if (nextExam.seatNumber.isNotBlank()) {
-                                    Surface(
-                                        shape = GlassShapes.pill,
-                                        color = MaterialTheme.colorScheme.primaryContainer
-                                    ) {
-                                        Text(
-                                            text = bi("Seat ${nextExam.seatNumber}", "مقعد ${nextExam.seatNumber}"),
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                fontFeatureSettings = "tnum"
-                                            ),
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        )
-                                    }
-                                }
-                            }
-                            val nextCourseName = (if (isArabic) nextExam.courseNameAr else nextExam.courseNameEn).trim()
-                            if (nextCourseName.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(CampusSpacing.sm))
-                                Text(
-                                    text = nextCourseName,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = glass.textPrimary
-                                )
-                            }
-                            val nextMeta = listOf(nextExam.date, nextExam.time, nextExam.hall)
-                                .map { it.trim() }
-                                .filter { it.isNotBlank() }
-                                .joinToString(" · ")
-                            if (nextMeta.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = nextMeta,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                    color = glass.textSecondary
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Quick Exam Alerts Callout (Frosted Glass Card)
-                if (unreadExamAlerts > 0) {
-                    item(key = "exam_alerts_banner") {
-                        GlassCard(
-                            onClick = { appState.navigateTo(CampusRoute.ExamNotifications) },
-                            modifier = Modifier.fillMaxWidth(),
-                            intensity = GlassIntensity.Regular,
-                            accentGlow = MaterialTheme.colorScheme.primary
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.NotificationsActive,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = bi("$unreadExamAlerts unread exam alert", "$unreadExamAlerts تنبيه جديد للامتحانات"),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = glass.textPrimary
-                                    )
-                                    Text(
-                                        text = bi("Review hall seating & permitted materials", "راجع أرقام المقاعد والأدوات المسموح بها"),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = glass.textSecondary
-                                    )
-                                }
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = glass.textSecondary
-                                )
-                            }
-                        }
-                    }
-                }
-
-                item(key = "exams_search") {
-                    CampusSearchBar(
-                        query = query,
-                        onQueryChange = { query = it },
-                        placeholder = bi("Search course, hall, or seat number...", "ابحث بالمقرر أو القاعة أو رقم المقعد...")
-                    )
-                }
-
-                if (filteredExams.isEmpty()) {
-                    item(key = "exams_empty_search") {
-                        EmptyStateView(
-                            title = bi("No matching exams", "لا توجد امتحانات مطابقة"),
-                            description = bi("Try another course code or hall name.", "جرّب البحث بكود مقرر أو اسم قاعة آخر."),
-                            icon = Icons.Default.Quiz,
-                            actionLabel = bi("Clear search", "مسح البحث"),
-                            onAction = { query = "" }
-                        )
-                    }
-                } else {
-                    items(filteredExams, key = { it.id }) { exam ->
-                        ExamScheduleRowCard(
-                            exam = exam,
-                            isArabic = isArabic,
-                            onClick = { appState.navigateTo(CampusRoute.ExamDetail(exam.id)) }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExamScheduleRowCard(
-    exam: ExamItem,
-    isArabic: Boolean,
-    onClick: () -> Unit
-) {
-    val examType = (if (isArabic) exam.examTypeAr else exam.examTypeEn).trim()
-    val courseName = (if (isArabic) exam.courseNameAr else exam.courseNameEn).trim()
-    val building = (if (isArabic) exam.buildingAr else exam.buildingEn).trim()
-    val dateTimeText = listOf(exam.date.trim(), exam.time.trim()).filter { it.isNotBlank() }.joinToString(" · ")
-    val durationBuildingText = listOfNotNull(
-        exam.durationMinutes.takeIf { it > 0 }?.let { bi("$it min", "$it دقيقة") },
-        building.takeIf { it.isNotBlank() }
-    ).joinToString(" · ")
-    val hallSeatBadge = listOfNotNull(
-        exam.hall.trim().takeIf { it.isNotBlank() },
-        exam.seatNumber.trim().takeIf { it.isNotBlank() }?.let { bi("Seat $it", "مقعد $it") }
-    ).joinToString(" · ")
-
-    CampusCard(
-        modifier = Modifier.fillMaxWidth(),
-        variant = CampusCardVariant.Outlined,
-        onClick = onClick
-    ) {
-        if (exam.courseCode.isNotBlank() || examType.isNotBlank() || exam.reminderEnabled) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (exam.courseCode.isNotBlank()) {
-                        CampusTagChip(text = exam.courseCode)
-                    }
-                    if (examType.isNotBlank()) {
-                        CampusTagChip(
-                            text = examType,
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                if (exam.reminderEnabled) {
-                    Icon(
-                        imageVector = Icons.Default.NotificationsActive,
-                        contentDescription = bi("Reminder active", "التذكير مفعل"),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-        }
-
-        if (courseName.isNotBlank()) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = courseName,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-
-        if (dateTimeText.isNotBlank() || durationBuildingText.isNotBlank() || hallSeatBadge.isNotBlank()) {
-            Spacer(modifier = Modifier.height(CampusSpacing.sm))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(CampusSpacing.sm),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    if (dateTimeText.isNotBlank()) {
-                        Text(
-                            text = dateTimeText,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    if (durationBuildingText.isNotBlank()) {
-                        Text(
-                            text = durationBuildingText,
-                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                if (hallSeatBadge.isNotBlank()) {
-                    CampusTagChip(
-                        text = hallSeatBadge,
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-            }
-        }
-    }
+    TimetableScreen(
+        uiState = uiState,
+        appState = appState,
+        modifier = modifier,
+        initialTab = ScheduleTab.EXAMS
+    )
 }
 
 @Composable
@@ -390,7 +82,7 @@ fun ExamDetailScreen(
     uiState: CampusUiState,
     appState: CampusAppState,
     modifier: Modifier = Modifier,
-    communicationViewModel: NotificationsViewModel = viewModel()
+    @Suppress("UNUSED_PARAMETER") communicationViewModel: NotificationsViewModel = viewModel()
 ) {
     val isArabic = uiState.isArabic
     val glass = GlassTheme.colors
@@ -460,8 +152,7 @@ fun ExamDetailScreen(
                                     Surface(
                                         shape = GlassShapes.pill,
                                         color = Color(0x9908142E),
-                                        shadowElevation = 0.dp,
-                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.42f))
+                                        shadowElevation = 0.dp
                                     ) {
                                         Text(
                                             text = detailTag,
@@ -806,7 +497,7 @@ private fun ExamNotificationCard(
     } else {
         CampusCard(
             modifier = Modifier.fillMaxWidth(),
-            variant = CampusCardVariant.Outlined,
+            variant = CampusCardVariant.Elevated,
             onClick = onClick
         ) {
             ExamNotificationCardBody(

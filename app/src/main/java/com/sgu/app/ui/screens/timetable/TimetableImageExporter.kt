@@ -19,10 +19,12 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.sgu.app.model.ExamItem
 import com.sgu.app.model.TimetableEntry
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -170,6 +172,121 @@ internal fun groupTimetableByDay(entries: List<TimetableEntry>): List<GroupedDay
     }
 }
 
+internal data class GroupedExamDaySchedule(
+    val dateKey: String,
+    val dayOrder: Int,
+    val dayShortEn: String,
+    val dayShortAr: String,
+    val dateShortEn: String,
+    val dateShortAr: String,
+    val entries: List<ExamItem>,
+)
+
+private val EXAM_DATE_PATTERNS = listOf("yyyy-MM-dd", "dd/MM/yyyy", "MM/dd/yyyy", "dd-MM-yyyy")
+private val MONTH_NAMES_EN = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+private val MONTH_NAMES_AR = arrayOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
+
+private fun parseExamDateOrNull(rawDate: String): Date? {
+    val trimmed = rawDate.trim()
+    if (trimmed.isBlank()) return null
+    for (pattern in EXAM_DATE_PATTERNS) {
+        val parsed = runCatching {
+            SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(trimmed)
+        }.getOrNull()
+        if (parsed != null) return parsed
+    }
+    return null
+}
+
+private fun calendarDayToScheduleOrder(calendarDayOfWeek: Int): Int = when (calendarDayOfWeek) {
+    Calendar.SATURDAY -> 0
+    Calendar.SUNDAY -> 1
+    Calendar.MONDAY -> 2
+    Calendar.TUESDAY -> 3
+    Calendar.WEDNESDAY -> 4
+    Calendar.THURSDAY -> 5
+    Calendar.FRIDAY -> 6
+    else -> 0
+}
+
+private fun dayLabelsForOrder(order: Int): Pair<String, String> = when (order % 7) {
+    0 -> "sat" to "السبت"
+    1 -> "sun" to "الأحد"
+    2 -> "mon" to "الاثنين"
+    3 -> "tue" to "الثلاثاء"
+    4 -> "wed" to "الأربعاء"
+    5 -> "thu" to "الخميس"
+    else -> "fri" to "الجمعة"
+}
+
+internal fun formatExamTimeRange(startTime: String, durationMinutes: Int): String {
+    val cleanStart = startTime.trim()
+    if (cleanStart.isBlank()) return ""
+    if (durationMinutes <= 0) return cleanStart
+
+    val timeMatch = Regex("""^(\d{1,2}):(\d{2})(?:\s*([AaPp][Mm]))?$""").matchEntire(cleanStart)
+        ?: return cleanStart
+    var hour = timeMatch.groupValues[1].toIntOrNull() ?: return cleanStart
+    val minute = timeMatch.groupValues[2].toIntOrNull() ?: return cleanStart
+    val amPm = timeMatch.groupValues[3].lowercase(Locale.US)
+    if (amPm == "pm" && hour in 1..11) hour += 12
+    if (amPm == "am" && hour == 12) hour = 0
+    if (hour !in 0..23 || minute !in 0..59) return cleanStart
+
+    val startTotalMin = hour * 60 + minute
+    val endTotalMin = (startTotalMin + durationMinutes) % (24 * 60)
+    val startFmt = String.format(Locale.US, "%02d:%02d", hour, minute)
+    val endFmt = String.format(Locale.US, "%02d:%02d", endTotalMin / 60, endTotalMin % 60)
+    return "$startFmt - $endFmt"
+}
+
+internal fun groupExamsByDate(exams: List<ExamItem>): List<GroupedExamDaySchedule> {
+    if (exams.isEmpty()) return emptyList()
+
+    val grouped = exams.groupBy { it.date.trim() }
+    val sortedKeys = grouped.keys.sortedWith(
+        compareBy<String>(
+            { parseExamDateOrNull(it)?.time ?: Long.MAX_VALUE },
+            { it }
+        )
+    )
+
+    return sortedKeys.mapIndexed { index, dateKey ->
+        val dayExams = grouped[dateKey].orEmpty().sortedBy { it.time.trim() }
+        val parsed = parseExamDateOrNull(dateKey)
+        if (parsed != null) {
+            val cal = Calendar.getInstance().apply { time = parsed }
+            val order = calendarDayToScheduleOrder(cal.get(Calendar.DAY_OF_WEEK))
+            val (shortEn, shortAr) = dayLabelsForOrder(order)
+            val dayOfMonth = cal.get(Calendar.DAY_OF_MONTH)
+            val monthIdx = cal.get(Calendar.MONTH).coerceIn(0, 11)
+            val dateEn = "$dayOfMonth ${MONTH_NAMES_EN[monthIdx]}"
+            val dateAr = "$dayOfMonth ${MONTH_NAMES_AR[monthIdx]}"
+            GroupedExamDaySchedule(
+                dateKey = dateKey,
+                dayOrder = order,
+                dayShortEn = shortEn,
+                dayShortAr = shortAr,
+                dateShortEn = dateEn,
+                dateShortAr = dateAr,
+                entries = dayExams
+            )
+        } else {
+            val order = index % 7
+            val fallbackLabel = dateKey.ifBlank { "—" }
+            GroupedExamDaySchedule(
+                dateKey = dateKey,
+                dayOrder = order,
+                dayShortEn = fallbackLabel,
+                dayShortAr = fallbackLabel,
+                dateShortEn = "",
+                dateShortAr = "",
+                entries = dayExams
+            )
+        }
+    }
+}
+
 internal object TimetableImageExporter {
 
     fun exportToGallery(
@@ -190,6 +307,30 @@ internal object TimetableImageExporter {
             )
             try {
                 saveBitmapToGallery(context, bitmap)
+            } finally {
+                bitmap.recycle()
+            }
+        }
+    }
+
+    fun exportExamsToGallery(
+        context: Context,
+        groupedDays: List<GroupedExamDaySchedule>,
+        studentName: String,
+        termLabel: String,
+        isArabic: Boolean,
+        isDark: Boolean,
+    ): Result<Uri> {
+        return runCatching {
+            val bitmap = renderExamsBitmap(
+                groupedDays = groupedDays,
+                studentName = studentName,
+                termLabel = termLabel,
+                isArabic = isArabic,
+                isDark = isDark,
+            )
+            try {
+                saveBitmapToGallery(context, bitmap, filePrefix = "SGU_Exams")
             } finally {
                 bitmap.recycle()
             }
@@ -318,7 +459,7 @@ internal object TimetableImageExporter {
             val bandH = day.entries.size * rowHeight + bandPadY * 2f
             val rect = RectF(padX, cursorY, width - padX, cursorY + bandH)
             bandPaint.color = palette.backgroundArgb
-            canvas.drawRoundRect(rect, 46f, 46f, bandPaint)
+            canvas.drawRect(rect, bandPaint)
 
             // Day label centered vertically in start column
             dayPaint.color = palette.dayLabelArgb
@@ -384,6 +525,161 @@ internal object TimetableImageExporter {
         return bitmap
     }
 
+    private fun renderExamsBitmap(
+        groupedDays: List<GroupedExamDaySchedule>,
+        studentName: String,
+        termLabel: String,
+        isArabic: Boolean,
+        isDark: Boolean,
+    ): Bitmap {
+        val width = 1440
+        val padX = 56f
+        val headerHeight = 190f
+        val rowHeight = 72f
+        val bandPadY = 28f
+        val bandGap = 24f
+        val footerHeight = 76f
+
+        val totalBandsHeight = groupedDays.sumOf { day ->
+            (day.entries.size * rowHeight + bandPadY * 2f).toDouble()
+        }.toFloat() + (groupedDays.size - 1).coerceAtLeast(0) * bandGap
+
+        val height = (headerHeight + totalBandsHeight + footerHeight + 48f).toInt().coerceAtLeast(640)
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        canvas.drawColor(if (isDark) 0xFF0A0F1C.toInt() else 0xFFF5F7FA.toInt())
+
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isDark) 0xFFF8FAFC.toInt() else 0xFF0F275E.toInt()
+            textSize = 48f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            textAlign = if (isArabic) Paint.Align.RIGHT else Paint.Align.LEFT
+        }
+        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isDark) 0xFF94A3B8.toInt() else 0xFF475569.toInt()
+            textSize = 28f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            textAlign = if (isArabic) Paint.Align.RIGHT else Paint.Align.LEFT
+        }
+
+        val titleText = if (isArabic) "جدول الامتحانات — SGU" else "SGU · Exams Schedule"
+        val metaParts = listOf(studentName, termLabel).filter { it.isNotBlank() }
+        val metaText = metaParts.joinToString(" · ")
+        val headerX = if (isArabic) width - padX else padX
+        canvas.drawText(titleText, headerX, 94f, titlePaint)
+        if (metaText.isNotBlank()) {
+            canvas.drawText(metaText, headerX, 142f, subPaint)
+        }
+
+        var cursorY = headerHeight
+        val bandPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 1.5f }
+        val dayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 38f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        val dateSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 24f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+        }
+        val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 27f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+        }
+        val coursePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 30f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        }
+        val hallPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 27f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        }
+
+        val dayColWidth = 230f
+        groupedDays.forEach { day ->
+            val palette = dayBandPaletteFor(day.dayOrder, isDark)
+            val bandH = day.entries.size * rowHeight + bandPadY * 2f
+            val rect = RectF(padX, cursorY, width - padX, cursorY + bandH)
+            bandPaint.color = palette.backgroundArgb
+            canvas.drawRect(rect, bandPaint)
+
+            dayPaint.color = palette.dayLabelArgb
+            dateSubPaint.color = palette.secondaryTextArgb
+            val dayCenterX = if (isArabic) rect.right - dayColWidth / 2f else rect.left + dayColWidth / 2f
+            val dayLabel = if (isArabic) day.dayShortAr else day.dayShortEn
+            val dateLabel = if (isArabic) day.dateShortAr else day.dateShortEn
+            if (dateLabel.isNotBlank()) {
+                canvas.drawText(dayLabel, dayCenterX, rect.centerY() - 6f, dayPaint)
+                canvas.drawText(dateLabel, dayCenterX, rect.centerY() + 28f, dateSubPaint)
+            } else {
+                val dayTextY = rect.centerY() - (dayPaint.descent() + dayPaint.ascent()) / 2f
+                canvas.drawText(dayLabel, dayCenterX, dayTextY, dayPaint)
+            }
+
+            timePaint.color = palette.secondaryTextArgb
+            coursePaint.color = palette.primaryTextArgb
+            hallPaint.color = palette.primaryTextArgb
+            dividerPaint.color = palette.dividerArgb
+
+            val contentStart = if (isArabic) rect.left + 44f else rect.left + dayColWidth + 16f
+            val contentEnd = if (isArabic) rect.right - dayColWidth - 16f else rect.right - 44f
+            val contentWidth = contentEnd - contentStart
+
+            day.entries.forEachIndexed { idx, exam ->
+                val rowCenterY = cursorY + bandPadY + idx * rowHeight + rowHeight / 2f
+                val baseline = rowCenterY - (coursePaint.descent() + coursePaint.ascent()) / 2f
+                if (idx > 0) {
+                    val divY = cursorY + bandPadY + idx * rowHeight
+                    canvas.drawLine(contentStart, divY, contentEnd, divY, dividerPaint)
+                }
+
+                val timeStr = formatExamTimeRange(exam.time, exam.durationMinutes)
+                val typeStr = (if (isArabic) exam.examTypeAr else exam.examTypeEn).trim()
+                val courseStr = buildString {
+                    append(exam.courseCode.ifBlank { if (isArabic) exam.courseNameAr else exam.courseNameEn })
+                    if (typeStr.isNotBlank()) append(" · $typeStr")
+                }
+                val hallSeatStr = listOfNotNull(
+                    exam.hall.trim().takeIf { it.isNotBlank() },
+                    exam.seatNumber.trim().takeIf { it.isNotBlank() }?.let {
+                        if (isArabic) "مقعد $it" else "Seat $it"
+                    }
+                ).joinToString(" · ")
+
+                if (isArabic) {
+                    timePaint.textAlign = Paint.Align.RIGHT
+                    coursePaint.textAlign = Paint.Align.CENTER
+                    hallPaint.textAlign = Paint.Align.LEFT
+                    canvas.drawText(timeStr, contentEnd, baseline, timePaint)
+                    canvas.drawText(courseStr, contentStart + contentWidth * 0.48f, baseline, coursePaint)
+                    canvas.drawText(hallSeatStr, contentStart, baseline, hallPaint)
+                } else {
+                    timePaint.textAlign = Paint.Align.LEFT
+                    coursePaint.textAlign = Paint.Align.LEFT
+                    hallPaint.textAlign = Paint.Align.RIGHT
+                    canvas.drawText(timeStr, contentStart, baseline, timePaint)
+                    canvas.drawText(courseStr, contentStart + contentWidth * 0.34f, baseline, coursePaint)
+                    canvas.drawText(hallSeatStr, contentEnd, baseline, hallPaint)
+                }
+            }
+
+            cursorY += bandH + bandGap
+        }
+
+        val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isDark) 0xFF64748B.toInt() else 0xFF94A3B8.toInt()
+            textSize = 22f
+            textAlign = Paint.Align.CENTER
+        }
+        val footerLabel = if (isArabic) "جامعة الصالحية الجديدة · SGU" else "El Saleheya El Gadida University · SGU"
+        canvas.drawText(footerLabel, width / 2f, height - 30f, footerPaint)
+
+        return bitmap
+    }
+
     private fun fileProviderAuthority(context: Context): String = "${context.packageName}.fileprovider"
 
     private fun saveBitmapToShareCache(context: Context, bitmap: Bitmap): Uri {
@@ -399,9 +695,13 @@ internal object TimetableImageExporter {
         return FileProvider.getUriForFile(context, fileProviderAuthority(context), file)
     }
 
-    private fun saveBitmapToGallery(context: Context, bitmap: Bitmap): Uri {
+    private fun saveBitmapToGallery(
+        context: Context,
+        bitmap: Bitmap,
+        filePrefix: String = "SGU_Timetable"
+    ): Uri {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val filename = "SGU_Timetable_$stamp.png"
+        val filename = "${filePrefix}_$stamp.png"
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
