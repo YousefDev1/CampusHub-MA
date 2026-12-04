@@ -8,7 +8,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Single shared base [OkHttpClient] for the entire application.
  *
- * [CampusApiClient], [com.sgu.app.ui.components.media.RemoteImageLoader], and
+ * [SguApiClient], [com.sgu.app.ui.components.media.RemoteImageLoader], and
  * [PusherChatClient] all derive from [baseClient.newBuilder] so they share ONE
  * HTTP/2 [ConnectionPool] and ONE [Dispatcher] thread pool instead of allocating
  * three separate pools.

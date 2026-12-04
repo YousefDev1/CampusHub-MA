@@ -7,7 +7,7 @@ import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 
 /**
- * Typed network result wrapper for all [CampusApiClient] calls.
+ * Typed network result wrapper for all [SguApiClient] calls.
  */
 sealed interface ApiResult<out T> {
     data class Success<T>(

@@ -7,7 +7,7 @@ import kotlinx.serialization.json.JsonObject
 // Academic Core (`/courses`, `/offerings`, `/materials`, `/enrollments`, `/class-sessions`, `/exam-sessions`)
 // -----------------------------------------------------------------------
 
-suspend fun CampusApiClient.getCourses(
+suspend fun SguApiClient.getCourses(
     page: Int = 1,
     perPage: Int = 50,
 ): ApiResult<PaginatedApiResponse<CourseDto>> = executeJson(
@@ -17,7 +17,7 @@ suspend fun CampusApiClient.getCourses(
     deserializer = PaginatedApiResponse.serializer(CourseDto.serializer()),
 )
 
-suspend fun CampusApiClient.createCourse(
+suspend fun SguApiClient.createCourse(
     request: CreateCourseRequest,
     idempotencyKey: String = newIdempotencyKey(),
 ): ApiResult<CourseDto> = executeJson(
@@ -28,10 +28,10 @@ suspend fun CampusApiClient.createCourse(
     deserializer = ApiResponse.serializer(CourseDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.deleteCourse(courseId: String): ApiResult<Unit> =
+suspend fun SguApiClient.deleteCourse(courseId: String): ApiResult<Unit> =
     executeUnit(method = "DELETE", path = "/courses/$courseId")
 
-suspend fun CampusApiClient.getOfferings(
+suspend fun SguApiClient.getOfferings(
     page: Int = 1,
     perPage: Int = 50,
 ): ApiResult<PaginatedApiResponse<CourseOfferingDto>> = executeJson(
@@ -41,13 +41,13 @@ suspend fun CampusApiClient.getOfferings(
     deserializer = PaginatedApiResponse.serializer(CourseOfferingDto.serializer()),
 )
 
-suspend fun CampusApiClient.getCourseMaterials(courseOrOfferingId: String): ApiResult<List<CourseMaterialDto>> = executeJson(
+suspend fun SguApiClient.getCourseMaterials(courseOrOfferingId: String): ApiResult<List<CourseMaterialDto>> = executeJson(
     method = "GET",
     path = "/courses/$courseOrOfferingId/materials",
     deserializer = ApiResponse.serializer(ListSerializer(CourseMaterialDto.serializer())),
 ).map { it.data }
 
-suspend fun CampusApiClient.createCourseMaterial(
+suspend fun SguApiClient.createCourseMaterial(
     courseOrOfferingId: String,
     request: CreateCourseMaterialRequest,
 ): ApiResult<CourseMaterialDto> = executeJson(
@@ -57,7 +57,7 @@ suspend fun CampusApiClient.createCourseMaterial(
     deserializer = ApiResponse.serializer(CourseMaterialDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.getCourseMaterialDownloadUrl(
+suspend fun SguApiClient.getCourseMaterialDownloadUrl(
     courseOrOfferingId: String,
     materialId: String,
 ): ApiResult<MaterialDownloadResponseDto> = executeJson(
@@ -66,7 +66,7 @@ suspend fun CampusApiClient.getCourseMaterialDownloadUrl(
     deserializer = ApiResponse.serializer(MaterialDownloadResponseDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.deleteCourseMaterial(
+suspend fun SguApiClient.deleteCourseMaterial(
     courseOrOfferingId: String,
     materialId: String,
 ): ApiResult<Unit> = executeUnit(
@@ -74,7 +74,7 @@ suspend fun CampusApiClient.deleteCourseMaterial(
     path = "/courses/$courseOrOfferingId/materials/$materialId",
 )
 
-suspend fun CampusApiClient.getEnrollments(
+suspend fun SguApiClient.getEnrollments(
     page: Int = 1,
     perPage: Int = 50,
 ): ApiResult<PaginatedApiResponse<EnrollmentDto>> = executeJson(
@@ -84,7 +84,7 @@ suspend fun CampusApiClient.getEnrollments(
     deserializer = PaginatedApiResponse.serializer(EnrollmentDto.serializer()),
 )
 
-suspend fun CampusApiClient.createEnrollment(
+suspend fun SguApiClient.createEnrollment(
     request: CreateEnrollmentRequest,
     idempotencyKey: String = newIdempotencyKey(),
 ): ApiResult<EnrollmentDto> = executeJson(
@@ -95,10 +95,10 @@ suspend fun CampusApiClient.createEnrollment(
     deserializer = ApiResponse.serializer(EnrollmentDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.dropEnrollment(enrollmentId: String): ApiResult<Unit> =
+suspend fun SguApiClient.dropEnrollment(enrollmentId: String): ApiResult<Unit> =
     executeUnit(method = "DELETE", path = "/enrollments/$enrollmentId")
 
-suspend fun CampusApiClient.getClassSessions(
+suspend fun SguApiClient.getClassSessions(
     page: Int = 1,
     perPage: Int = 50,
 ): ApiResult<PaginatedApiResponse<ClassSessionDto>> = executeJson(
@@ -108,7 +108,7 @@ suspend fun CampusApiClient.getClassSessions(
     deserializer = PaginatedApiResponse.serializer(ClassSessionDto.serializer()),
 )
 
-suspend fun CampusApiClient.getExamSessions(
+suspend fun SguApiClient.getExamSessions(
     page: Int = 1,
     perPage: Int = 50,
 ): ApiResult<PaginatedApiResponse<ExamSessionDto>> = executeJson(
@@ -122,7 +122,7 @@ suspend fun CampusApiClient.getExamSessions(
 // Academic Operations (`/attendance`, `/grades`, `/assignments`)
 // -----------------------------------------------------------------------
 
-suspend fun CampusApiClient.getAttendance(
+suspend fun SguApiClient.getAttendance(
     page: Int = 1,
     perPage: Int = 50,
 ): ApiResult<PaginatedApiResponse<AttendanceRecordDto>> = executeJson(
@@ -132,7 +132,7 @@ suspend fun CampusApiClient.getAttendance(
     deserializer = PaginatedApiResponse.serializer(AttendanceRecordDto.serializer()),
 )
 
-suspend fun CampusApiClient.createAttendance(
+suspend fun SguApiClient.createAttendance(
     request: CreateAttendanceRequest,
     idempotencyKey: String = newIdempotencyKey(),
 ): ApiResult<AttendanceRecordDto> = executeJson(
@@ -143,7 +143,7 @@ suspend fun CampusApiClient.createAttendance(
     deserializer = ApiResponse.serializer(AttendanceRecordDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.saveAttendanceSession(
+suspend fun SguApiClient.saveAttendanceSession(
     request: SaveAttendanceSessionRequest,
 ): ApiResult<SaveAttendanceSessionResponse> = executeJson(
     method = "POST",
@@ -152,7 +152,7 @@ suspend fun CampusApiClient.saveAttendanceSession(
     deserializer = ApiResponse.serializer(SaveAttendanceSessionResponse.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.submitAttendanceExcuse(
+suspend fun SguApiClient.submitAttendanceExcuse(
     request: AttendanceExcuseRequest,
     idempotencyKey: String = newIdempotencyKey(),
 ): ApiResult<Unit> = executeUnit(
@@ -162,19 +162,19 @@ suspend fun CampusApiClient.submitAttendanceExcuse(
     idempotencyKey = idempotencyKey,
 )
 
-suspend fun CampusApiClient.approveAttendanceExcuse(excuseId: String): ApiResult<Unit> = executeUnit(
+suspend fun SguApiClient.approveAttendanceExcuse(excuseId: String): ApiResult<Unit> = executeUnit(
     method = "POST",
     path = "/attendance/excuses/$excuseId/approve",
     jsonBody = "{}",
 )
 
-suspend fun CampusApiClient.rejectAttendanceExcuse(excuseId: String): ApiResult<Unit> = executeUnit(
+suspend fun SguApiClient.rejectAttendanceExcuse(excuseId: String): ApiResult<Unit> = executeUnit(
     method = "POST",
     path = "/attendance/excuses/$excuseId/reject",
     jsonBody = "{}",
 )
 
-suspend fun CampusApiClient.getGrades(
+suspend fun SguApiClient.getGrades(
     page: Int = 1,
     perPage: Int = 50,
     studentId: String? = null,
@@ -194,7 +194,7 @@ suspend fun CampusApiClient.getGrades(
     )
 }
 
-suspend fun CampusApiClient.createGrade(
+suspend fun SguApiClient.createGrade(
     request: CreateGradeRequest,
     idempotencyKey: String = newIdempotencyKey(),
 ): ApiResult<GradeDto> = executeJson(
@@ -205,7 +205,7 @@ suspend fun CampusApiClient.createGrade(
     deserializer = ApiResponse.serializer(GradeDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.updateGrade(
+suspend fun SguApiClient.updateGrade(
     gradeId: String,
     request: UpdateGradeRequest,
 ): ApiResult<GradeDto> = executeJson(
@@ -215,7 +215,7 @@ suspend fun CampusApiClient.updateGrade(
     deserializer = ApiResponse.serializer(GradeDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.batchUpdateGrades(
+suspend fun SguApiClient.batchUpdateGrades(
     request: BatchGradesRequest,
 ): ApiResult<BatchGradesResponse> = executeJson(
     method = "POST",
@@ -224,14 +224,14 @@ suspend fun CampusApiClient.batchUpdateGrades(
     deserializer = ApiResponse.serializer(BatchGradesResponse.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.publishGrade(gradeId: String): ApiResult<GradeDto> = executeJson(
+suspend fun SguApiClient.publishGrade(gradeId: String): ApiResult<GradeDto> = executeJson(
     method = "POST",
     path = "/grades/$gradeId/publish",
     jsonBody = "{}",
     deserializer = ApiResponse.serializer(GradeDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.createGradeAmendment(
+suspend fun SguApiClient.createGradeAmendment(
     gradeId: String,
     request: CreateGradeAmendmentRequest,
 ): ApiResult<Unit> = executeUnit(
@@ -240,7 +240,7 @@ suspend fun CampusApiClient.createGradeAmendment(
     jsonBody = json.encodeToString(CreateGradeAmendmentRequest.serializer(), request),
 )
 
-suspend fun CampusApiClient.getAssignments(
+suspend fun SguApiClient.getAssignments(
     page: Int = 1,
     perPage: Int = 50,
 ): ApiResult<PaginatedApiResponse<AssignmentDto>> = executeJson(
@@ -250,14 +250,14 @@ suspend fun CampusApiClient.getAssignments(
     deserializer = PaginatedApiResponse.serializer(AssignmentDto.serializer()),
 )
 
-suspend fun CampusApiClient.createAssignment(request: CreateAssignmentRequest): ApiResult<AssignmentDto> = executeJson(
+suspend fun SguApiClient.createAssignment(request: CreateAssignmentRequest): ApiResult<AssignmentDto> = executeJson(
     method = "POST",
     path = "/assignments",
     jsonBody = json.encodeToString(CreateAssignmentRequest.serializer(), request),
     deserializer = ApiResponse.serializer(AssignmentDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.getAssignmentSubmissions(
+suspend fun SguApiClient.getAssignmentSubmissions(
     assignmentId: String,
     page: Int = 1,
     perPage: Int = 50,
@@ -268,7 +268,7 @@ suspend fun CampusApiClient.getAssignmentSubmissions(
     deserializer = PaginatedApiResponse.serializer(AssignmentSubmissionDto.serializer()),
 )
 
-suspend fun CampusApiClient.submitAssignment(
+suspend fun SguApiClient.submitAssignment(
     assignmentPublicId: String,
     request: SubmitAssignmentRequest,
     idempotencyKey: String = newIdempotencyKey(),
@@ -280,7 +280,7 @@ suspend fun CampusApiClient.submitAssignment(
     deserializer = ApiResponse.serializer(AssignmentSubmissionDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.gradeAssignmentSubmission(
+suspend fun SguApiClient.gradeAssignmentSubmission(
     assignmentId: String,
     submissionId: String,
     request: GradeSubmissionRequest,
@@ -291,7 +291,7 @@ suspend fun CampusApiClient.gradeAssignmentSubmission(
     deserializer = ApiResponse.serializer(AssignmentSubmissionDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.getOfferingRoster(
+suspend fun SguApiClient.getOfferingRoster(
     offeringId: String,
 ): ApiResult<List<CourseRosterEntryDto>> = executeJson(
     method = "GET",
@@ -299,7 +299,7 @@ suspend fun CampusApiClient.getOfferingRoster(
     deserializer = ApiResponse.serializer(ListSerializer(CourseRosterEntryDto.serializer())),
 ).map { it.data }
 
-suspend fun CampusApiClient.getCourseSections(
+suspend fun SguApiClient.getCourseSections(
     courseOfferingId: String? = null,
     courseId: String? = null,
     perPage: Int = 100,

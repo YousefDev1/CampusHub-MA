@@ -129,7 +129,7 @@ data class NotificationPreferences(
     val attendanceAlerts: Boolean = true,
     val announcements: Boolean = true,
     val chatMessages: Boolean = true,
-    val campusEvents: Boolean = true,
+    val universityEvents: Boolean = true,
     val serviceRequests: Boolean = true,
     val socialActivity: Boolean = false,
     val emailDigest: Boolean = true,

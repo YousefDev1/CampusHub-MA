@@ -20,7 +20,7 @@ import kotlinx.serialization.json.intOrNull
 /**
  * Shared lenient [Json] instance configured for the live Campus Hub backend.
  */
-val campusApiJson: Json = Json {
+val sguApiJson: Json = Json {
     ignoreUnknownKeys = true
     isLenient = true
     coerceInputValues = true

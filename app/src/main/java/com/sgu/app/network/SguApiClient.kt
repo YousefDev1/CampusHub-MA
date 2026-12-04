@@ -44,10 +44,10 @@ import java.util.concurrent.TimeUnit
  * - Direct binary PUT uploads to Cloudflare R2 presigned URLs or Laravel `/media/{id}/upload` fallback.
  * - ETag (`If-None-Match` / `304 Not Modified`) caching on `/sync/delta`.
  */
-class CampusApiClient(
+class SguApiClient(
     internal val tokenStorage: TokenStorage,
     private val baseUrl: String = BackendConfig.BASE_URL,
-    internal val json: Json = campusApiJson,
+    internal val json: Json = sguApiJson,
     internal val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     internal val onSessionExpired: () -> Unit = {},
     okHttpClient: OkHttpClient? = null,
@@ -178,7 +178,7 @@ class CampusApiClient(
     @Volatile
     internal var lastDeltaResponse: DeltaSyncResponseData? = null
 
-    private val client: OkHttpClient = okHttpClient ?: SharedHttpClient.baseClient.newBuilder()
+    internal val client: OkHttpClient = okHttpClient ?: SharedHttpClient.baseClient.newBuilder()
         .apply {
             if (cacheDir != null) {
                 cache(Cache(File(cacheDir, "sgu_http_cache"), BackendConfig.HTTP_DISK_CACHE_BYTES))
@@ -750,148 +750,7 @@ class CampusApiClient(
         }
     }
 
-    private fun isTerminalRefreshStatus(statusCode: Int): Boolean =
-        statusCode == 401 || statusCode == 403 || statusCode == 422 || statusCode == 500
-
-    private fun expireSessionLocked(expectedToken: String?, expectedGeneration: Long) {
-        val shouldNotify = synchronized(refreshLock) {
-            val currentToken = tokenStorage.getAccessToken()
-            val generationMatches = sessionGeneration == expectedGeneration
-            val tokenMatches = expectedToken == null || currentToken == expectedToken || currentToken.isNullOrBlank()
-            if (generationMatches && tokenMatches) {
-                tokenStorage.clear()
-                sessionGeneration++
-                lastDeltaEtag = null
-                lastDeltaResponse = null
-                true
-            } else {
-                false
-            }
-        }
-        if (shouldNotify) {
-            onSessionExpired()
-        }
-    }
-
-    private fun <T> handleUnauthorizedAndRetry(
-        url: okhttp3.HttpUrl,
-        method: String,
-        jsonBody: String?,
-        failedAccessToken: String?,
-        requestGeneration: Long,
-        idempotencyKey: String?,
-        originalResponse: Response,
-        extraHeaders: Map<String, String> = emptyMap(),
-        allowNotModified: Boolean = false,
-        onSuccess: (bodyText: String, statusCode: Int, requestId: String?) -> ApiResult<T>,
-    ): ApiResult<T> {
-        var refreshNetworkError: ApiResult.NetworkError? = null
-        var terminalSessionExpired = false
-        var activeGeneration = requestGeneration
-        val refreshedToken: String? = synchronized(refreshLock) {
-            val latestToken = tokenStorage.getAccessToken()
-            // Another login or concurrent request already rotated the token; reuse it without replaying refresh_token.
-            if (!latestToken.isNullOrBlank() && (latestToken != failedAccessToken || sessionGeneration != requestGeneration)) {
-                activeGeneration = sessionGeneration
-                return@synchronized latestToken
-            }
-
-            val refreshToken = tokenStorage.getRefreshToken()
-            if (refreshToken.isNullOrBlank()) {
-                tokenStorage.clear()
-                sessionGeneration++
-                lastDeltaEtag = null
-                lastDeltaResponse = null
-                terminalSessionExpired = true
-                return@synchronized null
-            }
-
-            when (val refreshResult = performRefreshLocked(refreshToken)) {
-                is ApiResult.Success -> {
-                    activeGeneration = sessionGeneration
-                    refreshResult.data.access_token
-                }
-                is ApiResult.HttpError -> {
-                    if (isTerminalRefreshStatus(refreshResult.statusCode)) {
-                        tokenStorage.clear()
-                        sessionGeneration++
-                        lastDeltaEtag = null
-                        lastDeltaResponse = null
-                        terminalSessionExpired = true
-                    }
-                    null
-                }
-                is ApiResult.NetworkError -> {
-                    refreshNetworkError = refreshResult
-                    null
-                }
-            }
-        }
-
-        if (terminalSessionExpired) {
-            onSessionExpired()
-        }
-        refreshNetworkError?.let { return it }
-        if (refreshedToken.isNullOrBlank()) {
-            return parseResponse(originalResponse, onSuccess)
-        }
-
-        val retryRequest = buildRequest(url, method, jsonBody, refreshedToken, idempotencyKey, extraHeaders)
-        return try {
-            client.newCall(retryRequest).execute().use { retryResponse ->
-                if (retryResponse.code == 401) {
-                    expireSessionLocked(expectedToken = refreshedToken, expectedGeneration = activeGeneration)
-                }
-                if (retryResponse.code == 304 && allowNotModified) {
-                    return onSuccess(
-                        "",
-                        304,
-                        retryResponse.header("x-request-id") ?: retryResponse.header("X-Request-Id"),
-                    )
-                }
-                retryResponse.header("ETag")?.takeIf { url.encodedPath.endsWith("/sync/delta") }?.let {
-                    lastDeltaEtag = it
-                }
-                parseResponse(retryResponse, onSuccess)
-            }
-        } catch (e: IOException) {
-            ApiResult.NetworkError(e)
-        } catch (e: Exception) {
-            ApiResult.NetworkError(e)
-        }
-    }
-
-    /**
-     * Must be called while holding [refreshLock].
-     */
-    internal fun performRefreshLocked(refreshToken: String): ApiResult<RefreshResponseData> {
-        val url = buildUrl("/auth/refresh", emptyMap())
-            ?: return ApiResult.NetworkError(IllegalArgumentException("Invalid refresh URL"))
-        val body = json.encodeToString(RefreshRequest.serializer(), RefreshRequest(refreshToken))
-        val request = buildRequest(url, "POST", body, accessToken = null, idempotencyKey = null)
-
-        return try {
-            client.newCall(request).execute().use { response ->
-                val result = parseResponse(response) { bodyText, statusCode, requestId ->
-                    val parsed = json.decodeFromString(
-                        ApiResponse.serializer(RefreshResponseData.serializer()),
-                        bodyText,
-                    )
-                    ApiResult.Success(parsed.data, statusCode = statusCode, requestId = requestId)
-                }
-                if (result is ApiResult.Success) {
-                    tokenStorage.saveTokens(result.data.access_token, result.data.refresh_token)
-                }
-                result
-            }
-        } catch (e: IOException) {
-            ApiResult.NetworkError(e)
-        } catch (e: Exception) {
-            ApiResult.NetworkError(e)
-        }
-    }
-
-    private fun buildUrl(path: String, queryParams: Map<String, String>): okhttp3.HttpUrl? {
+    internal fun buildUrl(path: String, queryParams: Map<String, String>): okhttp3.HttpUrl? {
         val cleanPath = if (path.startsWith("/")) path else "/$path"
         val parsed = "$normalizedBaseUrl$cleanPath".toHttpUrlOrNull() ?: return null
         if (queryParams.isEmpty()) return parsed
@@ -900,7 +759,7 @@ class CampusApiClient(
         }.build()
     }
 
-    private fun buildRequest(
+    internal fun buildRequest(
         url: okhttp3.HttpUrl,
         method: String,
         jsonBody: String?,
@@ -942,77 +801,6 @@ class CampusApiClient(
             else -> builder.method(method, jsonBody?.toRequestBody(mediaType))
         }
         return builder.build()
-    }
-
-    private fun <T> parseResponse(
-        response: Response,
-        onSuccess: (bodyText: String, statusCode: Int, requestId: String?) -> ApiResult<T>,
-    ): ApiResult<T> {
-        val requestId = response.header("x-request-id") ?: response.header("X-Request-Id")
-        val bodyText = response.body?.string().orEmpty()
-
-        if (response.isSuccessful) {
-            return onSuccess(bodyText, response.code, requestId)
-        }
-
-        val parsedError = try {
-            if (bodyText.isNotBlank()) {
-                json.decodeFromString(ApiErrorResponse.serializer(), bodyText)
-            } else {
-                null
-            }
-        } catch (_: Exception) {
-            null
-        }
-
-        val errorDetail = parsedError?.error
-        val validationDetails = errorDetail?.details ?: parsedError?.errors
-        val baseMessage = errorDetail?.message
-            ?: parsedError?.message
-            ?: bodyText.ifBlank { "HTTP ${response.code}" }
-        val resolvedMessage = if (response.code == 422 && validationDetails != null) {
-            if (baseMessage.equals("The given data was invalid.", ignoreCase = true) || baseMessage.isBlank()) {
-                extractFirstValidationMessage(validationDetails) ?: baseMessage
-            } else {
-                baseMessage
-            }
-        } else {
-            baseMessage
-        }
-        return ApiResult.HttpError(
-            statusCode = response.code,
-            code = errorDetail?.code ?: defaultErrorCodeForStatus(response.code),
-            message = resolvedMessage,
-            details = validationDetails,
-            requestId = errorDetail?.request_id ?: requestId,
-        )
-    }
-
-    private fun extractFirstValidationMessage(details: JsonObject): String? {
-        for ((_, value) in details) {
-            when (value) {
-                is JsonArray -> {
-                    val first = value.firstOrNull()?.let { (it as? JsonPrimitive)?.contentOrNull }
-                    if (!first.isNullOrBlank()) return first
-                }
-                is JsonPrimitive -> {
-                    val text = value.contentOrNull
-                    if (!text.isNullOrBlank()) return text
-                }
-                else -> Unit
-            }
-        }
-        return null
-    }
-
-    private fun defaultErrorCodeForStatus(statusCode: Int): String = when (statusCode) {
-        401 -> "UNAUTHENTICATED"
-        403 -> "PERMISSION_DENIED"
-        404 -> "NOT_FOUND"
-        409 -> "IDEMPOTENCY_CONFLICT"
-        422 -> "VALIDATION_ERROR"
-        in 500..599 -> "INTERNAL_SERVER_ERROR"
-        else -> "HTTP_$statusCode"
     }
 
     private companion object {

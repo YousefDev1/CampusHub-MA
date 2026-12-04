@@ -34,7 +34,7 @@ data class Announcement(
     val attachmentName: String? = null
 )
 
-data class CampusEvent(
+data class SguEvent(
     val id: String,
     val titleEn: String,
     val titleAr: String,

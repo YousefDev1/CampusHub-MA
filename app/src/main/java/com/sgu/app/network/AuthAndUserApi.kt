@@ -10,7 +10,7 @@ import kotlinx.serialization.json.put
 // Authentication & Account Lifecycle (`/auth/*`)
 // -----------------------------------------------------------------------
 
-suspend fun CampusApiClient.login(
+suspend fun SguApiClient.login(
     email: String,
     password: String,
     deviceName: String? = null,
@@ -43,7 +43,7 @@ suspend fun CampusApiClient.login(
     return result
 }
 
-suspend fun CampusApiClient.completeTwoFactorLogin(
+suspend fun SguApiClient.completeTwoFactorLogin(
     challengeToken: String,
     code: String,
 ): ApiResult<LoginResponseData> {
@@ -70,7 +70,7 @@ suspend fun CampusApiClient.completeTwoFactorLogin(
     return result
 }
 
-suspend fun CampusApiClient.register(request: RegisterRequest): ApiResult<LoginResponseData> {
+suspend fun SguApiClient.register(request: RegisterRequest): ApiResult<LoginResponseData> {
     val result = executeJson(
         method = "POST",
         path = "/auth/register",
@@ -90,14 +90,14 @@ suspend fun CampusApiClient.register(request: RegisterRequest): ApiResult<LoginR
     return result
 }
 
-suspend fun CampusApiClient.forgotPassword(email: String): ApiResult<Unit> = executeUnit(
+suspend fun SguApiClient.forgotPassword(email: String): ApiResult<Unit> = executeUnit(
     method = "POST",
     path = "/auth/forgot-password",
     jsonBody = json.encodeToString(ForgotPasswordRequest.serializer(), ForgotPasswordRequest(email)),
     requiresAuth = false,
 )
 
-suspend fun CampusApiClient.verifyOtp(email: String, otp: String): ApiResult<VerifyOtpResponseData> = executeJson(
+suspend fun SguApiClient.verifyOtp(email: String, otp: String): ApiResult<VerifyOtpResponseData> = executeJson(
     method = "POST",
     path = "/auth/verify-otp",
     jsonBody = json.encodeToString(VerifyOtpRequest.serializer(), VerifyOtpRequest(email, otp)),
@@ -105,89 +105,89 @@ suspend fun CampusApiClient.verifyOtp(email: String, otp: String): ApiResult<Ver
     deserializer = ApiResponse.serializer(VerifyOtpResponseData.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.resetPassword(resetToken: String, password: String): ApiResult<Unit> = executeUnit(
+suspend fun SguApiClient.resetPassword(resetToken: String, password: String): ApiResult<Unit> = executeUnit(
     method = "POST",
     path = "/auth/reset-password",
     jsonBody = json.encodeToString(ResetPasswordRequest.serializer(), ResetPasswordRequest(resetToken, password)),
     requiresAuth = false,
 )
 
-suspend fun CampusApiClient.updateProfile(request: UpdateProfileRequest): ApiResult<AuthMeDto> = executeJson(
+suspend fun SguApiClient.updateProfile(request: UpdateProfileRequest): ApiResult<AuthMeDto> = executeJson(
     method = "PATCH",
     path = "/auth/me",
     jsonBody = json.encodeToString(UpdateProfileRequest.serializer(), request),
     deserializer = ApiResponse.serializer(AuthMeDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.changePassword(request: ChangePasswordRequest): ApiResult<Unit> = executeUnit(
+suspend fun SguApiClient.changePassword(request: ChangePasswordRequest): ApiResult<Unit> = executeUnit(
     method = "POST",
     path = "/auth/change-password",
     jsonBody = json.encodeToString(ChangePasswordRequest.serializer(), request),
 )
 
-suspend fun CampusApiClient.getSessions(): ApiResult<List<AuthSessionDto>> = executeJson(
+suspend fun SguApiClient.getSessions(): ApiResult<List<AuthSessionDto>> = executeJson(
     method = "GET",
     path = "/auth/sessions",
     deserializer = ApiResponse.serializer(ListSerializer(AuthSessionDto.serializer())),
 ).map { it.data }
 
-suspend fun CampusApiClient.revokeSession(sessionId: String): ApiResult<Unit> = executeUnit(
+suspend fun SguApiClient.revokeSession(sessionId: String): ApiResult<Unit> = executeUnit(
     method = "DELETE",
     path = "/auth/sessions/$sessionId",
 )
 
-suspend fun CampusApiClient.getTwoFactorStatus(): ApiResult<TwoFactorStatusDto> = executeJson(
+suspend fun SguApiClient.getTwoFactorStatus(): ApiResult<TwoFactorStatusDto> = executeJson(
     method = "GET",
     path = "/auth/2fa",
     deserializer = ApiResponse.serializer(TwoFactorStatusDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.setupTwoFactor(): ApiResult<TwoFactorSetupDto> = executeJson(
+suspend fun SguApiClient.setupTwoFactor(): ApiResult<TwoFactorSetupDto> = executeJson(
     method = "POST",
     path = "/auth/2fa/setup",
     jsonBody = "{}",
     deserializer = ApiResponse.serializer(TwoFactorSetupDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.verifyTwoFactor(code: String): ApiResult<TwoFactorResponseDto> = executeJson(
+suspend fun SguApiClient.verifyTwoFactor(code: String): ApiResult<TwoFactorResponseDto> = executeJson(
     method = "POST",
     path = "/auth/2fa/verify",
     jsonBody = json.encodeToString(TwoFactorVerifyRequest.serializer(), TwoFactorVerifyRequest(code)),
     deserializer = ApiResponse.serializer(TwoFactorResponseDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.disableTwoFactor(password: String): ApiResult<TwoFactorResponseDto> = executeJson(
+suspend fun SguApiClient.disableTwoFactor(password: String): ApiResult<TwoFactorResponseDto> = executeJson(
     method = "POST",
     path = "/auth/2fa/disable",
     jsonBody = json.encodeToString(TwoFactorDisableRequest.serializer(), TwoFactorDisableRequest(password)),
     deserializer = ApiResponse.serializer(TwoFactorResponseDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.updatePrivacySettings(privacySettings: JsonObject): ApiResult<Unit> = executeUnit(
+suspend fun SguApiClient.updatePrivacySettings(privacySettings: JsonObject): ApiResult<Unit> = executeUnit(
     method = "PUT",
     path = "/auth/privacy",
     jsonBody = json.encodeToString(UpdatePrivacyRequest.serializer(), UpdatePrivacyRequest(privacySettings)),
 )
 
-suspend fun CampusApiClient.requestDataExport(): ApiResult<Unit> = executeUnit(
+suspend fun SguApiClient.requestDataExport(): ApiResult<Unit> = executeUnit(
     method = "POST",
     path = "/auth/export-data",
     jsonBody = "{}",
 )
 
-suspend fun CampusApiClient.requestAccountDeactivation(password: String): ApiResult<Unit> = executeUnit(
+suspend fun SguApiClient.requestAccountDeactivation(password: String): ApiResult<Unit> = executeUnit(
     method = "POST",
     path = "/auth/deactivate",
     jsonBody = json.encodeToString(DeactivateAccountRequest.serializer(), DeactivateAccountRequest(password)),
 )
 
-suspend fun CampusApiClient.me(): ApiResult<AuthMeDto> = executeJson(
+suspend fun SguApiClient.me(): ApiResult<AuthMeDto> = executeJson(
     method = "GET",
     path = "/auth/me",
     deserializer = ApiResponse.serializer(AuthMeDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.logout(): ApiResult<Unit> {
+suspend fun SguApiClient.logout(): ApiResult<Unit> {
     val result = executeUnit(
         method = "POST",
         path = "/auth/logout",
@@ -202,7 +202,7 @@ suspend fun CampusApiClient.logout(): ApiResult<Unit> {
     return result
 }
 
-suspend fun CampusApiClient.logoutAll(): ApiResult<Unit> {
+suspend fun SguApiClient.logoutAll(): ApiResult<Unit> {
     val result = executeUnit(
         method = "POST",
         path = "/auth/logout-all",
@@ -221,13 +221,13 @@ suspend fun CampusApiClient.logoutAll(): ApiResult<Unit> {
 // Devices (`/devices`)
 // -----------------------------------------------------------------------
 
-suspend fun CampusApiClient.getDevices(): ApiResult<List<DeviceDto>> = executeJson(
+suspend fun SguApiClient.getDevices(): ApiResult<List<DeviceDto>> = executeJson(
     method = "GET",
     path = "/devices",
     deserializer = ApiResponse.serializer(ListSerializer(DeviceDto.serializer())),
 ).map { it.data }
 
-suspend fun CampusApiClient.registerDevice(
+suspend fun SguApiClient.registerDevice(
     request: RegisterDeviceRequest,
     idempotencyKey: String = newIdempotencyKey(),
 ): ApiResult<DeviceDto> {
@@ -246,7 +246,7 @@ suspend fun CampusApiClient.registerDevice(
     ).map { it.data }
 }
 
-suspend fun CampusApiClient.deleteDevice(devicePublicId: String): ApiResult<Unit> = executeUnit(
+suspend fun SguApiClient.deleteDevice(devicePublicId: String): ApiResult<Unit> = executeUnit(
     method = "DELETE",
     path = "/devices/$devicePublicId",
 )
@@ -256,7 +256,7 @@ suspend fun CampusApiClient.deleteDevice(devicePublicId: String): ApiResult<Unit
 // Users, RBAC, ServicesSupport, Organization, Search & Platform
 // -----------------------------------------------------------------------
 
-suspend fun CampusApiClient.getUsers(
+suspend fun SguApiClient.getUsers(
     page: Int = 1,
     perPage: Int = 50,
 ): ApiResult<PaginatedApiResponse<DirectoryUserDto>> = executeJson(
@@ -266,7 +266,7 @@ suspend fun CampusApiClient.getUsers(
     deserializer = PaginatedApiResponse.serializer(DirectoryUserDto.serializer()),
 )
 
-suspend fun CampusApiClient.createUser(
+suspend fun SguApiClient.createUser(
     request: CreateUserRequest,
     idempotencyKey: String = newIdempotencyKey(),
 ): ApiResult<DirectoryUserDto> = executeJson(
@@ -277,17 +277,17 @@ suspend fun CampusApiClient.createUser(
     deserializer = ApiResponse.serializer(DirectoryUserDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.updateUser(userId: String, request: UpdateUserRequest): ApiResult<DirectoryUserDto> = executeJson(
+suspend fun SguApiClient.updateUser(userId: String, request: UpdateUserRequest): ApiResult<DirectoryUserDto> = executeJson(
     method = "PATCH",
     path = "/users/$userId",
     jsonBody = json.encodeToString(UpdateUserRequest.serializer(), request),
     deserializer = ApiResponse.serializer(DirectoryUserDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.deleteUser(userId: String): ApiResult<Unit> =
+suspend fun SguApiClient.deleteUser(userId: String): ApiResult<Unit> =
     executeUnit(method = "DELETE", path = "/users/$userId")
 
-suspend fun CampusApiClient.assignUserRole(
+suspend fun SguApiClient.assignUserRole(
     userId: String,
     request: AssignUserRoleRequest,
 ): ApiResult<DirectoryUserDto> = executeJson(
@@ -297,7 +297,7 @@ suspend fun CampusApiClient.assignUserRole(
     deserializer = ApiResponse.serializer(DirectoryUserDto.serializer()),
 ).map { it.data }
 
-suspend fun CampusApiClient.updateRolePermissions(
+suspend fun SguApiClient.updateRolePermissions(
     roleSlugOrId: String,
     permissionIds: List<String>,
 ): ApiResult<RoleMatrixDto> = executeJson(
