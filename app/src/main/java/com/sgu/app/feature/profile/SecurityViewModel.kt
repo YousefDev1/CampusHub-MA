@@ -547,12 +547,14 @@ class SecurityViewModel @Inject constructor(
 
     fun revokeSession(sessionId: String) {
         if (isOffline()) { setOfflineBanner(); return }
+        if (_uiState.value.activeSessions.any { it.id == sessionId && it.isCurrent }) return
         if (!inFlightActionKeys.add("revoke_session_$sessionId")) return
         val opGeneration = userSessionStore.currentGeneration()
+        _uiState.update { it.copy(isMutatingSecurityOrAccount = true) }
         viewModelScope.launch {
             try {
                 val primary = syncService.revokeDevice(sessionId)
-                val res = if (primary is ApiResult.HttpError && primary.statusCode == 404) {
+                val res = if (primary is ApiResult.HttpError && primary.statusCode in setOf(400, 404, 405, 422)) {
                     syncService.revokeSession(sessionId)
                 } else {
                     primary
@@ -578,6 +580,7 @@ class SecurityViewModel @Inject constructor(
                 }
             } finally {
                 inFlightActionKeys.remove("revoke_session_$sessionId")
+                _uiState.update { it.copy(isMutatingSecurityOrAccount = false) }
             }
         }
     }
@@ -599,13 +602,14 @@ class SecurityViewModel @Inject constructor(
         if (isOffline()) { setOfflineBanner(); return }
         if (!inFlightActionKeys.add("revoke_all_other_sessions")) return
         val opGeneration = userSessionStore.currentGeneration()
+        _uiState.update { it.copy(isMutatingSecurityOrAccount = true) }
         viewModelScope.launch {
             try {
                 val revokedIds = mutableSetOf<String>()
                 var lastError: ApiResult<Unit>? = null
                 for (session in otherSessions) {
                     val primary = syncService.revokeDevice(session.id)
-                    val res = if (primary is ApiResult.HttpError && primary.statusCode == 404) {
+                    val res = if (primary is ApiResult.HttpError && primary.statusCode in setOf(400, 404, 405, 422)) {
                         syncService.revokeSession(session.id)
                     } else {
                         primary
@@ -636,6 +640,7 @@ class SecurityViewModel @Inject constructor(
                 }
             } finally {
                 inFlightActionKeys.remove("revoke_all_other_sessions")
+                _uiState.update { it.copy(isMutatingSecurityOrAccount = false) }
             }
         }
     }

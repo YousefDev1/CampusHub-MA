@@ -609,4 +609,124 @@ class ProfileViewModelTest {
         assertFalse(mapped.socialActivity)
         assertTrue(mapped.emailDigest)
     }
+
+    @Test
+    fun mergeActiveSessions_identifiesCurrentDeviceFiltersInactiveAndEnrichesIp() {
+        val devices = listOf(
+            com.sgu.app.network.DeviceDto(
+                public_id = "dev-other",
+                device_uuid = "uuid-other",
+                platform = "android",
+                device_name = "Galaxy S24",
+                is_active = true,
+                last_seen_at = "2026-12-03T10:00:00Z",
+            ),
+            com.sgu.app.network.DeviceDto(
+                public_id = "dev-inactive",
+                device_uuid = "uuid-dead",
+                platform = "ios",
+                device_name = "Old iPhone",
+                is_active = false,
+            ),
+            com.sgu.app.network.DeviceDto(
+                public_id = "dev-current",
+                device_uuid = "uuid-me",
+                platform = "android",
+                device_name = "RMX3195",
+                is_active = true,
+                last_seen_at = "2026-12-04T10:00:00Z",
+            ),
+        )
+        val authSessions = listOf(
+            com.sgu.app.network.AuthSessionDto(
+                session_id = "auth-me",
+                device_id = "uuid-me",
+                ip_address = "197.50.10.2",
+                last_active_at = "2026-12-04T11:00:00Z",
+            ),
+            com.sgu.app.network.AuthSessionDto(
+                session_id = "auth-web",
+                device_id = "web-chrome",
+                ip_address = "41.45.2.9",
+                device_name = "Chrome on Windows",
+                os_version = "Windows",
+                last_active_at = "2026-12-04T09:00:00Z",
+            ),
+        )
+
+        val merged = com.sgu.app.data.BackendMapper.mergeActiveSessions(
+            devices = devices,
+            authSessions = authSessions,
+            currentDeviceUuid = "uuid-me",
+        )
+
+        assertEquals(3, merged.size)
+        assertEquals("dev-current", merged[0].id)
+        assertTrue(merged[0].isCurrent)
+        assertEquals("Android", merged[0].osVersion)
+        assertEquals("197.50.10.2", merged[0].ipAddress)
+        assertFalse(merged.any { it.id == "dev-inactive" })
+        assertTrue(merged.any { it.id == "auth-web" && it.deviceNameEn == "Chrome on Windows" && it.osVersion == "Windows" })
+    }
+
+    @Test
+    fun fetchSessionsOnly_mergesDevicesAndAuthSessionsWithFallback() = kotlinx.coroutines.runBlocking {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val p = request.path.orEmpty()
+                return when {
+                    p.endsWith("/devices") -> MockResponse().setResponseCode(500).setBody("""{"message":"Unavailable"}""")
+                    p.endsWith("/auth/sessions") -> MockResponse().setResponseCode(200).setBody(
+                        """{"data":[{"session_id":"sess-1","device_id":"uuid-me","ip_address":"10.0.0.5","last_active_at":"2026-12-04T10:00:00Z"}]}"""
+                    )
+                    else -> MockResponse().setResponseCode(200).setBody("""{"data":{}}""")
+                }
+            }
+        }
+        val storage = InMemoryTokenStorage("tok-1", "ref-1")
+        val client = CampusApiClient(
+            tokenStorage = storage,
+            baseUrl = server.url("/api/v1").toString(),
+        )
+        val syncService = RemoteCampusSyncService(client, storage)
+
+        val result = syncService.fetchSessionsOnly("uuid-me")
+        assertTrue(result is ApiResult.Success)
+        val sessions = (result as ApiResult.Success).data
+        assertEquals(1, sessions.size)
+        assertEquals("sess-1", sessions[0].id)
+        assertTrue(sessions[0].isCurrent)
+    }
+
+    @Test
+    fun revokeSession_on400Or404_fallsBackToAuthSessionsAndGuardsCurrentDevice() {
+        val hitPaths = mutableListOf<String>()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val p = request.path.orEmpty()
+                hitPaths.add("${request.method} $p")
+                return when {
+                    p.contains("/devices/") -> MockResponse().setResponseCode(400).setBody("""{"message":"Not a device id"}""")
+                    p.contains("/auth/sessions/auth-other") -> MockResponse().setResponseCode(200).setBody("""{"data":{}}""")
+                    else -> MockResponse().setResponseCode(200).setBody("""{"data":{}}""")
+                }
+            }
+        }
+        val initialSessions = listOf(
+            ActiveSession("dev-current", "RMX3195", "RMX3195", "Android", "", "", "1.1.1.1", "Now", "الآن", true),
+            ActiveSession("auth-other", "Chrome", "Chrome", "Web", "", "", "2.2.2.2", "Yesterday", "أمس", false),
+        )
+        val (secVm, _, _) = newSecurityFixture(initialSnapshot = CampusDataSnapshot(activeSessions = initialSessions))
+
+        // Attempting to revoke current device must no-op without calling API
+        secVm.revokeSession("dev-current")
+        assertTrue(hitPaths.isEmpty())
+        assertEquals(2, secVm.uiState.value.activeSessions.size)
+
+        // Revoking auth-other triggers 400 on /devices/auth-other and falls back to /auth/sessions/auth-other
+        secVm.revokeSession("auth-other")
+        awaitCondition { secVm.uiState.value.activeSessions.size == 1 && !secVm.uiState.value.isMutatingSecurityOrAccount }
+        assertTrue(hitPaths.any { it.contains("DELETE") && it.contains("/devices/auth-other") })
+        assertTrue(hitPaths.any { it.contains("DELETE") && it.contains("/auth/sessions/auth-other") })
+    }
 }

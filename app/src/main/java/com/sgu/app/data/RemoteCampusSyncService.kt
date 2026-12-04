@@ -1643,11 +1643,11 @@ class RemoteCampusSyncService(
         )
 
         val savedPostIdSet = comm.savedPosts.map { it.effectiveId }.toSet()
-        val combinedSessions = if (effectiveDeviceDtos.isNotEmpty()) {
-            effectiveDeviceDtos.map { BackendMapper.mapDeviceToSession(it, currentDeviceUuid) }
-        } else {
-            svc.authSessions.map { BackendMapper.mapAuthSession(it) }
-        }
+        val combinedSessions = BackendMapper.mergeActiveSessions(
+            devices = effectiveDeviceDtos,
+            authSessions = svc.authSessions,
+            currentDeviceUuid = currentDeviceUuid,
+        )
 
         val hydrated = CampusDataSnapshot(
             users = BackendMapper.upsertById(hydratedUsers, listOf(finalUser), prependNew = true) { it.id },
@@ -2200,10 +2200,32 @@ class RemoteCampusSyncService(
         }
     }
 
-    suspend fun fetchSessionsOnly(currentDeviceUuid: String?): ApiResult<List<ActiveSession>> =
-        apiClient.getDevices().map { devices ->
-            devices.map { BackendMapper.mapDeviceToSession(it, currentDeviceUuid) }
+    suspend fun fetchSessionsOnly(currentDeviceUuid: String?): ApiResult<List<ActiveSession>> = coroutineScope {
+        val devD = async { apiClient.getDevices() }
+        val sesD = async { apiClient.getSessions() }
+        val devRes = devD.await()
+        val sesRes = sesD.await()
+        if (devRes !is ApiResult.Success && sesRes !is ApiResult.Success) {
+            return@coroutineScope when (devRes) {
+                is ApiResult.HttpError -> devRes
+                is ApiResult.NetworkError -> devRes
+                is ApiResult.Success -> when (sesRes) {
+                    is ApiResult.HttpError -> sesRes
+                    is ApiResult.NetworkError -> sesRes
+                    is ApiResult.Success -> ApiResult.Success(emptyList())
+                }
+            }
         }
+        val devices = (devRes as? ApiResult.Success)?.data.orEmpty()
+        val sessions = (sesRes as? ApiResult.Success)?.data.orEmpty()
+        ApiResult.Success(
+            BackendMapper.mergeActiveSessions(
+                devices = devices,
+                authSessions = sessions,
+                currentDeviceUuid = currentDeviceUuid,
+            )
+        )
+    }
 
 
     data class StudentHomeSummary(

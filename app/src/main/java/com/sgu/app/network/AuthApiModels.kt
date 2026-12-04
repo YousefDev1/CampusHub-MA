@@ -233,6 +233,10 @@ data class AuthSessionDto(
     val ip_address: String? = null,
     val last_active_at: String? = null,
     val expires_at: String? = null,
+    val is_current: Boolean? = null,
+    val device_name: String? = null,
+    val os_version: String? = null,
+    val location: String? = null,
 )
 
 @Serializable

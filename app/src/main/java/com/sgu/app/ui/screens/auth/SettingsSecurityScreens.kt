@@ -1,11 +1,9 @@
-﻿package com.sgu.app.ui.screens.auth
+package com.sgu.app.ui.screens.auth
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.services.ServicesViewModel
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
@@ -185,7 +183,7 @@ fun SecuritySettingsScreen(
                     ) {
                         Surface(
                             modifier = Modifier.size(48.dp),
-                            shape = CircleShape,
+                            shape = RectangleShape,
                             color = if (user.twoFactorEnabled) extended.successContainer else extended.warningContainer
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -802,17 +800,7 @@ private fun SelectablePreferenceCard(
     GlassCard(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 60.dp)
-            .then(
-                if (selected) {
-                    Modifier.border(
-                        BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-                        GlassShapes.control
-                    )
-                } else {
-                    Modifier
-                }
-            ),
+            .defaultMinSize(minHeight = 60.dp),
         onClick = onClick,
         intensity = if (selected) GlassIntensity.Hero else GlassIntensity.Regular,
         shape = GlassShapes.control,
@@ -1016,6 +1004,10 @@ fun ActiveSessionsScreen(
     val sessions = profileUiState.activeSessions
     val otherSessionsCount = sessions.count { !it.isCurrent }
 
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        appState.refreshCurrentScreen(silent = true)
+    }
+
     androidx.compose.runtime.DisposableEffect(Unit) {
         profileViewModel.clearBanner()
         onDispose { profileViewModel.clearBanner() }
@@ -1025,11 +1017,13 @@ fun ActiveSessionsScreen(
     var showRevokeAllDialog by remember { mutableStateOf(false) }
 
     pendingRevokeSession?.let { target ->
+        val locEn = target.locationEn.trim().takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
+        val locAr = target.locationAr.trim().takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
         CampusConfirmationDialog(
             title = bi("Revoke this session?", "إنهاء هذه الجلسة؟"),
             message = bi(
-                "Sign out ${target.deviceNameEn} (${target.locationEn}). That device will need to authenticate again.",
-                "سيتم تسجيل الخروج من ${target.deviceNameAr} (${target.locationAr}) وسيحتاج لإعادة تسجيل الدخول."
+                "Sign out ${target.deviceNameEn}$locEn. That device will need to authenticate again.",
+                "سيتم تسجيل الخروج من ${target.deviceNameAr}$locAr وسيحتاج لإعادة تسجيل الدخول."
             ),
             confirmLabel = bi("Revoke session", "إنهاء الجلسة"),
             dismissLabel = bi("Cancel", "إلغاء"),
@@ -1119,6 +1113,7 @@ fun ActiveSessionsScreen(
                     sessions.forEach { session ->
                         ActiveSessionCard(
                             session = session,
+                            enabled = !profileUiState.isMutatingSecurityOrAccount,
                             onRevoke = { pendingRevokeSession = session }
                         )
                     }
@@ -1129,6 +1124,7 @@ fun ActiveSessionsScreen(
                                 "Revoke all other sessions ($otherSessionsCount)",
                                 "إنهاء جميع الجلسات الأخرى ($otherSessionsCount)"
                             ),
+                            enabled = !profileUiState.isMutatingSecurityOrAccount,
                             onClick = { showRevokeAllDialog = true },
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -1152,6 +1148,7 @@ fun ActiveSessionsScreen(
 @Composable
 private fun ActiveSessionCard(
     session: ActiveSession,
+    enabled: Boolean = true,
     onRevoke: () -> Unit
 ) {
     val glass = GlassTheme.colors
@@ -1163,6 +1160,14 @@ private fun ActiveSessionCard(
             session.osVersion.contains("iPadOS", ignoreCase = true) -> Icons.Default.TabletMac
         else -> Icons.Default.PhoneAndroid
     }
+    val platformAndLocation = listOf(
+        session.osVersion.trim(),
+        bi(session.locationEn, session.locationAr).trim()
+    ).filter { it.isNotBlank() }.joinToString(" · ")
+    val activityAndIp = listOfNotNull(
+        bi(session.lastActiveEn, session.lastActiveAr).trim().takeIf { it.isNotBlank() },
+        session.ipAddress.trim().takeIf { it.isNotBlank() }?.let { "IP $it" }
+    ).joinToString(" · ")
 
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -1174,19 +1179,16 @@ private fun ActiveSessionCard(
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(
-                modifier = Modifier.size(44.dp),
-                shape = GlassShapes.iconContainer,
-                color = MaterialTheme.colorScheme.primaryContainer
+            Box(
+                modifier = Modifier.size(32.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = deviceIcon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+                Icon(
+                    imageVector = deviceIcon,
+                    contentDescription = null,
+                    tint = glass.textPrimary,
+                    modifier = Modifier.size(22.dp)
+                )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
@@ -1207,16 +1209,20 @@ private fun ActiveSessionCard(
                         )
                     }
                 }
-                Text(
-                    text = "${session.osVersion} · ${bi(session.locationEn, session.locationAr)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = glass.textSecondary
-                )
-                Text(
-                    text = "${bi(session.lastActiveEn, session.lastActiveAr)} · IP ${session.ipAddress}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = glass.textSecondary
-                )
+                if (platformAndLocation.isNotBlank()) {
+                    Text(
+                        text = platformAndLocation,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = glass.textSecondary
+                    )
+                }
+                if (activityAndIp.isNotBlank()) {
+                    Text(
+                        text = activityAndIp,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = glass.textSecondary
+                    )
+                }
             }
         }
 
@@ -1224,6 +1230,7 @@ private fun ActiveSessionCard(
             Spacer(modifier = Modifier.height(12.dp))
             CampusOutlinedButton(
                 text = bi("Revoke session", "إنهاء الجلسة"),
+                enabled = enabled,
                 onClick = onRevoke,
                 modifier = Modifier.fillMaxWidth()
             )

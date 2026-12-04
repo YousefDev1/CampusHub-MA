@@ -11,6 +11,7 @@ import com.sgu.app.network.EncryptedTokenStorage
 import com.sgu.app.network.NetworkMonitor
 import com.sgu.app.network.SharedPreferencesAppPreferences
 import com.sgu.app.network.TokenStorage
+import com.sgu.app.notifications.SguPushTokenManager
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -88,5 +89,6 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideUserSessionStore(): UserSessionStore = UserSessionStore()
+    fun provideUserSessionStore(@ApplicationContext context: Context): UserSessionStore =
+        UserSessionStore(initialDeviceId = SguPushTokenManager.getOrCreateDeviceUuid(context))
 }

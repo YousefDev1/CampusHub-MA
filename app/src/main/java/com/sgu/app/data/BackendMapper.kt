@@ -957,36 +957,108 @@ object BackendMapper {
         )
     }
 
+    private fun formatPlatformName(raw: String?): String = when (raw?.trim()?.lowercase()) {
+        null, "" -> ""
+        "android" -> "Android"
+        "ios" -> "iOS"
+        "web" -> "Web"
+        "macos" -> "macOS"
+        "windows" -> "Windows"
+        else -> raw.trim().replaceFirstChar { it.uppercaseChar() }
+    }
+
     fun mapDeviceToSession(dto: DeviceDto, currentDeviceUuid: String? = null): ActiveSession {
-        val id = dto.public_id ?: dto.id ?: dto.device_uuid.orEmpty()
-        val name = dto.device_name?.takeIf { it.isNotBlank() } ?: dto.platform?.uppercase().orEmpty()
+        val id = dto.public_id?.takeIf { it.isNotBlank() }
+            ?: dto.id?.takeIf { it.isNotBlank() }
+            ?: dto.device_uuid.orEmpty()
+        val platform = formatPlatformName(dto.platform)
+        val name = dto.device_name?.takeIf { it.isNotBlank() }
+            ?: platform.takeIf { it.isNotBlank() }
+            ?: "Android Device"
+        val ts = formatTimestamp(dto.last_seen_at ?: dto.last_used_at ?: dto.last_active_at ?: dto.created_at)
         return ActiveSession(
             id = id,
             deviceNameEn = name,
             deviceNameAr = name,
-            osVersion = dto.platform.orEmpty(),
+            osVersion = platform,
             locationEn = "",
             locationAr = "",
             ipAddress = "",
-            lastActiveEn = formatTimestamp(dto.last_seen_at ?: dto.last_used_at ?: dto.last_active_at ?: dto.created_at),
-            lastActiveAr = formatTimestamp(dto.last_seen_at ?: dto.last_used_at ?: dto.last_active_at ?: dto.created_at),
+            lastActiveEn = ts,
+            lastActiveAr = ts,
             isCurrent = !currentDeviceUuid.isNullOrBlank() && dto.device_uuid == currentDeviceUuid,
         )
     }
 
-    fun mapAuthSession(dto: AuthSessionDto): ActiveSession {
+    fun mapAuthSession(dto: AuthSessionDto, currentDeviceUuid: String? = null): ActiveSession {
+        val nameEn = dto.device_name?.takeIf { it.isNotBlank() }
+            ?: dto.device_id?.takeIf { it.isNotBlank() }
+            ?: "Mobile Session"
+        val nameAr = dto.device_name?.takeIf { it.isNotBlank() }
+            ?: dto.device_id?.takeIf { it.isNotBlank() }
+            ?: "جلسة موبايل"
+        val ts = formatTimestamp(dto.last_active_at)
         return ActiveSession(
             id = dto.session_id,
-            deviceNameEn = dto.device_id?.takeIf { it.isNotBlank() } ?: "Mobile Session",
-            deviceNameAr = dto.device_id?.takeIf { it.isNotBlank() } ?: "جلسة موبايل",
-            osVersion = "",
-            locationEn = "",
-            locationAr = "",
+            deviceNameEn = nameEn,
+            deviceNameAr = nameAr,
+            osVersion = formatPlatformName(dto.os_version),
+            locationEn = dto.location.orEmpty(),
+            locationAr = dto.location.orEmpty(),
             ipAddress = dto.ip_address.orEmpty(),
-            lastActiveEn = formatTimestamp(dto.last_active_at),
-            lastActiveAr = formatTimestamp(dto.last_active_at),
-            isCurrent = false,
+            lastActiveEn = ts,
+            lastActiveAr = ts,
+            isCurrent = dto.is_current == true || (!currentDeviceUuid.isNullOrBlank() && dto.device_id == currentDeviceUuid),
         )
+    }
+
+    fun mergeActiveSessions(
+        devices: List<DeviceDto>,
+        authSessions: List<AuthSessionDto>,
+        currentDeviceUuid: String? = null,
+    ): List<ActiveSession> {
+        val authByDeviceId = authSessions
+            .filter { !it.device_id.isNullOrBlank() }
+            .associateBy { it.device_id!!.trim() }
+        val coveredDeviceIds = mutableSetOf<String>()
+        val result = mutableListOf<ActiveSession>()
+
+        devices.filter { it.is_active }.forEach { device ->
+            val mapped = mapDeviceToSession(device, currentDeviceUuid)
+            val uuid = device.device_uuid?.trim().orEmpty()
+            val matchingAuth = uuid.takeIf { it.isNotBlank() }?.let { authByDeviceId[it] }
+            if (uuid.isNotBlank()) coveredDeviceIds.add(uuid)
+            val enriched = if (matchingAuth != null) {
+                val authTs = formatTimestamp(matchingAuth.last_active_at)
+                mapped.copy(
+                    ipAddress = mapped.ipAddress.ifBlank { matchingAuth.ip_address.orEmpty() },
+                    locationEn = mapped.locationEn.ifBlank { matchingAuth.location.orEmpty() },
+                    locationAr = mapped.locationAr.ifBlank { matchingAuth.location.orEmpty() },
+                    lastActiveEn = mapped.lastActiveEn.ifBlank { authTs },
+                    lastActiveAr = mapped.lastActiveAr.ifBlank { authTs },
+                    isCurrent = mapped.isCurrent || matchingAuth.is_current == true,
+                )
+            } else {
+                mapped
+            }
+            if (enriched.id.isNotBlank()) {
+                result.add(enriched)
+            }
+        }
+
+        authSessions.forEach { auth ->
+            val devId = auth.device_id?.trim().orEmpty()
+            if (devId.isBlank() || devId !in coveredDeviceIds) {
+                val mappedAuth = mapAuthSession(auth, currentDeviceUuid)
+                if (mappedAuth.id.isNotBlank()) {
+                    result.add(mappedAuth)
+                }
+            }
+        }
+
+        return result
+            .distinctBy { it.id }
+            .sortedWith(compareByDescending<ActiveSession> { it.isCurrent })
     }
 
     fun mapAuditLog(dto: AuditLogDto): AuditLogEntry {

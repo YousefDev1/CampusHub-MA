@@ -1019,8 +1019,8 @@ class CampusAppState @JvmOverloads constructor(
         CampusRoute.GradesOverview,
         is CampusRoute.CourseGradesDetail,
         CampusRoute.TranscriptView -> "grades"
-        CampusRoute.Timetable -> "timetable"
-        CampusRoute.ExamsSchedule,
+        CampusRoute.Timetable,
+        CampusRoute.ExamsSchedule -> "timetable"
         is CampusRoute.ExamDetail -> "exams"
         CampusRoute.AttendanceOverview -> "attendance"
         CampusRoute.EventsList,
@@ -1052,8 +1052,8 @@ class CampusAppState @JvmOverloads constructor(
         CampusRoute.GradesOverview,
         is CampusRoute.CourseGradesDetail,
         CampusRoute.TranscriptView -> data.grades.isEmpty()
-        CampusRoute.Timetable -> data.timetable.isEmpty()
-        CampusRoute.ExamsSchedule,
+        CampusRoute.Timetable,
+        CampusRoute.ExamsSchedule -> data.timetable.isEmpty() && data.exams.isEmpty()
         is CampusRoute.ExamDetail -> data.exams.isEmpty()
         CampusRoute.AttendanceOverview -> data.attendanceRecords.isEmpty()
         CampusRoute.EventsList,
@@ -1812,7 +1812,20 @@ class CampusAppState @JvmOverloads constructor(
                 }.getOrNull()
             }
             when (res) {
-                is ApiResult.Success -> android.util.Log.d("SGU_FCM", "Registered FCM device on /devices: ${res.data.public_id ?: res.data.id}")
+                is ApiResult.Success -> {
+                    val mappedCurrent = BackendMapper.mapDeviceToSession(res.data, resolvedUuid)
+                    updateDataSnapshot(
+                        updateUi = { ui, merged -> ui.copy(data = merged) }
+                    ) { data ->
+                        val updated = BackendMapper.upsertById(
+                            existing = data.activeSessions,
+                            incoming = listOf(mappedCurrent),
+                            prependNew = true,
+                        ) { it.id }.sortedWith(compareByDescending<ActiveSession> { it.isCurrent })
+                        data.copy(activeSessions = updated)
+                    }
+                    android.util.Log.d("SGU_FCM", "Registered FCM device on /devices: ${res.data.public_id ?: res.data.id}")
+                }
                 is ApiResult.HttpError -> android.util.Log.w("SGU_FCM", "POST /devices failed (${res.statusCode}): ${res.message}")
                 is ApiResult.NetworkError -> android.util.Log.w("SGU_FCM", "POST /devices network error: ${res.message}")
                 null -> Unit
