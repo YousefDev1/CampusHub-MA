@@ -15,7 +15,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 
 @Immutable
-data class CampusExtendedColors(
+data class SguExtendedColors(
     val success: Color,
     val onSuccess: Color,
     val successContainer: Color,
@@ -40,7 +40,7 @@ data class CampusExtendedColors(
     val lightGold: Color
 )
 
-val LightExtendedColors = CampusExtendedColors(
+val LightExtendedColors = SguExtendedColors(
     success = SuccessLight,
     onSuccess = OnSuccessLight,
     successContainer = SuccessContainerLight,
@@ -64,7 +64,7 @@ val LightExtendedColors = CampusExtendedColors(
     lightGold = LightGold
 )
 
-val DarkExtendedColors = CampusExtendedColors(
+val DarkExtendedColors = SguExtendedColors(
     success = SuccessDark,
     onSuccess = OnSuccessDark,
     successContainer = SuccessContainerDark,
@@ -88,11 +88,11 @@ val DarkExtendedColors = CampusExtendedColors(
     lightGold = LightGold
 )
 
-val LocalCampusExtendedColors = staticCompositionLocalOf { LightExtendedColors }
+val LocalSguExtendedColors = staticCompositionLocalOf { LightExtendedColors }
 val LocalIsArabic = staticCompositionLocalOf { false }
 
 // ── Brand Gradient Brushes ───────────────────────────────────────────────────
-object CampusGradients {
+object SguGradients {
     /** Primary: Royal Blue → Electric Blue */
     val primary = Brush.linearGradient(listOf(Color(0xFF1E3A8A), Color(0xFF2563EB), Color(0xFF3B82F6)))
 
@@ -188,16 +188,16 @@ fun bi(en: String, ar: String): String = if (LocalIsArabic.current) ar else en
  */
 fun bi(en: String, ar: String, isArabic: Boolean): String = if (isArabic) ar else en
 
-object CampusTheme {
-    val extendedColors: CampusExtendedColors
+object SguTheme {
+    val extendedColors: SguExtendedColors
         @Composable
         @ReadOnlyComposable
-        get() = LocalCampusExtendedColors.current
+        get() = LocalSguExtendedColors.current
 
-    val spacing: CampusSpacingTokens
+    val spacing: SguSpacingTokens
         @Composable
         @ReadOnlyComposable
-        get() = LocalCampusSpacing.current
+        get() = LocalSguSpacing.current
 
     val isArabic: Boolean
         @Composable
@@ -210,7 +210,7 @@ object CampusTheme {
  * Supports Light & Dark themes and automatic Arabic (RTL) / English (LTR) directionality.
  */
 @Composable
-fun CampusTheme(
+fun SguTheme(
     darkTheme: Boolean = false,
     isArabic: Boolean = false,
     layoutDirection: LayoutDirection = if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
@@ -218,19 +218,19 @@ fun CampusTheme(
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
-    val glassColors = if (darkTheme) DarkGlassColors else LightGlassColors
+    val surfaceColors = if (darkTheme) DarkSguSurfaceColors else LightSguSurfaceColors
 
     CompositionLocalProvider(
-        LocalCampusExtendedColors provides extendedColors,
-        LocalGlassColors provides glassColors,
-        LocalCampusSpacing provides CampusSpacing,
+        LocalSguExtendedColors provides extendedColors,
+        LocalSguSurfaceColors provides surfaceColors,
+        LocalSguSpacing provides SguSpacing,
         LocalIsArabic provides isArabic,
         LocalLayoutDirection provides layoutDirection
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = CampusTypography,
-            shapes = CampusShapes,
+            typography = SguTypography,
+            shapes = SguShapes,
             content = content
         )
     }

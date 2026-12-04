@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.dp
  * 4dp baseline spacing tokens for SGU.
  */
 @Immutable
-data class CampusSpacingTokens(
+data class SguSpacingTokens(
     val xxs: Dp = 2.dp,
     val xs: Dp = 4.dp,
     val sm: Dp = 8.dp,
@@ -26,6 +26,6 @@ data class CampusSpacingTokens(
     val minTouchTarget: Dp = 48.dp
 )
 
-val CampusSpacing = CampusSpacingTokens()
+val SguSpacing = SguSpacingTokens()
 
-val LocalCampusSpacing = staticCompositionLocalOf { CampusSpacing }
+val LocalSguSpacing = staticCompositionLocalOf { SguSpacing }
