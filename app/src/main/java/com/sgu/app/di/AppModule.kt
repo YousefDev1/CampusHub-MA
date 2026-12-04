@@ -1,12 +1,12 @@
 package com.sgu.app.di
 
 import android.content.Context
-import com.sgu.app.data.CampusRepository
-import com.sgu.app.data.CampusSnapshotStore
-import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.SguRepository
+import com.sgu.app.data.SguSnapshotStore
+import com.sgu.app.data.*
 import com.sgu.app.data.UserSessionStore
 import com.sgu.app.network.AppPreferencesStorage
-import com.sgu.app.network.CampusApiClient
+import com.sgu.app.network.*
 import com.sgu.app.network.EncryptedTokenStorage
 import com.sgu.app.network.NetworkMonitor
 import com.sgu.app.network.SharedPreferencesAppPreferences
@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import javax.inject.Singleton
 
 /**
- * Decouples [CampusApiClient]'s 401 session-expired callback from [com.sgu.app.state.CampusAppState]
+ * Decouples [SguApiClient]'s 401 session-expired callback from [com.sgu.app.state.SguAppState]
  * without circular DI references.
  */
 @Singleton
@@ -57,12 +57,12 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideCampusApiClient(
+    fun provideSguApiClient(
         @ApplicationContext context: Context,
         tokenStorage: TokenStorage,
         networkMonitor: NetworkMonitor,
         sessionExpiryNotifier: SessionExpiryNotifier,
-    ): CampusApiClient = CampusApiClient(
+    ): SguApiClient = SguApiClient(
         tokenStorage = tokenStorage,
         onSessionExpired = { sessionExpiryNotifier.notifyExpired() },
         cacheDir = context.cacheDir,
@@ -71,21 +71,21 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideRemoteCampusSyncService(
-        apiClient: CampusApiClient,
+    fun provideSguRemoteSyncService(
+        apiClient: SguApiClient,
         tokenStorage: TokenStorage,
-    ): RemoteCampusSyncService = RemoteCampusSyncService(
+    ): SguRemoteSyncService = SguRemoteSyncService(
         apiClient = apiClient,
         tokenStorage = tokenStorage,
     )
 
     @Provides
     @Singleton
-    fun provideCampusRepository(): CampusRepository = CampusRepository()
+    fun provideSguRepository(): SguRepository = SguRepository()
 
     @Provides
     @Singleton
-    fun provideCampusSnapshotStore(repository: CampusRepository): CampusSnapshotStore = repository
+    fun provideSguSnapshotStore(repository: SguRepository): SguSnapshotStore = repository
 
     @Provides
     @Singleton

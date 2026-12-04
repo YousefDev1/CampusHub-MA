@@ -48,7 +48,7 @@ sealed interface SessionLifecycleSignal {
 
     data class RefreshFullSnapshot(
         val user: User,
-        val snapshot: CampusDataSnapshot,
+        val snapshot: SguDataSnapshot,
         val privacySettings: PrivacySettings,
         val notificationPreferences: NotificationPreferences,
         val syncWarnings: List<String>,
@@ -59,7 +59,7 @@ sealed interface SessionLifecycleSignal {
 /**
  * Single authoritative reactive store for authenticated user identity, profile preferences,
  * privacy settings, cached user persistence lock, and session generation ownership.
- * Shared by [com.sgu.app.state.CampusAppState] and [com.sgu.app.feature.profile.ProfileViewModel].
+ * Shared by [com.sgu.app.state.SguAppState] and [com.sgu.app.feature.profile.ProfileViewModel].
  */
 @Singleton
 class UserSessionStore(

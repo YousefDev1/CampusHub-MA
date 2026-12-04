@@ -9,11 +9,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Immutable data snapshot backing [CampusRepository] and [com.sgu.app.state.CampusAppState].
+ * Immutable data snapshot backing [SguRepository] and [com.sgu.app.state.SguAppState].
  * Defaults strictly to empty collections so zero static/fake data ever appears in production.
  */
 @Immutable
-data class CampusDataSnapshot(
+data class SguDataSnapshot(
     val users: List<User> = emptyList(),
     val activeSessions: List<ActiveSession> = emptyList(),
     val courses: List<Course> = emptyList(),
@@ -31,7 +31,7 @@ data class CampusDataSnapshot(
     val examNotifications: List<ExamNotification> = emptyList(),
     val attendanceRecords: List<AttendanceRecord> = emptyList(),
     val announcements: List<Announcement> = emptyList(),
-    val campusEvents: List<CampusEvent> = emptyList(),
+    val events: List<SguEvent> = emptyList(),
     val eventFeedbacks: List<EventFeedback> = emptyList(),
     val libraryBooks: List<LibraryBook> = emptyList(),
     val libraryLoanHistory: List<LibraryLoanHistoryItem> = emptyList(),
@@ -71,29 +71,29 @@ data class CampusDataSnapshot(
 /**
  * Abstraction for in-memory snapshot state, enabling test fakes and decoupled ViewModels.
  */
-interface CampusSnapshotStore {
-    val snapshotFlow: StateFlow<CampusDataSnapshot>
-    fun current(): CampusDataSnapshot
-    fun update(transform: (CampusDataSnapshot) -> CampusDataSnapshot): CampusDataSnapshot
+interface SguSnapshotStore {
+    val snapshotFlow: StateFlow<SguDataSnapshot>
+    fun current(): SguDataSnapshot
+    fun update(transform: (SguDataSnapshot) -> SguDataSnapshot): SguDataSnapshot
     fun clear()
 }
 
 /**
  * In-memory snapshot holder & academic domain helpers for SGU.
  */
-class CampusRepository(
-    initialData: CampusDataSnapshot = CampusDataSnapshot()
-) : CampusSnapshotStore {
+class SguRepository(
+    initialData: SguDataSnapshot = SguDataSnapshot()
+) : SguSnapshotStore {
     private val lock = Any()
 
     @Volatile
-    private var snapshot: CampusDataSnapshot = initialData
+    private var snapshot: SguDataSnapshot = initialData
     private val _snapshotFlow = MutableStateFlow(initialData)
-    override val snapshotFlow: StateFlow<CampusDataSnapshot> = _snapshotFlow.asStateFlow()
+    override val snapshotFlow: StateFlow<SguDataSnapshot> = _snapshotFlow.asStateFlow()
 
-    override fun current(): CampusDataSnapshot = snapshot
+    override fun current(): SguDataSnapshot = snapshot
 
-    override fun update(transform: (CampusDataSnapshot) -> CampusDataSnapshot): CampusDataSnapshot =
+    override fun update(transform: (SguDataSnapshot) -> SguDataSnapshot): SguDataSnapshot =
         synchronized(lock) {
             val next = transform(snapshot)
             snapshot = next
@@ -102,7 +102,7 @@ class CampusRepository(
         }
 
     override fun clear(): Unit = synchronized(lock) {
-        val empty = CampusDataSnapshot()
+        val empty = SguDataSnapshot()
         snapshot = empty
         _snapshotFlow.value = empty
     }
