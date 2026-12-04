@@ -1,5 +1,6 @@
-package com.sgu.app.ui.screens.student
+﻿package com.sgu.app.ui.screens.student
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,23 +13,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Apartment
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.Contacts
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.Grade
-import androidx.compose.material.icons.filled.HowToReg
-import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material.icons.filled.RoomService
 import androidx.compose.material.icons.filled.Search
@@ -45,21 +38,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.sgu.app.model.TicketStatus
 import com.sgu.app.navigation.CampusRoute
 import com.sgu.app.state.CampusAppState
 import com.sgu.app.state.CampusUiState
 import com.sgu.app.ui.components.feedback.CampusStateScaffold
+import com.sgu.app.ui.components.feedback.SectionAccentBar
 import com.sgu.app.ui.components.navigation.CampusTopBar
 import com.sgu.app.ui.components.glass.GlassCard
 import com.sgu.app.ui.components.glass.GlassContainer
 import com.sgu.app.ui.components.glass.GlassIconButton
 import com.sgu.app.ui.theme.CampusSpacing
-import com.sgu.app.ui.theme.CyanAccent
 import com.sgu.app.ui.theme.GlassIntensity
 import com.sgu.app.ui.theme.GlassShapes
 import com.sgu.app.ui.theme.GlassTheme
-import com.sgu.app.ui.theme.GlassTypography
+import com.sgu.app.ui.theme.LocalBottomBarHeight
 import com.sgu.app.ui.theme.bi
 
 private data class HubServiceDestination(
@@ -81,8 +76,9 @@ fun ServicesHubScreen(
     val activeRequestsCount = uiState.data.adminRequests.count {
         it.requesterId == uiState.currentUser.universityId || it.requesterId == uiState.currentUser.id
     }
-    val borrowedBooksCount = uiState.data.libraryBooks.count { it.borrowedByMe }
-    val registeredEventsCount = uiState.data.campusEvents.count { it.isRegistered }
+    val openTicketsCount = uiState.data.supportTickets.count {
+        it.status == TicketStatus.OPEN || it.status == TicketStatus.IN_PROGRESS
+    }
 
     val adminGroup = listOf(
         HubServiceDestination(
@@ -98,78 +94,30 @@ fun ServicesHubScreen(
         HubServiceDestination(
             "Support center", "مركز الدعم الفني",
             "IT helpdesk, Wi-Fi guides, and FAQs", "تذاكر الدعم والإنترنت والأسئلة الشائعة",
-            Icons.Default.SupportAgent, CampusRoute.SupportHome
+            Icons.Default.SupportAgent, CampusRoute.SupportHome, openTicketsCount
         ),
         HubServiceDestination(
             "Complaints & feedback", "الشكاوى والمقترحات",
             "Submit confidential campus reports", "تقديم الشكاوى السرية ومتابعتها",
             Icons.Default.ReportProblem, CampusRoute.ComplaintsList
-        ),
-        HubServiceDestination(
-            "Department directory", "دليل الأقسام والمكاتب",
-            "Campus offices, contacts, and hours", "عناوين المكاتب وساعات العمل الرسمية",
-            Icons.Default.Contacts, CampusRoute.DepartmentDirectory
         )
     )
 
-    val academicGroup = listOf(
+    val featuredResources = listOf(
         HubServiceDestination(
-            "Timetable & calendar", "الجدول الدراسي والتقويم",
-            "Weekly, daily, and monthly schedule", "العرض الأسبوعي واليومي والشهري",
-            Icons.Default.CalendarMonth, CampusRoute.Timetable
+            "Digital Library", "المكتبة الرقمية",
+            "Catalog search, loans & shelf locations", "البحث في الكتب والاستعارة ومواقع الأرفف",
+            Icons.AutoMirrored.Filled.MenuBook, CampusRoute.LibraryCatalog, uiState.data.libraryBooks.size
         ),
         HubServiceDestination(
-            "Room & building directory", "دليل القاعات والمباني",
-            "Halls, labs, capacities, and directions", "القاعات والمعامل والسعة والاتجاهات",
-            Icons.Default.Apartment, CampusRoute.RoomDirectory
+            "Campus Events", "فعاليات الجامعة",
+            "Workshops, career fairs & digital passes", "ورش العمل ومعارض التوظيف والتذاكر الرقمية",
+            Icons.Default.Event, CampusRoute.EventsList, uiState.data.campusEvents.size
         ),
         HubServiceDestination(
-            "Exams schedule", "جدول الامتحانات",
-            "Exam dates, halls, seats, and alerts", "المواعيد والقاعات وأرقام المقاعد والتنبيهات",
-            Icons.Default.Quiz, CampusRoute.ExamsSchedule, uiState.data.examNotifications.count { !it.isRead }
-        ),
-        HubServiceDestination(
-            "Attendance records", "سجل الحضور والغياب",
-            "Per-course attendance history and rates", "سجل الجلسات ونسب الحضور لكل مقرر",
-            Icons.AutoMirrored.Filled.FactCheck, CampusRoute.AttendanceOverview
-        ),
-        HubServiceDestination(
-            "Grades & transcript", "الدرجات والسجل الأكاديمي",
-            "Published grades, GPA, and credit progress", "الدرجات المنشورة والمعدل والساعات المعتمدة",
-            Icons.Default.Grade, CampusRoute.GradesOverview
-        ),
-        HubServiceDestination(
-            "Course registration", "تسجيل المقررات",
-            "Add, drop, and review enrollment history", "إضافة وحذف المقررات وسجل التسجيل",
-            Icons.Default.HowToReg, CampusRoute.CourseRegistration
-        )
-    )
-
-    val campusLifeGroup = listOf(
-        HubServiceDestination(
-            "Digital library", "المكتبة الرقمية",
-            "Catalog search, loans, and shelf locations", "البحث في الكتب والاستعارة ومواقع الأرفف",
-            Icons.AutoMirrored.Filled.MenuBook, CampusRoute.LibraryCatalog, borrowedBooksCount
-        ),
-        HubServiceDestination(
-            "Campus events", "فعاليات الجامعة",
-            "Workshops, career fairs, and digital passes", "ورش العمل ومعارض التوظيف والتذاكر الرقمية",
-            Icons.Default.Event, CampusRoute.EventsList, registeredEventsCount
-        ),
-        HubServiceDestination(
-            "Messages & chat", "الرسائل والمحادثات",
-            "Direct chats with TAs, offices, and peers", "المحادثات مع المعيدين والمكاتب والزملاء",
-            Icons.AutoMirrored.Filled.Chat, CampusRoute.ChatList, uiState.unreadMessagesCount
-        ),
-        HubServiceDestination(
-            "Official announcements", "الإعلانات الرسمية",
-            "University, faculty, and course notices", "أخبار الجامعة والكليات والمقررات",
-            Icons.Default.Campaign, CampusRoute.AnnouncementsFeed
-        ),
-        HubServiceDestination(
-            "Academic transcript", "بيان الدرجات",
-            "Semester history and GPA calculator", "تفاصيل الفصول السابقة وحاسبة المعدل",
-            Icons.Default.Description, CampusRoute.TranscriptView
+            "Official Announcements", "الإعلانات الرسمية",
+            "University, faculty & course notices", "أخبار الجامعة والكليات والمقررات",
+            Icons.Default.Campaign, CampusRoute.AnnouncementsFeed, uiState.data.announcements.size
         )
     )
 
@@ -180,13 +128,14 @@ fun ServicesHubScreen(
             CampusTopBar(
                 title = bi("Services hub", "مركز الخدمات"),
                 subtitle = bi("El Saleheya El Gadida University", "جامعة الصالحية الجديدة"),
-                onBack = { appState.navigateBack() },
+                onBack = if (uiState.backStack.size > 1) { { appState.navigateBack() } } else null,
                 backContentDescription = bi("Back", "رجوع"),
                 actions = {
                     GlassIconButton(
                         onClick = { appState.navigateTo(CampusRoute.GlobalSearch) },
                         icon = Icons.Default.Search,
-                        contentDescription = bi("Search services", "البحث في الخدمات")
+                        contentDescription = bi("Search services", "البحث في الخدمات"),
+                        tint = GlassTheme.colors.textPrimary
                     )
                 }
             )
@@ -210,91 +159,128 @@ fun ServicesHubScreen(
                     horizontal = CampusSpacing.screenHorizontal,
                     vertical = CampusSpacing.lg
                 ),
-                verticalArrangement = Arrangement.spacedBy(CampusSpacing.xl)
+                verticalArrangement = Arrangement.spacedBy(CampusSpacing.md)
             ) {
-                item(key = "hub_summary_metrics") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(CampusSpacing.md)
-                    ) {
-                        GlassCard(
-                            onClick = { appState.navigateTo(CampusRoute.MyRequests) },
-                            intensity = GlassIntensity.Hero,
-                            accentGlow = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = bi("Active requests", "طلبات نشطة"),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = GlassTheme.colors.textSecondary
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = activeRequestsCount.toString(),
-                                style = GlassTypography.metricValue.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = bi("Student Affairs", "شؤون الطلاب"),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = GlassTheme.colors.textSecondary
-                            )
-                        }
-                        GlassCard(
-                            onClick = { appState.navigateTo(CampusRoute.MyBorrowedBooks) },
-                            intensity = GlassIntensity.Hero,
-                            accentGlow = CyanAccent,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = bi("Borrowed books", "كتب مستعارة"),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = GlassTheme.colors.textSecondary
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = borrowedBooksCount.toString(),
-                                style = GlassTypography.metricValue.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = bi("Central Library", "المكتبة المركزية"),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = GlassTheme.colors.textSecondary
-                            )
-                        }
-                    }
-                }
-
                 item(key = "hub_group_admin") {
                     ServiceHubGroupCard(
                         sectionTitle = bi("Administrative & support", "الخدمات الإدارية والدعم"),
-                        subtitle = bi("Requests, helpdesk & university offices", "الطلبات والدعم الفني ومكاتب الجامعة"),
+                        subtitle = bi("Requests & technical support", "الطلبات الجامعية والدعم الفني والشكاوى"),
                         items = adminGroup,
                         onSelect = { appState.navigateTo(it) }
                     )
                 }
 
-                item(key = "hub_group_academic") {
-                    ServiceHubGroupCard(
-                        sectionTitle = bi("Academic & schedule", "الأكاديميات والجدول"),
-                        subtitle = bi("Timetable, rooms, exams, grades & registration", "الجدول والقاعات والامتحانات والدرجات والتسجيل"),
-                        items = academicGroup,
-                        onSelect = { appState.navigateTo(it) }
-                    )
+                item(key = "campus_resources_header") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = CampusSpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SectionAccentBar(color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            text = bi("Campus library, events & notices", "المكتبة والفعاليات والإعلانات"),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = GlassTheme.colors.textPrimary
+                        )
+                    }
                 }
 
-                item(key = "hub_group_campus") {
-                    ServiceHubGroupCard(
-                        sectionTitle = bi("Campus life & communication", "الحياة الجامعية والتواصل"),
-                        subtitle = bi("Library, events, messages & official notices", "المكتبة والفعاليات والرسائل والإعلانات"),
-                        items = campusLifeGroup,
-                        onSelect = { appState.navigateTo(it) }
+                featuredResources.forEach { resource ->
+                    item(key = "featured_${resource.titleEn}") {
+                        ServiceFeaturedResourceCard(
+                            item = resource,
+                            onClick = { appState.navigateTo(resource.route) }
+                        )
+                    }
+                }
+
+                item(key = "bottom_nav_spacer") {
+                    Spacer(modifier = Modifier.height(LocalBottomBarHeight.current))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServiceFeaturedResourceCard(
+    item: HubServiceDestination,
+    onClick: () -> Unit
+) {
+    val glass = GlassTheme.colors
+    val monoInk = glass.textPrimary
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        intensity = GlassIntensity.Hero,
+        shape = GlassShapes.card,
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(40.dp)
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+            Box(
+                modifier = Modifier.size(32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = null,
+                    tint = monoInk,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = bi(item.titleEn, item.titleAr),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = monoInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = bi(item.subtitleEn, item.subtitleAr),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = glass.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (item.badgeCount > 0) {
+                Surface(
+                    shape = RectangleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer
+                ) {
+                    Text(
+                        text = if (item.badgeCount > 99) "99+" else item.badgeCount.toString(),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
             }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = glass.textSecondary,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }
@@ -346,7 +332,7 @@ private fun ServiceHubGroupCard(
                     }
                     if (destination.badgeCount > 0) {
                         Surface(
-                            shape = CircleShape,
+                            shape = RectangleShape,
                             color = MaterialTheme.colorScheme.secondaryContainer
                         ) {
                             Text(

@@ -15,16 +15,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Grade
 import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.material.icons.filled.MeetingRoom
-import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -32,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +41,7 @@ import com.sgu.app.ui.components.cards.CampusCard
 import com.sgu.app.ui.components.cards.CampusCardVariant
 import com.sgu.app.ui.components.navigation.CampusTopBar
 import com.sgu.app.ui.theme.CampusSpacing
+import com.sgu.app.ui.theme.GlassTheme
 import com.sgu.app.ui.theme.LocalBottomBarHeight
 import com.sgu.app.ui.theme.bi
 
@@ -68,10 +65,10 @@ fun CoursesListScreen(
 
     val menuItems = listOf(
         AcademicMenuTile(
-            titleEn = "Timetable",
-            titleAr = "الجدول الدراسي",
-            subtitleEn = "Weekly lectures & labs",
-            subtitleAr = "المحاضرات والسكاشن الأسبوعية",
+            titleEn = "Schedules",
+            titleAr = "الجداول والامتحانات",
+            subtitleEn = "Timetable & exams",
+            subtitleAr = "الجدول الدراسي والامتحانات",
             icon = Icons.Default.CalendarMonth,
             accentColor = Color(0xFF2563EB),
             route = CampusRoute.Timetable
@@ -79,20 +76,11 @@ fun CoursesListScreen(
         AcademicMenuTile(
             titleEn = "Grades",
             titleAr = "الدرجات",
-            subtitleEn = "Term results & points",
-            subtitleAr = "نتائج المواد والتقديرات",
+            subtitleEn = "Midterm, practical & terms",
+            subtitleAr = "الميدتيرم والعملي ودرجات الفصول",
             icon = Icons.Default.Grade,
             accentColor = Color(0xFF059669),
             route = CampusRoute.GradesOverview
-        ),
-        AcademicMenuTile(
-            titleEn = "Exams",
-            titleAr = "الامتحانات",
-            subtitleEn = "Dates, halls & seats",
-            subtitleAr = "المواعيد والقاعات وأرقام الجلوس",
-            icon = Icons.Default.Quiz,
-            accentColor = Color(0xFFDC2626),
-            route = CampusRoute.ExamsSchedule
         ),
         AcademicMenuTile(
             titleEn = "Attendance",
@@ -111,15 +99,6 @@ fun CoursesListScreen(
             icon = Icons.Default.HowToReg,
             accentColor = Color(0xFF7C3AED),
             route = CampusRoute.CourseRegistration
-        ),
-        AcademicMenuTile(
-            titleEn = "Transcript",
-            titleAr = "السجل الأكاديمي",
-            subtitleEn = "Full academic record",
-            subtitleAr = "السجل الكامل للفصول السابقة",
-            icon = Icons.Default.Description,
-            accentColor = Color(0xFF0891B2),
-            route = CampusRoute.TranscriptView
         ),
         AcademicMenuTile(
             titleEn = "GPA Calculator",
@@ -182,10 +161,11 @@ private fun AcademicMenuGridCard(
     isArabic: Boolean,
     onClick: () -> Unit
 ) {
+    val monoInk = GlassTheme.colors.textPrimary
     CampusCard(
         modifier = Modifier
             .fillMaxWidth()
-            .height(132.dp),
+            .height(112.dp),
         variant = CampusCardVariant.Outlined,
         onClick = onClick
     ) {
@@ -193,39 +173,30 @@ private fun AcademicMenuGridCard(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Start,
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                modifier = Modifier.size(32.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(item.accentColor.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = item.icon,
-                        contentDescription = null,
-                        tint = item.accentColor,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = null,
+                    tint = monoInk,
+                    modifier = Modifier.size(24.dp)
+                )
             }
             Spacer(modifier = Modifier.height(6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = if (isArabic) item.titleAr else item.titleEn,
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = monoInk,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = if (isArabic) item.subtitleAr else item.subtitleEn,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = GlassTheme.colors.textSecondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )

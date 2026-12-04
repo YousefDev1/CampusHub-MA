@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.RoomService
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -332,6 +333,11 @@ fun GlobalSearchScreen(
                                             rowChips.forEach { suggestion ->
                                                 AssistChip(
                                                     onClick = { query = suggestion },
+                                                    border = null,
+                                                    colors = AssistChipDefaults.assistChipColors(
+                                                        containerColor = GlassTheme.colors.fillUltraThin,
+                                                        labelColor = GlassTheme.colors.textPrimary
+                                                    ),
                                                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                                     label = {
                                                         Text(
