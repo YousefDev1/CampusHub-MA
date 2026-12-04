@@ -2,7 +2,7 @@ package com.sgu.app.feature.finance
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.*
 import com.sgu.app.data.UserSessionStore
 import com.sgu.app.feature.common.GuardedMutationExecutor
 import com.sgu.app.network.ApiResult
@@ -21,7 +21,7 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class FinanceViewModel @Inject constructor(
-    private val syncService: RemoteCampusSyncService,
+    private val syncService: SguRemoteSyncService,
     private val userSessionStore: UserSessionStore = UserSessionStore(),
 ) : ViewModel() {
 

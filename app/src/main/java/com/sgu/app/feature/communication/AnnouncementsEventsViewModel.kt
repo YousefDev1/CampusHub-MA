@@ -1,18 +1,18 @@
-﻿package com.sgu.app.feature.communication
+package com.sgu.app.feature.communication
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.sgu.app.data.BackendMapper
-import com.sgu.app.data.CampusDataSnapshot
-import com.sgu.app.data.CampusSnapshotStore
-import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.*
+import com.sgu.app.data.SguDataSnapshot
+import com.sgu.app.data.SguSnapshotStore
+import com.sgu.app.data.*
 import com.sgu.app.data.UserSessionStore
-import com.sgu.app.feature.common.CampusErrorFormatter
-import com.sgu.app.feature.common.CampusPermissionHelper
-import com.sgu.app.feature.common.CampusTimeFormatters
+import com.sgu.app.feature.common.SguErrorFormatter
+import com.sgu.app.feature.common.SguPermissionHelper
+import com.sgu.app.feature.common.SguTimeFormatters
 import com.sgu.app.feature.common.GuardedMutationExecutor
 import com.sgu.app.model.*
-import com.sgu.app.navigation.CampusPermission
+import com.sgu.app.navigation.SguPermission
 import com.sgu.app.network.ApiResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,8 +27,8 @@ private const val NOTIFICATIONS_PAGE_SIZE = 50
 
 @HiltViewModel
 class AnnouncementsEventsViewModel @Inject constructor(
-    private val syncService: RemoteCampusSyncService?,
-    private val snapshotStore: CampusSnapshotStore,
+    private val syncService: SguRemoteSyncService?,
+    private val snapshotStore: SguSnapshotStore,
     private val userSessionStore: UserSessionStore = UserSessionStore(),
 ) : ViewModel() {
 
@@ -71,23 +71,23 @@ class AnnouncementsEventsViewModel @Inject constructor(
     }
 
     private fun handleBackendFailure(res: ApiResult<*>) {
-        val (en, ar) = CampusErrorFormatter.formatFailure(res) ?: return
+        val (en, ar) = SguErrorFormatter.formatFailure(res) ?: return
         setBanner(en, ar, isError = true)
     }
 
-    private fun requirePermission(permission: CampusPermission): Boolean =
-        CampusPermissionHelper.checkPermission(userSessionStore.state.value.currentUser.role, permission) { en, ar ->
+    private fun requirePermission(permission: SguPermission): Boolean =
+        SguPermissionHelper.checkPermission(userSessionStore.state.value.currentUser.role, permission) { en, ar ->
             setBanner(en, ar, isError = true)
         }
 
-    private fun formatIsoToLocalTimestamp(raw: String?): String = CampusTimeFormatters.formatIsoToLocalTimestamp(raw)
-    private fun formatNowLocalTimestamp(): String = CampusTimeFormatters.formatNowLocalTimestamp()
+    private fun formatIsoToLocalTimestamp(raw: String?): String = SguTimeFormatters.formatIsoToLocalTimestamp(raw)
+    private fun formatNowLocalTimestamp(): String = SguTimeFormatters.formatNowLocalTimestamp()
 
     private inline fun launchGuardedAction(
         actionKey: String,
         showLoading: Boolean = true,
         crossinline onRejected: () -> Unit = {},
-        crossinline block: suspend (RemoteCampusSyncService, Long) -> Unit,
+        crossinline block: suspend (SguRemoteSyncService, Long) -> Unit,
     ) {
         executor.launch(
             scope = viewModelScope,
@@ -111,7 +111,7 @@ class AnnouncementsEventsViewModel @Inject constructor(
         bannerEn: String? = null,
         bannerAr: String? = null,
         crossinline call: suspend () -> ApiResult<T>,
-        crossinline reduce: (CampusDataSnapshot, T) -> CampusDataSnapshot,
+        crossinline reduce: (SguDataSnapshot, T) -> SguDataSnapshot,
     ) {
         launchGuardedAction(actionKey = actionKey) { _, opGeneration ->
             when (val res = call()) {
@@ -129,8 +129,8 @@ class AnnouncementsEventsViewModel @Inject constructor(
         bannerEn: String? = null,
         bannerAr: String? = null,
         isBannerError: Boolean = false,
-        crossinline transform: (CampusDataSnapshot) -> CampusDataSnapshot,
-    ): CampusDataSnapshot {
+        crossinline transform: (SguDataSnapshot) -> SguDataSnapshot,
+    ): SguDataSnapshot {
         val snap = snapshotStore.update { transform(it) }
         if (bannerEn != null && bannerAr != null) setBanner(bannerEn, bannerAr, isBannerError)
         return snap
@@ -140,9 +140,9 @@ class AnnouncementsEventsViewModel @Inject constructor(
         isLoading: Boolean,
         hasMore: Boolean,
         crossinline setLoading: (CommunicationUiState, Boolean) -> CommunicationUiState,
-        noinline fetch: suspend (RemoteCampusSyncService) -> ApiResult<T>,
-        crossinline reduceData: (CampusDataSnapshot, T) -> CampusDataSnapshot,
-        crossinline applySuccess: (CommunicationUiState, CampusDataSnapshot, T) -> CommunicationUiState,
+        noinline fetch: suspend (SguRemoteSyncService) -> ApiResult<T>,
+        crossinline reduceData: (SguDataSnapshot, T) -> SguDataSnapshot,
+        crossinline applySuccess: (CommunicationUiState, SguDataSnapshot, T) -> CommunicationUiState,
     ) {
         if (isLoading || !hasMore) return
         launchGuardedAction(actionKey = "paginate_", showLoading = false) { service, opGeneration ->
@@ -304,7 +304,7 @@ fun togglePinAnnouncement(announcementId: String) {
 
 fun toggleEventRsvp(eventId: String) {
     val service = syncService ?: return
-    val event = snapshotStore.current().campusEvents.firstOrNull { it.id == eventId } ?: return
+    val event = snapshotStore.current().events.firstOrNull { it.id == eventId } ?: return
     val targetRegistered = !event.isRegistered
     viewModelScope.launch {
         if (targetRegistered) {
@@ -316,7 +316,7 @@ fun toggleEventRsvp(eventId: String) {
                         bannerAr = "تم تأكيد التسجيل والتذكرة الرقمية جاهزة.",
                     ) { data ->
                         data.copy(
-                            campusEvents = data.campusEvents.map { ev ->
+                            events = data.events.map { ev ->
                                 if (ev.id == eventId) {
                                     ev.copy(
                                         isRegistered = true,
@@ -338,7 +338,7 @@ fun toggleEventRsvp(eventId: String) {
                         bannerAr = "تم إلغاء التسجيل.",
                     ) { data ->
                         data.copy(
-                            campusEvents = data.campusEvents.map { ev ->
+                            events = data.events.map { ev ->
                                 if (ev.id == eventId) {
                                     ev.copy(
                                         isRegistered = false,
@@ -357,7 +357,7 @@ fun toggleEventRsvp(eventId: String) {
 }
 
 fun checkInEvent(eventId: String, registrationOrQrCode: String? = null) {
-    if (!requirePermission(CampusPermission.CHECK_IN_EVENTS)) return
+    if (!requirePermission(SguPermission.CHECK_IN_EVENTS)) return
     val service = syncService ?: return
     viewModelScope.launch {
         val cleanCode = registrationOrQrCode?.trim()?.takeIf { it.isNotBlank() }
@@ -368,7 +368,7 @@ fun checkInEvent(eventId: String, registrationOrQrCode: String? = null) {
                     bannerAr = "تم تسجيل الحضور للفعالية.",
                 ) { data ->
                     data.copy(
-                        campusEvents = data.campusEvents.map {
+                        events = data.events.map {
                             if (it.id == eventId) it.copy(isRegistered = true, isCheckedIn = true) else it
                         }
                     )
@@ -426,7 +426,7 @@ fun submitEventFeedback(eventId: String, rating: Int, commentEn: String, comment
             setLoading = { s, loading -> s.copy(isLoadingMoreAnnouncements = loading) },
             fetch = { it.getAnnouncementsPage(page = nextPage, perPage = 25) },
             reduceData = { data, (items, _) ->
-                data.copy(announcements = BackendMapper.upsertById(data.announcements, items) { it.id })
+                data.copy(announcements = SguBackendMapper.upsertById(data.announcements, items) { it.id })
             },
             applySuccess = { s, _, (_, hasMore) ->
                 s.copy(announcementsPage = nextPage, announcementsHasMore = hasMore, isLoadingMoreAnnouncements = false)

@@ -1,9 +1,9 @@
-﻿package com.sgu.app.feature.profile
+package com.sgu.app.feature.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.sgu.app.data.CampusSnapshotStore
-import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.SguSnapshotStore
+import com.sgu.app.data.*
 import com.sgu.app.data.SessionLifecycleSignal
 import com.sgu.app.data.UserSessionStore
 import com.sgu.app.model.NotificationPreferences
@@ -29,13 +29,13 @@ import javax.inject.Inject
 /**
  * Focused feature ViewModel (PersonalDossierViewModel) sharing ProfileUiState and UserSessionStore.
  *
- * Shares [UserSessionStore] and [CampusSnapshotStore] as the single source of truth with
- * [com.sgu.app.state.CampusAppState], eliminating split-brain state across screens.
+ * Shares [UserSessionStore] and [SguSnapshotStore] as the single source of truth with
+ * [com.sgu.app.state.SguAppState], eliminating split-brain state across screens.
  */
 @HiltViewModel
 class PersonalDossierViewModel @Inject constructor(
-    private val syncService: RemoteCampusSyncService,
-    private val snapshotStore: CampusSnapshotStore,
+    private val syncService: SguRemoteSyncService,
+    private val snapshotStore: SguSnapshotStore,
     private val appPreferences: AppPreferencesStorage,
     private val userSessionStore: UserSessionStore = UserSessionStore(),
 ) : ViewModel() {
@@ -95,7 +95,7 @@ class PersonalDossierViewModel @Inject constructor(
     }
 
     /**
-     * Seeds initial state in standalone unit tests where [CampusAppState] is not running.
+     * Seeds initial state in standalone unit tests where [SguAppState] is not running.
      */
     fun bindInitialState(
         user: User,

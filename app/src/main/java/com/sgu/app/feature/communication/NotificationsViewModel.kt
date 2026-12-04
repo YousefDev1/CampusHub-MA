@@ -1,18 +1,18 @@
-﻿package com.sgu.app.feature.communication
+package com.sgu.app.feature.communication
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.sgu.app.data.BackendMapper
-import com.sgu.app.data.CampusDataSnapshot
-import com.sgu.app.data.CampusSnapshotStore
-import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.*
+import com.sgu.app.data.SguDataSnapshot
+import com.sgu.app.data.SguSnapshotStore
+import com.sgu.app.data.*
 import com.sgu.app.data.UserSessionStore
-import com.sgu.app.feature.common.CampusErrorFormatter
-import com.sgu.app.feature.common.CampusPermissionHelper
-import com.sgu.app.feature.common.CampusTimeFormatters
+import com.sgu.app.feature.common.SguErrorFormatter
+import com.sgu.app.feature.common.SguPermissionHelper
+import com.sgu.app.feature.common.SguTimeFormatters
 import com.sgu.app.feature.common.GuardedMutationExecutor
 import com.sgu.app.model.*
-import com.sgu.app.navigation.CampusPermission
+import com.sgu.app.navigation.SguPermission
 import com.sgu.app.network.ApiResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,8 +27,8 @@ private const val NOTIFICATIONS_PAGE_SIZE = 50
 
 @HiltViewModel
 class NotificationsViewModel @Inject constructor(
-    private val syncService: RemoteCampusSyncService?,
-    private val snapshotStore: CampusSnapshotStore,
+    private val syncService: SguRemoteSyncService?,
+    private val snapshotStore: SguSnapshotStore,
     private val userSessionStore: UserSessionStore = UserSessionStore(),
 ) : ViewModel() {
 
@@ -71,23 +71,23 @@ class NotificationsViewModel @Inject constructor(
     }
 
     private fun handleBackendFailure(res: ApiResult<*>) {
-        val (en, ar) = CampusErrorFormatter.formatFailure(res) ?: return
+        val (en, ar) = SguErrorFormatter.formatFailure(res) ?: return
         setBanner(en, ar, isError = true)
     }
 
-    private fun requirePermission(permission: CampusPermission): Boolean =
-        CampusPermissionHelper.checkPermission(userSessionStore.state.value.currentUser.role, permission) { en, ar ->
+    private fun requirePermission(permission: SguPermission): Boolean =
+        SguPermissionHelper.checkPermission(userSessionStore.state.value.currentUser.role, permission) { en, ar ->
             setBanner(en, ar, isError = true)
         }
 
-    private fun formatIsoToLocalTimestamp(raw: String?): String = CampusTimeFormatters.formatIsoToLocalTimestamp(raw)
-    private fun formatNowLocalTimestamp(): String = CampusTimeFormatters.formatNowLocalTimestamp()
+    private fun formatIsoToLocalTimestamp(raw: String?): String = SguTimeFormatters.formatIsoToLocalTimestamp(raw)
+    private fun formatNowLocalTimestamp(): String = SguTimeFormatters.formatNowLocalTimestamp()
 
     private inline fun launchGuardedAction(
         actionKey: String,
         showLoading: Boolean = true,
         crossinline onRejected: () -> Unit = {},
-        crossinline block: suspend (RemoteCampusSyncService, Long) -> Unit,
+        crossinline block: suspend (SguRemoteSyncService, Long) -> Unit,
     ) {
         executor.launch(
             scope = viewModelScope,
@@ -111,7 +111,7 @@ class NotificationsViewModel @Inject constructor(
         bannerEn: String? = null,
         bannerAr: String? = null,
         crossinline call: suspend () -> ApiResult<T>,
-        crossinline reduce: (CampusDataSnapshot, T) -> CampusDataSnapshot,
+        crossinline reduce: (SguDataSnapshot, T) -> SguDataSnapshot,
     ) {
         launchGuardedAction(actionKey = actionKey) { _, opGeneration ->
             when (val res = call()) {
@@ -129,8 +129,8 @@ class NotificationsViewModel @Inject constructor(
         bannerEn: String? = null,
         bannerAr: String? = null,
         isBannerError: Boolean = false,
-        crossinline transform: (CampusDataSnapshot) -> CampusDataSnapshot,
-    ): CampusDataSnapshot {
+        crossinline transform: (SguDataSnapshot) -> SguDataSnapshot,
+    ): SguDataSnapshot {
         val snap = snapshotStore.update { transform(it) }
         if (bannerEn != null && bannerAr != null) setBanner(bannerEn, bannerAr, isBannerError)
         return snap
@@ -140,9 +140,9 @@ class NotificationsViewModel @Inject constructor(
         isLoading: Boolean,
         hasMore: Boolean,
         crossinline setLoading: (CommunicationUiState, Boolean) -> CommunicationUiState,
-        noinline fetch: suspend (RemoteCampusSyncService) -> ApiResult<T>,
-        crossinline reduceData: (CampusDataSnapshot, T) -> CampusDataSnapshot,
-        crossinline applySuccess: (CommunicationUiState, CampusDataSnapshot, T) -> CommunicationUiState,
+        noinline fetch: suspend (SguRemoteSyncService) -> ApiResult<T>,
+        crossinline reduceData: (SguDataSnapshot, T) -> SguDataSnapshot,
+        crossinline applySuccess: (CommunicationUiState, SguDataSnapshot, T) -> CommunicationUiState,
     ) {
         if (isLoading || !hasMore) return
         launchGuardedAction(actionKey = "paginate_", showLoading = false) { service, opGeneration ->
@@ -226,7 +226,7 @@ fun loadMoreNotifications() {
             setLoading = { s, loading -> s.copy(isLoadingMoreNotifications = loading) },
             fetch = { it.getNotificationsPage(page = nextPage, perPage = NOTIFICATIONS_PAGE_SIZE) },
             reduceData = { data, pageData ->
-                data.copy(notifications = BackendMapper.upsertById(data.notifications, pageData.items) { it.id })
+                data.copy(notifications = SguBackendMapper.upsertById(data.notifications, pageData.items) { it.id })
             },
             applySuccess = { s, _, pageData ->
                 s.copy(

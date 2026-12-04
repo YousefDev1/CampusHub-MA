@@ -17,7 +17,7 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.sgu.app.MainActivity
 import com.sgu.app.R
-import com.sgu.app.navigation.CampusRoute
+import com.sgu.app.navigation.SguRoute
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import com.sgu.app.network.EncryptedTokenStorage
 import com.sgu.app.network.BackendConfig
-import com.sgu.app.network.CampusApiClient
+import com.sgu.app.network.*
 import com.sgu.app.network.RegisterDeviceRequest
 import com.sgu.app.network.registerDevice
 import kotlinx.coroutines.CoroutineScope
@@ -50,7 +50,7 @@ class SguFirebaseMessagingService : FirebaseMessagingService() {
         val tokenStorage = EncryptedTokenStorage(applicationContext)
         if (tokenStorage.getAccessToken().isNullOrBlank()) return
         val deviceUuid = SguPushTokenManager.getOrCreateDeviceUuid(applicationContext)
-        val apiClient = CampusApiClient(
+        val apiClient = SguApiClient(
             baseUrl = BackendConfig.BASE_URL,
             tokenStorage = tokenStorage,
         )
@@ -219,35 +219,35 @@ object SguPushTokenManager {
 }
 
 /**
- * Resolves FCM notification data payloads into in-app [CampusRoute] targets
+ * Resolves FCM notification data payloads into in-app [SguRoute] targets
  * for both cold-start (onCreate) and warm-start (onNewIntent) notification taps.
  */
 object SguNotificationDeepLinkRouter {
-    private val _pendingRoute = MutableStateFlow<CampusRoute?>(null)
-    val pendingRoute: StateFlow<CampusRoute?> = _pendingRoute.asStateFlow()
+    private val _pendingRoute = MutableStateFlow<SguRoute?>(null)
+    val pendingRoute: StateFlow<SguRoute?> = _pendingRoute.asStateFlow()
 
-    fun resolveRouteFromData(data: Map<String, String?>): CampusRoute? {
+    fun resolveRouteFromData(data: Map<String, String?>): SguRoute? {
         fun clean(key: String): String? = data[key]?.trim()?.takeIf { it.isNotEmpty() }
 
-        clean("conversation_id")?.let { return CampusRoute.ChatRoom(it) }
-        clean("service_request_id")?.let { return CampusRoute.RequestDetail(it) }
-        clean("ticket_id")?.let { return CampusRoute.TicketDetail(it) }
-        clean("complaint_id")?.let { return CampusRoute.ComplaintsList }
-        clean("announcement_id")?.let { return CampusRoute.AnnouncementDetail(it) }
-        clean("event_id")?.let { return CampusRoute.EventDetail(it) }
-        clean("post_id")?.let { return CampusRoute.PostDetail(it) }
-        clean("course_id")?.let { return CampusRoute.CourseDetail(it) }
+        clean("conversation_id")?.let { return SguRoute.ChatRoom(it) }
+        clean("service_request_id")?.let { return SguRoute.RequestDetail(it) }
+        clean("ticket_id")?.let { return SguRoute.TicketDetail(it) }
+        clean("complaint_id")?.let { return SguRoute.ComplaintsList }
+        clean("announcement_id")?.let { return SguRoute.AnnouncementDetail(it) }
+        clean("event_id")?.let { return SguRoute.EventDetail(it) }
+        clean("post_id")?.let { return SguRoute.PostDetail(it) }
+        clean("course_id")?.let { return SguRoute.CourseDetail(it) }
 
         val type = clean("type")?.lowercase() ?: return null
         return when {
-            type.contains("chat") || type.contains("message") -> CampusRoute.ChatList
-            type.contains("service") || type.contains("request") -> CampusRoute.MyRequests
-            type.contains("ticket") || type.contains("support") -> CampusRoute.SupportTickets
-            type.contains("complaint") -> CampusRoute.ComplaintsList
-            type.contains("announcement") -> CampusRoute.AnnouncementsFeed
-            type.contains("grade") -> CampusRoute.GradesOverview
-            type.contains("event") -> CampusRoute.EventsList
-            else -> CampusRoute.NotificationsCenter
+            type.contains("chat") || type.contains("message") -> SguRoute.ChatList
+            type.contains("service") || type.contains("request") -> SguRoute.MyRequests
+            type.contains("ticket") || type.contains("support") -> SguRoute.SupportTickets
+            type.contains("complaint") -> SguRoute.ComplaintsList
+            type.contains("announcement") -> SguRoute.AnnouncementsFeed
+            type.contains("grade") -> SguRoute.GradesOverview
+            type.contains("event") -> SguRoute.EventsList
+            else -> SguRoute.NotificationsCenter
         }
     }
 
@@ -262,7 +262,7 @@ object SguNotificationDeepLinkRouter {
         _pendingRoute.value = resolved
     }
 
-    fun consumePendingRoute(): CampusRoute? {
+    fun consumePendingRoute(): SguRoute? {
         val current = _pendingRoute.value
         _pendingRoute.value = null
         return current
@@ -288,7 +288,7 @@ object ActiveChatTracker {
 
 /**
  * Lightweight event bus emitting whenever Firebase FCM delivers a real server-side update,
- * allowing CampusAppState to run a selective delta sync without any periodic polling loops.
+ * allowing SguAppState to run a selective delta sync without any periodic polling loops.
  */
 object SguServerUpdateBus {
     private val _updates = MutableSharedFlow<String>(extraBufferCapacity = 8)

@@ -1,16 +1,16 @@
 package com.sgu.app.feature.common
 
-import com.sgu.app.data.BackendMapper
+import com.sgu.app.data.*
 import com.sgu.app.model.UserRole
-import com.sgu.app.navigation.CampusPermission
-import com.sgu.app.navigation.CampusRbac
+import com.sgu.app.navigation.SguPermission
+import com.sgu.app.navigation.SguRbac
 import com.sgu.app.network.ApiResult
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-object CampusTimeFormatters {
+object SguTimeFormatters {
     private val ISO_FRACTION_REGEX = Regex("\\.\\d+")
     private val ISO_TZ_OFFSET_REGEX = Regex(".*[+-]\\d{2}:\\d{2}$")
 
@@ -47,7 +47,7 @@ object CampusTimeFormatters {
                 timeZone = TimeZone.getDefault()
             }.format(parsed)
         } else {
-            BackendMapper.formatTimestamp(raw)
+            SguBackendMapper.formatTimestamp(raw)
         }
     }
 
@@ -57,7 +57,7 @@ object CampusTimeFormatters {
         }.format(Date())
 }
 
-object CampusErrorFormatter {
+object SguErrorFormatter {
     fun formatFailure(res: ApiResult<*>): Pair<String, String>? = when (res) {
         is ApiResult.HttpError ->
             ApiResult.sanitizeUserMessage(res.message, "Request failed (${res.statusCode}).") to
@@ -69,13 +69,13 @@ object CampusErrorFormatter {
     }
 }
 
-object CampusPermissionHelper {
+object SguPermissionHelper {
     fun checkPermission(
         role: UserRole,
-        permission: CampusPermission,
+        permission: SguPermission,
         onDenied: (en: String, ar: String) -> Unit,
     ): Boolean {
-        if (!CampusRbac.canPerform(role, permission)) {
+        if (!SguRbac.canPerform(role, permission)) {
             onDenied(
                 "Permission denied for ${role.displayNameEn}.",
                 "غير مصرح لدور ${role.displayNameAr}.",

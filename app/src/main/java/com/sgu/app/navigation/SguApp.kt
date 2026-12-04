@@ -1,4 +1,4 @@
-﻿package com.sgu.app.navigation
+package com.sgu.app.navigation
 
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.feature.communication.ChatViewModel
@@ -38,6 +38,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -67,12 +68,12 @@ import com.sgu.app.model.TicketStatus
 import com.sgu.app.model.UserRole
 import com.sgu.app.notifications.SguNotificationDeepLinkRouter
 import com.sgu.app.notifications.SguPushTokenManager
-import com.sgu.app.state.CampusAppState
-import com.sgu.app.state.CampusUiState
-import com.sgu.app.ui.components.navigation.CampusNavItem
-import com.sgu.app.ui.components.glass.GlassNavigationBar
-import com.sgu.app.ui.components.glass.GradientBackground
-import com.sgu.app.ui.components.feedback.CampusPullToRefreshBox
+import com.sgu.app.state.*
+import com.sgu.app.state.SguUiState
+import com.sgu.app.ui.components.navigation.SguNavItem
+import com.sgu.app.ui.components.navigation.SguNavigationBar
+import com.sgu.app.ui.components.surfaces.SguScreenBackdrop
+import com.sgu.app.ui.components.feedback.SguPullToRefreshBox
 import com.sgu.app.ui.components.feedback.LoadingStateView
 import com.sgu.app.ui.components.feedback.OfflineStateView
 import com.sgu.app.ui.components.feedback.PermissionDeniedView
@@ -150,10 +151,9 @@ import com.sgu.app.ui.screens.timetable.RoomDetailScreen
 import com.sgu.app.ui.screens.timetable.RoomDirectoryScreen
 import com.sgu.app.ui.screens.timetable.ScheduleTab
 import com.sgu.app.ui.screens.timetable.TimetableScreen
-import com.sgu.app.ui.theme.CampusTheme
-import com.sgu.app.ui.theme.GlassBackdropVariant
+import com.sgu.app.ui.theme.SguTheme
+import com.sgu.app.ui.theme.SguBackdropVariant
 import com.sgu.app.ui.theme.LocalBottomBarHeight
-import com.sgu.app.ui.theme.LocalChromeAny
 import com.sgu.app.ui.theme.LocalResponsiveMetrics
 import com.sgu.app.ui.theme.ProvideResponsiveMetrics
 import com.sgu.app.ui.theme.responsiveContainerWidth
@@ -174,30 +174,30 @@ private tailrec fun Context.findComponentActivity(): ComponentActivity? = when (
  */
 @Composable
 fun SguApp(
-    appState: CampusAppState = viewModel(),
+    appState: SguAppState = viewModel(),
     skipSplash: Boolean = false,
     isVisible: Boolean = true
 ) {
-    val uiState by appState.uiState.collectAsState()
+    val uiState by appState.uiState.collectAsStateWithLifecycle()
     val communicationViewModel: ChatViewModel = viewModel()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(skipSplash) {
-        if (skipSplash && appState.uiState.value.currentRoute == CampusRoute.Splash) {
+        if (skipSplash && appState.uiState.value.currentRoute == SguRoute.Splash) {
             appState.completeOnboarding()
         }
     }
 
     val activeRoute = when {
-        uiState.isRestoringSession -> CampusRoute.Splash
-        skipSplash && uiState.currentRoute == CampusRoute.Splash && !uiState.isAuthenticated ->
-            CampusRoute.Welcome
-        !uiState.isAuthenticated && !CampusRbac.isAuthRoute(uiState.currentRoute) ->
-            CampusRoute.Welcome
+        uiState.isRestoringSession -> SguRoute.Splash
+        skipSplash && uiState.currentRoute == SguRoute.Splash && !uiState.isAuthenticated ->
+            SguRoute.Welcome
+        !uiState.isAuthenticated && !SguRbac.isAuthRoute(uiState.currentRoute) ->
+            SguRoute.Welcome
         else -> uiState.currentRoute
     }
 
-    CampusTheme(
+    SguTheme(
         darkTheme = uiState.isDarkTheme,
         isArabic = uiState.isArabic
     ) {
@@ -206,11 +206,11 @@ fun SguApp(
         // so the video canvas stays untouched during launch.
         val view = LocalView.current
         val isDark = uiState.isDarkTheme
-        val usesDarkTopHeader = activeRoute == CampusRoute.Welcome ||
-            activeRoute == CampusRoute.Login ||
-            activeRoute == CampusRoute.UniversityIdLogin
+        val usesDarkTopHeader = activeRoute == SguRoute.Welcome ||
+            activeRoute == SguRoute.Login ||
+            activeRoute == SguRoute.UniversityIdLogin
         val lightStatusBarIcons = !isDark && !usesDarkTopHeader
-        val isPostLoginRoute = !CampusRbac.isAuthRoute(activeRoute)
+        val isPostLoginRoute = !SguRbac.isAuthRoute(activeRoute)
         val backgroundArgb = (
             if (isDark) DarkBackground else if (isPostLoginRoute) SkyIceBackground else MaterialTheme.colorScheme.background
         ).toArgb()
@@ -255,7 +255,7 @@ fun SguApp(
             if (uiState.isAuthenticated && pendingDeepLink != null) {
                 val target = SguNotificationDeepLinkRouter.consumePendingRoute() ?: return@LaunchedEffect
                 appState.navigateTo(target)
-                if (target is CampusRoute.ChatRoom) {
+                if (target is SguRoute.ChatRoom) {
                     communicationViewModel.loadConversationMessages(target.conversationId)
                 }
             }
@@ -271,7 +271,7 @@ fun SguApp(
         }
 
         LaunchedEffect(bannerMessage, activeRoute) {
-            if (!bannerMessage.isNullOrBlank() && activeRoute != CampusRoute.Welcome) {
+            if (!bannerMessage.isNullOrBlank() && activeRoute != SguRoute.Welcome) {
                 snackbarHostState.showSnackbar(
                     message = bannerMessage,
                     duration = SnackbarDuration.Short
@@ -297,39 +297,36 @@ fun SguApp(
         }
         val showBottomBar = uiState.isAuthenticated &&
             uiState.permissionDeniedRoute == null &&
-            !CampusRbac.isAuthRoute(activeRoute) &&
+            !SguRbac.isAuthRoute(activeRoute) &&
             selectedTabIndex >= 0
 
         val backdropVariant = when {
-            CampusRbac.isAuthRoute(activeRoute) -> GlassBackdropVariant.Auth
-            activeRoute == CampusRoute.Profile ||
-                activeRoute == CampusRoute.EditProfile ||
-                activeRoute == CampusRoute.AcademicProfile ||
-                activeRoute == CampusRoute.PersonalDossier ||
-                activeRoute == CampusRoute.AccountSettings ||
-                activeRoute == CampusRoute.SecuritySettings ||
-                activeRoute == CampusRoute.LanguageAppearance ||
-                activeRoute == CampusRoute.PrivacySettings ||
-                activeRoute == CampusRoute.ActiveSessions ||
-                activeRoute == CampusRoute.HelpAbout -> GlassBackdropVariant.Profile
-            activeRoute == CampusRoute.StudentHome ||
-                activeRoute == CampusRoute.InstructorHome ||
-                activeRoute == CampusRoute.AdminHome ||
-                activeRoute == CampusRoute.AdminDashboard ||
-                activeRoute == CampusRoute.StaffHome -> GlassBackdropVariant.Dashboard
-            else -> GlassBackdropVariant.Default
+            SguRbac.isAuthRoute(activeRoute) -> SguBackdropVariant.Auth
+            activeRoute == SguRoute.Profile ||
+                activeRoute == SguRoute.EditProfile ||
+                activeRoute == SguRoute.AcademicProfile ||
+                activeRoute == SguRoute.PersonalDossier ||
+                activeRoute == SguRoute.AccountSettings ||
+                activeRoute == SguRoute.SecuritySettings ||
+                activeRoute == SguRoute.LanguageAppearance ||
+                activeRoute == SguRoute.PrivacySettings ||
+                activeRoute == SguRoute.ActiveSessions ||
+                activeRoute == SguRoute.HelpAbout -> SguBackdropVariant.Profile
+            activeRoute == SguRoute.StudentHome ||
+                activeRoute == SguRoute.InstructorHome ||
+                activeRoute == SguRoute.AdminHome ||
+                activeRoute == SguRoute.AdminDashboard ||
+                activeRoute == SguRoute.StaffHome -> SguBackdropVariant.Dashboard
+            else -> SguBackdropVariant.Default
         }
-
-        val chromeAny = remember { Any() }
         val bottomBarHeight = if (showBottomBar) 96.dp else 0.dp
 
         ProvideResponsiveMetrics {
             val responsiveMetrics = LocalResponsiveMetrics.current
             CompositionLocalProvider(
-                LocalChromeAny provides chromeAny,
                 LocalBottomBarHeight provides bottomBarHeight
             ) {
-                GradientBackground(
+                SguScreenBackdrop(
                     modifier = Modifier.fillMaxSize(),
                     variant = backdropVariant
                 ) {
@@ -376,7 +373,7 @@ fun SguApp(
                                 }
                         }
 
-                        val isBlocked = !CampusRbac.canAccessRoute(role, activeRoute) ||
+                        val isBlocked = !SguRbac.canAccessRoute(role, activeRoute) ||
                             uiState.permissionDeniedRoute != null
                         val isGlobalLoading = isPostLoginRoute &&
                             uiState.isLoading &&
@@ -388,7 +385,7 @@ fun SguApp(
                             uiState.isOffline &&
                             uiState.data.courses.isEmpty() &&
                             uiState.data.announcements.isEmpty() &&
-                            uiState.data.campusEvents.isEmpty() &&
+                            uiState.data.events.isEmpty() &&
                             uiState.data.analyticsSummary == null &&
                             uiState.data.users.isEmpty() &&
                             uiState.data.adminRequests.isEmpty() &&
@@ -468,7 +465,7 @@ fun SguApp(
                                                     if (uiState.isAuthenticated) {
                                                         appState.selectBottomTab(homeRouteForRole(role))
                                                     } else {
-                                                        appState.navigateTo(CampusRoute.Welcome)
+                                                        appState.navigateTo(SguRoute.Welcome)
                                                     }
                                                 },
                                                 modifier = Modifier
@@ -499,7 +496,7 @@ fun SguApp(
                                                 modifier = Modifier.fillMaxSize()
                                             ) { page ->
                                                 val pageRoute = tabs.getOrNull(page)?.route ?: activeRoute
-                                                CampusPullToRefreshBox(
+                                                SguPullToRefreshBox(
                                                     isRefreshing = uiState.isManualRefreshing,
                                                     onRefresh = { appState.refreshCurrentScreen() },
                                                     modifier = Modifier.fillMaxSize()
@@ -518,8 +515,8 @@ fun SguApp(
                                                 animationSpec = tween(durationMillis = 110),
                                                 label = "sguRouteCrossfade"
                                             ) { targetRoute ->
-                                                if (isPostLoginRoute && targetRoute !is CampusRoute.ChatRoom) {
-                                                    CampusPullToRefreshBox(
+                                                if (isPostLoginRoute && targetRoute !is SguRoute.ChatRoom) {
+                                                    SguPullToRefreshBox(
                                                         isRefreshing = uiState.isManualRefreshing,
                                                         onRefresh = { appState.refreshCurrentScreen() },
                                                         modifier = Modifier.fillMaxSize()
@@ -595,9 +592,9 @@ fun SguApp(
                                 val maxPageIndex = (tabs.size - 1).coerceAtLeast(0).toFloat()
                                 val continuousOffset = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
                                     .coerceIn(0f, maxPageIndex)
-                                GlassNavigationBar(
+                                SguNavigationBar(
                                     items = tabs.map { tab ->
-                                        CampusNavItem(
+                                        SguNavItem(
                                             label = tab.label(uiState.isArabic),
                                             icon = tab.unselectedIcon,
                                             selectedIcon = tab.selectedIcon,
@@ -633,15 +630,15 @@ fun SguApp(
     }
 }
 
-private fun badgeCountForTab(route: CampusRoute, uiState: CampusUiState): Int = when (route) {
-    CampusRoute.NotificationsCenter -> uiState.unreadNotificationsCount
-    CampusRoute.ChatList -> uiState.unreadMessagesCount
-    CampusRoute.MyRequests -> uiState.data.adminRequests.count {
+private fun badgeCountForTab(route: SguRoute, uiState: SguUiState): Int = when (route) {
+    SguRoute.NotificationsCenter -> uiState.unreadNotificationsCount
+    SguRoute.ChatList -> uiState.unreadMessagesCount
+    SguRoute.MyRequests -> uiState.data.adminRequests.count {
         it.status == RequestStatus.PENDING ||
             it.status == RequestStatus.IN_REVIEW ||
             it.status == RequestStatus.INFO_REQUESTED
     }
-    CampusRoute.SupportTickets -> uiState.data.supportTickets.count {
+    SguRoute.SupportTickets -> uiState.data.supportTickets.count {
         it.status == TicketStatus.OPEN || it.status == TicketStatus.IN_PROGRESS
     }
     else -> 0
@@ -649,9 +646,9 @@ private fun badgeCountForTab(route: CampusRoute, uiState: CampusUiState): Int = 
 
 @Composable
 private fun SguRouteContent(
-    route: CampusRoute,
-    uiState: CampusUiState,
-    appState: CampusAppState
+    route: SguRoute,
+    uiState: SguUiState,
+    appState: SguAppState
 ) {
     val communicationViewModel: ChatViewModel = viewModel()
     val role = uiState.currentUser.role
@@ -660,138 +657,138 @@ private fun SguRouteContent(
         // --------------------------------------------------------------------
         // Module A – Onboarding & Authentication
         // --------------------------------------------------------------------
-        CampusRoute.Splash -> SplashScreen(appState = appState)
-        CampusRoute.Onboarding,
-        CampusRoute.Welcome,
-        CampusRoute.Login -> WelcomeLoginScreen(
+        SguRoute.Splash -> SplashScreen(appState = appState)
+        SguRoute.Onboarding,
+        SguRoute.Welcome,
+        SguRoute.Login -> WelcomeLoginScreen(
             appState = appState,
             initialUseUniversityId = false,
-            onNavigateToRegister = { appState.navigateTo(CampusRoute.Register) },
-            onNavigateToForgotPassword = { appState.navigateTo(CampusRoute.ForgotPassword) },
-            onNavigateToRoleSelection = { appState.navigateTo(CampusRoute.RoleSelection) },
-            onNavigateToAccountPending = { appState.navigateTo(CampusRoute.AccountPending) }
+            onNavigateToRegister = { appState.navigateTo(SguRoute.Register) },
+            onNavigateToForgotPassword = { appState.navigateTo(SguRoute.ForgotPassword) },
+            onNavigateToRoleSelection = { appState.navigateTo(SguRoute.RoleSelection) },
+            onNavigateToAccountPending = { appState.navigateTo(SguRoute.AccountPending) }
         )
-        CampusRoute.UniversityIdLogin -> WelcomeLoginScreen(
+        SguRoute.UniversityIdLogin -> WelcomeLoginScreen(
             appState = appState,
             initialUseUniversityId = true,
-            onNavigateToRegister = { appState.navigateTo(CampusRoute.Register) },
-            onNavigateToForgotPassword = { appState.navigateTo(CampusRoute.ForgotPassword) },
-            onNavigateToRoleSelection = { appState.navigateTo(CampusRoute.RoleSelection) },
-            onNavigateToAccountPending = { appState.navigateTo(CampusRoute.AccountPending) }
+            onNavigateToRegister = { appState.navigateTo(SguRoute.Register) },
+            onNavigateToForgotPassword = { appState.navigateTo(SguRoute.ForgotPassword) },
+            onNavigateToRoleSelection = { appState.navigateTo(SguRoute.RoleSelection) },
+            onNavigateToAccountPending = { appState.navigateTo(SguRoute.AccountPending) }
         )
-        CampusRoute.Register -> RegisterScreen(appState = appState)
-        CampusRoute.ForgotPassword -> ForgotPasswordScreen(appState = appState)
-        CampusRoute.OtpVerification -> OtpVerificationScreen(appState = appState)
-        CampusRoute.ResetPassword -> ResetPasswordScreen(appState = appState)
-        CampusRoute.RoleSelection -> RoleSelectionScreen(appState = appState)
-        CampusRoute.AccountPending -> AccountPendingScreen(appState = appState)
+        SguRoute.Register -> RegisterScreen(appState = appState)
+        SguRoute.ForgotPassword -> ForgotPasswordScreen(appState = appState)
+        SguRoute.OtpVerification -> OtpVerificationScreen(appState = appState)
+        SguRoute.ResetPassword -> ResetPasswordScreen(appState = appState)
+        SguRoute.RoleSelection -> RoleSelectionScreen(appState = appState)
+        SguRoute.AccountPending -> AccountPendingScreen(appState = appState)
 
         // --------------------------------------------------------------------
         // Module B – Role Home Dashboards & Global Entry Points
         // --------------------------------------------------------------------
-        CampusRoute.StudentHome -> StudentDashboardScreen(uiState = uiState, appState = appState)
-        CampusRoute.InstructorHome,
-        CampusRoute.AdminHome,
-        CampusRoute.AdminDashboard,
-        CampusRoute.StaffHome -> if (role == UserRole.STUDENT) {
+        SguRoute.StudentHome -> StudentDashboardScreen(uiState = uiState, appState = appState)
+        SguRoute.InstructorHome,
+        SguRoute.AdminHome,
+        SguRoute.AdminDashboard,
+        SguRoute.StaffHome -> if (role == UserRole.STUDENT) {
             StudentDashboardScreen(uiState = uiState, appState = appState)
         } else {
             RoleDashboardScreen(appState = appState, uiState = uiState)
         }
-        CampusRoute.RoleManage -> RoleCrudWorkspaceScreen(appState = appState, uiState = uiState)
-        CampusRoute.GlobalSearch -> GlobalSearchScreen(uiState = uiState, appState = appState)
-        CampusRoute.ServicesHub -> ServicesHubScreen(uiState = uiState, appState = appState)
+        SguRoute.RoleManage -> RoleCrudWorkspaceScreen(appState = appState, uiState = uiState)
+        SguRoute.GlobalSearch -> GlobalSearchScreen(uiState = uiState, appState = appState)
+        SguRoute.ServicesHub -> ServicesHubScreen(uiState = uiState, appState = appState)
 
         // --------------------------------------------------------------------
         // Module C – Profile, Settings & Security
         // --------------------------------------------------------------------
-        CampusRoute.Profile -> ProfileScreen(appState = appState)
-        CampusRoute.EditProfile -> EditProfileScreen(appState = appState)
-        CampusRoute.AcademicProfile -> AcademicProfileScreen(appState = appState)
-        CampusRoute.PersonalDossier -> PersonalDossierScreen(appState = appState)
-        CampusRoute.AccountSettings -> AccountSettingsScreen(appState = appState)
-        CampusRoute.NotificationSettings -> NotificationPreferencesScreen(appState = appState)
-        CampusRoute.PrivacySettings -> PrivacySettingsScreen(appState = appState)
-        CampusRoute.SecuritySettings -> SecuritySettingsScreen(appState = appState)
-        CampusRoute.ActiveSessions -> ActiveSessionsScreen(appState = appState)
-        CampusRoute.LanguageAppearance -> LanguageAppearanceScreen(appState = appState)
-        CampusRoute.HelpAbout -> HelpAboutScreen(appState = appState)
+        SguRoute.Profile -> ProfileScreen(appState = appState)
+        SguRoute.EditProfile -> EditProfileScreen(appState = appState)
+        SguRoute.AcademicProfile -> AcademicProfileScreen(appState = appState)
+        SguRoute.PersonalDossier -> PersonalDossierScreen(appState = appState)
+        SguRoute.AccountSettings -> AccountSettingsScreen(appState = appState)
+        SguRoute.NotificationSettings -> NotificationPreferencesScreen(appState = appState)
+        SguRoute.PrivacySettings -> PrivacySettingsScreen(appState = appState)
+        SguRoute.SecuritySettings -> SecuritySettingsScreen(appState = appState)
+        SguRoute.ActiveSessions -> ActiveSessionsScreen(appState = appState)
+        SguRoute.LanguageAppearance -> LanguageAppearanceScreen(appState = appState)
+        SguRoute.HelpAbout -> HelpAboutScreen(appState = appState)
 
         // --------------------------------------------------------------------
         // Module D – Courses, Assignments & Attendance
         // --------------------------------------------------------------------
-        CampusRoute.CoursesList -> CoursesListScreen(uiState = uiState, appState = appState)
-        is CampusRoute.CourseDetail -> CourseDetailScreen(
+        SguRoute.CoursesList -> CoursesListScreen(uiState = uiState, appState = appState)
+        is SguRoute.CourseDetail -> CourseDetailScreen(
             courseId = route.courseId,
             uiState = uiState,
             appState = appState
         )
-        is CampusRoute.CourseMaterials -> CourseMaterialsScreen(
+        is SguRoute.CourseMaterials -> CourseMaterialsScreen(
             courseId = route.courseId,
             uiState = uiState,
             appState = appState
         )
-        is CampusRoute.CourseAssignments -> CourseAssignmentsScreen(
+        is SguRoute.CourseAssignments -> CourseAssignmentsScreen(
             courseId = route.courseId,
             uiState = uiState,
             appState = appState
         )
-        is CampusRoute.AssignmentDetail -> AssignmentDetailScreen(
+        is SguRoute.AssignmentDetail -> AssignmentDetailScreen(
             assignmentId = route.assignmentId,
             uiState = uiState,
             appState = appState
         )
-        CampusRoute.CourseRegistration -> CourseRegistrationScreen(uiState = uiState, appState = appState)
-        CampusRoute.AttendanceOverview -> AttendanceOverviewScreen(uiState = uiState, appState = appState)
+        SguRoute.CourseRegistration -> CourseRegistrationScreen(uiState = uiState, appState = appState)
+        SguRoute.AttendanceOverview -> AttendanceOverviewScreen(uiState = uiState, appState = appState)
 
         // --------------------------------------------------------------------
         // Module E – Grades, GPA & Approval Workflow
         // --------------------------------------------------------------------
-        CampusRoute.GradesOverview -> GradesOverviewScreen(uiState = uiState, appState = appState)
-        is CampusRoute.CourseGradesDetail -> CourseGradesDetailScreen(
+        SguRoute.GradesOverview -> GradesOverviewScreen(uiState = uiState, appState = appState)
+        is SguRoute.CourseGradesDetail -> CourseGradesDetailScreen(
             courseId = route.courseId,
             uiState = uiState,
             appState = appState
         )
-        CampusRoute.TranscriptView -> GradesOverviewScreen(uiState = uiState, appState = appState)
-        CampusRoute.GpaCalculator -> GpaCalculatorScreen(uiState = uiState, appState = appState)
-        CampusRoute.InstructorFeedbackList -> InstructorFeedbackScreen(uiState = uiState, appState = appState)
+        SguRoute.TranscriptView -> GradesOverviewScreen(uiState = uiState, appState = appState)
+        SguRoute.GpaCalculator -> GpaCalculatorScreen(uiState = uiState, appState = appState)
+        SguRoute.InstructorFeedbackList -> InstructorFeedbackScreen(uiState = uiState, appState = appState)
 
         // --------------------------------------------------------------------
         // Module F – Timetable, Campus Directory & Exams
         // --------------------------------------------------------------------
-        CampusRoute.Timetable -> TimetableScreen(
+        SguRoute.Timetable -> TimetableScreen(
             uiState = uiState,
             appState = appState,
             initialTab = ScheduleTab.TIMETABLE
         )
-        CampusRoute.RoomDirectory -> RoomDirectoryScreen(uiState = uiState, appState = appState)
-        is CampusRoute.RoomDetail -> RoomDetailScreen(
+        SguRoute.RoomDirectory -> RoomDirectoryScreen(uiState = uiState, appState = appState)
+        is SguRoute.RoomDetail -> RoomDetailScreen(
             roomId = route.roomId,
             uiState = uiState,
             appState = appState
         )
-        CampusRoute.ExamsSchedule -> TimetableScreen(
+        SguRoute.ExamsSchedule -> TimetableScreen(
             uiState = uiState,
             appState = appState,
             initialTab = ScheduleTab.EXAMS
         )
-        is CampusRoute.ExamDetail -> ExamDetailScreen(
+        is SguRoute.ExamDetail -> ExamDetailScreen(
             examId = route.examId,
             uiState = uiState,
             appState = appState
         )
-        CampusRoute.ExamNotifications -> ExamNotificationsScreen(uiState = uiState, appState = appState)
+        SguRoute.ExamNotifications -> ExamNotificationsScreen(uiState = uiState, appState = appState)
 
         // --------------------------------------------------------------------
         // Module G – Announcements & News
         // --------------------------------------------------------------------
-        CampusRoute.AnnouncementsFeed -> AnnouncementsFeedScreen(appState = appState)
-        is CampusRoute.AnnouncementDetail -> AnnouncementDetailScreen(
+        SguRoute.AnnouncementsFeed -> AnnouncementsFeedScreen(appState = appState)
+        is SguRoute.AnnouncementDetail -> AnnouncementDetailScreen(
             announcementId = route.announcementId,
             appState = appState
         )
-        is CampusRoute.CreateAnnouncement -> CreateEditAnnouncementScreen(
+        is SguRoute.CreateAnnouncement -> CreateEditAnnouncementScreen(
             appState = appState,
             editAnnouncementId = route.editAnnouncementId
         )
@@ -799,20 +796,20 @@ private fun SguRouteContent(
         // --------------------------------------------------------------------
         // Module H – Campus Events
         // --------------------------------------------------------------------
-        CampusRoute.EventsList -> EventsListScreen(appState = appState)
-        is CampusRoute.EventDetail -> EventDetailScreen(
+        SguRoute.EventsList -> EventsListScreen(appState = appState)
+        is SguRoute.EventDetail -> EventDetailScreen(
             eventId = route.eventId,
             appState = appState
         )
-        is CampusRoute.EventTicket -> EventTicketScreen(
+        is SguRoute.EventTicket -> EventTicketScreen(
             eventId = route.eventId,
             appState = appState
         )
-        is CampusRoute.EventCheckIn -> EventCheckInScreen(
+        is SguRoute.EventCheckIn -> EventCheckInScreen(
             eventId = route.eventId,
             appState = appState
         )
-        is CampusRoute.EventFeedbackScreen -> EventFeedbackScreen(
+        is SguRoute.EventFeedbackScreen -> EventFeedbackScreen(
             eventId = route.eventId,
             appState = appState
         )
@@ -820,31 +817,31 @@ private fun SguRouteContent(
         // --------------------------------------------------------------------
         // Module I – Messaging & Direct Chat
         // --------------------------------------------------------------------
-        CampusRoute.ChatList -> ChatListScreen(
+        SguRoute.ChatList -> ChatListScreen(
             appState = appState,
-            onOpenConversation = { id -> appState.navigateTo(CampusRoute.ChatRoom(id)) },
-            onNewConversation = { appState.navigateTo(CampusRoute.NewConversation) },
+            onOpenConversation = { id -> appState.navigateTo(SguRoute.ChatRoom(id)) },
+            onNewConversation = { appState.navigateTo(SguRoute.NewConversation) },
             onBack = if (uiState.backStack.size > 1) {
                 { appState.navigateBack() }
             } else {
                 null
             }
         )
-        is CampusRoute.ChatRoom -> ChatRoomScreen(
+        is SguRoute.ChatRoom -> ChatRoomScreen(
             conversationId = route.conversationId,
             appState = appState,
             onBack = { appState.navigateBack() },
-            onOpenSharedMedia = { id -> appState.navigateTo(CampusRoute.SharedMedia(id)) }
+            onOpenSharedMedia = { id -> appState.navigateTo(SguRoute.SharedMedia(id)) }
         )
-        CampusRoute.NewConversation -> NewConversationScreen(
+        SguRoute.NewConversation -> NewConversationScreen(
             appState = appState,
             onBack = { appState.navigateBack() },
             onConversationStarted = { convId ->
                 appState.navigateBack()
-                appState.navigateTo(CampusRoute.ChatRoom(convId))
+                appState.navigateTo(SguRoute.ChatRoom(convId))
             }
         )
-        is CampusRoute.SharedMedia -> SharedMediaScreen(
+        is SguRoute.SharedMedia -> SharedMediaScreen(
             conversationId = route.conversationId,
             appState = appState,
             onBack = { appState.navigateBack() }
@@ -853,51 +850,51 @@ private fun SguRouteContent(
         // --------------------------------------------------------------------
         // Module J – University Services & Administrative Requests
         // --------------------------------------------------------------------
-        CampusRoute.ServiceCatalog -> ServiceCatalogScreen(appState = appState)
-        is CampusRoute.ServiceDetail -> ServiceDetailScreen(
+        SguRoute.ServiceCatalog -> ServiceCatalogScreen(appState = appState)
+        is SguRoute.ServiceDetail -> ServiceDetailScreen(
             serviceId = route.serviceId,
             appState = appState
         )
-        is CampusRoute.SubmitServiceRequest -> SubmitServiceRequestScreen(
+        is SguRoute.SubmitServiceRequest -> SubmitServiceRequestScreen(
             appState = appState,
             serviceId = route.serviceId
         )
-        CampusRoute.MyRequests -> MyRequestsScreen(appState = appState)
-        is CampusRoute.RequestDetail -> RequestDetailScreen(
+        SguRoute.MyRequests -> MyRequestsScreen(appState = appState)
+        is SguRoute.RequestDetail -> RequestDetailScreen(
             requestId = route.requestId,
             appState = appState
         )
-        CampusRoute.DepartmentDirectory -> DepartmentDirectoryScreen(appState = appState)
+        SguRoute.DepartmentDirectory -> DepartmentDirectoryScreen(appState = appState)
 
         // --------------------------------------------------------------------
         // Module K – Complaints & Campus IT Support
         // --------------------------------------------------------------------
-        CampusRoute.SupportHome -> SupportHomeScreen(appState = appState)
-        CampusRoute.FaqList -> FaqListScreen(appState = appState)
-        CampusRoute.SupportTickets -> SupportTicketsScreen(appState = appState)
-        is CampusRoute.TicketDetail -> TicketDetailScreen(
+        SguRoute.SupportHome -> SupportHomeScreen(appState = appState)
+        SguRoute.FaqList -> FaqListScreen(appState = appState)
+        SguRoute.SupportTickets -> SupportTicketsScreen(appState = appState)
+        is SguRoute.TicketDetail -> TicketDetailScreen(
             ticketId = route.ticketId,
             appState = appState
         )
-        CampusRoute.CreateTicket -> CreateTicketScreen(appState = appState)
-        CampusRoute.ComplaintsList -> ComplaintsListScreen(appState = appState)
-        CampusRoute.SubmitComplaint -> SubmitComplaintScreen(appState = appState)
+        SguRoute.CreateTicket -> CreateTicketScreen(appState = appState)
+        SguRoute.ComplaintsList -> ComplaintsListScreen(appState = appState)
+        SguRoute.SubmitComplaint -> SubmitComplaintScreen(appState = appState)
 
         // --------------------------------------------------------------------
         // Module L – Student Community, Groups & Clubs
         // --------------------------------------------------------------------
-        CampusRoute.CommunityFeed -> CommunityFeedScreen(
+        SguRoute.CommunityFeed -> CommunityFeedScreen(
             appState = appState,
-            onCreatePost = { appState.navigateTo(CampusRoute.CreatePost) },
-            onOpenPost = { id -> appState.navigateTo(CampusRoute.PostDetail(id)) },
-            onOpenGroup = { id -> appState.navigateTo(CampusRoute.GroupDetail(id)) },
-            onOpenClub = { id -> appState.navigateTo(CampusRoute.ClubDetail(id)) },
-            onOpenAllGroups = { appState.navigateTo(CampusRoute.StudentGroups) },
-            onOpenAllClubs = { appState.navigateTo(CampusRoute.UniversityClubs) },
+            onCreatePost = { appState.navigateTo(SguRoute.CreatePost) },
+            onOpenPost = { id -> appState.navigateTo(SguRoute.PostDetail(id)) },
+            onOpenGroup = { id -> appState.navigateTo(SguRoute.GroupDetail(id)) },
+            onOpenClub = { id -> appState.navigateTo(SguRoute.ClubDetail(id)) },
+            onOpenAllGroups = { appState.navigateTo(SguRoute.StudentGroups) },
+            onOpenAllClubs = { appState.navigateTo(SguRoute.UniversityClubs) },
             onStartChat = { userId ->
                 communicationViewModel.startNewConversation(userId, "") { convId ->
                     if (!convId.isNullOrBlank()) {
-                        appState.navigateTo(CampusRoute.ChatRoom(convId))
+                        appState.navigateTo(SguRoute.ChatRoom(convId))
                     }
                 }
             },
@@ -907,27 +904,27 @@ private fun SguRouteContent(
                 null
             }
         )
-        CampusRoute.CreatePost -> CreatePostScreen(
+        SguRoute.CreatePost -> CreatePostScreen(
             appState = appState,
             onBack = { appState.navigateBack() },
             onPostCreated = { appState.navigateBack() }
         )
-        is CampusRoute.PostDetail -> PostDetailScreen(
+        is SguRoute.PostDetail -> PostDetailScreen(
             postId = route.postId,
             appState = appState,
             onBack = { appState.navigateBack() },
             onStartChat = { userId ->
                 communicationViewModel.startNewConversation(userId, "") { convId ->
                     if (!convId.isNullOrBlank()) {
-                        appState.navigateTo(CampusRoute.ChatRoom(convId))
+                        appState.navigateTo(SguRoute.ChatRoom(convId))
                     }
                 }
             }
         )
-        CampusRoute.StudentGroups, is CampusRoute.GroupDetail, CampusRoute.UniversityClubs, is CampusRoute.ClubDetail -> CommunityFeedScreen(
+        SguRoute.StudentGroups, is SguRoute.GroupDetail, SguRoute.UniversityClubs, is SguRoute.ClubDetail -> CommunityFeedScreen(
             appState = appState,
-            onOpenPost = { id -> appState.navigateTo(CampusRoute.PostDetail(id)) },
-            onCreatePost = { appState.navigateTo(CampusRoute.CreatePost) },
+            onOpenPost = { id -> appState.navigateTo(SguRoute.PostDetail(id)) },
+            onCreatePost = { appState.navigateTo(SguRoute.CreatePost) },
             onOpenGroup = {},
             onOpenClub = {},
             onOpenAllGroups = {},
@@ -938,17 +935,17 @@ private fun SguRouteContent(
         // --------------------------------------------------------------------
         // Module M – Campus Library
         // --------------------------------------------------------------------
-        CampusRoute.LibraryCatalog -> LibraryCatalogScreen(appState = appState)
-        is CampusRoute.BookDetail -> BookDetailScreen(
+        SguRoute.LibraryCatalog -> LibraryCatalogScreen(appState = appState)
+        is SguRoute.BookDetail -> BookDetailScreen(
             bookId = route.bookId,
             appState = appState
         )
-        CampusRoute.MyBorrowedBooks -> MyBorrowedBooksScreen(appState = appState)
+        SguRoute.MyBorrowedBooks -> MyBorrowedBooksScreen(appState = appState)
 
         // --------------------------------------------------------------------
         // Module N – Notifications Center
         // --------------------------------------------------------------------
-        CampusRoute.NotificationsCenter -> NotificationsCenterScreen(
+        SguRoute.NotificationsCenter -> NotificationsCenterScreen(
             appState = appState,
             onBack = if (uiState.backStack.size > 1) {
                 { appState.navigateBack() }
@@ -960,7 +957,7 @@ private fun SguRouteContent(
         // --------------------------------------------------------------------
         // Module O – Staff Operational Desks
         // --------------------------------------------------------------------
-        is CampusRoute.StaffRequestReview -> StaffRequestReviewScreen(
+        is SguRoute.StaffRequestReview -> StaffRequestReviewScreen(
             requestId = route.requestId,
             appState = appState
         )

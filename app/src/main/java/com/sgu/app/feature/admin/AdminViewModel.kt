@@ -1,14 +1,14 @@
-﻿package com.sgu.app.feature.admin
+package com.sgu.app.feature.admin
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.sgu.app.data.CampusSnapshotStore
-import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.SguSnapshotStore
+import com.sgu.app.data.*
 import com.sgu.app.data.UserSessionStore
 import com.sgu.app.feature.common.GuardedMutationExecutor
-import com.sgu.app.feature.common.CampusErrorFormatter
-import com.sgu.app.feature.common.CampusPermissionHelper
-import com.sgu.app.feature.common.CampusTimeFormatters
+import com.sgu.app.feature.common.SguErrorFormatter
+import com.sgu.app.feature.common.SguPermissionHelper
+import com.sgu.app.feature.common.SguTimeFormatters
 import com.sgu.app.model.FacultyItem
 import com.sgu.app.model.User
 import com.sgu.app.model.UserRole
@@ -26,8 +26,8 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class AdminViewModel @Inject constructor(
-    private val syncService: RemoteCampusSyncService?,
-    private val snapshotStore: CampusSnapshotStore,
+    private val syncService: SguRemoteSyncService?,
+    private val snapshotStore: SguSnapshotStore,
     private val userSessionStore: UserSessionStore = UserSessionStore(),
 ) : ViewModel() {
 
@@ -73,7 +73,7 @@ class AdminViewModel @Inject constructor(
     }
 
     private fun handleBackendFailure(res: ApiResult<*>) {
-        val (en, ar) = CampusErrorFormatter.formatFailure(res) ?: return
+        val (en, ar) = SguErrorFormatter.formatFailure(res) ?: return
         setBanner(en, ar, isError = true)
     }
 
@@ -271,7 +271,7 @@ class AdminViewModel @Inject constructor(
                         if (userSessionStore.currentGeneration() != opGeneration) return@launch
                         val (items, hasMore) = res.data
                         snapshotStore.update { data ->
-                            data.copy(users = com.sgu.app.data.BackendMapper.upsertById(data.users, items) { it.id })
+                            data.copy(users = com.sgu.app.data.SguBackendMapper.upsertById(data.users, items) { it.id })
                         }
                         _uiState.update { it.copy(usersPage = nextPage, usersHasMore = hasMore, isLoadingMoreUsers = false) }
                     }

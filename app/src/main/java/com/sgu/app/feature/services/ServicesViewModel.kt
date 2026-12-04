@@ -1,15 +1,15 @@
-﻿package com.sgu.app.feature.services
+package com.sgu.app.feature.services
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.sgu.app.data.BackendMapper
-import com.sgu.app.data.CampusSnapshotStore
-import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.*
+import com.sgu.app.data.SguSnapshotStore
+import com.sgu.app.data.*
 import com.sgu.app.data.UserSessionStore
 import com.sgu.app.feature.common.GuardedMutationExecutor
-import com.sgu.app.feature.common.CampusErrorFormatter
-import com.sgu.app.feature.common.CampusPermissionHelper
-import com.sgu.app.feature.common.CampusTimeFormatters
+import com.sgu.app.feature.common.SguErrorFormatter
+import com.sgu.app.feature.common.SguPermissionHelper
+import com.sgu.app.feature.common.SguTimeFormatters
 import com.sgu.app.model.AdminRequest
 import com.sgu.app.model.ComplaintItem
 import com.sgu.app.model.RequestStatus
@@ -18,8 +18,8 @@ import com.sgu.app.model.SupportTicket
 import com.sgu.app.model.TicketPriority
 import com.sgu.app.model.TicketStatus
 import com.sgu.app.model.UserRole
-import com.sgu.app.navigation.CampusPermission
-import com.sgu.app.navigation.CampusRbac
+import com.sgu.app.navigation.SguPermission
+import com.sgu.app.navigation.SguRbac
 import com.sgu.app.network.ApiResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,8 +38,8 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class ServicesViewModel @Inject constructor(
-    private val syncService: RemoteCampusSyncService?,
-    private val snapshotStore: CampusSnapshotStore,
+    private val syncService: SguRemoteSyncService?,
+    private val snapshotStore: SguSnapshotStore,
     private val userSessionStore: UserSessionStore = UserSessionStore(),
 ) : ViewModel() {
 
@@ -85,18 +85,18 @@ class ServicesViewModel @Inject constructor(
     }
 
     private fun handleBackendFailure(res: ApiResult<*>) {
-        val (en, ar) = CampusErrorFormatter.formatFailure(res) ?: return
+        val (en, ar) = SguErrorFormatter.formatFailure(res) ?: return
         setBanner(en, ar, isError = true)
     }
 
-    private fun requirePermission(permission: CampusPermission): Boolean =
-        CampusPermissionHelper.checkPermission(userSessionStore.state.value.currentUser.role, permission) { en, ar ->
+    private fun requirePermission(permission: SguPermission): Boolean =
+        SguPermissionHelper.checkPermission(userSessionStore.state.value.currentUser.role, permission) { en, ar ->
             setBanner(en, ar, isError = true)
         }
 
-    private fun formatIsoToLocalTimestamp(raw: String?): String = CampusTimeFormatters.formatIsoToLocalTimestamp(raw)
+    private fun formatIsoToLocalTimestamp(raw: String?): String = SguTimeFormatters.formatIsoToLocalTimestamp(raw)
 
-    private fun formatNowLocalTimestamp(): String = CampusTimeFormatters.formatNowLocalTimestamp()
+    private fun formatNowLocalTimestamp(): String = SguTimeFormatters.formatNowLocalTimestamp()
 
     fun submitServiceRequest(serviceId: String, notes: String, onResult: (AdminRequest?) -> Unit = {}) {
         val user = userSessionStore.state.value.currentUser
@@ -204,7 +204,7 @@ class ServicesViewModel @Inject constructor(
     }
 
     fun updateRequestStatus(requestId: String, newStatus: RequestStatus, note: String? = null) {
-        if (!requirePermission(CampusPermission.MANAGE_STAFF_REQUESTS)) return
+        if (!requirePermission(SguPermission.MANAGE_STAFF_REQUESTS)) return
         val statusSlug = when (newStatus) {
             RequestStatus.PENDING -> "pending"
             RequestStatus.IN_REVIEW -> "in_review"
@@ -279,7 +279,7 @@ class ServicesViewModel @Inject constructor(
     }
 
     fun updateComplaintStatus(complaintId: String, status: RequestStatus, note: String?) {
-        if (!requirePermission(CampusPermission.MANAGE_COMPLAINTS)) return
+        if (!requirePermission(SguPermission.MANAGE_COMPLAINTS)) return
         val statusSlug = when (status) {
             RequestStatus.PENDING -> "open"
             RequestStatus.IN_REVIEW -> "under_review"
@@ -332,7 +332,7 @@ class ServicesViewModel @Inject constructor(
                     if (userSessionStore.currentGeneration() != opGeneration) return@launch
                     val detailed = res.data
                     snapshotStore.update { data ->
-                        data.copy(supportTickets = BackendMapper.upsertById(data.supportTickets, listOf(detailed)) { it.id })
+                        data.copy(supportTickets = SguBackendMapper.upsertById(data.supportTickets, listOf(detailed)) { it.id })
                     }
                 }
                 else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
@@ -433,7 +433,7 @@ class ServicesViewModel @Inject constructor(
     }
 
     fun updateTicketStatus(ticketId: String, status: TicketStatus) {
-        if (!requirePermission(CampusPermission.MANAGE_SUPPORT_TICKETS)) return
+        if (!requirePermission(SguPermission.MANAGE_SUPPORT_TICKETS)) return
         val statusSlug = when (status) {
             TicketStatus.OPEN -> "open"
             TicketStatus.IN_PROGRESS -> "in_progress"

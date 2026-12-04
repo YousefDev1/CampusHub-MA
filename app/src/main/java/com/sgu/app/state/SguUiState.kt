@@ -1,27 +1,27 @@
 package com.sgu.app.state
 
-import com.sgu.app.data.CampusDataSnapshot
+import com.sgu.app.data.SguDataSnapshot
 import com.sgu.app.model.*
-import com.sgu.app.navigation.CampusRoute
+import com.sgu.app.navigation.SguRoute
 import com.sgu.app.network.TwoFactorSetupDto
 
 /**
  * Full reactive UI state for SGU across Modules A–P.
  * Starts empty and unauthenticated; populated strictly from backend responses.
  */
-data class CampusUiState(
+data class SguUiState(
     val isAuthenticated: Boolean = false,
     val hasCompletedOnboarding: Boolean = true,
     val currentUser: User = User.empty(),
-    val currentRoute: CampusRoute = CampusRoute.Splash,
-    val backStack: List<CampusRoute> = listOf(CampusRoute.Splash),
-    val permissionDeniedRoute: CampusRoute? = null,
+    val currentRoute: SguRoute = SguRoute.Splash,
+    val backStack: List<SguRoute> = listOf(SguRoute.Splash),
+    val permissionDeniedRoute: SguRoute? = null,
     val isDarkTheme: Boolean = false,
     val isArabic: Boolean = false,
     val simulationMode: UiSimulationMode = UiSimulationMode.NORMAL,
     val notificationPreferences: NotificationPreferences = NotificationPreferences(),
     val privacySettings: PrivacySettings = PrivacySettings(),
-    val data: CampusDataSnapshot = CampusDataSnapshot(),
+    val data: SguDataSnapshot = SguDataSnapshot(),
     val pendingResetEmail: String = "",
     val pendingResetOtp: String = "",
     val pendingResetToken: String = "",

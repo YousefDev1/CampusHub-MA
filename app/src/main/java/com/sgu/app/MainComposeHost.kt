@@ -11,14 +11,14 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.navigation.SguApp
 import com.sgu.app.network.NetworkMonitor
-import com.sgu.app.state.CampusAppState
+import com.sgu.app.state.*
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 
 /**
- * Isolated Compose bridge wiring Hilt-managed [CampusAppState], connectivity monitoring,
+ * Isolated Compose bridge wiring Hilt-managed [SguAppState], connectivity monitoring,
  * instant cached-session launch, and splash-ready notification.
  */
 internal object MainComposeHost {
@@ -44,7 +44,7 @@ internal object MainComposeHost {
                     networkMonitor.start()
                     onDispose { networkMonitor.stop() }
                 }
-                val appState: CampusAppState = viewModel()
+                val appState: SguAppState = viewModel()
                 LaunchedEffect(networkMonitor, appState) {
                     networkMonitor.isOnline.collect { online ->
                         appState.updateNetworkStatus(online)

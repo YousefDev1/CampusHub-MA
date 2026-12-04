@@ -1,21 +1,21 @@
-﻿package com.sgu.app.feature.academic
+package com.sgu.app.feature.academic
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.sgu.app.data.BackendMapper
-import com.sgu.app.data.CampusRepository
-import com.sgu.app.data.CampusSnapshotStore
-import com.sgu.app.data.RemoteCampusSyncService
+import com.sgu.app.data.*
+import com.sgu.app.data.SguRepository
+import com.sgu.app.data.SguSnapshotStore
+import com.sgu.app.data.*
 import com.sgu.app.data.UserSessionStore
 import com.sgu.app.feature.common.GuardedMutationExecutor
-import com.sgu.app.feature.common.CampusErrorFormatter
-import com.sgu.app.feature.common.CampusPermissionHelper
-import com.sgu.app.feature.common.CampusTimeFormatters
+import com.sgu.app.feature.common.SguErrorFormatter
+import com.sgu.app.feature.common.SguPermissionHelper
+import com.sgu.app.feature.common.SguTimeFormatters
 import com.sgu.app.model.AttendanceStatus
 import com.sgu.app.model.AssignmentStatus
 import com.sgu.app.model.GradeStatus
-import com.sgu.app.navigation.CampusPermission
-import com.sgu.app.navigation.CampusRbac
+import com.sgu.app.navigation.SguPermission
+import com.sgu.app.navigation.SguRbac
 import com.sgu.app.network.ApiResult
 import com.sgu.app.network.AttendanceSessionRecordInput
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -37,8 +37,8 @@ import javax.inject.Inject
  */
 @HiltViewModel
 class AcademicViewModel @Inject constructor(
-    private val syncService: RemoteCampusSyncService?,
-    private val snapshotStore: CampusSnapshotStore,
+    private val syncService: SguRemoteSyncService?,
+    private val snapshotStore: SguSnapshotStore,
     private val userSessionStore: UserSessionStore = UserSessionStore(),
 ) : ViewModel() {
 
@@ -75,7 +75,7 @@ class AcademicViewModel @Inject constructor(
     private fun isOffline(): Boolean =
         syncService == null || userSessionStore.state.value.isOffline || !syncService.isNetworkAvailable()
 
-    private fun requireSyncService(): RemoteCampusSyncService? {
+    private fun requireSyncService(): SguRemoteSyncService? {
         val s = syncService
         if (s == null) {
             setBanner("Backend service unavailable.", "خدمة الخادم غير متاحة.", isError = true)
@@ -98,7 +98,7 @@ class AcademicViewModel @Inject constructor(
     }
 
     private fun handleBackendFailure(res: ApiResult<*>) {
-        val (en, ar) = CampusErrorFormatter.formatFailure(res) ?: return
+        val (en, ar) = SguErrorFormatter.formatFailure(res) ?: return
         setBanner(en, ar, isError = true)
     }
 
@@ -117,14 +117,14 @@ class AcademicViewModel @Inject constructor(
             .ifBlank { user.id }
     }
 
-    private fun requirePermission(permission: CampusPermission): Boolean =
-        CampusPermissionHelper.checkPermission(userSessionStore.state.value.currentUser.role, permission) { en, ar ->
+    private fun requirePermission(permission: SguPermission): Boolean =
+        SguPermissionHelper.checkPermission(userSessionStore.state.value.currentUser.role, permission) { en, ar ->
             setBanner(en, ar, isError = true)
         }
 
-    private fun formatIsoToLocalTimestamp(raw: String?): String = CampusTimeFormatters.formatIsoToLocalTimestamp(raw)
+    private fun formatIsoToLocalTimestamp(raw: String?): String = SguTimeFormatters.formatIsoToLocalTimestamp(raw)
 
-    private fun formatNowLocalTimestamp(): String = CampusTimeFormatters.formatNowLocalTimestamp()
+    private fun formatNowLocalTimestamp(): String = SguTimeFormatters.formatNowLocalTimestamp()
 
     fun enrollInCourse(courseId: String) {
         val target = snapshotStore.current().courses.firstOrNull { it.id == courseId } ?: return
@@ -344,7 +344,7 @@ class AcademicViewModel @Inject constructor(
     }
 
     fun approveAttendanceExcuse(excuseId: String) {
-        if (!requirePermission(CampusPermission.MANAGE_ATTENDANCE)) return
+        if (!requirePermission(SguPermission.MANAGE_ATTENDANCE)) return
         executor.launch(
             scope = viewModelScope,
             actionKey = "approve_excuse_$excuseId",
@@ -360,7 +360,7 @@ class AcademicViewModel @Inject constructor(
     }
 
     fun rejectAttendanceExcuse(excuseId: String) {
-        if (!requirePermission(CampusPermission.MANAGE_ATTENDANCE)) return
+        if (!requirePermission(SguPermission.MANAGE_ATTENDANCE)) return
         executor.launch(
             scope = viewModelScope,
             actionKey = "reject_excuse_$excuseId",
@@ -381,7 +381,7 @@ class AcademicViewModel @Inject constructor(
         remarks: String? = null,
         onComplete: (Boolean) -> Unit = {},
     ) {
-        if (!requirePermission(CampusPermission.MANAGE_ATTENDANCE)) {
+        if (!requirePermission(SguPermission.MANAGE_ATTENDANCE)) {
             onComplete(false)
             return
         }
@@ -431,7 +431,7 @@ class AcademicViewModel @Inject constructor(
         val cachedEnrollmentId = data.enrollmentRecords
             .firstOrNull { (it.courseId == courseId || it.courseId == offeringId) && it.studentId == studentId }
             ?.id?.takeIf { it.isNotBlank() }
-        val letter = CampusRepository.scoreToLetterGrade(numericScore.coerceIn(0.0, 100.0))
+        val letter = SguRepository.scoreToLetterGrade(numericScore.coerceIn(0.0, 100.0))
 
         executor.launch(
             scope = viewModelScope,

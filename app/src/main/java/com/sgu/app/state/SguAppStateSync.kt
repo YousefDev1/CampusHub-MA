@@ -1,17 +1,17 @@
-﻿package com.sgu.app.state
+package com.sgu.app.state
 
 import androidx.lifecycle.viewModelScope
-import com.sgu.app.data.BackendMapper
-import com.sgu.app.data.CampusDataSnapshot
+import com.sgu.app.data.*
+import com.sgu.app.data.SguDataSnapshot
 import com.sgu.app.model.*
-import com.sgu.app.navigation.CampusRoute
+import com.sgu.app.navigation.SguRoute
 import com.sgu.app.network.ApiResult
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal fun CampusAppState.execRefreshCurrentScreen(silent: Boolean = false) {
+internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
         if (!silent && _uiState.value.isManualRefreshing) return
         val service = requireBackendService() ?: return
         if (isCurrentlyOffline()) {
@@ -34,7 +34,7 @@ internal fun CampusAppState.execRefreshCurrentScreen(silent: Boolean = false) {
         val opGeneration = authSessionGeneration.get()
 
         when (route) {
-            CampusRoute.StudentHome -> {
+            SguRoute.StudentHome -> {
                 viewModelScope.launch {
                     beginSync(showManualSpinner)
                     try {
@@ -73,8 +73,8 @@ internal fun CampusAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                     }
                 }
             }
-            CampusRoute.AdminDashboard,
-            CampusRoute.AdminHome -> {
+            SguRoute.AdminDashboard,
+            SguRoute.AdminHome -> {
                 viewModelScope.launch {
                     beginSync(showManualSpinner)
                     try {
@@ -104,7 +104,7 @@ internal fun CampusAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                     }
                 }
             }
-            CampusRoute.RoleManage -> {
+            SguRoute.RoleManage -> {
                 viewModelScope.launch {
                     beginSync(showManualSpinner)
                     try {
@@ -179,7 +179,7 @@ internal fun CampusAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                     }
                 }
             }
-            CampusRoute.ChatList -> {
+            SguRoute.ChatList -> {
                 viewModelScope.launch {
                     beginSync(showManualSpinner)
                     try {
@@ -205,7 +205,7 @@ internal fun CampusAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                     }
                 }
             }
-            CampusRoute.NotificationsCenter -> {
+            SguRoute.NotificationsCenter -> {
                 viewModelScope.launch {
                     beginSync(showManualSpinner)
                     try {
@@ -234,7 +234,7 @@ internal fun CampusAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                     }
                 }
             }
-            CampusRoute.AnnouncementsFeed -> {
+            SguRoute.AnnouncementsFeed -> {
                 viewModelScope.launch {
                     beginSync(showManualSpinner)
                     try {
@@ -264,9 +264,9 @@ internal fun CampusAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                     }
                 }
             }
-            CampusRoute.CommunityFeed,
-            CampusRoute.StudentGroups,
-            CampusRoute.UniversityClubs -> {
+            SguRoute.CommunityFeed,
+            SguRoute.StudentGroups,
+            SguRoute.UniversityClubs -> {
                 viewModelScope.launch {
                     beginSync(showManualSpinner)
                     try {
@@ -292,9 +292,9 @@ internal fun CampusAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                     }
                 }
             }
-            CampusRoute.CoursesList,
-            is CampusRoute.CourseDetail,
-            CampusRoute.CourseRegistration -> {
+            SguRoute.CoursesList,
+            is SguRoute.CourseDetail,
+            SguRoute.CourseRegistration -> {
                 executeScopedRefresh(silent = silent,
                     call = { service.fetchCourseRegistrationBundle(_uiState.value.currentUser) },
                     reduce = { data, (courses, enrollments) ->
@@ -302,9 +302,9 @@ internal fun CampusAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                     }
                 )
             }
-            CampusRoute.GradesOverview,
-            is CampusRoute.CourseGradesDetail,
-            CampusRoute.TranscriptView -> {
+            SguRoute.GradesOverview,
+            is SguRoute.CourseGradesDetail,
+            SguRoute.TranscriptView -> {
                 executeScopedRefresh(silent = silent, 
                     call = { service.fetchGradesOnly(_uiState.value.currentUser) },
                     reduce = { data, (grades, rows) ->
@@ -312,7 +312,7 @@ internal fun CampusAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                         val updatedTranscript = if (published.isNotEmpty()) {
                             published.map { grade ->
                                 val credits = data.courses.firstOrNull { it.id == grade.courseId }?.credits?.takeIf { it > 0 } ?: 3
-                                BackendMapper.mapTranscriptEntry(grade, credits)
+                                SguBackendMapper.mapTranscriptEntry(grade, credits)
                             }
                         } else {
                             data.transcriptEntries
@@ -325,8 +325,8 @@ internal fun CampusAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                     }
                 )
             }
-            CampusRoute.Timetable,
-            CampusRoute.ExamsSchedule -> {
+            SguRoute.Timetable,
+            SguRoute.ExamsSchedule -> {
                 executeScopedRefresh(silent = silent, 
                     call = {
                         coroutineScope {
@@ -359,36 +359,36 @@ internal fun CampusAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                 )
             }
 
-            is CampusRoute.ExamDetail -> {
+            is SguRoute.ExamDetail -> {
                 executeScopedRefresh(silent = silent, 
                     call = { service.fetchExamsOnly() },
                     reduce = { data, exams -> data.copy(exams = exams) }
                 )
             }
-            CampusRoute.AttendanceOverview -> {
+            SguRoute.AttendanceOverview -> {
                 executeScopedRefresh(silent = silent, 
                     call = { service.fetchAttendanceOnly() },
                     reduce = { data, att -> data.copy(attendanceRecords = att) }
                 )
             }
-            CampusRoute.EventsList,
-            is CampusRoute.EventDetail -> {
+            SguRoute.EventsList,
+            is SguRoute.EventDetail -> {
                 executeScopedRefresh(silent = silent, 
                     call = { service.fetchEventsOnly(_uiState.value.currentUser) },
-                    reduce = { data, events -> data.copy(campusEvents = events) }
+                    reduce = { data, events -> data.copy(events = events) }
                 )
             }
-            CampusRoute.LibraryCatalog,
-            CampusRoute.MyBorrowedBooks,
-            is CampusRoute.BookDetail -> {
+            SguRoute.LibraryCatalog,
+            SguRoute.MyBorrowedBooks,
+            is SguRoute.BookDetail -> {
                 executeScopedRefresh(silent = silent, 
                     call = { service.fetchLibraryBooksOnly() },
                     reduce = { data, books -> data.copy(libraryBooks = books) }
                 )
             }
-            CampusRoute.ServiceCatalog,
-            CampusRoute.MyRequests,
-            is CampusRoute.RequestDetail -> {
+            SguRoute.ServiceCatalog,
+            SguRoute.MyRequests,
+            is SguRoute.RequestDetail -> {
                 executeScopedRefresh(silent = silent,
                     call = { service.fetchServicesOnly(_uiState.value.currentUser) },
                     reduce = { data, (svcs, reqs) ->
@@ -396,15 +396,15 @@ internal fun CampusAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                     }
                 )
             }
-            CampusRoute.SupportHome,
-            CampusRoute.SupportTickets,
-            CampusRoute.ComplaintsList -> {
+            SguRoute.SupportHome,
+            SguRoute.SupportTickets,
+            SguRoute.ComplaintsList -> {
                 executeScopedRefresh(silent = silent, 
                     call = { service.fetchSupportOnly(_uiState.value.currentUser) },
                     reduce = { data, (tkts, cmps) -> data.copy(supportTickets = tkts, complaints = cmps) }
                 )
             }
-            CampusRoute.ActiveSessions -> {
+            SguRoute.ActiveSessions -> {
                 executeScopedRefresh(silent = silent, 
                     call = { service.fetchSessionsOnly(sessionDeviceId) },
                     reduce = { data, sessions -> data.copy(activeSessions = sessions) }
@@ -414,10 +414,10 @@ internal fun CampusAppState.execRefreshCurrentScreen(silent: Boolean = false) {
         }
     }
 
-    internal inline fun <T> CampusAppState.executeScopedRefresh(
+    internal inline fun <T> SguAppState.executeScopedRefresh(
         silent: Boolean = false,
         crossinline call: suspend () -> ApiResult<T>,
-        crossinline reduce: (CampusDataSnapshot, T) -> CampusDataSnapshot,
+        crossinline reduce: (SguDataSnapshot, T) -> SguDataSnapshot,
     ) {
         val opGeneration = authSessionGeneration.get()
         val showManualSpinner = !silent
@@ -444,7 +444,7 @@ internal fun CampusAppState.execRefreshCurrentScreen(silent: Boolean = false) {
             }
         }
     }
-internal fun CampusAppState.execRefreshFromBackend() {
+internal fun SguAppState.execRefreshFromBackend() {
         if (_uiState.value.isSyncing) return
         val service = requireBackendService() ?: return
         if (isCurrentlyOffline()) {
@@ -519,11 +519,11 @@ internal fun CampusAppState.execRefreshFromBackend() {
         }
     }
 
-internal fun CampusAppState.execSyncDelta() {
+internal fun SguAppState.execSyncDelta() {
         runDeltaSync(silent = false)
     }
 
-internal fun CampusAppState.runDeltaSync(silent: Boolean) {
+internal fun SguAppState.runDeltaSync(silent: Boolean) {
         val service = if (silent) (syncService ?: return) else (requireBackendService() ?: return)
         if (isCurrentlyOffline()) {
             if (!silent) {
@@ -571,3 +571,47 @@ internal fun CampusAppState.runDeltaSync(silent: Boolean) {
             }
         }
     }
+
+/**
+ * Prevents transient partial-refresh endpoint failures from wiping out previously loaded data,
+ * while still allowing genuine `200 OK []` empty responses to clear stale items.
+ */
+internal fun SguAppState.mergePreservingLoadedData(
+    existing: SguDataSnapshot,
+    incoming: SguDataSnapshot,
+    syncWarnings: List<String>,
+): SguDataSnapshot {
+    if (syncWarnings.isEmpty()) return incoming
+    fun failed(vararg prefixes: String): Boolean =
+        syncWarnings.any { warning ->
+            prefixes.any { prefix ->
+                warning.startsWith("$prefix:") || warning.startsWith("$prefix?")
+            }
+        }
+
+    return incoming.copy(
+        users = if (failed("/users")) incoming.users.ifEmpty { existing.users } else incoming.users,
+        courses = if (failed("/courses")) incoming.courses.ifEmpty { existing.courses } else incoming.courses,
+        enrollmentRecords = if (failed("/enrollments")) incoming.enrollmentRecords.ifEmpty { existing.enrollmentRecords } else incoming.enrollmentRecords,
+        grades = if (failed("/grades")) incoming.grades.ifEmpty { existing.grades } else incoming.grades,
+        transcriptEntries = if (failed("/grades")) incoming.transcriptEntries.ifEmpty { existing.transcriptEntries } else incoming.transcriptEntries,
+        announcements = if (failed("/announcements")) incoming.announcements.ifEmpty { existing.announcements } else incoming.announcements,
+        events = if (failed("/events")) incoming.events.ifEmpty { existing.events } else incoming.events,
+        libraryBooks = if (failed("/library/books")) incoming.libraryBooks.ifEmpty { existing.libraryBooks } else incoming.libraryBooks,
+        socialPosts = if (failed("/community/posts")) incoming.socialPosts.ifEmpty { existing.socialPosts } else incoming.socialPosts,
+        studentGroups = if (failed("/community/groups")) incoming.studentGroups.ifEmpty { existing.studentGroups } else incoming.studentGroups,
+        universityClubs = if (failed("/community/clubs")) incoming.universityClubs.ifEmpty { existing.universityClubs } else incoming.universityClubs,
+        conversations = if (failed("/conversations")) incoming.conversations.ifEmpty { existing.conversations } else incoming.conversations,
+        notifications = if (failed("/notifications")) incoming.notifications.ifEmpty { existing.notifications } else incoming.notifications,
+        timetable = if (failed("/class-sessions")) incoming.timetable.ifEmpty { existing.timetable } else incoming.timetable,
+        exams = if (failed("/exam-sessions")) incoming.exams.ifEmpty { existing.exams } else incoming.exams,
+        attendanceRecords = if (failed("/attendance")) incoming.attendanceRecords.ifEmpty { existing.attendanceRecords } else incoming.attendanceRecords,
+        adminRequests = if (failed("/service-requests")) incoming.adminRequests.ifEmpty { existing.adminRequests } else incoming.adminRequests,
+        supportTickets = if (failed("/support-tickets")) incoming.supportTickets.ifEmpty { existing.supportTickets } else incoming.supportTickets,
+        complaints = if (failed("/complaints")) incoming.complaints.ifEmpty { existing.complaints } else incoming.complaints,
+        faculties = if (failed("/faculties")) incoming.faculties.ifEmpty { existing.faculties } else incoming.faculties,
+        departments = if (failed("/departments")) incoming.departments.ifEmpty { existing.departments } else incoming.departments,
+        studentGradeRows = if (failed("/grades")) incoming.studentGradeRows.ifEmpty { existing.studentGradeRows } else incoming.studentGradeRows,
+        analyticsSummary = incoming.analyticsSummary ?: if (failed("/analytics")) existing.analyticsSummary else null,
+    )
+}
