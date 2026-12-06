@@ -1,9 +1,9 @@
 package com.sgu.app.state
 
-import com.sgu.app.data.SguDataSnapshot
-import com.sgu.app.model.*
+import com.sgu.app.core.data.SguDataSnapshot
+import com.sgu.app.core.model.*
+import com.sgu.app.core.network.TwoFactorSetupDto
 import com.sgu.app.navigation.SguRoute
-import com.sgu.app.network.TwoFactorSetupDto
 
 /**
  * Full reactive UI state for SGU across Modules A–P.
@@ -54,6 +54,14 @@ data class SguUiState(
 
     val unreadMessagesCount: Int
         get() = data.conversations.sumOf { it.unreadCount.coerceAtLeast(0) }
+
+    /**
+     * True while authentication restore, global load, or online route sync is active.
+     * Combine with an empty data predicate so screens show animated shimmer skeletons
+     * instead of flashing empty-state placeholders during initial fetch.
+     */
+    val isInitialOrRouteLoading: Boolean
+        get() = isLoading || isRestoringSession || (isSyncing && !isOffline)
 
     /**
      * Students only see PUBLISHED grades; academic staff / TAs / Admin see all grades.

@@ -3,18 +3,16 @@ package com.sgu.app.navigation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.sgu.app.model.UserRole
+import com.sgu.app.core.model.UserRole
 
 /**
  * Typed navigation contract for SGU Mobile.
@@ -142,15 +140,11 @@ sealed interface SguRoute {
     data object SubmitComplaint : SguRoute
 
     // ------------------------------------------------------------------------
-    // Module L – Student Community, Groups & Clubs
+    // Module L – Student Community
     // ------------------------------------------------------------------------
     data object CommunityFeed : SguRoute
     data object CreatePost : SguRoute
     data class PostDetail(val postId: String) : SguRoute
-    data object StudentGroups : SguRoute
-    data class GroupDetail(val groupId: String) : SguRoute
-    data object UniversityClubs : SguRoute
-    data class ClubDetail(val clubId: String) : SguRoute
 
     // ------------------------------------------------------------------------
     // Module M – Campus Library

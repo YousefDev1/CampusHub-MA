@@ -9,8 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.core.network.NetworkMonitor
 import com.sgu.app.navigation.SguApp
-import com.sgu.app.network.NetworkMonitor
 import com.sgu.app.state.*
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn

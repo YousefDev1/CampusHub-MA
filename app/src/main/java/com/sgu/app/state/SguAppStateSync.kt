@@ -1,11 +1,10 @@
 package com.sgu.app.state
 
 import androidx.lifecycle.viewModelScope
-import com.sgu.app.data.*
-import com.sgu.app.data.SguDataSnapshot
-import com.sgu.app.model.*
+import com.sgu.app.core.data.*
+import com.sgu.app.core.model.*
+import com.sgu.app.core.network.ApiResult
 import com.sgu.app.navigation.SguRoute
-import com.sgu.app.network.ApiResult
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.update
@@ -78,25 +77,34 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                 viewModelScope.launch {
                     beginSync(showManualSpinner)
                     try {
-                        when (val res = service.fetchAdminDashboardSummary()) {
-                            is ApiResult.Success -> {
-                                if (authSessionGeneration.get() != opGeneration) return@launch
-                                val (analytics, faculties) = res.data
-                                val snap = updateDataSnapshot(
-                                    updateUi = { it, mergedSnap ->
-                                        it.copy(data = mergedSnap, isOffline = false)
+                        coroutineScope {
+                            val summaryD = async { service.fetchAdminDashboardSummary() }
+                            val supportD = async { service.fetchSupportOnly(_uiState.value.currentUser) }
+                            val res = summaryD.await()
+                            val supportRes = supportD.await()
+                            when (res) {
+                                is ApiResult.Success -> {
+                                    if (authSessionGeneration.get() != opGeneration) return@coroutineScope
+                                    val (analytics, faculties) = res.data
+                                    val supportPair = (supportRes as? ApiResult.Success)?.data
+                                    val snap = updateDataSnapshot(
+                                        updateUi = { it, mergedSnap ->
+                                            it.copy(data = mergedSnap, isOffline = false)
+                                        }
+                                    ) { data ->
+                                        data.copy(
+                                            analyticsSummary = analytics ?: data.analyticsSummary,
+                                            faculties = faculties,
+                                            supportTickets = supportPair?.first ?: data.supportTickets,
+                                            complaints = supportPair?.second ?: data.complaints,
+                                        )
                                     }
-                                ) { data ->
-                                    data.copy(
-                                        analyticsSummary = analytics ?: data.analyticsSummary,
-                                        faculties = faculties
-                                    )
+                                    persistCachedSnapshot(snap, expectedGeneration = opGeneration)
                                 }
-                                persistCachedSnapshot(snap, expectedGeneration = opGeneration)
-                            }
-                            else -> {
-                                if (authSessionGeneration.get() != opGeneration) return@launch
-                                handleBackendFailure(res)
+                                else -> {
+                                    if (authSessionGeneration.get() != opGeneration) return@coroutineScope
+                                    handleBackendFailure(res)
+                                }
                             }
                         }
                     } finally {
@@ -104,61 +112,113 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                     }
                 }
             }
+            SguRoute.InstructorHome,
+            SguRoute.StaffHome,
             SguRoute.RoleManage -> {
                 viewModelScope.launch {
                     beginSync(showManualSpinner)
                     try {
+                        val currentUser = _uiState.value.currentUser
                         when (role) {
                             UserRole.ADMIN -> {
-                                val (users, facs, anns) = service.fetchAdminManageBundle()
-                                if (authSessionGeneration.get() != opGeneration) return@launch
-                                val snap = updateDataSnapshot(
-                                    updateUi = { it, mergedSnap ->
-                                        it.copy(data = mergedSnap, usersPage = 1, announcementsPage = 1, isOffline = false)
+                                when (val res = service.fetchAdminManageData()) {
+                                    is ApiResult.Success -> {
+                                        if (authSessionGeneration.get() != opGeneration) return@launch
+                                        val bundle = res.data
+                                        val snap = updateDataSnapshot(
+                                            updateUi = { it, mergedSnap ->
+                                                it.copy(
+                                                    data = mergedSnap,
+                                                    usersPage = 1,
+                                                    usersHasMore = bundle.usersHasMore,
+                                                    announcementsPage = 1,
+                                                    announcementsHasMore = bundle.announcementsHasMore,
+                                                    isOffline = false,
+                                                )
+                                            }
+                                        ) { data ->
+                                            data.copy(
+                                                users = if (bundle.hasUsers) bundle.users else data.users,
+                                                faculties = if (bundle.hasFaculties) bundle.faculties else data.faculties,
+                                                departments = if (bundle.hasDepartments) bundle.departments else data.departments,
+                                                courses = if (bundle.hasCourses) bundle.courses else data.courses,
+                                                announcements = if (bundle.hasAnnouncements) bundle.announcements else data.announcements,
+                                            )
+                                        }
+                                        persistCachedSnapshot(snap, expectedGeneration = opGeneration)
                                     }
-                                ) { data ->
-                                    data.copy(
-                                        users = users,
-                                        faculties = facs,
-                                        announcements = anns
-                                    )
+                                    else -> {
+                                        if (authSessionGeneration.get() != opGeneration) return@launch
+                                        handleBackendFailure(res)
+                                    }
                                 }
-                                persistCachedSnapshot(snap, expectedGeneration = opGeneration)
                             }
                             UserRole.TEACHING_ASSISTANT,
                             UserRole.STAFF_DEPT_HEAD,
                             UserRole.STAFF_ACADEMIC_AFFAIRS -> {
-                                val res = service.fetchGradesOnly(_uiState.value.currentUser)
-                                if (authSessionGeneration.get() != opGeneration) return@launch
-                                if (res is ApiResult.Success) {
-                                    val (items, rows) = res.data
-                                    val snap = updateDataSnapshot(
-                                        updateUi = { it, mergedSnap ->
-                                            it.copy(data = mergedSnap, isOffline = false)
+                                coroutineScope {
+                                    val coursesD = async { service.fetchCoursesOnly(currentUser) }
+                                    val gradesD = async { service.fetchGradesOnly(currentUser) }
+                                    val servicesD = if (role == UserRole.STAFF_ACADEMIC_AFFAIRS) {
+                                        async { service.fetchServicesOnly(currentUser) }
+                                    } else null
+                                    val coursesRes = coursesD.await()
+                                    val gradesRes = gradesD.await()
+                                    val servicesRes = servicesD?.await()
+                                    if (authSessionGeneration.get() != opGeneration) return@coroutineScope
+                                    if (gradesRes is ApiResult.Success || coursesRes is ApiResult.Success || servicesRes is ApiResult.Success) {
+                                        val snap = updateDataSnapshot(
+                                            updateUi = { it, mergedSnap ->
+                                                it.copy(data = mergedSnap, isOffline = false)
+                                            }
+                                        ) { data ->
+                                            val updatedCourses = (coursesRes as? ApiResult.Success)?.data ?: data.courses
+                                            val gradePair = (gradesRes as? ApiResult.Success)?.data
+                                            val svcPair = (servicesRes as? ApiResult.Success)?.data
+                                            data.copy(
+                                                courses = updatedCourses,
+                                                grades = gradePair?.first ?: data.grades,
+                                                studentGradeRows = gradePair?.second ?: data.studentGradeRows,
+                                                universityServices = svcPair?.first ?: data.universityServices,
+                                                adminRequests = svcPair?.second ?: data.adminRequests,
+                                            )
                                         }
-                                    ) { it.copy(grades = items, studentGradeRows = rows) }
-                                    persistCachedSnapshot(snap, expectedGeneration = opGeneration)
-                                } else {
-                                    handleBackendFailure(res)
+                                        persistCachedSnapshot(snap, expectedGeneration = opGeneration)
+                                    } else {
+                                        handleBackendFailure(gradesRes)
+                                    }
                                 }
                             }
                             UserRole.STAFF_STUDENT_AFFAIRS -> {
-                                val res = service.fetchServicesOnly(_uiState.value.currentUser)
-                                if (authSessionGeneration.get() != opGeneration) return@launch
-                                if (res is ApiResult.Success) {
-                                    val (svcs, reqs) = res.data
-                                    val snap = updateDataSnapshot(
-                                        updateUi = { it, mergedSnap ->
-                                            it.copy(data = mergedSnap, isOffline = false)
+                                coroutineScope {
+                                    val svcsD = async { service.fetchServicesOnly(currentUser) }
+                                    val supD = async { service.fetchSupportOnly(currentUser) }
+                                    val svcsRes = svcsD.await()
+                                    val supRes = supD.await()
+                                    if (authSessionGeneration.get() != opGeneration) return@coroutineScope
+                                    if (svcsRes is ApiResult.Success || supRes is ApiResult.Success) {
+                                        val snap = updateDataSnapshot(
+                                            updateUi = { it, mergedSnap ->
+                                                it.copy(data = mergedSnap, isOffline = false)
+                                            }
+                                        ) { data ->
+                                            val svcPair = (svcsRes as? ApiResult.Success)?.data
+                                            val supPair = (supRes as? ApiResult.Success)?.data
+                                            data.copy(
+                                                universityServices = svcPair?.first ?: data.universityServices,
+                                                adminRequests = svcPair?.second ?: data.adminRequests,
+                                                supportTickets = supPair?.first ?: data.supportTickets,
+                                                complaints = supPair?.second ?: data.complaints,
+                                            )
                                         }
-                                    ) { it.copy(universityServices = svcs, adminRequests = reqs) }
-                                    persistCachedSnapshot(snap, expectedGeneration = opGeneration)
-                                } else {
-                                    handleBackendFailure(res)
+                                        persistCachedSnapshot(snap, expectedGeneration = opGeneration)
+                                    } else {
+                                        handleBackendFailure(svcsRes)
+                                    }
                                 }
                             }
                             UserRole.STAFF_SUPPORT -> {
-                                val res = service.fetchSupportOnly(_uiState.value.currentUser)
+                                val res = service.fetchSupportOnly(currentUser)
                                 if (authSessionGeneration.get() != opGeneration) return@launch
                                 if (res is ApiResult.Success) {
                                     val (tkts, cmps) = res.data
@@ -264,9 +324,7 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                     }
                 }
             }
-            SguRoute.CommunityFeed,
-            SguRoute.StudentGroups,
-            SguRoute.UniversityClubs -> {
+            SguRoute.CommunityFeed -> {
                 viewModelScope.launch {
                     beginSync(showManualSpinner)
                     try {
@@ -571,47 +629,3 @@ internal fun SguAppState.runDeltaSync(silent: Boolean) {
             }
         }
     }
-
-/**
- * Prevents transient partial-refresh endpoint failures from wiping out previously loaded data,
- * while still allowing genuine `200 OK []` empty responses to clear stale items.
- */
-internal fun SguAppState.mergePreservingLoadedData(
-    existing: SguDataSnapshot,
-    incoming: SguDataSnapshot,
-    syncWarnings: List<String>,
-): SguDataSnapshot {
-    if (syncWarnings.isEmpty()) return incoming
-    fun failed(vararg prefixes: String): Boolean =
-        syncWarnings.any { warning ->
-            prefixes.any { prefix ->
-                warning.startsWith("$prefix:") || warning.startsWith("$prefix?")
-            }
-        }
-
-    return incoming.copy(
-        users = if (failed("/users")) incoming.users.ifEmpty { existing.users } else incoming.users,
-        courses = if (failed("/courses")) incoming.courses.ifEmpty { existing.courses } else incoming.courses,
-        enrollmentRecords = if (failed("/enrollments")) incoming.enrollmentRecords.ifEmpty { existing.enrollmentRecords } else incoming.enrollmentRecords,
-        grades = if (failed("/grades")) incoming.grades.ifEmpty { existing.grades } else incoming.grades,
-        transcriptEntries = if (failed("/grades")) incoming.transcriptEntries.ifEmpty { existing.transcriptEntries } else incoming.transcriptEntries,
-        announcements = if (failed("/announcements")) incoming.announcements.ifEmpty { existing.announcements } else incoming.announcements,
-        events = if (failed("/events")) incoming.events.ifEmpty { existing.events } else incoming.events,
-        libraryBooks = if (failed("/library/books")) incoming.libraryBooks.ifEmpty { existing.libraryBooks } else incoming.libraryBooks,
-        socialPosts = if (failed("/community/posts")) incoming.socialPosts.ifEmpty { existing.socialPosts } else incoming.socialPosts,
-        studentGroups = if (failed("/community/groups")) incoming.studentGroups.ifEmpty { existing.studentGroups } else incoming.studentGroups,
-        universityClubs = if (failed("/community/clubs")) incoming.universityClubs.ifEmpty { existing.universityClubs } else incoming.universityClubs,
-        conversations = if (failed("/conversations")) incoming.conversations.ifEmpty { existing.conversations } else incoming.conversations,
-        notifications = if (failed("/notifications")) incoming.notifications.ifEmpty { existing.notifications } else incoming.notifications,
-        timetable = if (failed("/class-sessions")) incoming.timetable.ifEmpty { existing.timetable } else incoming.timetable,
-        exams = if (failed("/exam-sessions")) incoming.exams.ifEmpty { existing.exams } else incoming.exams,
-        attendanceRecords = if (failed("/attendance")) incoming.attendanceRecords.ifEmpty { existing.attendanceRecords } else incoming.attendanceRecords,
-        adminRequests = if (failed("/service-requests")) incoming.adminRequests.ifEmpty { existing.adminRequests } else incoming.adminRequests,
-        supportTickets = if (failed("/support-tickets")) incoming.supportTickets.ifEmpty { existing.supportTickets } else incoming.supportTickets,
-        complaints = if (failed("/complaints")) incoming.complaints.ifEmpty { existing.complaints } else incoming.complaints,
-        faculties = if (failed("/faculties")) incoming.faculties.ifEmpty { existing.faculties } else incoming.faculties,
-        departments = if (failed("/departments")) incoming.departments.ifEmpty { existing.departments } else incoming.departments,
-        studentGradeRows = if (failed("/grades")) incoming.studentGradeRows.ifEmpty { existing.studentGradeRows } else incoming.studentGradeRows,
-        analyticsSummary = incoming.analyticsSummary ?: if (failed("/analytics")) existing.analyticsSummary else null,
-    )
-}

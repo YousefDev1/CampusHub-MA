@@ -2,56 +2,38 @@ package com.sgu.app.state
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.sgu.app.data.*
-import com.sgu.app.data.SguDataSnapshot
-import com.sgu.app.data.SguRepository
-import com.sgu.app.data.*
-import com.sgu.app.data.SessionLifecycleSignal
-import com.sgu.app.data.SguSnapshotCacheCodec
-import com.sgu.app.data.UserSessionStore
-import com.sgu.app.di.SessionExpiryNotifier
-import com.sgu.app.model.*
+import com.sgu.app.core.data.SguDataSnapshot
+import com.sgu.app.core.data.SguRemoteSyncService
+import com.sgu.app.core.data.SguRepository
+import com.sgu.app.core.data.SessionLifecycleSignal
+import com.sgu.app.core.data.SguSnapshotCacheCodec
+import com.sgu.app.core.data.UserSessionStore
+import com.sgu.app.core.di.SessionExpiryNotifier
+import com.sgu.app.core.model.*
+import com.sgu.app.core.network.ApiResult
+import com.sgu.app.core.network.AppPreferencesStorage
+import com.sgu.app.core.network.InMemoryAppPreferences
+import com.sgu.app.core.network.PusherChatClient
+import com.sgu.app.core.notifications.SguServerUpdateBus
 import com.sgu.app.navigation.SguPermission
 import com.sgu.app.navigation.SguRbac
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.navigation.homeRouteForRole
-import com.sgu.app.network.ApiResult
-import com.sgu.app.notifications.SguServerUpdateBus
-import com.sgu.app.network.StudentPersonalDetailsDto
-import com.sgu.app.network.UpsertStudentPersonalDetailsRequest
-import com.sgu.app.network.PusherChatClient
-import com.sgu.app.network.AppPreferencesStorage
-import com.sgu.app.network.InMemoryAppPreferences
-import com.sgu.app.network.AttendanceSessionRecordInput
-import com.sgu.app.network.MediaConfirmResponse
-import com.sgu.app.network.PaymentIntentDto
-import com.sgu.app.network.TwoFactorSetupDto
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import javax.inject.Inject
 
 internal const val NOTIFICATIONS_PAGE_SIZE = 50
 
@@ -244,6 +226,8 @@ class SguAppState @JvmOverloads constructor(
                             setBanner(signal.bannerEn, signal.bannerAr, isError = signal.isError)
                         }
                     }
+                    is SessionLifecycleSignal.UserBanner ->
+                        setBanner(signal.messageEn, signal.messageAr, isError = signal.isError)
                     is SessionLifecycleSignal.RefreshFullSnapshot -> {
                         val opGen = signal.authGeneration
                         val currentUser = _uiState.value.currentUser
@@ -256,6 +240,9 @@ class SguAppState @JvmOverloads constructor(
                         } else {
                             signal.user
                         }
+                        if (signal.navigateToHome) {
+                            appPreferences.setHasCompletedOnboarding(true)
+                        }
                         persistCachedUser(nextUser, expectedGeneration = opGen)
                         userSessionStore.update {
                             it.copy(
@@ -267,16 +254,29 @@ class SguAppState @JvmOverloads constructor(
                                 isOffline = false,
                             )
                         }
+                        val home = if (signal.navigateToHome) homeRouteForRole(nextUser.role) else null
                         val merged = updateDataSnapshot(
                             updateUi = { ui, snap ->
                                 ui.copy(
                                     isAuthenticated = true,
+                                    isSyncing = false,
+                                    isLoading = false,
+                                    isRestoringSession = false,
+                                    hasCompletedOnboarding = if (signal.navigateToHome) true else ui.hasCompletedOnboarding,
                                     currentUser = nextUser,
                                     data = snap,
                                     privacySettings = signal.privacySettings,
                                     notificationPreferences = signal.notificationPreferences,
                                     syncWarnings = signal.syncWarnings,
+                                    currentRoute = home ?: ui.currentRoute,
+                                    backStack = if (home != null) listOf(home) else ui.backStack,
+                                    permissionDeniedRoute = if (home != null) null else ui.permissionDeniedRoute,
+                                    authError = if (signal.navigateToHome) null else ui.authError,
+                                    pendingTwoFactorChallengeToken = if (signal.navigateToHome) null else ui.pendingTwoFactorChallengeToken,
+                                    pendingTwoFactorSetup = null,
                                     isOffline = false,
+                                    screenErrorEn = null,
+                                    screenErrorAr = null,
                                 )
                             }
                         ) { current ->
@@ -446,10 +446,6 @@ class SguAppState @JvmOverloads constructor(
 
     fun toggleLanguage() {
         setArabic(!_uiState.value.isArabic)
-    }
-
-    fun setSimulationMode(mode: UiSimulationMode) {
-        _uiState.update { it.copy(simulationMode = mode) }
     }
 
     internal fun isCurrentlyOffline(): Boolean =
@@ -715,9 +711,7 @@ class SguAppState @JvmOverloads constructor(
         SguRoute.ChatList -> "chat"
         SguRoute.NotificationsCenter -> "notifications"
         SguRoute.AnnouncementsFeed -> "announcements"
-        SguRoute.CommunityFeed,
-        SguRoute.StudentGroups,
-        SguRoute.UniversityClubs -> "community"
+        SguRoute.CommunityFeed -> "community"
         SguRoute.CoursesList,
         is SguRoute.CourseDetail,
         SguRoute.CourseRegistration -> "courses"
@@ -740,17 +734,23 @@ class SguAppState @JvmOverloads constructor(
         SguRoute.SupportTickets,
         SguRoute.ComplaintsList -> "support"
         SguRoute.ActiveSessions -> "sessions"
+        SguRoute.AdminDashboard,
+        SguRoute.AdminHome -> "admin_home"
+        SguRoute.InstructorHome -> "instructor_home"
+        SguRoute.StaffHome -> "staff_home"
         SguRoute.RoleManage -> "role_manage"
         else -> null
     }
 
-    internal fun isRouteDataEmpty(route: SguRoute, data: SguDataSnapshot): Boolean = when (route) {
+    internal fun isRouteDataEmpty(
+        route: SguRoute,
+        data: SguDataSnapshot,
+        role: UserRole = _uiState.value.currentUser.role,
+    ): Boolean = when (route) {
         SguRoute.ChatList -> data.conversations.isEmpty()
         SguRoute.NotificationsCenter -> data.notifications.isEmpty()
         SguRoute.AnnouncementsFeed -> data.announcements.isEmpty()
-        SguRoute.CommunityFeed,
-        SguRoute.StudentGroups,
-        SguRoute.UniversityClubs -> data.socialPosts.isEmpty()
+        SguRoute.CommunityFeed -> data.socialPosts.isEmpty()
         SguRoute.CoursesList,
         is SguRoute.CourseDetail,
         SguRoute.CourseRegistration -> data.courses.isEmpty()
@@ -773,7 +773,19 @@ class SguAppState @JvmOverloads constructor(
         SguRoute.SupportTickets,
         SguRoute.ComplaintsList -> data.supportTickets.isEmpty() && data.complaints.isEmpty()
         SguRoute.ActiveSessions -> data.activeSessions.isEmpty()
-        SguRoute.RoleManage -> data.users.isEmpty() && data.announcements.isEmpty()
+        SguRoute.AdminDashboard,
+        SguRoute.AdminHome -> data.analyticsSummary == null && data.faculties.isEmpty()
+        SguRoute.InstructorHome -> data.courses.isEmpty() && data.studentGradeRows.isEmpty()
+        SguRoute.StaffHome,
+        SguRoute.RoleManage -> when (role) {
+            UserRole.ADMIN -> data.users.isEmpty() && data.faculties.isEmpty() && data.announcements.isEmpty()
+            UserRole.TEACHING_ASSISTANT,
+            UserRole.STAFF_DEPT_HEAD,
+            UserRole.STAFF_ACADEMIC_AFFAIRS -> data.courses.isEmpty() && data.studentGradeRows.isEmpty()
+            UserRole.STAFF_STUDENT_AFFAIRS -> data.adminRequests.isEmpty() && data.complaints.isEmpty()
+            UserRole.STAFF_SUPPORT -> data.supportTickets.isEmpty() && data.complaints.isEmpty()
+            UserRole.STUDENT -> false
+        }
         else -> false
     }
 
@@ -823,15 +835,6 @@ class SguAppState @JvmOverloads constructor(
         pusherChatClient.close()
     }
 
-
-    internal suspend fun awaitPendingLogout() {
-        pendingLogoutJob?.join()
-    }
-
-    internal fun currentAuthGeneration(): Long = authSessionGeneration.get()
-
-
-
     /**
      * Prevents transient partial-refresh endpoint failures from wiping out previously loaded data,
      * while still allowing genuine `200 OK []` empty responses to clear stale items.
@@ -859,8 +862,6 @@ class SguAppState @JvmOverloads constructor(
             events = if (failed("/events")) incoming.events.ifEmpty { existing.events } else incoming.events,
             libraryBooks = if (failed("/library/books")) incoming.libraryBooks.ifEmpty { existing.libraryBooks } else incoming.libraryBooks,
             socialPosts = if (failed("/community/posts")) incoming.socialPosts.ifEmpty { existing.socialPosts } else incoming.socialPosts,
-            studentGroups = if (failed("/community/groups")) incoming.studentGroups.ifEmpty { existing.studentGroups } else incoming.studentGroups,
-            universityClubs = if (failed("/community/clubs")) incoming.universityClubs.ifEmpty { existing.universityClubs } else incoming.universityClubs,
             conversations = if (failed("/conversations")) incoming.conversations.ifEmpty { existing.conversations } else incoming.conversations,
             notifications = if (failed("/notifications")) incoming.notifications.ifEmpty { existing.notifications } else incoming.notifications,
             timetable = if (failed("/class-sessions")) incoming.timetable.ifEmpty { existing.timetable } else incoming.timetable,

@@ -22,10 +22,10 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import com.sgu.app.network.BackendConfig
+import com.sgu.app.core.network.BackendConfig
 import android.content.Intent
-import com.sgu.app.notifications.SguFirebaseMessagingService
-import com.sgu.app.notifications.SguNotificationDeepLinkRouter
+import com.sgu.app.core.notifications.SguFirebaseMessagingService
+import com.sgu.app.core.notifications.SguNotificationDeepLinkRouter
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

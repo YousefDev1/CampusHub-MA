@@ -1,7 +1,7 @@
 package com.sgu.app.navigation
 
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sgu.app.feature.communication.ChatViewModel
+import com.sgu.app.features.chat.ChatViewModel
 
 import android.content.Context
 import android.content.ContextWrapper
@@ -61,106 +61,105 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import androidx.core.view.WindowCompat
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sgu.app.model.GradeStatus
-import com.sgu.app.model.RequestStatus
-import com.sgu.app.model.TicketStatus
-import com.sgu.app.model.UserRole
-import com.sgu.app.notifications.SguNotificationDeepLinkRouter
-import com.sgu.app.notifications.SguPushTokenManager
+import com.sgu.app.core.model.GradeStatus
+import com.sgu.app.core.model.RequestStatus
+import com.sgu.app.core.model.TicketStatus
+import com.sgu.app.core.model.UserRole
+import com.sgu.app.core.notifications.SguNotificationDeepLinkRouter
+import com.sgu.app.core.notifications.SguPushTokenManager
 import com.sgu.app.state.*
 import com.sgu.app.state.SguUiState
-import com.sgu.app.ui.components.navigation.SguNavItem
-import com.sgu.app.ui.components.navigation.SguNavigationBar
-import com.sgu.app.ui.components.surfaces.SguScreenBackdrop
-import com.sgu.app.ui.components.feedback.SguPullToRefreshBox
-import com.sgu.app.ui.components.feedback.LoadingStateView
-import com.sgu.app.ui.components.feedback.OfflineStateView
-import com.sgu.app.ui.components.feedback.PermissionDeniedView
-import com.sgu.app.ui.screens.academic.AssignmentDetailScreen
-import com.sgu.app.ui.screens.academic.CourseAssignmentsScreen
-import com.sgu.app.ui.screens.academic.CourseDetailScreen
-import com.sgu.app.ui.screens.academic.CourseGradesDetailScreen
-import com.sgu.app.ui.screens.academic.CourseMaterialsScreen
-import com.sgu.app.ui.screens.academic.CourseRegistrationScreen
-import com.sgu.app.ui.screens.academic.CoursesListScreen
-import com.sgu.app.ui.screens.academic.GpaCalculatorScreen
-import com.sgu.app.ui.screens.academic.GradesOverviewScreen
-import com.sgu.app.ui.screens.academic.InstructorFeedbackScreen
-import com.sgu.app.ui.screens.announcements.AnnouncementDetailScreen
-import com.sgu.app.ui.screens.announcements.AnnouncementsFeedScreen
-import com.sgu.app.ui.screens.announcements.CreateEditAnnouncementScreen
-import com.sgu.app.ui.screens.auth.AcademicProfileScreen
-import com.sgu.app.ui.screens.auth.PersonalDossierScreen
-import com.sgu.app.ui.screens.auth.AccountPendingScreen
-import com.sgu.app.ui.screens.auth.AccountSettingsScreen
-import com.sgu.app.ui.screens.auth.ActiveSessionsScreen
-import com.sgu.app.ui.screens.auth.EditProfileScreen
-import com.sgu.app.ui.screens.auth.ForgotPasswordScreen
-import com.sgu.app.ui.screens.auth.HelpAboutScreen
-import com.sgu.app.ui.screens.auth.LanguageAppearanceScreen
-import com.sgu.app.ui.screens.auth.OtpVerificationScreen
-import com.sgu.app.ui.screens.auth.PrivacySettingsScreen
-import com.sgu.app.ui.screens.auth.ProfileScreen
-import com.sgu.app.ui.screens.auth.RegisterScreen
-import com.sgu.app.ui.screens.auth.ResetPasswordScreen
-import com.sgu.app.ui.screens.auth.RoleSelectionScreen
-import com.sgu.app.ui.screens.auth.SecuritySettingsScreen
-import com.sgu.app.ui.screens.auth.SplashScreen
-import com.sgu.app.ui.screens.auth.WelcomeLoginScreen
-import com.sgu.app.ui.screens.chat.ChatListScreen
-import com.sgu.app.ui.screens.chat.ChatRoomScreen
-import com.sgu.app.ui.screens.chat.NewConversationScreen
-import com.sgu.app.ui.screens.chat.SharedMediaScreen
-import com.sgu.app.ui.screens.events.EventCheckInScreen
-import com.sgu.app.ui.screens.events.EventDetailScreen
-import com.sgu.app.ui.screens.events.EventFeedbackScreen
-import com.sgu.app.ui.screens.events.EventTicketScreen
-import com.sgu.app.ui.screens.events.EventsListScreen
-import com.sgu.app.ui.screens.library.BookDetailScreen
-import com.sgu.app.ui.screens.library.LibraryCatalogScreen
-import com.sgu.app.ui.screens.library.MyBorrowedBooksScreen
-import com.sgu.app.ui.screens.notifications.NotificationPreferencesScreen
-import com.sgu.app.ui.screens.notifications.NotificationsCenterScreen
-import com.sgu.app.ui.screens.services.ComplaintsListScreen
-import com.sgu.app.ui.screens.services.DepartmentDirectoryScreen
-import com.sgu.app.ui.screens.services.MyRequestsScreen
-import com.sgu.app.ui.screens.services.RequestDetailScreen
-import com.sgu.app.ui.screens.services.ServiceCatalogScreen
-import com.sgu.app.ui.screens.services.ServiceDetailScreen
-import com.sgu.app.ui.screens.services.StaffRequestReviewScreen
-import com.sgu.app.ui.screens.services.SubmitComplaintScreen
-import com.sgu.app.ui.screens.services.SubmitServiceRequestScreen
-import com.sgu.app.ui.screens.social.CommunityFeedScreen
-import com.sgu.app.ui.screens.social.CreatePostScreen
-import com.sgu.app.ui.screens.social.PostDetailScreen
-import com.sgu.app.ui.screens.student.GlobalSearchScreen
-import com.sgu.app.ui.screens.student.ServicesHubScreen
-import com.sgu.app.ui.screens.roles.RoleCrudWorkspaceScreen
-import com.sgu.app.ui.screens.roles.RoleDashboardScreen
-import com.sgu.app.ui.screens.student.StudentDashboardScreen
-import com.sgu.app.ui.screens.support.CreateTicketScreen
-import com.sgu.app.ui.screens.support.FaqListScreen
-import com.sgu.app.ui.screens.support.SupportHomeScreen
-import com.sgu.app.ui.screens.support.SupportTicketsScreen
-import com.sgu.app.ui.screens.support.TicketDetailScreen
-import com.sgu.app.ui.screens.timetable.AttendanceOverviewScreen
-import com.sgu.app.ui.screens.timetable.ExamDetailScreen
-import com.sgu.app.ui.screens.timetable.ExamNotificationsScreen
-import com.sgu.app.ui.screens.timetable.RoomDetailScreen
-import com.sgu.app.ui.screens.timetable.RoomDirectoryScreen
-import com.sgu.app.ui.screens.timetable.ScheduleTab
-import com.sgu.app.ui.screens.timetable.TimetableScreen
-import com.sgu.app.ui.theme.SguTheme
-import com.sgu.app.ui.theme.SguBackdropVariant
-import com.sgu.app.ui.theme.LocalBottomBarHeight
-import com.sgu.app.ui.theme.LocalResponsiveMetrics
-import com.sgu.app.ui.theme.ProvideResponsiveMetrics
-import com.sgu.app.ui.theme.responsiveContainerWidth
-import com.sgu.app.ui.theme.responsiveNavBarWidth
-import com.sgu.app.ui.theme.DarkBackground
-import com.sgu.app.ui.theme.SkyIceBackground
-import com.sgu.app.ui.theme.bi
+import com.sgu.app.core.designsystem.components.navigation.SguNavItem
+import com.sgu.app.core.designsystem.components.navigation.SguNavigationBar
+import com.sgu.app.core.designsystem.components.surfaces.SguScreenBackdrop
+import com.sgu.app.core.designsystem.components.feedback.SguPullToRefreshBox
+import com.sgu.app.core.designsystem.components.feedback.LoadingStateView
+import com.sgu.app.core.designsystem.components.feedback.OfflineStateView
+import com.sgu.app.core.designsystem.components.feedback.PermissionDeniedView
+import com.sgu.app.features.academic.AssignmentDetailScreen
+import com.sgu.app.features.academic.CourseAssignmentsScreen
+import com.sgu.app.features.academic.CourseDetailScreen
+import com.sgu.app.features.academic.CourseGradesDetailScreen
+import com.sgu.app.features.academic.CourseMaterialsScreen
+import com.sgu.app.features.academic.CourseRegistrationScreen
+import com.sgu.app.features.academic.CoursesListScreen
+import com.sgu.app.features.academic.GpaCalculatorScreen
+import com.sgu.app.features.academic.GradesOverviewScreen
+import com.sgu.app.features.academic.InstructorFeedbackScreen
+import com.sgu.app.features.announcements.AnnouncementDetailScreen
+import com.sgu.app.features.announcements.AnnouncementsFeedScreen
+import com.sgu.app.features.announcements.CreateEditAnnouncementScreen
+import com.sgu.app.features.profile.AcademicProfileScreen
+import com.sgu.app.features.profile.PersonalDossierScreen
+import com.sgu.app.features.auth.AccountPendingScreen
+import com.sgu.app.features.profile.AccountSettingsScreen
+import com.sgu.app.features.profile.ActiveSessionsScreen
+import com.sgu.app.features.profile.EditProfileScreen
+import com.sgu.app.features.auth.ForgotPasswordScreen
+import com.sgu.app.features.profile.HelpAboutScreen
+import com.sgu.app.features.profile.LanguageAppearanceScreen
+import com.sgu.app.features.auth.OtpVerificationScreen
+import com.sgu.app.features.profile.PrivacySettingsScreen
+import com.sgu.app.features.profile.ProfileScreen
+import com.sgu.app.features.auth.RegisterScreen
+import com.sgu.app.features.auth.ResetPasswordScreen
+import com.sgu.app.features.auth.RoleSelectionScreen
+import com.sgu.app.features.profile.SecuritySettingsScreen
+import com.sgu.app.features.auth.SplashScreen
+import com.sgu.app.features.auth.WelcomeLoginScreen
+import com.sgu.app.features.chat.ChatListScreen
+import com.sgu.app.features.chat.ChatRoomScreen
+import com.sgu.app.features.chat.NewConversationScreen
+import com.sgu.app.features.chat.SharedMediaScreen
+import com.sgu.app.features.events.EventCheckInScreen
+import com.sgu.app.features.events.EventDetailScreen
+import com.sgu.app.features.events.EventFeedbackScreen
+import com.sgu.app.features.events.EventTicketScreen
+import com.sgu.app.features.events.EventsListScreen
+import com.sgu.app.features.library.BookDetailScreen
+import com.sgu.app.features.library.LibraryCatalogScreen
+import com.sgu.app.features.library.MyBorrowedBooksScreen
+import com.sgu.app.features.notifications.NotificationPreferencesScreen
+import com.sgu.app.features.notifications.NotificationsCenterScreen
+import com.sgu.app.features.services.ComplaintsListScreen
+import com.sgu.app.features.services.DepartmentDirectoryScreen
+import com.sgu.app.features.services.MyRequestsScreen
+import com.sgu.app.features.services.RequestDetailScreen
+import com.sgu.app.features.services.ServiceCatalogScreen
+import com.sgu.app.features.services.ServiceDetailScreen
+import com.sgu.app.features.services.ServicesHubScreen
+import com.sgu.app.features.services.StaffRequestReviewScreen
+import com.sgu.app.features.services.SubmitComplaintScreen
+import com.sgu.app.features.services.SubmitServiceRequestScreen
+import com.sgu.app.features.social.CommunityFeedScreen
+import com.sgu.app.features.social.CreatePostScreen
+import com.sgu.app.features.social.PostDetailScreen
+import com.sgu.app.features.dashboard.GlobalSearchScreen
+import com.sgu.app.features.dashboard.StudentDashboardScreen
+import com.sgu.app.features.admin.RoleCrudWorkspaceScreen
+import com.sgu.app.features.admin.RoleDashboardScreen
+import com.sgu.app.features.services.CreateTicketScreen
+import com.sgu.app.features.services.FaqListScreen
+import com.sgu.app.features.services.SupportHomeScreen
+import com.sgu.app.features.services.SupportTicketsScreen
+import com.sgu.app.features.services.TicketDetailScreen
+import com.sgu.app.features.schedule.AttendanceOverviewScreen
+import com.sgu.app.features.schedule.ExamDetailScreen
+import com.sgu.app.features.schedule.ExamNotificationsScreen
+import com.sgu.app.features.schedule.RoomDetailScreen
+import com.sgu.app.features.schedule.RoomDirectoryScreen
+import com.sgu.app.features.schedule.ScheduleTab
+import com.sgu.app.features.schedule.TimetableScreen
+import com.sgu.app.core.designsystem.theme.SguTheme
+import com.sgu.app.core.designsystem.theme.SguBackdropVariant
+import com.sgu.app.core.designsystem.theme.LocalBottomBarHeight
+import com.sgu.app.core.designsystem.theme.LocalResponsiveMetrics
+import com.sgu.app.core.designsystem.theme.ProvideResponsiveMetrics
+import com.sgu.app.core.designsystem.theme.responsiveContainerWidth
+import com.sgu.app.core.designsystem.theme.responsiveNavBarWidth
+import com.sgu.app.core.designsystem.theme.DarkBackground
+import com.sgu.app.core.designsystem.theme.SkyIceBackground
+import com.sgu.app.core.designsystem.theme.bi
 
 private tailrec fun Context.findComponentActivity(): ComponentActivity? = when (this) {
     is ComponentActivity -> this
@@ -271,7 +270,18 @@ fun SguApp(
         }
 
         LaunchedEffect(bannerMessage, activeRoute) {
-            if (!bannerMessage.isNullOrBlank() && activeRoute != SguRoute.Welcome) {
+            val isInlineHandledRoute = activeRoute == SguRoute.RoleManage ||
+                activeRoute == SguRoute.Welcome ||
+                activeRoute == SguRoute.Login ||
+                activeRoute == SguRoute.UniversityIdLogin ||
+                activeRoute == SguRoute.Register ||
+                activeRoute == SguRoute.EditProfile ||
+                activeRoute == SguRoute.SecuritySettings ||
+                activeRoute == SguRoute.AccountSettings ||
+                activeRoute == SguRoute.PrivacySettings ||
+                activeRoute == SguRoute.NotificationSettings ||
+                activeRoute == SguRoute.ActiveSessions
+            if (!bannerMessage.isNullOrBlank() && !isInlineHandledRoute) {
                 snackbarHostState.showSnackbar(
                     message = bannerMessage,
                     duration = SnackbarDuration.Short
@@ -650,7 +660,6 @@ private fun SguRouteContent(
     uiState: SguUiState,
     appState: SguAppState
 ) {
-    val communicationViewModel: ChatViewModel = viewModel()
     val role = uiState.currentUser.role
 
     when (route) {
@@ -881,21 +890,15 @@ private fun SguRouteContent(
         SguRoute.SubmitComplaint -> SubmitComplaintScreen(appState = appState)
 
         // --------------------------------------------------------------------
-        // Module L – Student Community, Groups & Clubs
+        // Module L – Student Community
         // --------------------------------------------------------------------
         SguRoute.CommunityFeed -> CommunityFeedScreen(
             appState = appState,
             onCreatePost = { appState.navigateTo(SguRoute.CreatePost) },
             onOpenPost = { id -> appState.navigateTo(SguRoute.PostDetail(id)) },
-            onOpenGroup = { id -> appState.navigateTo(SguRoute.GroupDetail(id)) },
-            onOpenClub = { id -> appState.navigateTo(SguRoute.ClubDetail(id)) },
-            onOpenAllGroups = { appState.navigateTo(SguRoute.StudentGroups) },
-            onOpenAllClubs = { appState.navigateTo(SguRoute.UniversityClubs) },
-            onStartChat = { userId ->
-                communicationViewModel.startNewConversation(userId, "") { convId ->
-                    if (!convId.isNullOrBlank()) {
-                        appState.navigateTo(SguRoute.ChatRoom(convId))
-                    }
+            onStartChat = { convId ->
+                if (convId.isNotBlank()) {
+                    appState.navigateTo(SguRoute.ChatRoom(convId))
                 }
             },
             onBack = if (uiState.backStack.size > 1) {
@@ -913,23 +916,11 @@ private fun SguRouteContent(
             postId = route.postId,
             appState = appState,
             onBack = { appState.navigateBack() },
-            onStartChat = { userId ->
-                communicationViewModel.startNewConversation(userId, "") { convId ->
-                    if (!convId.isNullOrBlank()) {
-                        appState.navigateTo(SguRoute.ChatRoom(convId))
-                    }
+            onStartChat = { convId ->
+                if (convId.isNotBlank()) {
+                    appState.navigateTo(SguRoute.ChatRoom(convId))
                 }
             }
-        )
-        SguRoute.StudentGroups, is SguRoute.GroupDetail, SguRoute.UniversityClubs, is SguRoute.ClubDetail -> CommunityFeedScreen(
-            appState = appState,
-            onOpenPost = { id -> appState.navigateTo(SguRoute.PostDetail(id)) },
-            onCreatePost = { appState.navigateTo(SguRoute.CreatePost) },
-            onOpenGroup = {},
-            onOpenClub = {},
-            onOpenAllGroups = {},
-            onOpenAllClubs = {},
-            onStartChat = {}
         )
 
         // --------------------------------------------------------------------

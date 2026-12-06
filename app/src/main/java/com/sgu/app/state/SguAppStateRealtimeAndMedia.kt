@@ -1,59 +1,16 @@
 package com.sgu.app.state
 
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.sgu.app.data.*
-import com.sgu.app.data.SguDataSnapshot
-import com.sgu.app.data.SguRepository
-import com.sgu.app.data.*
-import com.sgu.app.data.SessionLifecycleSignal
-import com.sgu.app.data.SguSnapshotCacheCodec
-import com.sgu.app.data.UserSessionStore
-import com.sgu.app.di.SessionExpiryNotifier
-import com.sgu.app.model.*
-import com.sgu.app.navigation.SguPermission
-import com.sgu.app.navigation.SguRbac
+import com.sgu.app.core.common.SguTimeFormatters
+import com.sgu.app.core.data.*
+import com.sgu.app.core.model.ActiveSession
+import com.sgu.app.core.model.ChatMessage
+import com.sgu.app.core.model.UserRole
+import com.sgu.app.core.network.ApiResult
+import com.sgu.app.core.network.MediaConfirmResponse
 import com.sgu.app.navigation.SguRoute
-import com.sgu.app.navigation.homeRouteForRole
-import com.sgu.app.network.ApiResult
-import com.sgu.app.notifications.SguServerUpdateBus
-import com.sgu.app.network.StudentPersonalDetailsDto
-import com.sgu.app.network.UpsertStudentPersonalDetailsRequest
-import com.sgu.app.network.PusherChatClient
-import com.sgu.app.network.AppPreferencesStorage
-import com.sgu.app.network.InMemoryAppPreferences
-import com.sgu.app.network.AttendanceSessionRecordInput
-import com.sgu.app.network.MediaConfirmResponse
-import com.sgu.app.network.PaymentIntentDto
-import com.sgu.app.network.TwoFactorSetupDto
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicLong
-
-import com.sgu.app.feature.common.SguTimeFormatters
 
 fun SguAppState.resolveMediaUrl(mediaId: String, onResult: (String?) -> Unit) {
     val service = syncService ?: run { onResult(null); return }
@@ -94,15 +51,7 @@ fun SguAppState.uploadMedia(
     }
 }
 
-internal fun SguAppState.roleToBackendSlug(role: UserRole): String = when (role) {
-    UserRole.ADMIN -> "university_admin"
-    UserRole.TEACHING_ASSISTANT -> "instructor"
-    UserRole.STAFF_ACADEMIC_AFFAIRS -> "academic_affairs"
-    UserRole.STAFF_STUDENT_AFFAIRS -> "student_affairs_staff"
-    UserRole.STAFF_DEPT_HEAD -> "department_head"
-    UserRole.STAFF_SUPPORT -> "support_agent"
-    UserRole.STUDENT -> "student"
-}
+internal fun SguAppState.roleToBackendSlug(role: UserRole): String = role.backendSlug
 
 
 // Compatibility bridges for legacy integration tests (UI callers migrated to ProfileViewModel)
