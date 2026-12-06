@@ -1,12 +1,6 @@
-package com.sgu.app.ui.screens.social
-
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sgu.app.feature.communication.ChatViewModel
-import com.sgu.app.feature.communication.CommunityViewModel
-
+package com.sgu.app.features.social
 
 import androidx.compose.foundation.background
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,13 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -40,8 +31,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,31 +42,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.sgu.app.model.PostComment
-import com.sgu.app.model.User
-import com.sgu.app.model.UserRole
-import com.sgu.app.state.*
-import com.sgu.app.ui.components.cards.SguAvatar
-import com.sgu.app.ui.components.feedback.SguConfirmationDialog
-import com.sgu.app.ui.components.feedback.SguTagChip
-import com.sgu.app.ui.components.navigation.SguTopBar
-import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.surfaces.SguCard
-import com.sgu.app.ui.components.surfaces.SguIconButton
-import com.sgu.app.ui.components.surfaces.SguSurface
-import com.sgu.app.ui.theme.SguGradients
-import com.sgu.app.ui.theme.SguSpacing
-import com.sgu.app.ui.theme.SguSurfaceElevation
-import com.sgu.app.ui.theme.SguSurfaceTone
-import com.sgu.app.ui.theme.SguSurfaceShapes
-import com.sgu.app.ui.theme.SguSurfaceTheme
-import com.sgu.app.ui.theme.bi
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.core.designsystem.components.cards.SguAvatar
+import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
+import com.sgu.app.core.designsystem.components.feedback.SguConfirmationDialog
+import com.sgu.app.core.designsystem.components.feedback.SguDetailSkeleton
+import com.sgu.app.core.designsystem.components.feedback.SguTagChip
+import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
+import com.sgu.app.core.designsystem.components.navigation.SguTopBar
+import com.sgu.app.core.designsystem.components.surfaces.SguCard
+import com.sgu.app.core.designsystem.components.surfaces.SguSurface
+import com.sgu.app.core.designsystem.theme.SguGradients
+import com.sgu.app.core.designsystem.theme.SguSpacing
+import com.sgu.app.core.designsystem.theme.SguSurfaceElevation
+import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
+import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
+import com.sgu.app.core.designsystem.theme.SguSurfaceTone
+import com.sgu.app.core.designsystem.theme.bi
+import com.sgu.app.core.model.PostComment
+import com.sgu.app.core.model.User
+import com.sgu.app.core.model.UserRole
+import com.sgu.app.features.chat.ChatViewModel
+import com.sgu.app.state.SguAppState
 import kotlinx.coroutines.launch
 
 @Composable
@@ -86,22 +81,22 @@ fun PostDetailScreen(
     onBack: () -> Unit,
     onStartChat: (String) -> Unit,
     modifier: Modifier = Modifier,
-    communicationViewModel: CommunityViewModel = viewModel(),
+    communityViewModel: CommunityViewModel = viewModel(),
     chatViewModel: ChatViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsStateWithLifecycle()
     val isArabic = uiState.isArabic
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val glass = SguSurfaceTheme.colors
+    val surfaceColors = SguSurfaceTheme.colors
 
     val post = uiState.data.socialPosts.firstOrNull { it.id == postId }
     var commentDraft by rememberSaveable { mutableStateOf("") }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var inspectedUser by remember { mutableStateOf<User?>(null) }
 
-    androidx.compose.runtime.LaunchedEffect(postId) {
-        communicationViewModel.loadPostComments(postId)
+    LaunchedEffect(postId) {
+        communityViewModel.loadPostComments(postId)
     }
 
     if (post == null) {
@@ -115,18 +110,26 @@ fun PostDetailScreen(
                 )
             }
         ) { innerPadding ->
-            EmptyStateView(
-                title = bi("Post unavailable", "المنشور غير متاح"),
-                description = bi(
-                    "This post may have been deleted by its author.",
-                    "ربما تم حذف هذا المنشور من قِبل كاتبه."
-                ),
-                actionLabel = bi("Back to community", "العودة للمجتمع"),
-                onAction = onBack,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            )
+            if (uiState.isInitialOrRouteLoading) {
+                SguDetailSkeleton(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                )
+            } else {
+                EmptyStateView(
+                    title = bi("Post unavailable", "المنشور غير متاح"),
+                    description = bi(
+                        "This post may have been deleted by its author.",
+                        "ربما تم حذف هذا المنشور من قِبل كاتبه."
+                    ),
+                    actionLabel = bi("Back to community", "العودة للمجتمع"),
+                    onAction = onBack,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                )
+            }
         }
         return
     }
@@ -175,20 +178,20 @@ fun PostDetailScreen(
                                 Text(
                                     text = bi("Add an academic comment...", "أضف تعليقاً أكاديمياً..."),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = glass.textSecondary
+                                    color = surfaceColors.textSecondary
                                 )
                             },
                             maxLines = 4,
                             shape = SguSurfaceShapes.control,
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = glass.textPrimary,
-                                unfocusedTextColor = glass.textPrimary,
+                                focusedTextColor = surfaceColors.textPrimary,
+                                unfocusedTextColor = surfaceColors.textPrimary,
                                 focusedBorderColor = Color.Transparent,
                                 unfocusedBorderColor = Color.Transparent,
                                 disabledBorderColor = Color.Transparent,
                                 errorBorderColor = Color.Transparent,
-                                focusedContainerColor = glass.inputFill,
-                                unfocusedContainerColor = glass.inputFill
+                                focusedContainerColor = surfaceColors.inputFill,
+                                unfocusedContainerColor = surfaceColors.inputFill
                             )
                         )
                         val canSend = commentDraft.isNotBlank()
@@ -198,9 +201,7 @@ fun PostDetailScreen(
                                 .clip(RectangleShape)
                                 .then(
                                     if (canSend) {
-                                        Modifier
-                                            .background(SguGradients.primary, RectangleShape)
-
+                                        Modifier.background(SguGradients.primary, RectangleShape)
                                     } else {
                                         Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RectangleShape)
                                     }
@@ -211,7 +212,7 @@ fun PostDetailScreen(
                                 }
                                 .clickable(enabled = canSend) {
                                     if (commentDraft.isNotBlank()) {
-                                        communicationViewModel.addPostComment(post.id, commentDraft.trim()) { ok ->
+                                        communityViewModel.addPostComment(post.id, commentDraft.trim()) { ok ->
                                             if (ok) commentDraft = ""
                                         }
                                     }
@@ -256,8 +257,8 @@ fun PostDetailScreen(
                             initials = post.authorAvatarInitials
                         )
                     },
-                    onToggleLike = { communicationViewModel.togglePostLike(post.id) },
-                    onToggleSave = { communicationViewModel.togglePostSave(post.id) },
+                    onToggleLike = { communityViewModel.togglePostLike(post.id) },
+                    onToggleSave = { communityViewModel.togglePostSave(post.id) },
                     onShare = {
                         scope.launch {
                             snackbarHostState.showSnackbar(
@@ -281,17 +282,21 @@ fun PostDetailScreen(
                             "التعليقات (${post.comments.size})"
                         ),
                         style = MaterialTheme.typography.titleMedium,
-                        color = glass.textPrimary
+                        color = surfaceColors.textPrimary
                     )
                     Text(
                         text = bi("Tap any author to view profile", "اضغط على أي كاتب لعرض ملفه"),
                         style = MaterialTheme.typography.labelSmall,
-                        color = glass.textSecondary
+                        color = surfaceColors.textSecondary
                     )
                 }
             }
 
-            if (post.comments.isEmpty()) {
+            if (post.comments.isEmpty() && uiState.isInitialOrRouteLoading) {
+                item(key = "comments_loading") {
+                    SkeletonCardList(count = 2)
+                }
+            } else if (post.comments.isEmpty()) {
                 item(key = "no_comments") {
                     EmptyStateView(
                         title = bi("No comments yet", "لا توجد تعليقات بعد"),
@@ -337,7 +342,7 @@ fun PostDetailScreen(
             isDestructive = true,
             onConfirm = {
                 showDeleteDialog = false
-                communicationViewModel.deleteSocialPost(post.id)
+                communityViewModel.deleteSocialPost(post.id)
                 onBack()
             },
             onDismiss = { showDeleteDialog = false }
@@ -369,7 +374,7 @@ private fun CommentCard(
     isArabic: Boolean,
     onAuthorClick: () -> Unit
 ) {
-    val glass = SguSurfaceTheme.colors
+    val surfaceColors = SguSurfaceTheme.colors
     SguCard(
         modifier = Modifier.fillMaxWidth(),
         tone = SguSurfaceTone.Regular
@@ -390,7 +395,7 @@ private fun CommentCard(
                 Text(
                     text = bi(comment.authorNameEn, comment.authorNameAr, isArabic),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = glass.textPrimary
+                    color = surfaceColors.textPrimary
                 )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -400,7 +405,7 @@ private fun CommentCard(
                     Text(
                         text = comment.timestamp,
                         style = MaterialTheme.typography.labelSmall,
-                        color = glass.textSecondary
+                        color = surfaceColors.textSecondary
                     )
                 }
             }
@@ -412,7 +417,7 @@ private fun CommentCard(
                     Icon(
                         imageVector = Icons.Default.ThumbUp,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
+                        tint = surfaceColors.iconAccent,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
@@ -427,7 +432,7 @@ private fun CommentCard(
         Text(
             text = bi(comment.textEn, comment.textAr, isArabic),
             style = MaterialTheme.typography.bodyMedium,
-            color = glass.textPrimary
+            color = surfaceColors.textPrimary
         )
     }
 }

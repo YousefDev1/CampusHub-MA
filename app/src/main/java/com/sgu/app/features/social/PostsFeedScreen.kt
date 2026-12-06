@@ -1,57 +1,31 @@
-package com.sgu.app.ui.screens.social
-
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sgu.app.feature.communication.ChatViewModel
-import com.sgu.app.feature.communication.CommunityViewModel
+package com.sgu.app.features.social
 
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Create
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Forum
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.PersonSearch
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,9 +35,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,56 +44,31 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.sgu.app.model.Course
-import com.sgu.app.model.SocialPost
-import com.sgu.app.model.StudentGroup
-import com.sgu.app.model.UniversityClub
-import com.sgu.app.model.User
-import com.sgu.app.model.UserRole
-import com.sgu.app.state.*
-import com.sgu.app.ui.components.cards.SguAvatar
-import com.sgu.app.ui.components.feedback.SguConfirmationDialog
-import com.sgu.app.ui.components.inputs.SguFilterChipRow
-import com.sgu.app.ui.components.cards.SguIconBadge
-import com.sgu.app.ui.components.navigation.SguModalBottomSheet
-import com.sgu.app.ui.components.inputs.SguSearchBar
-import com.sgu.app.ui.components.feedback.SguTagChip
-import com.sgu.app.ui.components.buttons.SguTextButton
-import com.sgu.app.ui.components.navigation.SguTopBar
-import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.feedback.ErrorStateView
-import com.sgu.app.ui.components.surfaces.SguActionButton
-import com.sgu.app.ui.components.surfaces.SguCard
-import com.sgu.app.ui.components.surfaces.SguBannerCard
-import com.sgu.app.ui.components.surfaces.SguIconButton
-import com.sgu.app.ui.components.surfaces.SguSurface
-import com.sgu.app.ui.components.feedback.OfflineBanner
-import com.sgu.app.ui.components.feedback.OfflineStateView
-import com.sgu.app.ui.components.cards.SguBannerStyle
-import com.sgu.app.ui.components.feedback.SkeletonCardList
-import com.sgu.app.ui.theme.SguGradients
-import com.sgu.app.ui.theme.SguSpacing
-import com.sgu.app.ui.theme.SguTheme
-import com.sgu.app.ui.theme.SguSurfaceElevation
-import com.sgu.app.ui.theme.SguSurfaceTone
-import com.sgu.app.ui.theme.SguSurfaceShapes
-import com.sgu.app.ui.theme.SguSurfaceTheme
-import com.sgu.app.ui.theme.LocalBottomBarHeight
-import com.sgu.app.ui.theme.bi
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
+import com.sgu.app.core.designsystem.components.feedback.ErrorStateView
+import com.sgu.app.core.designsystem.components.feedback.OfflineBanner
+import com.sgu.app.core.designsystem.components.feedback.OfflineStateView
+import com.sgu.app.core.designsystem.components.feedback.SguConfirmationDialog
+import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
+import com.sgu.app.core.designsystem.components.inputs.SguSearchBar
+import com.sgu.app.core.designsystem.theme.LocalBottomBarHeight
+import com.sgu.app.core.designsystem.theme.SguSpacing
+import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
+import com.sgu.app.core.designsystem.theme.bi
+import com.sgu.app.core.model.SocialPost
+import com.sgu.app.core.model.User
+import com.sgu.app.core.model.UserRole
+import com.sgu.app.features.chat.ChatViewModel
+import com.sgu.app.state.SguAppState
 import kotlinx.coroutines.launch
 
 @Composable
@@ -130,29 +76,23 @@ fun CommunityFeedScreen(
     appState: SguAppState,
     onCreatePost: () -> Unit,
     onOpenPost: (String) -> Unit,
-    onOpenGroup: (String) -> Unit,
-    onOpenClub: (String) -> Unit,
-    onOpenAllGroups: () -> Unit,
-    onOpenAllClubs: () -> Unit,
     onStartChat: (String) -> Unit,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    communicationViewModel: CommunityViewModel = viewModel(),
+    communityViewModel: CommunityViewModel = viewModel(),
     chatViewModel: ChatViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsStateWithLifecycle()
     val isArabic = uiState.isArabic
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val glass = SguSurfaceTheme.colors
+    val surfaceColors = SguSurfaceTheme.colors
     val context = LocalContext.current
 
     var feedFilterIndex by rememberSaveable { mutableIntStateOf(0) }
     var feedQuery by rememberSaveable { mutableStateOf("") }
 
     var pendingDeletePost by remember { mutableStateOf<SocialPost?>(null) }
-    var pendingLeaveGroup by remember { mutableStateOf<StudentGroup?>(null) }
-    var pendingLeaveClub by remember { mutableStateOf<UniversityClub?>(null) }
     var inspectedUser by remember { mutableStateOf<User?>(null) }
 
     val feedFilters = listOf(
@@ -190,7 +130,7 @@ fun CommunityFeedScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(glass.fallbackFillThick)
+                    .background(surfaceColors.fallbackFillThick)
                     .statusBarsPadding()
                     .padding(horizontal = SguSpacing.screenHorizontal, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -204,14 +144,14 @@ fun CommunityFeedScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = bi("Go back", "رجوع"),
-                            tint = glass.textPrimary
+                            tint = surfaceColors.iconAccent
                         )
                     }
                 }
                 Text(
                     text = bi("Posts", "بوستس"),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = glass.textPrimary,
+                    color = surfaceColors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -243,7 +183,7 @@ fun CommunityFeedScreen(
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                     ),
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else glass.textPrimary,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else surfaceColors.textPrimary,
                                     maxLines = 1
                                 )
                             }
@@ -258,8 +198,8 @@ fun CommunityFeedScreen(
                     onClick = onCreatePost,
                     shape = RectangleShape,
                     modifier = Modifier.padding(bottom = LocalBottomBarHeight.current),
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    containerColor = surfaceColors.iconAccent,
+                    contentColor = Color.White,
                     icon = {
                         Icon(imageVector = Icons.Default.Create, contentDescription = null)
                     },
@@ -278,11 +218,10 @@ fun CommunityFeedScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-
             val feedError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
             val postsList = uiState.data.socialPosts
             when {
-                uiState.isLoading && postsList.isEmpty() -> {
+                uiState.isInitialOrRouteLoading && postsList.isEmpty() -> {
                     SkeletonCardList(
                         count = 4,
                         modifier = Modifier.padding(SguSpacing.screenHorizontal)
@@ -298,8 +237,8 @@ fun CommunityFeedScreen(
                     ) {
                         OfflineBanner(
                             message = bi(
-                                "You are offline. Reconnect to publish posts or join groups.",
-                                "أنت غير متصل. أعد الاتصال للنشر أو الانضمام للمجموعات."
+                                "You are offline. Reconnect to publish posts.",
+                                "أنت غير متصل. أعد الاتصال لنشر المنشورات."
                             ),
                             modifier = Modifier.padding(top = SguSpacing.sm)
                         )
@@ -405,8 +344,8 @@ fun CommunityFeedScreen(
                                             initials = post.authorAvatarInitials
                                         )
                                     },
-                                    onToggleLike = { communicationViewModel.togglePostLike(post.id) },
-                                    onToggleSave = { communicationViewModel.togglePostSave(post.id) },
+                                    onToggleLike = { communityViewModel.togglePostLike(post.id) },
+                                    onToggleSave = { communityViewModel.togglePostSave(post.id) },
                                     onShare = {
                                         val authorLabel = bi(post.authorNameEn, post.authorNameAr, isArabic)
                                         val bodyLabel = bi(post.contentEn, post.contentAr, isArabic)
@@ -454,6 +393,7 @@ fun CommunityFeedScreen(
             }
         }
     }
+
     pendingDeletePost?.let { post ->
         SguConfirmationDialog(
             title = bi("Delete post?", "حذف المنشور؟"),
@@ -465,46 +405,10 @@ fun CommunityFeedScreen(
             dismissLabel = bi("Cancel", "إلغاء"),
             isDestructive = true,
             onConfirm = {
-                communicationViewModel.deleteSocialPost(post.id)
+                communityViewModel.deleteSocialPost(post.id)
                 pendingDeletePost = null
             },
             onDismiss = { pendingDeletePost = null }
-        )
-    }
-
-    pendingLeaveGroup?.let { group ->
-        SguConfirmationDialog(
-            title = bi("Leave study group?", "مغادرة المجموعة الدراسية؟"),
-            message = bi(
-                "You can rejoin ${group.nameEn} anytime to participate in discussions.",
-                "يمكنك العودة إلى ${group.nameAr} في أي وقت للمشاركة في النقاشات."
-            ),
-            confirmLabel = bi("Leave group", "مغادرة المجموعة"),
-            dismissLabel = bi("Cancel", "إلغاء"),
-            isDestructive = true,
-            onConfirm = {
-                communicationViewModel.toggleJoinGroup(group.id)
-                pendingLeaveGroup = null
-            },
-            onDismiss = { pendingLeaveGroup = null }
-        )
-    }
-
-    pendingLeaveClub?.let { club ->
-        SguConfirmationDialog(
-            title = bi("Leave club?", "مغادرة النادي؟"),
-            message = bi(
-                "Your membership in ${club.nameEn} will be cancelled.",
-                "سيتم إلغاء عضويتك في ${club.nameAr}."
-            ),
-            confirmLabel = bi("Leave club", "مغادرة النادي"),
-            dismissLabel = bi("Cancel", "إلغاء"),
-            isDestructive = true,
-            onConfirm = {
-                communicationViewModel.toggleJoinClub(club.id)
-                pendingLeaveClub = null
-            },
-            onDismiss = { pendingLeaveClub = null }
         )
     }
 
@@ -526,9 +430,6 @@ fun CommunityFeedScreen(
         )
     }
 }
-
-@Suppress("UNUSED_PARAMETER")
-@OptIn(ExperimentalLayoutApi::class)
 
 internal fun resolveUserForAuthor(
     users: List<User>,

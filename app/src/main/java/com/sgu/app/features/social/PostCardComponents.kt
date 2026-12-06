@@ -1,129 +1,64 @@
-package com.sgu.app.ui.screens.social
-
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sgu.app.feature.communication.ChatViewModel
-import com.sgu.app.feature.communication.CommunityViewModel
-
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Intent
+package com.sgu.app.features.social
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Forum
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.PersonSearch
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.sgu.app.model.Course
-import com.sgu.app.model.SocialPost
-import com.sgu.app.model.StudentGroup
-import com.sgu.app.model.UniversityClub
-import com.sgu.app.model.User
-import com.sgu.app.model.UserRole
-import com.sgu.app.state.*
-import com.sgu.app.ui.components.cards.SguAvatar
-import com.sgu.app.ui.components.feedback.SguConfirmationDialog
-import com.sgu.app.ui.components.inputs.SguFilterChipRow
-import com.sgu.app.ui.components.cards.SguIconBadge
-import com.sgu.app.ui.components.navigation.SguModalBottomSheet
-import com.sgu.app.ui.components.inputs.SguSearchBar
-import com.sgu.app.ui.components.feedback.SguTagChip
-import com.sgu.app.ui.components.buttons.SguTextButton
-import com.sgu.app.ui.components.navigation.SguTopBar
-import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.feedback.ErrorStateView
-import com.sgu.app.ui.components.surfaces.SguActionButton
-import com.sgu.app.ui.components.surfaces.SguCard
-import com.sgu.app.ui.components.surfaces.SguBannerCard
-import com.sgu.app.ui.components.surfaces.SguIconButton
-import com.sgu.app.ui.components.surfaces.SguSurface
-import com.sgu.app.ui.components.feedback.OfflineBanner
-import com.sgu.app.ui.components.feedback.OfflineStateView
-import com.sgu.app.ui.components.cards.SguBannerStyle
-import com.sgu.app.ui.components.feedback.SkeletonCardList
-import com.sgu.app.ui.theme.SguGradients
-import com.sgu.app.ui.theme.SguSpacing
-import com.sgu.app.ui.theme.SguTheme
-import com.sgu.app.ui.theme.SguSurfaceElevation
-import com.sgu.app.ui.theme.SguSurfaceTone
-import com.sgu.app.ui.theme.SguSurfaceShapes
-import com.sgu.app.ui.theme.SguSurfaceTheme
-import com.sgu.app.ui.theme.LocalBottomBarHeight
-import com.sgu.app.ui.theme.bi
-import kotlinx.coroutines.launch
+import com.sgu.app.core.designsystem.components.cards.SguAvatar
+import com.sgu.app.core.designsystem.components.feedback.SguTagChip
+import com.sgu.app.core.designsystem.components.navigation.SguModalBottomSheet
+import com.sgu.app.core.designsystem.components.surfaces.SguActionButton
+import com.sgu.app.core.designsystem.components.surfaces.SguCard
+import com.sgu.app.core.designsystem.theme.SguSpacing
+import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
+import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
+import com.sgu.app.core.designsystem.theme.SguSurfaceTone
+import com.sgu.app.core.designsystem.theme.bi
+import com.sgu.app.core.model.Course
+import com.sgu.app.core.model.SocialPost
+import com.sgu.app.core.model.User
+import com.sgu.app.core.model.UserRole
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AcademicPostCard(
     post: SocialPost,
@@ -135,11 +70,9 @@ internal fun AcademicPostCard(
     onToggleSave: (() -> Unit)? = null,
     onShare: () -> Unit,
     onDeleteRequest: () -> Unit,
-    modifier: Modifier = Modifier,
-    communicationViewModel: CommunityViewModel = viewModel(),
-    chatViewModel: ChatViewModel = viewModel()
+    modifier: Modifier = Modifier
 ) {
-    val glass = SguSurfaceTheme.colors
+    val surfaceColors = SguSurfaceTheme.colors
     val authorName = bi(post.authorNameEn, post.authorNameAr, isArabic)
     val content = bi(post.contentEn, post.contentAr, isArabic)
     val category = bi(post.categoryEn, post.categoryAr, isArabic)
@@ -186,7 +119,7 @@ internal fun AcademicPostCard(
                         Text(
                             text = authorName,
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = glass.textPrimary,
+                            color = surfaceColors.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -194,7 +127,7 @@ internal fun AcademicPostCard(
                             Icon(
                                 imageVector = Icons.Default.Verified,
                                 contentDescription = bi("Verified faculty or staff", "عضو هيئة تدريس أو موظف موثق"),
-                                tint = MaterialTheme.colorScheme.secondary,
+                                tint = surfaceColors.iconAccent,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -211,7 +144,7 @@ internal fun AcademicPostCard(
                         Text(
                             text = "· ${post.timestamp}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = glass.textSecondary
+                            color = surfaceColors.textSecondary
                         )
                         if (category.isNotBlank()) {
                             Text(
@@ -245,7 +178,7 @@ internal fun AcademicPostCard(
         Text(
             text = content,
             style = MaterialTheme.typography.bodyLarge,
-            color = glass.textPrimary
+            color = surfaceColors.textPrimary
         )
 
         if (post.imageRes != null) {
@@ -266,7 +199,6 @@ internal fun AcademicPostCard(
             Surface(
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -277,13 +209,13 @@ internal fun AcademicPostCard(
                     Icon(
                         imageVector = Icons.Default.AttachFile,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = surfaceColors.iconAccent,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
                         text = attachment,
                         style = MaterialTheme.typography.labelMedium,
-                        color = glass.textPrimary,
+                        color = surfaceColors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -308,7 +240,7 @@ internal fun AcademicPostCard(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
-        HorizontalDivider(color = glass.borderSubtle)
+        HorizontalDivider(color = surfaceColors.borderSubtle)
         Spacer(modifier = Modifier.height(4.dp))
 
         Row(
@@ -347,7 +279,7 @@ internal fun AcademicPostCard(
                             tint = if (post.isLiked) {
                                 MaterialTheme.colorScheme.onErrorContainer
                             } else {
-                                glass.textSecondary
+                                surfaceColors.textSecondary
                             },
                             modifier = Modifier.size(20.dp)
                         )
@@ -357,7 +289,7 @@ internal fun AcademicPostCard(
                             color = if (post.isLiked) {
                                 MaterialTheme.colorScheme.onErrorContainer
                             } else {
-                                glass.textSecondary
+                                surfaceColors.textSecondary
                             }
                         )
                     }
@@ -385,13 +317,13 @@ internal fun AcademicPostCard(
                 Icon(
                     imageVector = Icons.Outlined.ChatBubbleOutline,
                     contentDescription = null,
-                    tint = glass.textSecondary,
+                    tint = surfaceColors.textSecondary,
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
                     text = post.commentsCount.toString(),
                     style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                    color = glass.textSecondary
+                    color = surfaceColors.textSecondary
                 )
             }
         }
@@ -408,7 +340,7 @@ internal fun StudentProfileModalSheet(
     onSendMessage: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val glass = SguSurfaceTheme.colors
+    val surfaceColors = SguSurfaceTheme.colors
     val sharedCourses = remember(courses, user) {
         courses.filter { it.isEnrolled }.take(3)
     }
@@ -431,7 +363,7 @@ internal fun StudentProfileModalSheet(
                     Text(
                         text = user.displayName(isArabic),
                         style = MaterialTheme.typography.titleLarge,
-                        color = glass.textPrimary
+                        color = surfaceColors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(
@@ -442,7 +374,7 @@ internal fun StudentProfileModalSheet(
                         Text(
                             text = user.universityId,
                             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                            color = glass.textSecondary
+                            color = surfaceColors.textSecondary
                         )
                     }
                 }
@@ -450,8 +382,7 @@ internal fun StudentProfileModalSheet(
 
             Surface(
                 shape = SguSurfaceShapes.control,
-                color = glass.fillRegular,
-
+                color = surfaceColors.fillRegular,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -461,7 +392,7 @@ internal fun StudentProfileModalSheet(
                     Text(
                         text = user.displayFaculty(isArabic),
                         style = MaterialTheme.typography.titleSmall,
-                        color = glass.textPrimary
+                        color = surfaceColors.textPrimary
                     )
                     Text(
                         text = buildString {
@@ -472,7 +403,7 @@ internal fun StudentProfileModalSheet(
                             }
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = glass.textSecondary
+                        color = surfaceColors.textSecondary
                     )
                     val bio = if (isArabic) user.bioAr else user.bioEn
                     if (bio.isNotBlank()) {
@@ -480,7 +411,7 @@ internal fun StudentProfileModalSheet(
                         Text(
                             text = bio,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = glass.textPrimary
+                            color = surfaceColors.textPrimary
                         )
                     }
                 }
@@ -491,7 +422,7 @@ internal fun StudentProfileModalSheet(
                     Text(
                         text = bi("Shared courses", "المقررات المشتركة"),
                         style = MaterialTheme.typography.titleSmall,
-                        color = glass.textPrimary
+                        color = surfaceColors.textPrimary
                     )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -530,4 +461,3 @@ internal fun StudentProfileModalSheet(
         }
     }
 }
-

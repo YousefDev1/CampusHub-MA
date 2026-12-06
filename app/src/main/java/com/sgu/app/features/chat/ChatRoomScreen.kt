@@ -1,108 +1,51 @@
-package com.sgu.app.ui.screens.chat
+package com.sgu.app.features.chat
 
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sgu.app.feature.communication.ChatViewModel
-
-import android.net.Uri
-import com.sgu.app.notifications.ActiveChatTracker
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.Lifecycle
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.Dialog
-import android.graphics.BitmapFactory
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import com.sgu.app.ui.components.media.SafeUriReadResult
-import com.sgu.app.ui.components.media.SafeUriReader
-import com.sgu.app.ui.components.media.prepareMediaBytesForUpload
 import androidx.compose.animation.AnimatedVisibility
-
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.ContentScale
-import android.graphics.Bitmap
-import com.sgu.app.ui.components.media.RemoteImageLoader
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.AbsoluteAlignment
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Reply
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.DoneAll
-import androidx.compose.material.icons.filled.FolderShared
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Slideshow
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -112,49 +55,54 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.sgu.app.model.ChatAttachment
-import com.sgu.app.model.ChatConversation
-import com.sgu.app.model.ChatMessage
-import com.sgu.app.model.User
-import com.sgu.app.network.ApiResult
-import com.sgu.app.state.*
-import com.sgu.app.ui.components.cards.SguAvatar
-import com.sgu.app.ui.components.navigation.SguModalBottomSheet
-import com.sgu.app.ui.components.inputs.SguSearchBar
-import com.sgu.app.ui.components.feedback.SguTagChip
-import com.sgu.app.ui.components.buttons.SguTextButton
-import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.surfaces.SguIconButton
-import com.sgu.app.ui.components.surfaces.SguSurface
-import com.sgu.app.ui.theme.SguGradients
-import com.sgu.app.ui.theme.SguSpacing
-import com.sgu.app.ui.theme.SguTheme
-import com.sgu.app.ui.theme.SguSurfaceElevation
-import com.sgu.app.ui.theme.SguSurfaceTone
-import com.sgu.app.ui.theme.SguSurfaceShapes
-import com.sgu.app.ui.theme.SguSurfaceTheme
-import com.sgu.app.ui.theme.bi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.core.designsystem.components.cards.SguAvatar
+import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
+import com.sgu.app.core.designsystem.components.feedback.SguDetailSkeleton
+import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
+import com.sgu.app.core.designsystem.components.inputs.SguSearchBar
+import com.sgu.app.core.designsystem.components.media.SafeUriReadResult
+import com.sgu.app.core.designsystem.components.media.SafeUriReader
+import com.sgu.app.core.designsystem.components.media.prepareMediaBytesForUpload
+import com.sgu.app.core.designsystem.components.surfaces.SguIconButton
+import com.sgu.app.core.designsystem.components.surfaces.SguSurface
+import com.sgu.app.core.designsystem.theme.SguSpacing
+import com.sgu.app.core.designsystem.theme.SguSurfaceElevation
+import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
+import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
+import com.sgu.app.core.designsystem.theme.SguSurfaceTone
+import com.sgu.app.core.designsystem.theme.SguTheme
+import com.sgu.app.core.designsystem.theme.bi
+import com.sgu.app.core.model.ChatAttachment
+import com.sgu.app.core.model.ChatMessage
+import com.sgu.app.core.network.ApiResult
+import com.sgu.app.core.notifications.ActiveChatTracker
+import com.sgu.app.state.SguAppState
+import com.sgu.app.state.resolveMediaUrl
+import com.sgu.app.state.subscribeConversationRealtime
+import com.sgu.app.state.unsubscribeConversationRealtime
+import com.sgu.app.state.uploadMedia
 import kotlinx.coroutines.Dispatchers
-import androidx.compose.material3.CircularProgressIndicator
 import kotlinx.coroutines.launch
-
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -164,14 +112,16 @@ fun ChatRoomScreen(
     onBack: () -> Unit,
     onOpenSharedMedia: (String) -> Unit,
     modifier: Modifier = Modifier,
-    communicationViewModel: ChatViewModel = viewModel()
+    chatViewModel: ChatViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsStateWithLifecycle()
+    val chatUiState by chatViewModel.uiState.collectAsStateWithLifecycle()
+    val isMessagesLoading = conversationId in chatUiState.loadingConversationIds || uiState.isInitialOrRouteLoading
     val isArabic = uiState.isArabic
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
-    val glass = SguSurfaceTheme.colors
+    val surfaceColors = SguSurfaceTheme.colors
     val context = LocalContext.current
 
     val conversation = uiState.data.conversations.firstOrNull { it.id == conversationId }
@@ -243,48 +193,48 @@ fun ChatRoomScreen(
                             is ApiResult.Success -> {
                                 val mediaId = result.data.effectiveMediaId.ifBlank { null }
                                 stagedMediaPublicId = mediaId
-                    stagedAttachment = ChatAttachment(
-                        id = mediaId ?: fileName,
-                        fileName = fileName,
-                        fileType = fileType,
-                        fileSize = sizeLabel,
-                        mimeType = preparedMime,
-                        previewUrl = result.data.url
-                    )
-                    if (preparedMime.startsWith("image/", ignoreCase = true)) {
-                        scope.launch {
-                            stagedPreviewBitmap = withContext(Dispatchers.IO) {
-                                runCatching { BitmapFactory.decodeByteArray(preparedBytes, 0, preparedBytes.size) }.getOrNull()
+                                stagedAttachment = ChatAttachment(
+                                    id = mediaId ?: fileName,
+                                    fileName = fileName,
+                                    fileType = fileType,
+                                    fileSize = sizeLabel,
+                                    mimeType = preparedMime,
+                                    previewUrl = result.data.url
+                                )
+                                if (preparedMime.startsWith("image/", ignoreCase = true)) {
+                                    scope.launch {
+                                        stagedPreviewBitmap = withContext(Dispatchers.IO) {
+                                            runCatching { BitmapFactory.decodeByteArray(preparedBytes, 0, preparedBytes.size) }.getOrNull()
+                                        }
+                                    }
+                                } else {
+                                    stagedPreviewBitmap = null
+                                }
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        bi(
+                                            "Attached $fileName. Add a note or tap send.",
+                                            "تم إرفاق $fileName. أضف ملاحظة أو اضغط إرسال.",
+                                            isArabic
+                                        )
+                                    )
+                                }
+                            }
+                            is ApiResult.HttpError -> {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        result.message.ifBlank { bi("Upload rejected by server.", "رفض الخادم رفع الملف.", isArabic) }
+                                    )
+                                }
+                            }
+                            is ApiResult.NetworkError -> {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        result.message.ifBlank { bi("Network error during upload.", "خطأ في الشبكة أثناء الرفع.", isArabic) }
+                                    )
+                                }
                             }
                         }
-                    } else {
-                        stagedPreviewBitmap = null
-                    }
-                    scope.launch {
-                        snackbarHostState.showSnackbar(
-                            bi(
-                                "Attached $fileName. Add a note or tap send.",
-                                "تم إرفاق $fileName. أضف ملاحظة أو اضغط إرسال.",
-                                isArabic
-                            )
-                        )
-                    }
-                }
-                is ApiResult.HttpError -> {
-                    scope.launch {
-                        snackbarHostState.showSnackbar(
-                            result.message.ifBlank { bi("Upload rejected by server.", "رفض الخادم رفع الملف.", isArabic) }
-                        )
-                    }
-                }
-                is ApiResult.NetworkError -> {
-                    scope.launch {
-                        snackbarHostState.showSnackbar(
-                            result.message.ifBlank { bi("Network error during upload.", "خطأ في الشبكة أثناء الرفع.", isArabic) }
-                        )
-                    }
-                }
-            }
                     }
                 }
             }
@@ -323,7 +273,7 @@ fun ChatRoomScreen(
                 Lifecycle.Event.ON_RESUME -> {
                     ActiveChatTracker.activeConversationId = conversationId
                     if (!uiState.isOffline) {
-                        communicationViewModel.markConversationRead(conversationId)
+                        chatViewModel.markConversationRead(conversationId)
                     }
                 }
                 Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
@@ -354,7 +304,7 @@ fun ChatRoomScreen(
 
     LaunchedEffect(conversationId) {
         if (!uiState.isOffline) {
-            communicationViewModel.loadConversationMessages(conversationId, silent = false)
+            chatViewModel.loadConversationMessages(conversationId, silent = false)
         }
     }
 
@@ -377,8 +327,8 @@ fun ChatRoomScreen(
             topBar = {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = glass.fillThick,
-                        titleContentColor = glass.textPrimary
+                        containerColor = surfaceColors.fillThick,
+                        titleContentColor = surfaceColors.textPrimary
                     ),
                     title = { Text(bi("Conversation", "المحادثة")) },
                     navigationIcon = {
@@ -395,18 +345,26 @@ fun ChatRoomScreen(
                 )
             }
         ) { innerPadding ->
-            EmptyStateView(
-                title = bi("Conversation unavailable", "المحادثة غير متاحة"),
-                description = bi(
-                    "This conversation could not be found.",
-                    "تعذر العثور على هذه المحادثة."
-                ),
-                actionLabel = bi("Back to messages", "العودة إلى الرسائل"),
-                onAction = onBack,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            )
+            if (uiState.isInitialOrRouteLoading) {
+                SguDetailSkeleton(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                )
+            } else {
+                EmptyStateView(
+                    title = bi("Conversation unavailable", "المحادثة غير متاحة"),
+                    description = bi(
+                        "This conversation could not be found.",
+                        "تعذر العثور على هذه المحادثة."
+                    ),
+                    actionLabel = bi("Back to messages", "العودة إلى الرسائل"),
+                    onAction = onBack,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                )
+            }
         }
         return
     }
@@ -462,7 +420,7 @@ fun ChatRoomScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = bi("Go back", "رجوع"),
-                                tint = glass.textPrimary
+                                tint = surfaceColors.iconAccent
                             )
                         }
                     },
@@ -494,7 +452,7 @@ fun ChatRoomScreen(
                                 Text(
                                     text = participantName,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = glass.textPrimary,
+                                    color = surfaceColors.textPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -504,7 +462,7 @@ fun ChatRoomScreen(
                                     color = if (conversation.isOnline && !conversation.isGroup) {
                                         SguTheme.extendedColors.success
                                     } else {
-                                        glass.textSecondary
+                                        surfaceColors.textSecondary
                                     },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -518,12 +476,13 @@ fun ChatRoomScreen(
                                 isSearchOpen = !isSearchOpen
                                 if (!isSearchOpen) searchQuery = ""
                             },
-                            icon = if (isSearchOpen) Icons.Default.Close else Icons.Default.Search,
+                            icon = if (isSearchOpen) Icons.Default.Close else Icons.Rounded.Search,
                             contentDescription = if (isSearchOpen) {
                                 bi("Close message search", "إغلاق البحث في الرسائل")
                             } else {
                                 bi("Search messages", "البحث في الرسائل")
-                            }
+                            },
+                            shape = CircleShape
                         )
                         SguIconButton(
                             onClick = { showInfoSheet = true },
@@ -598,7 +557,7 @@ fun ChatRoomScreen(
                                                 Icon(
                                                     imageVector = Icons.Default.KeyboardArrowUp,
                                                     contentDescription = bi("Previous match", "النتيجة السابقة"),
-                                                    tint = glass.textPrimary
+                                                    tint = surfaceColors.iconAccent
                                                 )
                                             }
                                             IconButton(
@@ -614,7 +573,7 @@ fun ChatRoomScreen(
                                                 Icon(
                                                     imageVector = Icons.Default.KeyboardArrowDown,
                                                     contentDescription = bi("Next match", "النتيجة التالية"),
-                                                    tint = glass.textPrimary
+                                                    tint = surfaceColors.iconAccent
                                                 )
                                             }
                                         }
@@ -624,7 +583,7 @@ fun ChatRoomScreen(
                         }
                     }
                 }
-                HorizontalDivider(color = glass.borderSubtle)
+                HorizontalDivider(color = surfaceColors.borderSubtle)
             }
         },
         bottomBar = {
@@ -648,7 +607,7 @@ fun ChatRoomScreen(
                     }
                 },
                 onSend = {
-                    communicationViewModel.sendMessage(
+                    chatViewModel.sendMessage(
                         conversationId = conversation.id,
                         text = draftText,
                         mediaPublicId = stagedMediaPublicId,
@@ -688,7 +647,7 @@ fun ChatRoomScreen(
                         val cx = c * step + if (r % 2 == 0) 0f else step * 0.5f
                         val cy = r * step
                         when ((r + c) % 3) {
-                            0 -> drawCircle(color = patternInk, radius = 6.dp.toPx(), center = Offset(cx, cy), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2.dp.toPx()))
+                            0 -> drawCircle(color = patternInk, radius = 6.dp.toPx(), center = Offset(cx, cy), style = Stroke(width = 1.2.dp.toPx()))
                             1 -> drawLine(color = patternInk, start = Offset(cx - 6.dp.toPx(), cy), end = Offset(cx + 6.dp.toPx(), cy), strokeWidth = 1.2.dp.toPx())
                             else -> drawCircle(color = patternInk, radius = 2.5.dp.toPx(), center = Offset(cx, cy))
                         }
@@ -701,97 +660,101 @@ fun ChatRoomScreen(
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-            item(key = "channel_banner") {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    SguSurface(
-                        tone = SguSurfaceTone.Regular,
-                        shape = SguSurfaceShapes.pill,
-                        elevation = SguSurfaceElevation.subtle
+                item(key = "channel_banner") {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = if (!conversation.courseCode.isNullOrBlank()) {
-                                bi(
-                                    "${conversation.courseCode} · Official SGU academic channel",
-                                    "${conversation.courseCode} · قناة أكاديمية رسمية بجامعة SGU"
-                                )
-                            } else {
-                                bi(
-                                    "Official SGU campus messaging",
-                                    "المراسلات الجامعية الرسمية بجامعة SGU"
-                                )
-                            },
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                            color = glass.textSecondary,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                        )
+                        SguSurface(
+                            tone = SguSurfaceTone.Regular,
+                            shape = SguSurfaceShapes.pill,
+                            elevation = SguSurfaceElevation.subtle
+                        ) {
+                            Text(
+                                text = if (!conversation.courseCode.isNullOrBlank()) {
+                                    bi(
+                                        "${conversation.courseCode} · Official SGU academic channel",
+                                        "${conversation.courseCode} · قناة أكاديمية رسمية بجامعة SGU"
+                                    )
+                                } else {
+                                    bi(
+                                        "Official SGU campus messaging",
+                                        "المراسلات الجامعية الرسمية بجامعة SGU"
+                                    )
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                color = surfaceColors.textSecondary,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                            )
+                        }
                     }
                 }
-            }
 
-            if (messages.isEmpty()) {
-                item(key = "empty_chat") {
-                    EmptyStateView(
-                        title = bi("Start the conversation", "ابدأ المحادثة"),
-                        description = bi(
-                            "Send a message or attach course notes to collaborate with $participantName.",
-                            "أرسل رسالة أو أرفق ملفات المقرر للتواصل مع $participantName."
-                        ),
-                        modifier = Modifier.padding(vertical = SguSpacing.xxl)
-                    )
-                }
-            } else {
-                itemsIndexed(
-                    items = messages,
-                    key = { _, msg -> msg.id }
-                ) { index, message ->
-                    val isSearchMatch = index in matchingMessageIndices
-                    val isFocusedMatch = matchingMessageIndices.getOrNull(currentMatchCursor) == index
-                    AcademicMessageItem(
-                        message = message,
-                        appState = appState,
-                        isGroupChat = conversation.isGroup,
-                        isArabic = isArabic,
-                        searchQuery = if (isSearchOpen) searchQuery else "",
-                        isHighlightedMatch = isSearchMatch,
-                        isFocusedMatch = isFocusedMatch,
-                        onReplyClick = {
-                            replyingToMessageId = message.id
-                        },
-                        onPhotoClick = { bmp, caption ->
-                            fullscreenPhoto = bmp to caption
-                        },
-                        onAttachmentClick = { attachment ->
-                            val direct = attachment.previewUrl
-                            if (!direct.isNullOrBlank()) {
-                                runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(direct)))
-                                }
-                            } else if (attachment.id.isNotBlank()) {
-                                appState.resolveMediaUrl(attachment.id) { url ->
-                                    if (!url.isNullOrBlank()) {
-                                        runCatching {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                        }
-                                    } else {
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar(
-                                                bi(
-                                                    "Unable to open ${attachment.fileName}",
-                                                    "تعذر فتح ${attachment.fileName}",
-                                                    isArabic
+                if (messages.isEmpty() && isMessagesLoading) {
+                    item(key = "loading_chat") {
+                        SkeletonCardList(count = 4)
+                    }
+                } else if (messages.isEmpty()) {
+                    item(key = "empty_chat") {
+                        EmptyStateView(
+                            title = bi("Start the conversation", "ابدأ المحادثة"),
+                            description = bi(
+                                "Send a message or attach course notes to collaborate with $participantName.",
+                                "أرسل رسالة أو أرفق ملفات المقرر للتواصل مع $participantName."
+                            ),
+                            modifier = Modifier.padding(vertical = SguSpacing.xxl)
+                        )
+                    }
+                } else {
+                    itemsIndexed(
+                        items = messages,
+                        key = { _, msg -> msg.id }
+                    ) { index, message ->
+                        val isSearchMatch = index in matchingMessageIndices
+                        val isFocusedMatch = matchingMessageIndices.getOrNull(currentMatchCursor) == index
+                        AcademicMessageItem(
+                            message = message,
+                            appState = appState,
+                            isGroupChat = conversation.isGroup,
+                            isArabic = isArabic,
+                            searchQuery = if (isSearchOpen) searchQuery else "",
+                            isHighlightedMatch = isSearchMatch,
+                            isFocusedMatch = isFocusedMatch,
+                            onReplyClick = {
+                                replyingToMessageId = message.id
+                            },
+                            onPhotoClick = { bmp, caption ->
+                                fullscreenPhoto = bmp to caption
+                            },
+                            onAttachmentClick = { attachment ->
+                                val direct = attachment.previewUrl
+                                if (!direct.isNullOrBlank()) {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(direct)))
+                                    }
+                                } else if (attachment.id.isNotBlank()) {
+                                    appState.resolveMediaUrl(attachment.id) { url ->
+                                        if (!url.isNullOrBlank()) {
+                                            runCatching {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                            }
+                                        } else {
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar(
+                                                    bi(
+                                                        "Unable to open ${attachment.fileName}",
+                                                        "تعذر فتح ${attachment.fileName}",
+                                                        isArabic
+                                                    )
                                                 )
-                                            )
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
-            }
             }
         }
     }

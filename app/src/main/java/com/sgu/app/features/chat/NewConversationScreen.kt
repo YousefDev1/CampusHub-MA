@@ -1,7 +1,4 @@
-package com.sgu.app.ui.screens.chat
-
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sgu.app.feature.communication.ChatViewModel
+package com.sgu.app.features.chat
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountBalance
@@ -44,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -51,27 +48,29 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.sgu.app.model.DepartmentContact
-import com.sgu.app.model.User
-import com.sgu.app.model.UserRole
-import com.sgu.app.state.*
-import com.sgu.app.ui.components.cards.SguAvatar
-import com.sgu.app.ui.components.cards.SguSurfaceCard
-import com.sgu.app.ui.components.inputs.SguSearchBar
-import com.sgu.app.ui.components.feedback.SguTagChip
-import com.sgu.app.ui.components.navigation.SguTopBar
-import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.feedback.ErrorBanner
-import com.sgu.app.ui.components.surfaces.SguActionButton
-import com.sgu.app.ui.components.surfaces.SguCard
-import com.sgu.app.ui.components.surfaces.SguSurface
-import com.sgu.app.ui.theme.SguGradients
-import com.sgu.app.ui.theme.SguSpacing
-import com.sgu.app.ui.theme.SguSurfaceElevation
-import com.sgu.app.ui.theme.SguSurfaceTone
-import com.sgu.app.ui.theme.SguSurfaceShapes
-import com.sgu.app.ui.theme.SguSurfaceTheme
-import com.sgu.app.ui.theme.bi
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sgu.app.core.designsystem.components.cards.SguAvatar
+import com.sgu.app.core.designsystem.components.cards.SguSurfaceCard
+import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
+import com.sgu.app.core.designsystem.components.feedback.ErrorBanner
+import com.sgu.app.core.designsystem.components.feedback.SguTagChip
+import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
+import com.sgu.app.core.designsystem.components.inputs.SguSearchBar
+import com.sgu.app.core.designsystem.components.navigation.SguTopBar
+import com.sgu.app.core.designsystem.components.surfaces.SguActionButton
+import com.sgu.app.core.designsystem.components.surfaces.SguCard
+import com.sgu.app.core.designsystem.components.surfaces.SguSurface
+import com.sgu.app.core.designsystem.theme.SguGradients
+import com.sgu.app.core.designsystem.theme.SguSpacing
+import com.sgu.app.core.designsystem.theme.SguSurfaceElevation
+import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
+import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
+import com.sgu.app.core.designsystem.theme.SguSurfaceTone
+import com.sgu.app.core.designsystem.theme.bi
+import com.sgu.app.core.model.DepartmentContact
+import com.sgu.app.core.model.User
+import com.sgu.app.core.model.UserRole
+import com.sgu.app.state.SguAppState
 
 @Composable
 fun NewConversationScreen(
@@ -79,7 +78,7 @@ fun NewConversationScreen(
     onBack: () -> Unit,
     onConversationStarted: (String) -> Unit,
     modifier: Modifier = Modifier,
-    communicationViewModel: ChatViewModel = viewModel()
+    chatViewModel: ChatViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
@@ -203,7 +202,12 @@ fun NewConversationScreen(
 
             when (selectedTab) {
                 0 -> {
-                    if (filteredContacts.isEmpty()) {
+                    if (uiState.data.users.isEmpty() && uiState.isInitialOrRouteLoading) {
+                        SkeletonCardList(
+                            count = 4,
+                            modifier = Modifier.padding(SguSpacing.screenHorizontal)
+                        )
+                    } else if (filteredContacts.isEmpty()) {
                         DirectoryNoResults(query = searchQuery, onClear = { searchQuery = "" })
                     } else {
                         LazyColumn(
@@ -221,7 +225,7 @@ fun NewConversationScreen(
                                     showOfficeDetails = false,
                                     onClick = {
                                         errorMessage = null
-                                        communicationViewModel.startNewConversation(user.id, "") { convId ->
+                                        chatViewModel.startNewConversation(user.id, "") { convId ->
                                             if (!convId.isNullOrBlank()) {
                                                 onConversationStarted(convId)
                                             }
@@ -235,7 +239,12 @@ fun NewConversationScreen(
                 }
 
                 1 -> {
-                    if (filteredInstructors.isEmpty()) {
+                    if (uiState.data.users.isEmpty() && uiState.isInitialOrRouteLoading) {
+                        SkeletonCardList(
+                            count = 4,
+                            modifier = Modifier.padding(SguSpacing.screenHorizontal)
+                        )
+                    } else if (filteredInstructors.isEmpty()) {
                         DirectoryNoResults(query = searchQuery, onClear = { searchQuery = "" })
                     } else {
                         LazyColumn(
@@ -253,7 +262,7 @@ fun NewConversationScreen(
                                     showOfficeDetails = true,
                                     onClick = {
                                         errorMessage = null
-                                        communicationViewModel.startNewConversation(instructor.id, "") { convId ->
+                                        chatViewModel.startNewConversation(instructor.id, "") { convId ->
                                             if (!convId.isNullOrBlank()) {
                                                 onConversationStarted(convId)
                                             }
@@ -267,7 +276,12 @@ fun NewConversationScreen(
                 }
 
                 else -> {
-                    if (filteredDepartments.isEmpty()) {
+                    if (uiState.data.departmentContacts.isEmpty() && uiState.isInitialOrRouteLoading) {
+                        SkeletonCardList(
+                            count = 4,
+                            modifier = Modifier.padding(SguSpacing.screenHorizontal)
+                        )
+                    } else if (filteredDepartments.isEmpty()) {
                         DirectoryNoResults(query = searchQuery, onClear = { searchQuery = "" })
                     } else {
                         LazyColumn(
@@ -295,7 +309,7 @@ fun NewConversationScreen(
                                             )
                                         } else {
                                             errorMessage = null
-                                            communicationViewModel.startNewConversation(matchedUser.id, "") { convId ->
+                                            chatViewModel.startNewConversation(matchedUser.id, "") { convId ->
                                                 if (!convId.isNullOrBlank()) {
                                                     onConversationStarted(convId)
                                                 }
@@ -318,10 +332,9 @@ internal fun ChatFrostedTabRow(
     tabs: List<String>,
     selectedIndex: Int,
     onTabSelected: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    communicationViewModel: ChatViewModel = viewModel()
+    modifier: Modifier = Modifier
 ) {
-    val glass = SguSurfaceTheme.colors
+    val surfaceColors = SguSurfaceTheme.colors
     val itemShape = RectangleShape
     SguSurface(
         modifier = modifier.fillMaxWidth(),
@@ -363,7 +376,7 @@ internal fun ChatFrostedTabRow(
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                         ),
-                        color = if (isSelected) Color.White else glass.textPrimary,
+                        color = if (isSelected) Color.White else surfaceColors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -438,7 +451,7 @@ private fun ContactDirectoryCard(
                             Icon(
                                 imageVector = Icons.Default.Schedule,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary,
+                                tint = SguSurfaceTheme.colors.iconAccent,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
@@ -487,7 +500,7 @@ private fun DepartmentDirectoryChatCard(
     isArabic: Boolean,
     onStartChat: () -> Unit
 ) {
-    val glass = SguSurfaceTheme.colors
+    val surfaceColors = SguSurfaceTheme.colors
     SguCard(
         modifier = Modifier.fillMaxWidth(),
         tone = SguSurfaceTone.Regular
@@ -500,18 +513,18 @@ private fun DepartmentDirectoryChatCard(
                 Icon(
                     imageVector = Icons.Default.AccountBalance,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = surfaceColors.iconAccent
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = bi(department.departmentEn, department.departmentAr, isArabic),
                         style = MaterialTheme.typography.titleMedium,
-                        color = glass.textPrimary
+                        color = surfaceColors.textPrimary
                     )
                     Text(
                         text = bi(department.facultyEn, department.facultyAr, isArabic),
                         style = MaterialTheme.typography.bodySmall,
-                        color = glass.textSecondary
+                        color = surfaceColors.textSecondary
                     )
                 }
             }
@@ -531,7 +544,7 @@ private fun DepartmentDirectoryChatCard(
                 Icon(
                     imageVector = Icons.Default.Schedule,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
+                    tint = surfaceColors.iconAccent,
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
@@ -548,13 +561,13 @@ private fun DepartmentDirectoryChatCard(
                 Icon(
                     imageVector = Icons.Default.LocationOn,
                     contentDescription = null,
-                    tint = glass.textSecondary,
+                    tint = surfaceColors.iconAccent,
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
                     text = bi(department.officeLocationEn, department.officeLocationAr, isArabic),
                     style = MaterialTheme.typography.bodySmall,
-                    color = glass.textSecondary
+                    color = surfaceColors.textSecondary
                 )
             }
 
@@ -569,13 +582,13 @@ private fun DepartmentDirectoryChatCard(
                     Icon(
                         imageVector = Icons.Default.Email,
                         contentDescription = null,
-                        tint = glass.textSecondary,
+                        tint = surfaceColors.iconAccent,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
                         text = department.email,
                         style = MaterialTheme.typography.labelSmall,
-                        color = glass.textSecondary
+                        color = surfaceColors.textSecondary
                     )
                 }
                 Row(
@@ -585,13 +598,13 @@ private fun DepartmentDirectoryChatCard(
                     Icon(
                         imageVector = Icons.Default.Phone,
                         contentDescription = null,
-                        tint = glass.textSecondary,
+                        tint = surfaceColors.iconAccent,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
                         text = department.phone,
                         style = MaterialTheme.typography.labelSmall,
-                        color = glass.textSecondary
+                        color = surfaceColors.textSecondary
                     )
                 }
             }

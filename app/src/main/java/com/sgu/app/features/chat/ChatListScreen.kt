@@ -1,7 +1,6 @@
-package com.sgu.app.ui.screens.chat
+package com.sgu.app.features.chat
 
 import androidx.compose.foundation.background
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,13 +11,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Edit
@@ -32,8 +29,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,37 +38,36 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.sgu.app.model.ChatConversation
-import com.sgu.app.model.UserRole
-import com.sgu.app.state.*
-import com.sgu.app.ui.components.cards.SguAvatar
-import com.sgu.app.ui.components.cards.SguSurfaceCard
-import com.sgu.app.ui.components.cards.SguCardVariant
-import com.sgu.app.ui.components.inputs.SguFilterChipRow
-import com.sgu.app.ui.components.inputs.SguSearchBar
-import com.sgu.app.ui.components.feedback.SguTagChip
-import com.sgu.app.ui.components.navigation.SguTopBar
-import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.feedback.ErrorStateView
-import com.sgu.app.ui.components.surfaces.SguCard
-import com.sgu.app.ui.components.surfaces.SguSurface
-import com.sgu.app.ui.components.feedback.OfflineBanner
-import com.sgu.app.ui.components.feedback.OfflineStateView
-import com.sgu.app.ui.components.feedback.SkeletonCardList
-import com.sgu.app.ui.theme.SguSpacing
-import com.sgu.app.ui.theme.SguTheme
-import com.sgu.app.ui.theme.SguSurfaceElevation
-import com.sgu.app.ui.theme.SguSurfaceTone
-import com.sgu.app.ui.theme.SguSurfaceShapes
-import com.sgu.app.ui.theme.SguSurfaceTheme
-import com.sgu.app.ui.theme.LocalBottomBarHeight
-import com.sgu.app.ui.theme.bi
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sgu.app.core.designsystem.components.cards.SguAvatar
+import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
+import com.sgu.app.core.designsystem.components.feedback.ErrorStateView
+import com.sgu.app.core.designsystem.components.feedback.OfflineBanner
+import com.sgu.app.core.designsystem.components.feedback.OfflineStateView
+import com.sgu.app.core.designsystem.components.feedback.SguTagChip
+import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
+import com.sgu.app.core.designsystem.components.inputs.SguFilterChipRow
+import com.sgu.app.core.designsystem.components.inputs.SguSearchBar
+import com.sgu.app.core.designsystem.components.navigation.SguTopBar
+import com.sgu.app.core.designsystem.components.surfaces.SguSurface
+import com.sgu.app.core.designsystem.theme.LocalBottomBarHeight
+import com.sgu.app.core.designsystem.theme.SguSpacing
+import com.sgu.app.core.designsystem.theme.SguSurfaceElevation
+import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
+import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
+import com.sgu.app.core.designsystem.theme.SguSurfaceTone
+import com.sgu.app.core.designsystem.theme.SguTheme
+import com.sgu.app.core.designsystem.theme.bi
+import com.sgu.app.core.model.ChatConversation
+import com.sgu.app.core.model.UserRole
+import com.sgu.app.state.SguAppState
 
 private enum class ChatListFilter {
     ALL,
@@ -156,7 +150,6 @@ fun ChatListScreen(
             )
         },
         floatingActionButton = {
-            val chatError = if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
             if (!uiState.isLoading) {
                 ExtendedFloatingActionButton(
                     onClick = onNewConversation,
@@ -352,7 +345,7 @@ private fun ConversationRowCard(
     onClick: () -> Unit
 ) {
     val extended = SguTheme.extendedColors
-    val glass = SguSurfaceTheme.colors
+    val surfaceColors = SguSurfaceTheme.colors
     val hasUnread = conversation.unreadCount > 0
     val displayName = bi(conversation.participantNameEn, conversation.participantNameAr, isArabic)
     val lastMessage = bi(conversation.lastMessageEn, conversation.lastMessageAr, isArabic)
@@ -363,8 +356,8 @@ private fun ConversationRowCard(
         else -> bi("Offline", "غير متصل", isArabic)
     }
 
-    val titleColor = if (hasUnread) glass.textPrimary else MaterialTheme.colorScheme.onSurface
-    val secondaryColor = if (hasUnread) glass.textSecondary else MaterialTheme.colorScheme.onSurfaceVariant
+    val titleColor = if (hasUnread) surfaceColors.textPrimary else MaterialTheme.colorScheme.onSurface
+    val secondaryColor = if (hasUnread) surfaceColors.textSecondary else MaterialTheme.colorScheme.onSurfaceVariant
 
     val rowBody: @Composable () -> Unit = {
         Row(
@@ -485,7 +478,7 @@ private fun ConversationRowCard(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.size(2.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),

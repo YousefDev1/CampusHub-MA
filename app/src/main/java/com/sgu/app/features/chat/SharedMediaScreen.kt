@@ -1,4 +1,4 @@
-package com.sgu.app.ui.screens.chat
+package com.sgu.app.features.chat
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,22 +44,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.sgu.app.model.SharedMediaItem
-import com.sgu.app.state.*
-import com.sgu.app.ui.components.cards.SguSurfaceCard
-import com.sgu.app.ui.components.cards.SguIconBadge
-import com.sgu.app.ui.components.feedback.SguTagChip
-import com.sgu.app.ui.components.navigation.SguTopBar
-import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.surfaces.SguCard
-import com.sgu.app.ui.components.surfaces.SguBannerCard
-import com.sgu.app.ui.components.surfaces.SguIconButton
-import com.sgu.app.ui.components.cards.SguBannerStyle
-import com.sgu.app.ui.theme.SguSpacing
-import com.sgu.app.ui.theme.SguSurfaceTone
-import com.sgu.app.ui.theme.SguSurfaceShapes
-import com.sgu.app.ui.theme.SguSurfaceTheme
-import com.sgu.app.ui.theme.bi
+import com.sgu.app.core.designsystem.components.cards.SguBannerStyle
+import com.sgu.app.core.designsystem.components.cards.SguIconBadge
+import com.sgu.app.core.designsystem.components.cards.SguSurfaceCard
+import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
+import com.sgu.app.core.designsystem.components.feedback.SguTagChip
+import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
+import com.sgu.app.core.designsystem.components.navigation.SguTopBar
+import com.sgu.app.core.designsystem.components.surfaces.SguBannerCard
+import com.sgu.app.core.designsystem.components.surfaces.SguCard
+import com.sgu.app.core.designsystem.components.surfaces.SguIconButton
+import com.sgu.app.core.designsystem.theme.SguSpacing
+import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
+import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
+import com.sgu.app.core.designsystem.theme.SguSurfaceTone
+import com.sgu.app.core.designsystem.theme.bi
+import com.sgu.app.core.model.ChatMessage
+import com.sgu.app.core.model.SharedMediaItem
+import com.sgu.app.state.SguAppState
 import kotlinx.coroutines.launch
 
 private data class SharedLinkItem(
@@ -144,9 +146,15 @@ fun SharedMediaScreen(
                 )
             )
 
+            val isTabInitialLoading = allItems.isEmpty() && convMessages.isEmpty() && uiState.isInitialOrRouteLoading
             when (selectedTab) {
                 0 -> {
-                    if (mediaItems.isEmpty()) {
+                    if (mediaItems.isEmpty() && isTabInitialLoading) {
+                        SkeletonCardList(
+                            count = 3,
+                            modifier = Modifier.padding(SguSpacing.screenHorizontal)
+                        )
+                    } else if (mediaItems.isEmpty()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -192,7 +200,12 @@ fun SharedMediaScreen(
                 }
 
                 1 -> {
-                    if (documentItems.isEmpty()) {
+                    if (documentItems.isEmpty() && isTabInitialLoading) {
+                        SkeletonCardList(
+                            count = 3,
+                            modifier = Modifier.padding(SguSpacing.screenHorizontal)
+                        )
+                    } else if (documentItems.isEmpty()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -236,7 +249,12 @@ fun SharedMediaScreen(
                 }
 
                 else -> {
-                    if (linkItems.isEmpty()) {
+                    if (linkItems.isEmpty() && isTabInitialLoading) {
+                        SkeletonCardList(
+                            count = 3,
+                            modifier = Modifier.padding(SguSpacing.screenHorizontal)
+                        )
+                    } else if (linkItems.isEmpty()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -289,7 +307,7 @@ private fun SharedPhotoGridCard(
     isArabic: Boolean,
     onClick: () -> Unit
 ) {
-    val glass = SguSurfaceTheme.colors
+    val surfaceColors = SguSurfaceTheme.colors
 
     SguCard(
         modifier = Modifier.fillMaxWidth(),
@@ -318,21 +336,21 @@ private fun SharedPhotoGridCard(
         Text(
             text = bi(item.titleEn, item.titleAr, isArabic),
             style = MaterialTheme.typography.titleSmall,
-            color = glass.textPrimary,
+            color = surfaceColors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Text(
             text = "${bi(item.senderNameEn, item.senderNameAr, isArabic)} · ${item.fileSize}",
             style = MaterialTheme.typography.labelSmall,
-            color = glass.textSecondary,
+            color = surfaceColors.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Text(
             text = item.timestamp,
             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-            color = glass.textSecondary
+            color = surfaceColors.textSecondary
         )
     }
 }
@@ -359,14 +377,14 @@ private fun SharedDocumentCard(
         ) {
             Surface(
                 shape = SguSurfaceShapes.iconContainer,
-                color = MaterialTheme.colorScheme.primaryContainer,
+                color = SguSurfaceTheme.colors.iconAccent.copy(alpha = 0.10f),
                 modifier = Modifier.size(44.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = docIcon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        tint = SguSurfaceTheme.colors.iconAccent
                     )
                 }
             }
@@ -406,7 +424,7 @@ private fun SharedDocumentCard(
                 onClick = onDownload,
                 icon = Icons.Default.Download,
                 contentDescription = bi("Download ${item.fileName}", "تحميل ${item.fileName}", isArabic),
-                tint = MaterialTheme.colorScheme.primary
+                tint = SguSurfaceTheme.colors.iconAccent
             )
         }
     }
@@ -474,7 +492,7 @@ private fun SharedLinkCard(
 private val CHAT_URL_REGEX = Regex("""https?://[^\s)]+""")
 
 private fun buildConversationLinks(
-    messages: List<com.sgu.app.model.ChatMessage>,
+    messages: List<ChatMessage>,
     sharedLinkItems: List<SharedMediaItem>
 ): List<SharedLinkItem> {
     val fromMedia = sharedLinkItems

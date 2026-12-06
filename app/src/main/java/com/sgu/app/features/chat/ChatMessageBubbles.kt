@@ -1,160 +1,73 @@
-package com.sgu.app.ui.screens.chat
+package com.sgu.app.features.chat
 
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sgu.app.feature.communication.ChatViewModel
-
-import android.net.Uri
-import com.sgu.app.notifications.ActiveChatTracker
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.Lifecycle
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.Dialog
-import android.graphics.BitmapFactory
-import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import com.sgu.app.ui.components.media.SafeUriReadResult
-import com.sgu.app.ui.components.media.SafeUriReader
-import com.sgu.app.ui.components.media.prepareMediaBytesForUpload
-import androidx.compose.animation.AnimatedVisibility
-
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.Canvas
+import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.ContentScale
-import android.graphics.Bitmap
-import com.sgu.app.ui.components.media.RemoteImageLoader
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.AbsoluteAlignment
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Reply
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DoneAll
-import androidx.compose.material.icons.filled.FolderShared
-import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Slideshow
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.sgu.app.model.ChatAttachment
-import com.sgu.app.model.ChatConversation
-import com.sgu.app.model.ChatMessage
-import com.sgu.app.model.User
-import com.sgu.app.network.ApiResult
-import com.sgu.app.state.*
-import com.sgu.app.ui.components.cards.SguAvatar
-import com.sgu.app.ui.components.navigation.SguModalBottomSheet
-import com.sgu.app.ui.components.inputs.SguSearchBar
-import com.sgu.app.ui.components.feedback.SguTagChip
-import com.sgu.app.ui.components.buttons.SguTextButton
-import com.sgu.app.ui.components.feedback.EmptyStateView
-import com.sgu.app.ui.components.surfaces.SguIconButton
-import com.sgu.app.ui.components.surfaces.SguSurface
-import com.sgu.app.ui.theme.SguGradients
-import com.sgu.app.ui.theme.SguSpacing
-import com.sgu.app.ui.theme.SguTheme
-import com.sgu.app.ui.theme.SguSurfaceElevation
-import com.sgu.app.ui.theme.SguSurfaceTone
-import com.sgu.app.ui.theme.SguSurfaceShapes
-import com.sgu.app.ui.theme.SguSurfaceTheme
-import com.sgu.app.ui.theme.bi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
-import androidx.compose.material3.CircularProgressIndicator
-import kotlinx.coroutines.launch
+import com.sgu.app.core.designsystem.components.media.RemoteImageLoader
+import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
+import com.sgu.app.core.designsystem.theme.bi
+import com.sgu.app.core.model.ChatAttachment
+import com.sgu.app.core.model.ChatMessage
+import com.sgu.app.state.SguAppState
+import com.sgu.app.state.resolveMediaUrl
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AcademicMessageItem(
     message: ChatMessage,
@@ -168,15 +81,11 @@ internal fun AcademicMessageItem(
     onPhotoClick: (Bitmap, String) -> Unit,
     onAttachmentClick: (ChatAttachment) -> Unit
 ) {
-    val glass = SguSurfaceTheme.colors
+    val surfaceColors = SguSurfaceTheme.colors
     val isFromMe = message.isFromMe
     // Always place sender (me) on the Right and receiver (other) on the Left in both Arabic & English
     val alignment = if (isFromMe) AbsoluteAlignment.Right else AbsoluteAlignment.Left
-    val bubbleShape = if (isFromMe) {
-        RectangleShape
-    } else {
-        RectangleShape
-    }
+    val bubbleShape = RectangleShape
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val outgoingBg = if (isDark) Color(0xFF005C4B) else Color(0xFFD9FDD3)
@@ -195,7 +104,7 @@ internal fun AcademicMessageItem(
     } else {
         Color(0xFFF1F5F9)
     }
-    val replyTextColor = if (isFromMe) Color.White.copy(alpha = 0.92f) else glass.textPrimary
+    val replyTextColor = if (isFromMe) Color.White.copy(alpha = 0.92f) else surfaceColors.textPrimary
     val replyAccentBarColor = if (isFromMe) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.primary
 
     val matchContainerTint = when {
@@ -346,11 +255,9 @@ internal fun AcademicMessageItem(
             shape = bubbleShape,
             color = matchContainerTint ?: if (isFromMe) outgoingBg else incomingBg,
             contentColor = bodyColor
-
         ) {
             bubbleContent()
         }
-
     }
 }
 
@@ -373,7 +280,7 @@ internal fun AttachmentPreviewCard(
     onPhotoClick: (Bitmap) -> Unit = {},
     onClick: () -> Unit
 ) {
-    val glass = SguSurfaceTheme.colors
+    val surfaceColors = SguSurfaceTheme.colors
     val isImage = isImageAttachment(attachment)
     val context = LocalContext.current
     var imageUrl by remember(attachment.id, attachment.previewUrl) { mutableStateOf(attachment.previewUrl) }
@@ -514,8 +421,7 @@ internal fun AttachmentPreviewCard(
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
-        color = glass.fillThick,
-
+        color = surfaceColors.fillThick,
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
@@ -527,14 +433,14 @@ internal fun AttachmentPreviewCard(
         ) {
             Surface(
                 shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.primaryContainer,
+                color = surfaceColors.iconAccent.copy(alpha = 0.10f),
                 modifier = Modifier.size(36.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        tint = surfaceColors.iconAccent,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -543,20 +449,19 @@ internal fun AttachmentPreviewCard(
                 Text(
                     text = attachment.fileName,
                     style = MaterialTheme.typography.labelLarge,
-                    color = glass.textPrimary,
+                    color = surfaceColors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "${attachment.fileType} · ${attachment.fileSize}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = glass.textSecondary
+                    color = surfaceColors.textSecondary
                 )
             }
         }
     }
 }
-
 
 internal fun attachmentIconForType(fileType: String): ImageVector = when (fileType.lowercase()) {
     "pdf" -> Icons.Default.PictureAsPdf
@@ -599,7 +504,6 @@ internal fun buildHighlightedText(
         }
     }
 }
-
 
 internal fun messageLayoutDirection(text: String, fallbackIsArabic: Boolean): LayoutDirection {
     for (ch in text) {
