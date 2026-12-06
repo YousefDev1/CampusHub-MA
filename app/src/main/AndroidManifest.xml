@@ -61,7 +61,7 @@
             android:value="sgu_campus_notifications" />
 
         <service
-            android:name="com.sgu.app.notifications.SguFirebaseMessagingService"
+            android:name="com.sgu.app.core.notifications.SguFirebaseMessagingService"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
