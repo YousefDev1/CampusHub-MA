@@ -1,6 +1,6 @@
 package com.sgu.app
 
-import com.sgu.app.feature.common.GuardedMutationExecutor
+import com.sgu.app.core.common.GuardedMutationExecutor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher

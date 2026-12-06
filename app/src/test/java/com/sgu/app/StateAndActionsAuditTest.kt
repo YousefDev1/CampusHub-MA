@@ -1,31 +1,37 @@
 package com.sgu.app
 
-import com.sgu.app.feature.academic.AcademicViewModel
+import com.sgu.app.features.academic.AcademicViewModel
+import com.sgu.app.features.admin.AdminViewModel
+import com.sgu.app.features.auth.AuthViewModel
+import com.sgu.app.features.notifications.NotificationsViewModel
+import com.sgu.app.features.profile.ProfileViewModel
+import com.sgu.app.features.profile.SecurityViewModel
+import com.sgu.app.features.services.ServicesViewModel
 
-import com.sgu.app.feature.profile.ProfileViewModel
-
-import com.sgu.app.data.SguDataSnapshot
-import com.sgu.app.data.SguRepository
-import com.sgu.app.data.*
-import com.sgu.app.data.SguSnapshotCacheCodec
-import com.sgu.app.model.AdminRequest
-import com.sgu.app.model.AttendanceStatus
-import com.sgu.app.model.ComplaintItem
-import com.sgu.app.model.Course
-import com.sgu.app.model.FaqItem
-import com.sgu.app.model.NotificationItem
-import com.sgu.app.model.RequestStatus
-import com.sgu.app.model.SupportTicket
-import com.sgu.app.model.TicketPriority
-import com.sgu.app.model.TicketStatus
-import com.sgu.app.model.TimetableEntry
-import com.sgu.app.model.User
-import com.sgu.app.model.UserRole
+import com.sgu.app.core.data.SguDataSnapshot
+import com.sgu.app.core.data.SguRepository
+import com.sgu.app.core.data.*
+import com.sgu.app.core.data.SguSnapshotCacheCodec
+import com.sgu.app.core.model.AdminRequest
+import com.sgu.app.core.model.Assignment
+import com.sgu.app.core.model.AssignmentStatus
+import com.sgu.app.core.model.AttendanceStatus
+import com.sgu.app.core.model.ComplaintItem
+import com.sgu.app.core.model.Course
+import com.sgu.app.core.model.FaqItem
+import com.sgu.app.core.model.NotificationItem
+import com.sgu.app.core.model.RequestStatus
+import com.sgu.app.core.model.SupportTicket
+import com.sgu.app.core.model.TicketPriority
+import com.sgu.app.core.model.TicketStatus
+import com.sgu.app.core.model.TimetableEntry
+import com.sgu.app.core.model.User
+import com.sgu.app.core.model.UserRole
 import com.sgu.app.navigation.SguRoute
-import com.sgu.app.network.*
-import com.sgu.app.network.InMemoryAppPreferences
-import com.sgu.app.network.InMemoryTokenStorage
-import com.sgu.app.notifications.SguServerUpdateBus
+import com.sgu.app.core.network.*
+import com.sgu.app.core.network.InMemoryAppPreferences
+import com.sgu.app.core.network.InMemoryTokenStorage
+import com.sgu.app.core.notifications.SguServerUpdateBus
 import com.sgu.app.state.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -56,17 +62,19 @@ import java.util.concurrent.atomic.AtomicInteger
 class StateAndActionsAuditTest {
 
     private fun commVm(s: SguAppState) =
-        com.sgu.app.feature.communication.NotificationsViewModel(s.syncService, s.repository, s.userSessionStore)
+        NotificationsViewModel(s.syncService, s.repository, s.userSessionStore)
     private fun servicesVm(s: SguAppState) =
-        com.sgu.app.feature.services.ServicesViewModel(s.syncService, s.repository, s.userSessionStore)
+        ServicesViewModel(s.syncService, s.repository, s.userSessionStore)
 
     private fun adminVm(s: SguAppState) =
-        com.sgu.app.feature.admin.AdminViewModel(s.syncService, s.repository, s.userSessionStore)
+        AdminViewModel(s.syncService, s.repository, s.userSessionStore)
     private fun academicVm(s: SguAppState) =
         AcademicViewModel(s.syncService, s.repository, s.userSessionStore)
 
     private fun profileVm(s: SguAppState) =
         ProfileViewModel(s.syncService!!, s.repository, s.appPreferences, s.userSessionStore)
+    private fun authVm(s: SguAppState) =
+        AuthViewModel(s.syncService, s.repository, s.appPreferences, s.userSessionStore)
 
     private val mainDispatcher = UnconfinedTestDispatcher()
     private lateinit var server: MockWebServer
@@ -308,7 +316,8 @@ class StateAndActionsAuditTest {
         val state = newConnectedAppState(storage = storage, prefs = prefs)
 
         // Login as user 1
-        assertTrue(state.loginWithCredentials("u1@sgu.edu.eg", "Secret123!"))
+        val auth = authVm(state)
+        assertTrue(auth.loginWithCredentials("u1@sgu.edu.eg", "Secret123!"))
         awaitCondition { state.uiState.value.isAuthenticated && state.uiState.value.currentUser.id == "u-1" }
         assertNotNull(prefs.getCachedUserJson())
 
@@ -323,7 +332,7 @@ class StateAndActionsAuditTest {
         assertNull(prefs.getCachedUserJson())
         assertNull(prefs.getCachedSnapshotJson())
 
-        assertTrue(state.loginWithCredentials("u2@sgu.edu.eg", "Secret123!"))
+        assertTrue(auth.loginWithCredentials("u2@sgu.edu.eg", "Secret123!"))
         awaitCondition(timeoutMs = 5_000) {
             state.uiState.value.isAuthenticated && state.uiState.value.currentUser.id == "u-2"
         }
@@ -376,11 +385,17 @@ class StateAndActionsAuditTest {
         }
 
         val storage = InMemoryTokenStorage("tok-1", "ref-1")
-        val state = newConnectedAppState(storage = storage)
+        val prefs = InMemoryAppPreferences()
+        val sessionStore = UserSessionStore("dev-2fa-test")
+        val client = SguApiClient(tokenStorage = storage, baseUrl = server.url("/api/v1").toString())
+        val syncService = SguRemoteSyncService(client, storage)
+        val repo = SguRepository()
+        val auth = AuthViewModel(syncService, repo, prefs, sessionStore)
+        val state = SguAppState(repository = repo, syncService = syncService, appPreferences = prefs, userSessionStore = sessionStore)
         awaitCondition { state.uiState.value.isAuthenticated }
 
         var completed = false
-        com.sgu.app.feature.profile.SecurityViewModel(state.syncService!!, state.repository, state.appPreferences, state.userSessionStore).changePassword("OldPass123!", "NewPass456!") { completed = it }
+        SecurityViewModel(state.syncService!!, state.repository, state.appPreferences, state.userSessionStore).changePassword("OldPass123!", "NewPass456!") { completed = it }
         awaitCondition { completed && state.uiState.value.pendingTwoFactorChallengeToken == "chk-2fa-99" }
 
         assertEquals(0, logoutCalls.get())
@@ -388,7 +403,7 @@ class StateAndActionsAuditTest {
         assertEquals(SguRoute.Login, state.uiState.value.currentRoute)
         assertFalse(state.uiState.value.isAuthenticated)
 
-        state.submitTwoFactorLoginCode("123456")
+        auth.submitTwoFactorLoginCode("123456")
         awaitCondition { state.uiState.value.isAuthenticated }
         assertEquals("tok-after-2fa", storage.getAccessToken())
         assertNull(state.uiState.value.pendingTwoFactorChallengeToken)
@@ -420,11 +435,17 @@ class StateAndActionsAuditTest {
         }
 
         val storage = InMemoryTokenStorage("tok-1", "ref-1")
-        val state = newConnectedAppState(storage = storage)
+        val prefs = InMemoryAppPreferences()
+        val sessionStore = UserSessionStore("dev-2fa-test")
+        val client = SguApiClient(tokenStorage = storage, baseUrl = server.url("/api/v1").toString())
+        val syncService = SguRemoteSyncService(client, storage)
+        val repo = SguRepository()
+        val auth = AuthViewModel(syncService, repo, prefs, sessionStore)
+        val state = SguAppState(repository = repo, syncService = syncService, appPreferences = prefs, userSessionStore = sessionStore)
         awaitCondition { state.uiState.value.currentUser.nameEn == "Omar Old" }
 
         var okResult = false
-        com.sgu.app.feature.profile.SecurityViewModel(state.syncService!!, state.repository, state.appPreferences, state.userSessionStore).changePassword("OldPass123!", "NewPass456!") { okResult = it }
+        SecurityViewModel(state.syncService!!, state.repository, state.appPreferences, state.userSessionStore).changePassword("OldPass123!", "NewPass456!") { okResult = it }
         awaitCondition { okResult && state.uiState.value.currentUser.nameEn == "Omar Refreshed" }
 
         assertEquals("tok-fresh", storage.getAccessToken())
@@ -730,12 +751,12 @@ class StateAndActionsAuditTest {
 
             val seed = SguDataSnapshot(
                 assignments = listOf(
-                    com.sgu.app.model.Assignment(
+                    Assignment(
                         id = "a-1", courseId = "c-1", courseCode = "CS101",
                         titleEn = "HW1", titleAr = "واجب 1",
                         descriptionEn = "", descriptionAr = "",
                         dueDate = "2026-12-10",
-                        status = com.sgu.app.model.AssignmentStatus.PENDING,
+                        status = AssignmentStatus.PENDING,
                         maxScore = 100,
                     )
                 ),

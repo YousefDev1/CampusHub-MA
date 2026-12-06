@@ -1,23 +1,23 @@
 package com.sgu.app
 
-import com.sgu.app.data.SguDataSnapshot
-import com.sgu.app.data.SguRepository
-import com.sgu.app.data.*
-import com.sgu.app.data.SessionLifecycleSignal
-import com.sgu.app.data.UserSessionStore
-import com.sgu.app.feature.profile.PersonalDossierViewModel
-import com.sgu.app.feature.profile.ProfileViewModel
-import com.sgu.app.feature.profile.SecurityViewModel
-import com.sgu.app.model.ActiveSession
-import com.sgu.app.model.NotificationPreferences
-import com.sgu.app.model.PrivacySettings
-import com.sgu.app.model.User
-import com.sgu.app.model.UserRole
-import com.sgu.app.network.ApiResult
-import com.sgu.app.network.*
-import com.sgu.app.network.InMemoryAppPreferences
-import com.sgu.app.network.InMemoryTokenStorage
-import com.sgu.app.network.UpsertStudentPersonalDetailsRequest
+import com.sgu.app.core.data.SguDataSnapshot
+import com.sgu.app.core.data.SguRepository
+import com.sgu.app.core.data.*
+import com.sgu.app.core.data.SessionLifecycleSignal
+import com.sgu.app.core.data.UserSessionStore
+import com.sgu.app.features.profile.PersonalDossierViewModel
+import com.sgu.app.features.profile.ProfileViewModel
+import com.sgu.app.features.profile.SecurityViewModel
+import com.sgu.app.core.model.ActiveSession
+import com.sgu.app.core.model.NotificationPreferences
+import com.sgu.app.core.model.PrivacySettings
+import com.sgu.app.core.model.User
+import com.sgu.app.core.model.UserRole
+import com.sgu.app.core.network.ApiResult
+import com.sgu.app.core.network.*
+import com.sgu.app.core.network.InMemoryAppPreferences
+import com.sgu.app.core.network.InMemoryTokenStorage
+import com.sgu.app.core.network.UpsertStudentPersonalDetailsRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -600,11 +600,11 @@ class ProfileViewModelTest {
     @Test
     fun mapNotificationPreferences_mapsMessagesSocialAndEmailChannel() {
         val rows = listOf(
-            com.sgu.app.network.NotificationPreferenceRowDto(channel = "push", category = "messages", is_enabled = false),
-            com.sgu.app.network.NotificationPreferenceRowDto(channel = "push", category = "social", is_enabled = false),
-            com.sgu.app.network.NotificationPreferenceRowDto(channel = "email", category = "digest", is_enabled = true),
+            NotificationPreferenceRowDto(channel = "push", category = "messages", is_enabled = false),
+            NotificationPreferenceRowDto(channel = "push", category = "social", is_enabled = false),
+            NotificationPreferenceRowDto(channel = "email", category = "digest", is_enabled = true),
         )
-        val mapped = com.sgu.app.data.SguBackendMapper.mapNotificationPreferences(rows)
+        val mapped = SguBackendMapper.mapNotificationPreferences(rows)
         assertFalse(mapped.chatMessages)
         assertFalse(mapped.socialActivity)
         assertTrue(mapped.emailDigest)
@@ -613,7 +613,7 @@ class ProfileViewModelTest {
     @Test
     fun mergeActiveSessions_identifiesCurrentDeviceFiltersInactiveAndEnrichesIp() {
         val devices = listOf(
-            com.sgu.app.network.DeviceDto(
+            DeviceDto(
                 public_id = "dev-other",
                 device_uuid = "uuid-other",
                 platform = "android",
@@ -621,14 +621,14 @@ class ProfileViewModelTest {
                 is_active = true,
                 last_seen_at = "2026-12-03T10:00:00Z",
             ),
-            com.sgu.app.network.DeviceDto(
+            DeviceDto(
                 public_id = "dev-inactive",
                 device_uuid = "uuid-dead",
                 platform = "ios",
                 device_name = "Old iPhone",
                 is_active = false,
             ),
-            com.sgu.app.network.DeviceDto(
+            DeviceDto(
                 public_id = "dev-current",
                 device_uuid = "uuid-me",
                 platform = "android",
@@ -638,13 +638,13 @@ class ProfileViewModelTest {
             ),
         )
         val authSessions = listOf(
-            com.sgu.app.network.AuthSessionDto(
+            AuthSessionDto(
                 session_id = "auth-me",
                 device_id = "uuid-me",
                 ip_address = "197.50.10.2",
                 last_active_at = "2026-12-04T11:00:00Z",
             ),
-            com.sgu.app.network.AuthSessionDto(
+            AuthSessionDto(
                 session_id = "auth-web",
                 device_id = "web-chrome",
                 ip_address = "41.45.2.9",
@@ -654,7 +654,7 @@ class ProfileViewModelTest {
             ),
         )
 
-        val merged = com.sgu.app.data.SguBackendMapper.mergeActiveSessions(
+        val merged = SguBackendMapper.mergeActiveSessions(
             devices = devices,
             authSessions = authSessions,
             currentDeviceUuid = "uuid-me",

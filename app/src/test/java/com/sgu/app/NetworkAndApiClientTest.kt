@@ -1,28 +1,27 @@
 package com.sgu.app
 
 import android.content.SharedPreferences
-import com.sgu.app.data.*
-import com.sgu.app.data.*
-import com.sgu.app.network.AnnouncementDto
-import com.sgu.app.network.ApiErrorResponse
-import com.sgu.app.network.ApiResponse
-import com.sgu.app.network.ApiResult
-import com.sgu.app.network.AuthMeDto
+import com.sgu.app.core.data.*
+import com.sgu.app.core.model.UserRole
+import com.sgu.app.core.network.AnnouncementDto
+import com.sgu.app.core.network.ApiErrorResponse
+import com.sgu.app.core.network.ApiResponse
+import com.sgu.app.core.network.ApiResult
+import com.sgu.app.core.network.AuthMeDto
 import com.sgu.app.navigation.SguRoute
-import com.sgu.app.network.*
-import com.sgu.app.notifications.SguFirebaseMessagingService
-import com.sgu.app.notifications.SguNotificationDeepLinkRouter
-import com.sgu.app.network.*
-import com.sgu.app.network.CommunityPostDto
-import com.sgu.app.network.CourseDto
-import com.sgu.app.network.CreateEnrollmentRequest
-import com.sgu.app.network.DeltaSyncResponseData
-import com.sgu.app.network.DirectoryUserDto
-import com.sgu.app.network.InMemoryTokenStorage
-import com.sgu.app.network.LoginResponseData
-import com.sgu.app.network.PaginatedApiResponse
-import com.sgu.app.network.RefreshResponseData
-import com.sgu.app.network.sguApiJson
+import com.sgu.app.core.network.*
+import com.sgu.app.core.notifications.SguFirebaseMessagingService
+import com.sgu.app.core.notifications.SguNotificationDeepLinkRouter
+import com.sgu.app.core.network.CommunityPostDto
+import com.sgu.app.core.network.CourseDto
+import com.sgu.app.core.network.CreateEnrollmentRequest
+import com.sgu.app.core.network.DeltaSyncResponseData
+import com.sgu.app.core.network.DirectoryUserDto
+import com.sgu.app.core.network.InMemoryTokenStorage
+import com.sgu.app.core.network.LoginResponseData
+import com.sgu.app.core.network.PaginatedApiResponse
+import com.sgu.app.core.network.RefreshResponseData
+import com.sgu.app.core.network.sguApiJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -855,7 +854,7 @@ class NetworkAndApiClientTest {
         )
         val mapped = SguBackendMapper.mapDirectoryUser(parsedUsers.data.first())
         assertEquals("Dr. Sara Hassan", mapped.nameEn)
-        assertEquals(com.sgu.app.model.UserRole.TEACHING_ASSISTANT, mapped.role)
+        assertEquals(UserRole.TEACHING_ASSISTANT, mapped.role)
         assertTrue(mapped.isActive)
     }
 
@@ -904,7 +903,7 @@ class NetworkAndApiClientTest {
         val resetRes = client.resetPassword("rst-abc-999", "NewPass123!")
         assertTrue(resetRes is ApiResult.Success<*>)
 
-        val gradeRes = client.updateGrade("gr-1", com.sgu.app.network.UpdateGradeRequest(status = "submitted"))
+        val gradeRes = client.updateGrade("gr-1", UpdateGradeRequest(status = "submitted"))
         assertTrue(gradeRes is ApiResult.Success<*>)
         assertEquals("submitted", (gradeRes as ApiResult.Success).data.status)
 

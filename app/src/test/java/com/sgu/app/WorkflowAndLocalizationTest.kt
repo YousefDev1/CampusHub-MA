@@ -1,20 +1,24 @@
 package com.sgu.app
 
-import com.sgu.app.feature.academic.AcademicViewModel
+import com.sgu.app.features.academic.AcademicViewModel
+import com.sgu.app.features.admin.AdminViewModel
+import com.sgu.app.features.auth.AuthViewModel
+import com.sgu.app.features.services.ServicesViewModel
 
-import com.sgu.app.data.SguRepository
-import com.sgu.app.data.*
-import com.sgu.app.model.AdminRequest
-import com.sgu.app.model.UserRole
+import com.sgu.app.core.data.SguRepository
+import com.sgu.app.core.data.*
+import com.sgu.app.core.model.AdminRequest
+import com.sgu.app.core.model.RequestStatus
+import com.sgu.app.core.model.UserRole
 import com.sgu.app.navigation.SguRbac
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.navigation.bottomNavTabsForRole
 import com.sgu.app.navigation.homeRouteForRole
-import com.sgu.app.network.*
-import com.sgu.app.network.*
-import com.sgu.app.network.InMemoryTokenStorage
+import com.sgu.app.core.network.*
+import com.sgu.app.core.network.*
+import com.sgu.app.core.network.InMemoryTokenStorage
 import com.sgu.app.state.*
-import com.sgu.app.ui.theme.bi
+import com.sgu.app.core.designsystem.theme.bi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -39,12 +43,14 @@ import java.util.concurrent.TimeUnit
 class WorkflowAndLocalizationTest {
 
     private fun servicesVm(s: SguAppState) =
-        com.sgu.app.feature.services.ServicesViewModel(s.syncService, s.repository, s.userSessionStore)
+        ServicesViewModel(s.syncService, s.repository, s.userSessionStore)
 
     private fun adminVm(s: SguAppState) =
-        com.sgu.app.feature.admin.AdminViewModel(s.syncService, s.repository, s.userSessionStore)
+        AdminViewModel(s.syncService, s.repository, s.userSessionStore)
     private fun academicVm(s: SguAppState) =
         AcademicViewModel(s.syncService, s.repository, s.userSessionStore)
+    private fun authVm(s: SguAppState) =
+        AuthViewModel(s.syncService, s.repository, s.appPreferences, s.userSessionStore)
 
     private val mainDispatcher = UnconfinedTestDispatcher()
     private lateinit var server: MockWebServer
@@ -194,7 +200,7 @@ class WorkflowAndLocalizationTest {
     fun loginAndServiceRequest_hydrateLiveBackendStateAndClearOnLogout() {
         val state = buildConnectedState(roleSlug = "student")
 
-        assertTrue(state.loginWithCredentials("yousef@sgu.edu.eg", "Secret123!"))
+        assertTrue(authVm(state).loginWithCredentials("yousef@sgu.edu.eg", "Secret123!"))
         awaitCondition { state.uiState.value.isAuthenticated }
 
         val authed = state.uiState.value
@@ -230,7 +236,7 @@ class WorkflowAndLocalizationTest {
             .setBody("""{"error":{"code":"VALIDATION_ERROR","message":"Service catalogue item is invalid."}}""")
         val state = buildConnectedState(roleSlug = "student", serviceRequestResponse = errorResponse)
 
-        assertTrue(state.loginWithCredentials("yousef@sgu.edu.eg", "Secret123!"))
+        assertTrue(authVm(state).loginWithCredentials("yousef@sgu.edu.eg", "Secret123!"))
         awaitCondition { state.uiState.value.isAuthenticated }
 
         val latch = CountDownLatch(1)
@@ -243,7 +249,7 @@ class WorkflowAndLocalizationTest {
             requesterNameEn = "",
             requesterNameAr = "",
             requesterId = "",
-            status = com.sgu.app.model.RequestStatus.PENDING,
+            status = RequestStatus.PENDING,
             createdAt = "",
             updatedAt = "",
             descriptionEn = "",

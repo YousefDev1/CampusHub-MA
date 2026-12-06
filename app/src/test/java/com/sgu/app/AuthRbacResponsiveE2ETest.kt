@@ -2,29 +2,37 @@ package com.sgu.app
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.sgu.app.data.*
-import com.sgu.app.data.*
-import com.sgu.app.model.UserRole
+import com.sgu.app.core.data.*
+import com.sgu.app.core.model.User
+import com.sgu.app.core.model.UserRole
+import com.sgu.app.features.auth.AuthViewModel
 import com.sgu.app.navigation.SguPermission
 import com.sgu.app.navigation.SguRbac
 import com.sgu.app.navigation.SguRoute
-import com.sgu.app.network.ApiResult
-import com.sgu.app.network.BackendConfig
-import com.sgu.app.network.getFaculties
-import com.sgu.app.network.*
-import com.sgu.app.network.InMemoryAppPreferences
-import com.sgu.app.network.InMemoryTokenStorage
-import com.sgu.app.network.ConversationDto
-import com.sgu.app.network.ConversationMemberDto
+import com.sgu.app.navigation.bottomNavTabsForRole
+import com.sgu.app.navigation.homeRouteForRole
+import com.sgu.app.core.network.ApiResult
+import com.sgu.app.core.network.BackendConfig
+import com.sgu.app.core.network.getFaculties
+import com.sgu.app.core.network.*
+import com.sgu.app.core.network.InMemoryAppPreferences
+import com.sgu.app.core.network.InMemoryTokenStorage
+import com.sgu.app.core.network.ConversationDto
+import com.sgu.app.core.network.ConversationMemberDto
 import com.sgu.app.state.*
-import com.sgu.app.data.SguRepository
-import com.sgu.app.network.LoginRequest
-import com.sgu.app.network.login
-import com.sgu.app.network.updateProfile
-import com.sgu.app.network.UpdateProfileRequest
-import com.sgu.app.ui.theme.WindowWidthClass
-import com.sgu.app.ui.theme.computeResponsiveMetrics
+import com.sgu.app.core.data.SguRepository
+import com.sgu.app.core.network.LoginRequest
+import com.sgu.app.core.network.login
+import com.sgu.app.core.network.updateProfile
+import com.sgu.app.core.network.UpdateProfileRequest
+import com.sgu.app.core.designsystem.theme.WindowWidthClass
+import com.sgu.app.core.designsystem.theme.computeResponsiveMetrics
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -505,7 +513,7 @@ class AuthRbacResponsiveE2ETest {
     fun instantColdStart_opensDirectlyToHomeWhenCachedUserExists() {
         val prefs = InMemoryAppPreferences()
         val first = SguAppState(repository = SguRepository(), syncService = null, appPreferences = prefs)
-        val cachedUser = com.sgu.app.model.User(
+        val cachedUser = User(
             id = "u_260002",
             nameEn = "Mariam Tarek",
             nameAr = "مريم طارق",
@@ -537,5 +545,148 @@ class AuthRbacResponsiveE2ETest {
         assertFalse(SguRbac.canAccessRoute(UserRole.ADMIN, SguRoute.AcademicProfile))
         assertFalse(SguRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, SguRoute.AcademicProfile))
         assertFalse(SguRbac.canAccessRoute(UserRole.STAFF_SUPPORT, SguRoute.AcademicProfile))
+    }
+
+    @Test
+    fun sguRoute_containsNoGroupsOrClubsRoutes() {
+        val routeNames = SguRoute::class.java.declaredClasses.map { it.simpleName }.toSet()
+        assertFalse("StudentGroups must be removed from SguRoute", "StudentGroups" in routeNames)
+        assertFalse("GroupDetail must be removed from SguRoute", "GroupDetail" in routeNames)
+        assertFalse("UniversityClubs must be removed from SguRoute", "UniversityClubs" in routeNames)
+        assertFalse("ClubDetail must be removed from SguRoute", "ClubDetail" in routeNames)
+
+        val studentTabs = bottomNavTabsForRole(UserRole.STUDENT).map { it.route::class.java.simpleName }
+        assertFalse(studentTabs.any { it.contains("Group") || it.contains("Club") })
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun authViewModel_handles2FaCancel_recovery_registration_errorClear_andAppStateSessionLifecycle() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        try {
+            var return2Fa = true
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val path = request.requestUrl?.encodedPath.orEmpty()
+                    return when {
+                        path.endsWith("/auth/login") && request.method == "POST" -> {
+                            if (return2Fa) {
+                                MockResponse().setResponseCode(200).setBody(
+                                    """{"data":{"two_factor_required":true,"challenge_token":"chk-auth-1"}}"""
+                                )
+                            } else {
+                                MockResponse().setResponseCode(200).setBody(
+                                    """{"data":{"user":{"id":"u-ta-1","name":"Dr. Nadia","email":"nadia@sgu.edu.eg"},"access_token":"tok-ta","refresh_token":"ref-ta"}}"""
+                                )
+                            }
+                        }
+                        path.endsWith("/auth/2fa/login") && request.method == "POST" -> MockResponse().setResponseCode(200).setBody(
+                            """{"data":{"user":{"id":"u-ta-1","name":"Dr. Nadia","email":"nadia@sgu.edu.eg"},"access_token":"tok-2fa","refresh_token":"ref-2fa"}}"""
+                        )
+                        path.endsWith("/auth/register") && request.method == "POST" -> MockResponse().setResponseCode(201).setBody(
+                            """{"data":{"user":{"id":"u-reg-1","name":"New Student","email":"new@sgu.edu.eg"},"access_token":"tok-reg","refresh_token":"ref-reg"}}"""
+                        )
+                        path.endsWith("/auth/me") && request.method == "GET" -> {
+                            val token = request.getHeader("Authorization").orEmpty()
+                            if (token.contains("tok-reg")) {
+                                MockResponse().setResponseCode(200).setBody(
+                                    """{"data":{"id":"u-reg-1","name":"New Student","email":"new@sgu.edu.eg","roles":[{"id":1,"slug":"student","name":"Student"}]}}"""
+                                )
+                            } else {
+                                MockResponse().setResponseCode(200).setBody(
+                                    """{"data":{"id":"u-ta-1","name":"Dr. Nadia","email":"nadia@sgu.edu.eg","roles":[{"id":6,"slug":"instructor","name":"Instructor"}]}}"""
+                                )
+                            }
+                        }
+                        path.endsWith("/auth/forgot-password") -> MockResponse().setResponseCode(200).setBody("""{"data":{"message":"Sent"}}""")
+                        path.endsWith("/auth/verify-otp") -> MockResponse().setResponseCode(200).setBody("""{"data":{"reset_token":"rst-777"}}""")
+                        path.endsWith("/auth/reset-password") -> MockResponse().setResponseCode(200).setBody("""{"data":{"message":"Reset"}}""")
+                        path.endsWith("/auth/logout") -> MockResponse().setResponseCode(200).setBody("{}")
+                        else -> MockResponse().setResponseCode(200).setBody("""{"data":[]}""")
+                    }
+                }
+            }
+
+            fun awaitUntil(condition: () -> Boolean) {
+                val deadline = System.currentTimeMillis() + 5_000
+                while (System.currentTimeMillis() < deadline) {
+                    if (condition()) return
+                    Thread.sleep(15)
+                }
+                assertTrue("Timed out waiting for AuthViewModel/SguAppState condition", condition())
+            }
+
+            val prefs = InMemoryAppPreferences()
+            val sessionStore = UserSessionStore("dev-auth-e2e")
+            val repo = SguRepository()
+            val appState = SguAppState(
+                repository = repo,
+                syncService = syncService,
+                appPreferences = prefs,
+                userSessionStore = sessionStore,
+            )
+            val authVm = AuthViewModel(syncService, prefs, sessionStore)
+
+            // 1. Validation error & clearAuthError
+            assertFalse(authVm.loginWithCredentials("", "secret"))
+            assertTrue(!authVm.uiState.value.authError.isNullOrBlank())
+            authVm.clearAuthError()
+            assertNull(authVm.uiState.value.authError)
+
+            // 2. 2FA challenge -> cancelTwoFactorChallenge
+            assertTrue(authVm.loginWithCredentials("nadia@sgu.edu.eg", "Secret123!"))
+            awaitUntil { authVm.uiState.value.pendingTwoFactorChallengeToken == "chk-auth-1" }
+            authVm.cancelTwoFactorChallenge()
+            assertNull(authVm.uiState.value.pendingTwoFactorChallengeToken)
+            assertFalse(appState.uiState.value.isAuthenticated)
+
+            // 3. 2FA challenge -> submitTwoFactorLoginCode -> RefreshFullSnapshot(navigateToHome = true) -> InstructorHome
+            assertTrue(authVm.loginWithCredentials("nadia@sgu.edu.eg", "Secret123!"))
+            awaitUntil { authVm.uiState.value.pendingTwoFactorChallengeToken == "chk-auth-1" }
+            var twoFaCallback = false
+            authVm.submitTwoFactorLoginCode("654321") { twoFaCallback = true }
+            awaitUntil { twoFaCallback && appState.uiState.value.isAuthenticated }
+            assertEquals(homeRouteForRole(UserRole.TEACHING_ASSISTANT), appState.uiState.value.currentRoute)
+            assertEquals("Dr. Nadia", appState.uiState.value.currentUser.nameEn)
+
+            // 4. SguAppState.logout + restoreSession
+            appState.logout()
+            assertFalse(appState.uiState.value.isAuthenticated)
+            assertEquals(SguRoute.Welcome, appState.uiState.value.currentRoute)
+            awaitUntil { !syncService.hasSavedSession() }
+
+            return2Fa = false
+            storage.saveTokens("tok-ta", "ref-ta")
+            appState.restoreSession()
+            awaitUntil { appState.uiState.value.isAuthenticated }
+            assertEquals("u-ta-1", appState.uiState.value.currentUser.id)
+
+            // 5. Password recovery (requestPasswordReset -> verifyOtp -> resetPassword)
+            var forgotOk = false
+            authVm.requestPasswordReset("nadia@sgu.edu.eg") { forgotOk = true }
+            awaitUntil { forgotOk && authVm.uiState.value.pendingResetEmail == "nadia@sgu.edu.eg" }
+
+            var otpOk = false
+            authVm.verifyOtp("123456") { otpOk = true }
+            awaitUntil { otpOk && authVm.uiState.value.pendingResetToken == "rst-777" }
+
+            var resetOk = false
+            authVm.resetPassword("NewStrongPass123!") { resetOk = true }
+            awaitUntil { resetOk && authVm.uiState.value.pendingResetToken.isEmpty() }
+
+            // 6. registerAccount hydrates and navigates to StudentHome
+            appState.logout()
+            var registerOk = false
+            authVm.registerAccount(
+                name = "New Student",
+                email = "new@sgu.edu.eg",
+                password = "Password123!",
+            ) { ok -> registerOk = ok }
+            awaitUntil { registerOk && appState.uiState.value.isAuthenticated }
+            assertEquals(SguRoute.StudentHome, appState.uiState.value.currentRoute)
+            assertEquals("New Student", appState.uiState.value.currentUser.nameEn)
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 }

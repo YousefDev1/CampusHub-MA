@@ -1,19 +1,23 @@
 package com.sgu.app
 
-import com.sgu.app.feature.profile.ProfileViewModel
+import com.sgu.app.features.admin.AdminViewModel
+import com.sgu.app.features.auth.AuthViewModel
+import com.sgu.app.features.profile.ProfileViewModel
+import com.sgu.app.features.profile.SecurityViewModel
+import com.sgu.app.features.services.ServicesViewModel
 
-import com.sgu.app.data.*
-import com.sgu.app.data.SguRepository
-import com.sgu.app.data.*
-import com.sgu.app.model.NotificationPreferences
-import com.sgu.app.model.PrivacySettings
-import com.sgu.app.model.TicketPriority
-import com.sgu.app.model.UserRole
+import com.sgu.app.core.data.*
+import com.sgu.app.core.data.SguRepository
+import com.sgu.app.core.data.*
+import com.sgu.app.core.model.NotificationPreferences
+import com.sgu.app.core.model.PrivacySettings
+import com.sgu.app.core.model.TicketPriority
+import com.sgu.app.core.model.UserRole
 import com.sgu.app.navigation.SguRoute
-import com.sgu.app.network.ApiResult
-import com.sgu.app.network.*
-import com.sgu.app.network.*
-import com.sgu.app.network.InMemoryTokenStorage
+import com.sgu.app.core.network.ApiResult
+import com.sgu.app.core.network.*
+import com.sgu.app.core.network.*
+import com.sgu.app.core.network.InMemoryTokenStorage
 import com.sgu.app.state.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,12 +45,14 @@ import java.util.concurrent.atomic.AtomicInteger
 class FullBackendIntegrationTest {
 
     private fun servicesVm(s: SguAppState) =
-        com.sgu.app.feature.services.ServicesViewModel(s.syncService, s.repository, s.userSessionStore)
+        ServicesViewModel(s.syncService, s.repository, s.userSessionStore)
 
     private fun adminVm(s: SguAppState) =
-        com.sgu.app.feature.admin.AdminViewModel(s.syncService, s.repository, s.userSessionStore)
+        AdminViewModel(s.syncService, s.repository, s.userSessionStore)
     private fun profileVm(s: SguAppState) =
         ProfileViewModel(s.syncService!!, s.repository, s.appPreferences, s.userSessionStore)
+    private fun authVm(s: SguAppState) =
+        AuthViewModel(s.syncService, s.repository, s.appPreferences, s.userSessionStore)
 
     private val mainDispatcher = UnconfinedTestDispatcher()
     private lateinit var server: MockWebServer
@@ -233,7 +239,7 @@ class FullBackendIntegrationTest {
         val syncService = SguRemoteSyncService(apiClient, tokenStorage)
         val appState = SguAppState(SguRepository(), syncService).also { appStateRef = it }
 
-        assertTrue(appState.loginWithCredentials("student@cu.edu.eg", "Secret123!"))
+        assertTrue(authVm(appState).loginWithCredentials("student@cu.edu.eg", "Secret123!"))
         awaitCondition { appState.uiState.value.isAuthenticated }
 
         // 1) Verify tokens survived hydration & concurrency was capped (<= 4)
@@ -416,13 +422,13 @@ class FullBackendIntegrationTest {
         val client = SguApiClient(storage, server.url("/api/v1").toString())
         val appState = SguAppState(SguRepository(), SguRemoteSyncService(client, storage))
 
-        appState.loginWithCredentials("student@cu.edu.eg", "Secret123!")
+        authVm(appState).loginWithCredentials("student@cu.edu.eg", "Secret123!")
         awaitCondition { appState.uiState.value.isAuthenticated }
         assertEquals("tok-1", storage.getAccessToken())
 
         val latch = CountDownLatch(1)
         var changed = false
-        com.sgu.app.feature.profile.SecurityViewModel(appState.syncService!!, appState.repository, appState.appPreferences, appState.userSessionStore).changePassword("Secret123!", "NewSecret456!") { ok ->
+        SecurityViewModel(appState.syncService!!, appState.repository, appState.appPreferences, appState.userSessionStore).changePassword("Secret123!", "NewSecret456!") { ok ->
             changed = ok
             latch.countDown()
         }
@@ -439,17 +445,17 @@ class FullBackendIntegrationTest {
 
     @Test
     fun mapConversation_selectsOtherParticipantInsteadOfCurrentUser() {
-        val dto = com.sgu.app.network.ConversationDto(
+        val dto = ConversationDto(
             id = "01CONV1",
             type = "direct",
             title = "Academic Advising",
             members = listOf(
-                com.sgu.app.network.ConversationMemberDto(
+                ConversationMemberDto(
                     id = "01ME",
                     user_id = "01ME",
                     name = "Omar Ahmed",
                 ),
-                com.sgu.app.network.ConversationMemberDto(
+                ConversationMemberDto(
                     id = "01DR",
                     user_id = "01DR",
                     name = "Dr. Sara Hassan",
@@ -500,7 +506,7 @@ class FullBackendIntegrationTest {
         }
 
         val appState = SguAppState(SguRepository(), SguRemoteSyncService(client, storage))
-        appState.loginWithCredentials("student@cu.edu.eg", "Secret123!")
+        authVm(appState).loginWithCredentials("student@cu.edu.eg", "Secret123!")
         awaitCondition { appState.uiState.value.isAuthenticated }
 
         profileVm(appState).updatePrivacySettings(PrivacySettings(showEmail = false))
@@ -581,7 +587,7 @@ class FullBackendIntegrationTest {
         val client = SguApiClient(storage, server.url("/api/v1").toString())
         val appState = SguAppState(SguRepository(), SguRemoteSyncService(client, storage))
 
-        appState.loginWithCredentials("student@cu.edu.eg", "Secret123!")
+        authVm(appState).loginWithCredentials("student@cu.edu.eg", "Secret123!")
         awaitCondition { appState.uiState.value.isAuthenticated }
 
         val ui = appState.uiState.value

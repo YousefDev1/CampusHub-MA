@@ -1,15 +1,15 @@
 package com.sgu.app
 
-import com.sgu.app.data.SguDataSnapshot
-import com.sgu.app.data.SguRepository
-import com.sgu.app.data.*
-import com.sgu.app.data.UserSessionStore
-import com.sgu.app.feature.academic.AcademicViewModel
-import com.sgu.app.model.GradeStatus
-import com.sgu.app.model.User
-import com.sgu.app.model.UserRole
-import com.sgu.app.network.*
-import com.sgu.app.network.InMemoryTokenStorage
+import com.sgu.app.core.data.SguDataSnapshot
+import com.sgu.app.core.data.SguRepository
+import com.sgu.app.core.data.*
+import com.sgu.app.core.data.UserSessionStore
+import com.sgu.app.features.academic.AcademicViewModel
+import com.sgu.app.core.model.GradeStatus
+import com.sgu.app.core.model.User
+import com.sgu.app.core.model.UserRole
+import com.sgu.app.core.network.*
+import com.sgu.app.core.network.InMemoryTokenStorage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher

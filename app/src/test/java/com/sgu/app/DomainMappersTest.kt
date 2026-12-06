@@ -1,38 +1,17 @@
 package com.sgu.app
 
-import com.sgu.app.data.SguDataSnapshot
-import com.sgu.app.data.SguRepository
-import com.sgu.app.data.SguSnapshotStore
-import com.sgu.app.data.SguSnapshotCacheCodec
-import com.sgu.app.data.mapper.toDomain
-import com.sgu.app.network.FinanceAssessmentDto
-import com.sgu.app.network.ProgramDto
-import com.sgu.app.network.TermDto
+import com.sgu.app.core.data.SguDataSnapshot
+import com.sgu.app.core.data.SguRepository
+import com.sgu.app.core.data.SguSnapshotStore
+import com.sgu.app.core.data.SguSnapshotCacheCodec
+import com.sgu.app.core.data.mapper.toDomain
+import com.sgu.app.core.network.ProgramDto
+import com.sgu.app.core.network.TermDto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DomainMappersTest {
-
-    @Test
-    fun `FinanceAssessmentDto maps cents and nullable fields safely`() {
-        val dto = FinanceAssessmentDto(
-            id = "10",
-            public_id = "pub-10",
-            title = null,
-            total_amount_cents = 150050L,
-            paid_amount_cents = 50000L,
-            currency = null,
-            status = null,
-        )
-        val domain = dto.toDomain()
-        assertEquals("pub-10", domain.id)
-        assertEquals("", domain.title)
-        assertEquals(1500.50, domain.totalAmount, 0.001)
-        assertEquals(500.00, domain.paidAmount, 0.001)
-        assertEquals(1000.50, domain.remainingAmount, 0.001)
-        assertEquals("EGP", domain.currency)
-    }
 
     @Test
     fun `ProgramDto and TermDto map to domain models`() {
@@ -47,19 +26,14 @@ class DomainMappersTest {
     }
 
     @Test
-    fun `SguSnapshotCacheCodec round-trips domain financeAssessments, programs, and terms`() {
+    fun `SguSnapshotCacheCodec round-trips domain programs and terms`() {
         val snapshot = SguDataSnapshot(
-            financeAssessments = listOf(
-                FinanceAssessmentDto(id = "f-1", title = "Tuition", total_amount = 2000.0, paid_amount = 500.0).toDomain()
-            ),
             programs = listOf(ProgramDto(id = "p-1", name = "Engineering", code = "ENG").toDomain()),
             terms = listOf(TermDto(id = "t-1", name = "Spring 2027", code = "2027S").toDomain()),
         )
         val encoded = SguSnapshotCacheCodec.encode(snapshot)!!
         val decoded = SguSnapshotCacheCodec.decode(encoded)!!
 
-        assertEquals(1, decoded.financeAssessments.size)
-        assertEquals("Tuition", decoded.financeAssessments.first().title)
         assertEquals(1, decoded.programs.size)
         assertEquals("Engineering", decoded.programs.first().name)
         assertEquals(1, decoded.terms.size)

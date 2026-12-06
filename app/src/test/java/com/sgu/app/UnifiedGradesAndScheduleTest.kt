@@ -1,14 +1,14 @@
 package com.sgu.app
 
-import com.sgu.app.model.Course
-import com.sgu.app.model.ExamItem
-import com.sgu.app.model.GradeItem
-import com.sgu.app.model.GradeStatus
-import com.sgu.app.model.StudentGradeRow
-import com.sgu.app.model.TranscriptEntry
-import com.sgu.app.ui.screens.academic.buildUnifiedGradesView
-import com.sgu.app.ui.screens.timetable.formatExamTimeRange
-import com.sgu.app.ui.screens.timetable.groupExamsByDate
+import com.sgu.app.core.model.Course
+import com.sgu.app.core.model.ExamItem
+import com.sgu.app.core.model.GradeItem
+import com.sgu.app.core.model.GradeStatus
+import com.sgu.app.core.model.StudentGradeRow
+import com.sgu.app.core.model.TranscriptEntry
+import com.sgu.app.features.academic.buildUnifiedGradesView
+import com.sgu.app.features.schedule.formatExamTimeRange
+import com.sgu.app.features.schedule.groupExamsByDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

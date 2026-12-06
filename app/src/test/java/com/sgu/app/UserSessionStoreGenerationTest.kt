@@ -1,9 +1,9 @@
 package com.sgu.app
 
-import com.sgu.app.data.UserSessionStore
-import com.sgu.app.model.User
-import com.sgu.app.model.UserRole
-import com.sgu.app.network.InMemoryAppPreferences
+import com.sgu.app.core.data.UserSessionStore
+import com.sgu.app.core.model.User
+import com.sgu.app.core.model.UserRole
+import com.sgu.app.core.network.InMemoryAppPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull

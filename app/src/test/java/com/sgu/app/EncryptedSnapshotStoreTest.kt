@@ -1,7 +1,7 @@
 package com.sgu.app
 
-import com.sgu.app.network.EncryptedSnapshotStore
-import com.sgu.app.network.SnapshotCipher
+import com.sgu.app.core.network.EncryptedSnapshotStore
+import com.sgu.app.core.network.SnapshotCipher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals

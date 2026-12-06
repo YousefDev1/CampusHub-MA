@@ -1,8 +1,8 @@
 package com.sgu.app
 
-import com.sgu.app.domain.academic.AcademicGradingRules
-import com.sgu.app.model.GradeStatus
-import com.sgu.app.model.UserRole
+import com.sgu.app.core.domain.academic.AcademicGradingRules
+import com.sgu.app.core.model.GradeStatus
+import com.sgu.app.core.model.UserRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

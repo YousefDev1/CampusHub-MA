@@ -1,6 +1,6 @@
 package com.sgu.app
 
-import com.sgu.app.network.*
+import com.sgu.app.core.network.*
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.json.Json
@@ -99,13 +99,9 @@ class LivePayloadContractAuditTest {
         check("faqs") { json.decodeFromString(ApiResponse.serializer(ListSerializer(FaqDto.serializer())), it) }
         check("conversations") { json.decodeFromString(PaginatedApiResponse.serializer(ConversationDto.serializer()), it) }
         check("community_posts") { json.decodeFromString(PaginatedApiResponse.serializer(CommunityPostDto.serializer()), it) }
-        check("community_groups") { json.decodeFromString(PaginatedApiResponse.serializer(SocialGroupDto.serializer()), it) }
-        check("community_clubs") { json.decodeFromString(PaginatedApiResponse.serializer(SocialGroupDto.serializer()), it) }
         check("library_books") { json.decodeFromString(PaginatedApiResponse.serializer(LibraryBookDto.serializer()), it) }
         check("library_reservations") { json.decodeFromString(PaginatedApiResponse.serializer(LibraryReservationDto.serializer()), it) }
         check("library_history") { json.decodeFromString(PaginatedApiResponse.serializer(LibraryLoanDto.serializer()), it) }
-        check("finance_assessments") { json.decodeFromString(PaginatedApiResponse.serializer(FinanceAssessmentDto.serializer()), it) }
-        check("finance_transactions") { json.decodeFromString(PaginatedApiResponse.serializer(PaymentTransactionDto.serializer()), it) }
         check("faculties") { json.decodeFromString(PaginatedApiResponse.serializer(FacultyDto.serializer()), it) }
         check("departments") { json.decodeFromString(PaginatedApiResponse.serializer(DepartmentDto.serializer()), it) }
         check("rooms") { json.decodeFromString(PaginatedApiResponse.serializer(RoomDto.serializer()), it) }
@@ -115,8 +111,6 @@ class LivePayloadContractAuditTest {
         check("admin_audit_logs") { json.decodeFromString(PaginatedApiResponse.serializer(AuditLogDto.serializer()), it) }
         check("admin_analytics") { json.decodeFromString(ApiResponse.serializer(AnalyticsDto.serializer()), it) }
         check("admin_system_settings") { json.decodeFromString(ApiResponse.serializer(ListSerializer(SystemSettingDto.serializer())), it) }
-        check("admin_outbox_dl") { json.decodeFromString(ApiResponse.serializer(ListSerializer(OutboxDeadLetterDto.serializer())), it) }
-        check("admin_security_incidents") { json.decodeFromString(ApiResponse.serializer(ListSerializer(SecurityIncidentDto.serializer())), it) }
 
         return failures
     }

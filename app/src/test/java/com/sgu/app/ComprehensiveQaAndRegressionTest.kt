@@ -1,28 +1,22 @@
 package com.sgu.app
 
-import com.sgu.app.data.*
-import com.sgu.app.data.mapper.MapperUtils
-import com.sgu.app.model.User
-import com.sgu.app.model.UserRole
+import com.sgu.app.core.data.*
+import com.sgu.app.core.data.mapper.MapperUtils
+import com.sgu.app.core.model.User
+import com.sgu.app.core.model.UserRole
 import com.sgu.app.navigation.SguRbac
 import com.sgu.app.navigation.SguRoute
-import com.sgu.app.network.ApiResult
-import com.sgu.app.network.*
-import com.sgu.app.network.ChatMessageDto
-import com.sgu.app.network.InMemoryTokenStorage
-import com.sgu.app.network.MessageAttachmentDto
-import com.sgu.app.network.MessageSenderDto
-import com.sgu.app.network.UpsertStudentPersonalDetailsRequest
-import com.sgu.app.network.getAdminDashboard
-import com.sgu.app.network.getDeadLetterOutboxEvents
-import com.sgu.app.network.getInstructorDashboard
-import com.sgu.app.network.getPersonalDetails
-import com.sgu.app.network.getSecurityIncidents
-import com.sgu.app.network.getStaffDashboard
-import com.sgu.app.network.getStudentDocuments
-import com.sgu.app.network.getSystemMetrics
-import com.sgu.app.network.upsertPersonalDetails
-import com.sgu.app.notifications.ActiveChatTracker
+import com.sgu.app.core.network.ApiResult
+import com.sgu.app.core.network.*
+import com.sgu.app.core.network.ChatMessageDto
+import com.sgu.app.core.network.InMemoryTokenStorage
+import com.sgu.app.core.network.MessageAttachmentDto
+import com.sgu.app.core.network.MessageSenderDto
+import com.sgu.app.core.network.UpsertStudentPersonalDetailsRequest
+import com.sgu.app.core.network.getPersonalDetails
+import com.sgu.app.core.network.getStudentDocuments
+import com.sgu.app.core.network.upsertPersonalDetails
+import com.sgu.app.core.notifications.ActiveChatTracker
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -33,9 +27,9 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import com.sgu.app.data.SguRepository
-import com.sgu.app.network.getConversations
-import com.sgu.app.notifications.SguNotificationDeepLinkRouter
+import com.sgu.app.core.data.SguRepository
+import com.sgu.app.core.network.getConversations
+import com.sgu.app.core.notifications.SguNotificationDeepLinkRouter
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import okhttp3.mockwebserver.Dispatcher
@@ -267,38 +261,7 @@ class ComprehensiveQaAndRegressionTest {
     }
 
     // -----------------------------------------------------------------------
-    // 4. Role-Specific Dashboards & Admin Observability Contracts
-    // -----------------------------------------------------------------------
-
-    @Test
-    fun roleDashboardsAndAdminObservability_matchLaravelRoutes() = runTest {
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":{"courses_count":3}}"""))
-        assertTrue(apiClient.getInstructorDashboard() is ApiResult.Success)
-        assertEquals("/api/v1/instructor/dashboard", server.takeRequest().path)
-
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":{"pending_requests":5}}"""))
-        assertTrue(apiClient.getStaffDashboard() is ApiResult.Success)
-        assertEquals("/api/v1/staff/dashboard", server.takeRequest().path)
-
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":{"total_users":120}}"""))
-        assertTrue(apiClient.getAdminDashboard() is ApiResult.Success)
-        assertEquals("/api/v1/admin/dashboard", server.takeRequest().path)
-
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":{"uptime_seconds":999}}"""))
-        assertTrue(apiClient.getSystemMetrics() is ApiResult.Success)
-        assertEquals("/api/v1/metrics", server.takeRequest().path)
-
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":[]}"""))
-        assertTrue(apiClient.getDeadLetterOutboxEvents() is ApiResult.Success)
-        assertEquals("/api/v1/outbox-events/dead-letter", server.takeRequest().path)
-
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"data":[]}"""))
-        assertTrue(apiClient.getSecurityIncidents() is ApiResult.Success)
-        assertEquals("/api/v1/security/incidents", server.takeRequest().path)
-    }
-
-    // -----------------------------------------------------------------------
-    // 5. Chat Regression: ActiveChatTracker, Sender/Receiver & Read Receipts
+    // 4. Chat Regression: ActiveChatTracker, Sender/Receiver & Read Receipts
     // -----------------------------------------------------------------------
 
     @Test

@@ -1,25 +1,25 @@
 package com.sgu.app
 
-import com.sgu.app.data.SguDataSnapshot
-import com.sgu.app.data.SguRepository
-import com.sgu.app.data.*
-import com.sgu.app.data.SguSnapshotCacheCodec
-import com.sgu.app.model.Assignment
-import com.sgu.app.model.AssignmentStatus
-import com.sgu.app.model.ChatConversation
-import com.sgu.app.model.Course
-import com.sgu.app.model.LibraryBook
-import com.sgu.app.model.TranscriptEntry
-import com.sgu.app.model.User
-import com.sgu.app.model.UserRole
-import com.sgu.app.network.ApiResult
-import com.sgu.app.network.*
-import com.sgu.app.data.mapper.toDomain
-import com.sgu.app.network.FinanceAssessmentDto
-import com.sgu.app.network.InMemoryAppPreferences
-import com.sgu.app.network.InMemoryTokenStorage
-import com.sgu.app.network.PusherChatClient
-import com.sgu.app.network.getCourses
+import com.sgu.app.core.data.SguDataSnapshot
+import com.sgu.app.core.data.SguRepository
+import com.sgu.app.core.data.*
+import com.sgu.app.core.data.SguSnapshotCacheCodec
+import com.sgu.app.core.model.Assignment
+import com.sgu.app.core.model.AssignmentStatus
+import com.sgu.app.core.model.ChatConversation
+import com.sgu.app.core.model.Course
+import com.sgu.app.core.model.LibraryBook
+import com.sgu.app.core.model.TranscriptEntry
+import com.sgu.app.core.model.User
+import com.sgu.app.core.model.UserRole
+import com.sgu.app.core.network.ApiResult
+import com.sgu.app.core.network.*
+import com.sgu.app.core.network.InMemoryAppPreferences
+import com.sgu.app.core.network.InMemoryTokenStorage
+import com.sgu.app.core.network.PusherChatClient
+import com.sgu.app.core.network.getCourses
+import com.sgu.app.features.notifications.NotificationsViewModel
+import com.sgu.app.features.social.CommunityViewModel
 import com.sgu.app.state.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,7 +52,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class OfflineResilienceAndLocalPrefsTest {
 
     private fun commVm(s: SguAppState) =
-        com.sgu.app.feature.communication.NotificationsViewModel(s.syncService, s.repository, s.userSessionStore)
+        NotificationsViewModel(s.syncService, s.repository, s.userSessionStore)
     private val mainDispatcher = UnconfinedTestDispatcher()
     private lateinit var server: MockWebServer
 
@@ -153,9 +153,6 @@ class OfflineResilienceAndLocalPrefsTest {
                     isAvailable = true, shelfLocation = "A1", copiesAvailable = 2, totalCopies = 3
                 )
             ),
-            financeAssessments = listOf(
-                FinanceAssessmentDto(id = "f1", title = "Tuition", total_amount = 5000.0, paid_amount = 2500.0, currency = "EGP", status = "partial").toDomain()
-            ),
             conversations = listOf(
                 ChatConversation(
                     id = "conv1", participantNameEn = "Dr. Sara", participantNameAr = "د. سارة",
@@ -172,7 +169,6 @@ class OfflineResilienceAndLocalPrefsTest {
         assertEquals(1, decoded.assignments.size)
         assertEquals(1, decoded.transcriptEntries.size)
         assertEquals(1, decoded.libraryBooks.size)
-        assertEquals(1, decoded.financeAssessments.size)
         assertTrue(decoded.conversations.first().isOnline)
 
         // Corrupt cache should be wiped on startup
@@ -282,7 +278,7 @@ class OfflineResilienceAndLocalPrefsTest {
         )
         state.updateNetworkStatus(false)
         val callsBefore = server.requestCount
-        com.sgu.app.feature.communication.CommunityViewModel(state.syncService, state.repository, state.userSessionStore).togglePostLike("post-1")
+        CommunityViewModel(state.syncService, state.repository, state.userSessionStore).togglePostLike("post-1")
         assertEquals("Offline guard must prevent firing API call", callsBefore, server.requestCount)
         assertTrue(state.uiState.value.isOffline)
 
