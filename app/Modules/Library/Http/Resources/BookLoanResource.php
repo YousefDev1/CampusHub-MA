@@ -20,6 +20,8 @@ class BookLoanResource extends BaseResource
         return [
             'id' => $this->public_id,
             'book_id' => $book?->public_id,
+            'book_title' => $book?->title,
+            'book_isbn' => $book?->isbn,
             'book_copy_id' => $this->book_copy_id,
             'borrower_id' => $this->user_id,
             'user_id' => $this->user_id,

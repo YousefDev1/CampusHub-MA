@@ -16,11 +16,14 @@ class StudentFeeAssessmentResource extends BaseResource
     {
         $total = (float) ($this->total_amount ?? 0);
         $paid = (float) ($this->paid_amount ?? 0);
+        $feeType = $this->resource->relationLoaded('feeType') ? $this->feeType : null;
 
         return [
             'id' => $this->public_id,
             'student_id' => $this->student_id,
             'fee_type_id' => $this->fee_type_id,
+            'fee_type_name' => $feeType?->name,
+            'fee_type_name_ar' => $feeType?->getAttribute('name_ar'),
             'total_amount' => $total,
             'paid_amount' => $paid,
             'total_amount_cents' => (int) round($total * 100),

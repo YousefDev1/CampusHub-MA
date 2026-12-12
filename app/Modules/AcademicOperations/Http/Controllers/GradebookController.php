@@ -37,7 +37,7 @@ class GradebookController extends BaseApiController
         $perPage = min(100, max(1, $request->integer('per_page', 15)));
 
         $query = StudentCourseGrade::query()
-            ->with(['enrollment.courseOffering.course', 'enrollment.student'])
+            ->with(['enrollment.courseOffering.course', 'enrollment.courseOffering.term', 'enrollment.student.user'])
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->when($request->filled('course_offering_id'), function ($q) use ($request): void {
                 $val = (string) $request->query('course_offering_id');
@@ -65,7 +65,8 @@ class GradebookController extends BaseApiController
 
         if ($user && ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
             $studentId = Student::query()->where('user_id', $user->id)->value('id');
-            $query->whereHas('enrollment', fn ($eq) => $eq->where('student_id', $studentId ?? 0));
+            $query->where('status', 'published')
+                ->whereHas('enrollment', fn ($eq) => $eq->where('student_id', $studentId ?? 0));
         }
 
         return $this->paginated(

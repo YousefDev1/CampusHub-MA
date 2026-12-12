@@ -15,12 +15,21 @@ class StudentCourseGradeResource extends BaseResource
     public function toArray(Request $request): array
     {
         $enrollment = $this->resource->relationLoaded('enrollment') ? $this->enrollment : null;
+        $offering = ($enrollment && $enrollment->relationLoaded('courseOffering')) ? $enrollment->courseOffering : null;
+        $course = ($offering && $offering->relationLoaded('course')) ? $offering->course : null;
+        $term = ($offering && $offering->relationLoaded('term')) ? $offering->term : null;
+        $student = ($enrollment && $enrollment->relationLoaded('student')) ? $enrollment->student : null;
+        $studentUser = ($student && $student->relationLoaded('user')) ? $student->user : null;
 
         return [
             'id' => $this->public_id,
             'enrollment_id' => $this->enrollment_id,
             'course_offering_id' => $enrollment?->course_offering_id,
             'student_id' => $enrollment?->student_id,
+            'course_code' => $course?->code,
+            'course_name' => $course?->title,
+            'student_name' => $studentUser?->name,
+            'term_name' => $term?->name,
             'grading_scheme_id' => $this->grading_scheme_id,
             'total_score' => $this->total_score !== null ? (float) $this->total_score : null,
             'numeric_score' => $this->total_score !== null ? (float) $this->total_score : null,

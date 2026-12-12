@@ -14,7 +14,12 @@ use App\Modules\AcademicOperations\Domain\Models\Assignment;
 use App\Modules\AcademicOperations\Domain\Models\GradeAmendment;
 use App\Modules\AcademicOperations\Domain\Models\GradingScheme;
 use App\Modules\AcademicOperations\Domain\Models\StudentCourseGrade;
+use App\Modules\Communications\Domain\Models\Announcement;
+use App\Modules\Communications\Domain\Models\AnnouncementRevision;
 use App\Modules\Communications\Domain\Models\Event;
+use App\Modules\Library\Domain\Models\Book;
+use App\Modules\Library\Domain\Models\BookCopy;
+use App\Modules\Library\Domain\Models\BookLoan;
 use App\Modules\Community\Domain\Models\SocialGroup;
 use App\Modules\Community\Domain\Models\SocialPost;
 use App\Modules\Finance\Domain\Models\FeeType;
@@ -580,5 +585,168 @@ final class WebManagementEndpointsTest extends TestCase
         $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->admin)
             ->deleteJson("/api/v1/service-catalogue/{$catId}")
             ->assertOk();
+    }
+
+    public function test_mandatory_fixes_and_enhanced_resources(): void
+    {
+        $faculty = Faculty::query()->create(['institution_id' => $this->institution->id, 'name' => 'FCI', 'code' => 'FCIM']);
+        $department = Department::query()->create(['institution_id' => $this->institution->id, 'faculty_id' => $faculty->id, 'name' => 'CS', 'code' => 'CSM']);
+        $year = AcademicYear::query()->create(['institution_id' => $this->institution->id, 'name' => '2026-27m', 'starts_on' => '2026-09-01', 'ends_on' => '2027-06-30']);
+        $term = Term::query()->create(['institution_id' => $this->institution->id, 'academic_year_id' => $year->id, 'name' => 'Fall 2026', 'code' => 'F26M', 'starts_on' => '2026-09-15', 'ends_on' => '2027-01-15']);
+        $course = Course::query()->create(['institution_id' => $this->institution->id, 'department_id' => $department->id, 'code' => 'CS301', 'title' => 'Operating Systems', 'credits' => 3]);
+        $offering = CourseOffering::query()->create(['institution_id' => $this->institution->id, 'course_id' => $course->id, 'term_id' => $term->id, 'capacity' => 40, 'status' => 'open']);
+        $section = CourseSection::query()->create([
+            'institution_id' => $this->institution->id,
+            'course_offering_id' => $offering->id,
+            'section_code' => 'SEC-1',
+            'capacity' => 40,
+            'enrolled_count' => 0,
+        ]);
+
+        // CourseOfferingResource includes course_code, course_name, term_name
+        $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->admin)
+            ->getJson("/api/v1/offerings/{$offering->public_id}")
+            ->assertOk()
+            ->assertJsonPath('data.course_code', 'CS301')
+            ->assertJsonPath('data.course_name', 'Operating Systems')
+            ->assertJsonPath('data.term_name', 'Fall 2026');
+
+        // EnrollmentService::enroll duplicate check (409) & re-activate dropped enrollment + EnrollmentResource fields
+        $enrollRes = $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->studentUser)
+            ->postJson('/api/v1/enrollments', [
+                'student_id' => $this->student->public_id,
+                'course_offering_id' => $offering->public_id,
+                'course_section_id' => $section->public_id,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.course_code', 'CS301')
+            ->assertJsonPath('data.course_name', 'Operating Systems')
+            ->assertJsonPath('data.section_name', 'SEC-1')
+            ->assertJsonPath('data.student_name', 'Student User');
+
+        $enrollmentId = $enrollRes->json('data.id');
+
+        // Enrolling again while active must return 409 (not 500 SQLSTATE 1062)
+        $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->studentUser)
+            ->postJson('/api/v1/enrollments', [
+                'student_id' => $this->student->public_id,
+                'course_offering_id' => $offering->public_id,
+                'course_section_id' => $section->public_id,
+            ])
+            ->assertStatus(409);
+
+        // Drop then re-enroll must reactivate the dropped enrollment
+        $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->studentUser)
+            ->deleteJson("/api/v1/enrollments/{$enrollmentId}")
+            ->assertOk();
+
+        $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->studentUser)
+            ->postJson('/api/v1/enrollments', [
+                'student_id' => $this->student->public_id,
+                'course_offering_id' => $offering->public_id,
+                'course_section_id' => $section->public_id,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.id', $enrollmentId)
+            ->assertJsonPath('data.status', 'enrolled');
+
+        // GradebookController::index hides non-published grades from students + StudentCourseGradeResource fields
+        $enrollment = Enrollment::query()->where('public_id', $enrollmentId)->firstOrFail();
+        $scheme = GradingScheme::query()->create(['institution_id' => $this->institution->id, 'name' => 'Default', 'scale_json' => [], 'is_default' => true]);
+
+        $draftGrade = StudentCourseGrade::query()->create([
+            'institution_id' => $this->institution->id,
+            'enrollment_id' => $enrollment->id,
+            'grading_scheme_id' => $scheme->id,
+            'total_score' => 82.00,
+            'status' => 'draft',
+        ]);
+
+        // Student sees 0 grades while draft
+        $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->studentUser)
+            ->getJson('/api/v1/grades')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        // Publish grade -> student now sees it with course_code, course_name, student_name, term_name
+        $draftGrade->forceFill(['status' => 'published', 'published_at' => now()])->save();
+
+        $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->studentUser)
+            ->getJson('/api/v1/grades')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.course_code', 'CS301')
+            ->assertJsonPath('data.0.course_name', 'Operating Systems')
+            ->assertJsonPath('data.0.student_name', 'Student User')
+            ->assertJsonPath('data.0.term_name', 'Fall 2026');
+
+        // AnnouncementController::destroy deletes revisions first (no FK 1451 error)
+        $announcement = Announcement::query()->create([
+            'institution_id' => $this->institution->id,
+            'author_id' => $this->admin->id,
+            'title' => 'Test Announcement',
+            'body' => 'Body',
+            'priority' => 'normal',
+            'status' => 'draft',
+        ]);
+        AnnouncementRevision::query()->create([
+            'announcement_id' => $announcement->id,
+            'version' => 1,
+            'title' => 'Test Announcement',
+            'body' => 'Body',
+            'edited_by' => $this->admin->id,
+            'created_at' => now(),
+        ]);
+
+        $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->admin)
+            ->deleteJson("/api/v1/announcements/{$announcement->public_id}")
+            ->assertOk();
+
+        // BookLoanResource includes book_title and book_isbn
+        $book = Book::query()->create([
+            'institution_id' => $this->institution->id,
+            'title' => 'Design Patterns',
+            'isbn' => '978-0201633610',
+            'total_copies' => 1,
+            'available_copies' => 0,
+        ]);
+        $copy = BookCopy::query()->create(['book_id' => $book->id, 'barcode' => 'BC-DP-01', 'status' => 'borrowed']);
+        BookLoan::query()->create([
+            'institution_id' => $this->institution->id,
+            'book_copy_id' => $copy->id,
+            'user_id' => $this->studentUser->id,
+            'borrowed_at' => now(),
+            'due_at' => now()->addDays(14),
+            'status' => 'active',
+        ]);
+
+        $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->studentUser)
+            ->getJson('/api/v1/library/history')
+            ->assertOk()
+            ->assertJsonPath('data.0.book_title', 'Design Patterns')
+            ->assertJsonPath('data.0.book_isbn', '978-0201633610');
+
+        // StudentFeeAssessmentResource includes fee_type_name and fee_type_name_ar
+        $feeType = FeeType::query()->create([
+            'institution_id' => $this->institution->id,
+            'name' => 'Lab Fee',
+            'code' => 'LAB',
+            'default_amount' => 500.00,
+        ]);
+        StudentFeeAssessment::query()->create([
+            'institution_id' => $this->institution->id,
+            'student_id' => $this->student->id,
+            'fee_type_id' => $feeType->id,
+            'total_amount' => 500.00,
+            'paid_amount' => 0.00,
+            'currency' => 'EGP',
+            'status' => 'unpaid',
+        ]);
+
+        $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->studentUser)
+            ->getJson('/api/v1/finance/assessments')
+            ->assertOk()
+            ->assertJsonPath('data.0.fee_type_name', 'Lab Fee')
+            ->assertJsonStructure(['data' => [['fee_type_name', 'fee_type_name_ar']]]);
     }
 }

@@ -28,18 +28,40 @@ final class EnrollmentService
             /** @var CourseOffering $offering */
             $offering = CourseOffering::whereKey($offeringId)->lockForUpdate()->firstOrFail();
 
+            $existing = Enrollment::query()
+                ->where('student_id', $studentId)
+                ->where('course_offering_id', $offering->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($existing !== null && $existing->status !== 'dropped') {
+                abort(409, 'Student is already enrolled or waitlisted in this course offering.');
+            }
+
             $hasCapacity = $offering->enrolled_count < $offering->capacity;
             $status = $hasCapacity ? 'enrolled' : 'waitlisted';
 
-            /** @var Enrollment $enrollment */
-            $enrollment = Enrollment::query()->create([
-                'institution_id' => $institutionId,
-                'student_id' => $studentId,
-                'course_offering_id' => $offering->id,
-                'course_section_id' => $sectionId,
-                'status' => $status,
-                'enrolled_at' => $hasCapacity ? now() : null,
-            ]);
+            if ($existing !== null) {
+                $fromStatus = $existing->status;
+                $existing->forceFill([
+                    'course_section_id' => $sectionId,
+                    'status' => $status,
+                    'enrolled_at' => $hasCapacity ? now() : null,
+                    'dropped_at' => null,
+                ])->save();
+                $enrollment = $existing->refresh();
+            } else {
+                $fromStatus = null;
+                /** @var Enrollment $enrollment */
+                $enrollment = Enrollment::query()->create([
+                    'institution_id' => $institutionId,
+                    'student_id' => $studentId,
+                    'course_offering_id' => $offering->id,
+                    'course_section_id' => $sectionId,
+                    'status' => $status,
+                    'enrolled_at' => $hasCapacity ? now() : null,
+                ]);
+            }
 
             if ($hasCapacity) {
                 $offering->increment('enrolled_count');
@@ -47,10 +69,12 @@ final class EnrollmentService
 
             EnrollmentStatusHistory::query()->create([
                 'enrollment_id' => $enrollment->id,
-                'from_status' => null,
+                'from_status' => $fromStatus,
                 'to_status' => $status,
                 'changed_by' => $actorId,
-                'reason' => $hasCapacity ? 'Enrolled within capacity' : 'Added to waitlist; offering at capacity',
+                'reason' => $fromStatus === 'dropped'
+                    ? ($hasCapacity ? 'Re-enrolled within capacity' : 'Re-added to waitlist; offering at capacity')
+                    : ($hasCapacity ? 'Enrolled within capacity' : 'Added to waitlist; offering at capacity'),
             ]);
 
             if ($hasCapacity) {

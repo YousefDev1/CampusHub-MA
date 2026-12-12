@@ -97,7 +97,10 @@ class AnnouncementController extends BaseApiController
             ->where('public_id', $announcement)
             ->firstOrFail();
 
-        $model->delete();
+        DB::transaction(function () use ($model): void {
+            $model->revisions()->delete();
+            $model->delete();
+        });
 
         return $this->success(['message' => 'Announcement deleted successfully.']);
     }

@@ -14,11 +14,17 @@ final class CourseOfferingResource extends BaseResource
      */
     public function toArray(Request $request): array
     {
+        $course = $this->resource->relationLoaded('course') ? $this->course : null;
+        $term = $this->resource->relationLoaded('term') ? $this->term : null;
+
         return [
             'id' => $this->public_id,
             'institution_id' => $this->institution_id,
             'course_id' => $this->course_id,
+            'course_code' => $course?->code,
+            'course_name' => $course?->title,
             'term_id' => $this->term_id,
+            'term_name' => $term?->name,
             'capacity' => $this->capacity,
             'enrolled_count' => $this->enrolled_count,
             'status' => $this->status,

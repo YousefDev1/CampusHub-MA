@@ -25,7 +25,7 @@ Schedule::command('outbox:relay')
     ->everyMinute()
     ->withoutOverlapping();
 
-Schedule::command('queue:work --queue=default,notifications,outbox --stop-when-empty --max-time=50 --tries=3')
+Schedule::command('queue:work --queue=default,notifications,outbox --stop-when-empty --max-time=25 --max-jobs=25 --memory=128 --tries=3')
     ->everyMinute()
     ->withoutOverlapping(2);
 

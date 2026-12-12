@@ -24,7 +24,9 @@ final class EnrollmentController extends BaseApiController
     {
         $user = $request->user();
         $perPage = min(100, max(1, $request->integer('per_page', 15)));
-        $query = Enrollment::query()->where('institution_id', $user->institution_id);
+        $query = Enrollment::query()
+            ->with(['courseOffering.course', 'courseSection', 'student.user'])
+            ->where('institution_id', $user->institution_id);
 
         if (! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
             $studentId = Student::query()
@@ -71,7 +73,7 @@ final class EnrollmentController extends BaseApiController
             actorId: $user?->id,
         );
 
-        return $this->created(EnrollmentResource::make($enrollment));
+        return $this->created(EnrollmentResource::make($enrollment->load(['courseOffering.course', 'courseSection', 'student.user'])));
     }
 
     public function destroy(Request $request, string $id): JsonResponse

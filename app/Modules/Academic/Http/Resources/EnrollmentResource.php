@@ -14,12 +14,22 @@ final class EnrollmentResource extends BaseResource
      */
     public function toArray(Request $request): array
     {
+        $offering = $this->resource->relationLoaded('courseOffering') ? $this->courseOffering : null;
+        $course = ($offering && $offering->relationLoaded('course')) ? $offering->course : null;
+        $section = $this->resource->relationLoaded('courseSection') ? $this->courseSection : null;
+        $student = $this->resource->relationLoaded('student') ? $this->student : null;
+        $studentUser = ($student && $student->relationLoaded('user')) ? $student->user : null;
+
         return [
             'id' => $this->public_id,
             'institution_id' => $this->institution_id,
             'student_id' => $this->student_id,
+            'student_name' => $studentUser?->name,
             'course_offering_id' => $this->course_offering_id,
+            'course_code' => $course?->code,
+            'course_name' => $course?->title,
             'course_section_id' => $this->course_section_id,
+            'section_name' => $section?->section_code,
             'status' => $this->status,
             'enrolled_at' => $this->formatTimestamp($this->enrolled_at),
             'dropped_at' => $this->formatTimestamp($this->dropped_at),

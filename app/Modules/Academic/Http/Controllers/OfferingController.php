@@ -21,7 +21,7 @@ final class OfferingController extends BaseApiController
     public function index(Request $request): JsonResponse
     {
         $perPage = min(100, max(1, $request->integer('per_page', 15)));
-        $offerings = CourseOffering::query()->latest('id')->paginate($perPage);
+        $offerings = CourseOffering::query()->with(['course', 'term'])->latest('id')->paginate($perPage);
 
         return $this->paginated($offerings, CourseOfferingResource::class);
     }
@@ -29,12 +29,15 @@ final class OfferingController extends BaseApiController
     public function store(StoreOfferingRequest $request): JsonResponse
     {
         $offering = CourseOffering::query()->create($request->validated());
+        $offering->load(['course', 'term']);
 
         return $this->created(CourseOfferingResource::make($offering));
     }
 
     public function show(CourseOffering $offering): JsonResponse
     {
+        $offering->loadMissing(['course', 'term']);
+
         return $this->success(CourseOfferingResource::make($offering));
     }
 
@@ -42,7 +45,7 @@ final class OfferingController extends BaseApiController
     {
         $offering->fill($request->validated())->save();
 
-        return $this->success(CourseOfferingResource::make($offering->fresh()));
+        return $this->success(CourseOfferingResource::make($offering->fresh(['course', 'term'])));
     }
 
     public function destroy(CourseOffering $offering): JsonResponse

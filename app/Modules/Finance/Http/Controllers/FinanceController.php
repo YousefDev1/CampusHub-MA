@@ -32,6 +32,7 @@ class FinanceController extends BaseApiController
         $isFinanceStaff = $user->hasRole('super_admin', 'university_admin', 'finance_officer');
 
         $query = StudentFeeAssessment::query()
+            ->with('feeType')
             ->when($user->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id));
 
         if ($isFinanceStaff) {
@@ -83,7 +84,7 @@ class FinanceController extends BaseApiController
             'due_date' => $data['due_date'] ?? null,
         ]);
 
-        return $this->created(new StudentFeeAssessmentResource($assessment));
+        return $this->created(new StudentFeeAssessmentResource($assessment->load('feeType')));
     }
 
     public function transactions(Request $request): JsonResponse
