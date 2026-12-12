@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace App\Modules\Finance\Http\Controllers;
 
 use App\Modules\Finance\Application\Services\PaymentService;
+use App\Modules\Finance\Domain\Models\FeeType;
 use App\Modules\Finance\Domain\Models\PaymentIntent;
 use App\Modules\Finance\Domain\Models\PaymentTransaction;
+use App\Modules\Finance\Domain\Models\Refund;
 use App\Modules\Finance\Domain\Models\StudentFeeAssessment;
 use App\Modules\Finance\Http\Requests\CreatePaymentIntentRequest;
 use App\Modules\Finance\Http\Requests\RequestRefundRequest;
+use App\Modules\Finance\Http\Requests\StoreFeeAssessmentRequest;
+use App\Modules\Finance\Http\Requests\UpdateRefundStatusRequest;
 use App\Modules\Finance\Http\Resources\PaymentIntentResource;
 use App\Modules\Finance\Http\Resources\StudentFeeAssessmentResource;
 use App\Modules\Identity\Domain\Models\Student;
@@ -17,6 +21,7 @@ use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class FinanceController extends BaseApiController
@@ -49,6 +54,36 @@ class FinanceController extends BaseApiController
         $paginator = $query->latest('id')->paginate(20);
 
         return $this->paginated($paginator, StudentFeeAssessmentResource::class);
+    }
+
+    public function storeAssessment(StoreFeeAssessmentRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $data = $request->validated();
+
+        $student = Student::query()
+            ->when($user->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->findOrFail($data['student_id']);
+
+        $feeType = FeeType::query()
+            ->when($user->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->findOrFail($data['fee_type_id']);
+
+        $status = $data['status'] ?? 'unpaid';
+        $totalAmount = (float) $data['total_amount'];
+
+        $assessment = StudentFeeAssessment::query()->create([
+            'institution_id' => $student->institution_id,
+            'student_id' => $student->id,
+            'fee_type_id' => $feeType->id,
+            'total_amount' => $totalAmount,
+            'paid_amount' => $status === 'paid' ? $totalAmount : 0.00,
+            'currency' => strtoupper((string) ($data['currency'] ?? 'EGP')),
+            'status' => $status,
+            'due_date' => $data['due_date'] ?? null,
+        ]);
+
+        return $this->created(new StudentFeeAssessmentResource($assessment));
     }
 
     public function transactions(Request $request): JsonResponse
@@ -152,6 +187,45 @@ class FinanceController extends BaseApiController
             'amount' => (float) $refund->amount,
             'status' => $refund->status,
             'created_at' => $refund->created_at?->toIso8601ZuluString(),
+        ]);
+    }
+
+    public function updateRefundStatus(UpdateRefundStatusRequest $request, string $refund): JsonResponse
+    {
+        $user = $request->user();
+        $newStatus = $request->validated()['status'];
+
+        $result = DB::transaction(function () use ($user, $refund, $newStatus): Refund|JsonResponse {
+            $model = Refund::query()
+                ->when($user->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+                ->where(fn ($q) => $q->where('public_id', $refund)->orWhere('id', is_numeric($refund) ? (int) $refund : 0))
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (in_array($model->status, ['rejected', 'completed', 'processed'], true)) {
+                return $this->error(
+                    "Cannot transition refund from terminal status '{$model->status}'.",
+                    409,
+                    'INVALID_REFUND_STATE',
+                );
+            }
+
+            $model->forceFill(['status' => $newStatus])->save();
+
+            return $model->fresh();
+        });
+
+        if ($result instanceof JsonResponse) {
+            return $result;
+        }
+
+        return $this->success([
+            'id' => $result->public_id,
+            'payment_transaction_id' => $result->payment_transaction_id,
+            'amount' => (float) $result->amount,
+            'reason' => $result->reason,
+            'status' => $result->status,
+            'updated_at' => $result->updated_at?->toIso8601ZuluString(),
         ]);
     }
 }

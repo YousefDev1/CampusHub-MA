@@ -8,9 +8,11 @@ use App\Modules\Academic\Domain\Models\ClassSession;
 use App\Modules\Academic\Domain\Models\CourseOffering;
 use App\Modules\Academic\Domain\Models\Enrollment;
 use App\Modules\Academic\Http\Requests\StoreClassSessionRequest;
+use App\Modules\Academic\Http\Requests\UpdateClassSessionRequest;
 use App\Modules\Academic\Http\Resources\ClassSessionResource;
 use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -79,5 +81,24 @@ final class TimetableController extends BaseApiController
         $session->loadMissing(['courseSection.courseOffering.course', 'room', 'instructor.user']);
 
         return $this->created(ClassSessionResource::make($session));
+    }
+
+    public function update(UpdateClassSessionRequest $request, ClassSession $classSession): JsonResponse
+    {
+        $classSession->fill($request->validated())->save();
+        $classSession->load(['courseSection.courseOffering.course', 'room', 'instructor.user']);
+
+        return $this->success(ClassSessionResource::make($classSession));
+    }
+
+    public function destroy(ClassSession $classSession): JsonResponse
+    {
+        try {
+            $classSession->delete();
+        } catch (QueryException) {
+            return $this->error('Cannot delete class session because it is referenced by other records.', 409, 'RESOURCE_IN_USE');
+        }
+
+        return $this->success(['message' => 'Class session deleted successfully.']);
     }
 }

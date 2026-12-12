@@ -8,6 +8,7 @@ use App\Modules\Academic\Domain\Models\Course;
 use App\Modules\Academic\Domain\Models\CourseOffering;
 use App\Modules\Academic\Http\Requests\StoreCourseMaterialRequest;
 use App\Modules\Academic\Http\Requests\StoreCourseRequest;
+use App\Modules\Academic\Http\Requests\UpdateCourseRequest;
 use App\Modules\Academic\Http\Resources\CourseResource;
 use App\Shared\Http\Controllers\BaseApiController;
 use App\Shared\Infrastructure\Models\MediaFile;
@@ -43,6 +44,13 @@ final class CourseController extends BaseApiController
     public function show(Course $course): JsonResponse
     {
         return $this->success(CourseResource::make($course));
+    }
+
+    public function update(UpdateCourseRequest $request, Course $course): JsonResponse
+    {
+        $course->fill($request->validated())->save();
+
+        return $this->success(CourseResource::make($course->fresh()));
     }
 
     public function destroy(Course $course): JsonResponse

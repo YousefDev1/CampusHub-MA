@@ -205,4 +205,82 @@ class GradebookService
             ]);
         });
     }
+
+    /**
+     * Approve a pending grade amendment, applying the new score and recalculating GPA if published.
+     */
+    public function approveAmendment(GradeAmendment $amendment, ?int $actorId = null, ?string $note = null): GradeAmendment
+    {
+        return DB::transaction(function () use ($amendment, $actorId, $note): GradeAmendment {
+            $locked = GradeAmendment::query()
+                ->whereKey($amendment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->status !== 'pending') {
+                throw new RuntimeException("Cannot approve grade amendment from status '{$locked->status}'.");
+            }
+
+            $locked->forceFill([
+                'status' => 'approved',
+                'approved_by' => $actorId,
+                'approved_at' => now(),
+            ])->save();
+
+            $grade = StudentCourseGrade::query()
+                ->whereKey($locked->student_course_grade_id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($grade) {
+                $previousStatus = $grade->status;
+                $grade->forceFill([
+                    'total_score' => $locked->new_score,
+                ])->save();
+
+                GradeStatusHistory::query()->create([
+                    'student_course_grade_id' => $grade->id,
+                    'from_status' => $previousStatus,
+                    'to_status' => $grade->status,
+                    'changed_by' => $actorId,
+                    'reason' => $note ?: "Grade amendment approved ({$locked->previous_score} -> {$locked->new_score})",
+                ]);
+
+                if ($grade->status === 'published') {
+                    $enrollment = $grade->enrollment()->with('courseOffering')->withoutGlobalScopes()->first();
+                    if ($enrollment?->student_id) {
+                        ($this->gpaCalculator ?? app(GpaCalculatorService::class))
+                            ->recalculateForStudent((int) $enrollment->student_id, $enrollment->courseOffering?->term_id);
+                    }
+                }
+            }
+
+            return $locked->refresh();
+        });
+    }
+
+    /**
+     * Reject a pending grade amendment.
+     */
+    public function rejectAmendment(GradeAmendment $amendment, ?int $actorId = null): GradeAmendment
+    {
+        return DB::transaction(function () use ($amendment, $actorId): GradeAmendment {
+            $locked = GradeAmendment::query()
+                ->whereKey($amendment->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->status !== 'pending') {
+                throw new RuntimeException("Cannot reject grade amendment from status '{$locked->status}'.");
+            }
+
+            $locked->forceFill([
+                'status' => 'rejected',
+                'approved_by' => $actorId,
+                'approved_at' => now(),
+            ])->save();
+
+            return $locked->refresh();
+        });
+    }
 }

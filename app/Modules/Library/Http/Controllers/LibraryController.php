@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Library\Http\Controllers;
 
 use App\Modules\Library\Application\Services\LibraryLoanService;
+use App\Modules\Library\Domain\Models\Author;
 use App\Modules\Library\Domain\Models\Book;
 use App\Modules\Library\Domain\Models\BookCopy;
 use App\Modules\Library\Domain\Models\BookLoan;
@@ -12,12 +13,16 @@ use App\Modules\Library\Domain\Models\BookReservation;
 use App\Modules\Library\Http\Requests\BorrowBookRequest;
 use App\Modules\Library\Http\Requests\ReserveBookRequest;
 use App\Modules\Library\Http\Requests\ReturnBookRequest;
+use App\Modules\Library\Http\Requests\StoreBookRequest;
+use App\Modules\Library\Http\Requests\UpdateBookRequest;
 use App\Modules\Library\Http\Resources\BookLoanResource;
 use App\Modules\Library\Http\Resources\BookResource;
 use App\Shared\Http\Controllers\BaseApiController;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class LibraryController extends BaseApiController
 {
@@ -49,6 +54,102 @@ class LibraryController extends BaseApiController
             ->firstOrFail();
 
         return $this->success(new BookResource($model));
+    }
+
+    public function storeBook(StoreBookRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $data = $request->validated();
+        $totalCopies = (int) ($data['total_copies'] ?? 1);
+        $availableCopies = array_key_exists('available_copies', $data)
+            ? (int) $data['available_copies']
+            : $totalCopies;
+
+        $book = DB::transaction(function () use ($user, $data, $totalCopies, $availableCopies): Book {
+            $book = Book::query()->create([
+                'institution_id' => $user->institution_id,
+                'title' => $data['title'],
+                'isbn' => $data['isbn'] ?? null,
+                'total_copies' => $totalCopies,
+                'available_copies' => $availableCopies,
+            ]);
+
+            if (! empty($data['author_ids'])) {
+                $authorIds = Author::query()
+                    ->whereIn('public_id', $data['author_ids'])
+                    ->orWhereIn('id', array_filter($data['author_ids'], 'is_numeric'))
+                    ->pluck('id')
+                    ->all();
+                $book->authors()->sync($authorIds);
+            }
+
+            for ($i = 1; $i <= $totalCopies; $i++) {
+                BookCopy::query()->create([
+                    'book_id' => $book->id,
+                    'barcode' => 'BC-'.strtoupper(Str::random(10))."-{$i}",
+                    'status' => $i <= $availableCopies ? 'available' : 'borrowed',
+                ]);
+            }
+
+            return $book->load('authors');
+        });
+
+        return $this->created(new BookResource($book));
+    }
+
+    public function updateBook(UpdateBookRequest $request, string $book): JsonResponse
+    {
+        $user = $request->user();
+        $model = Book::query()
+            ->where('institution_id', $user->institution_id)
+            ->where(fn ($q) => $q->where('public_id', $book)->orWhere('id', is_numeric($book) ? (int) $book : 0))
+            ->firstOrFail();
+
+        $data = $request->validated();
+        $authorIdsInput = $data['author_ids'] ?? null;
+        unset($data['author_ids']);
+
+        DB::transaction(function () use ($model, $data, $authorIdsInput): void {
+            $model->fill($data)->save();
+
+            if (is_array($authorIdsInput)) {
+                $authorIds = Author::query()
+                    ->whereIn('public_id', $authorIdsInput)
+                    ->orWhereIn('id', array_filter($authorIdsInput, 'is_numeric'))
+                    ->pluck('id')
+                    ->all();
+                $model->authors()->sync($authorIds);
+            }
+        });
+
+        return $this->success(new BookResource($model->fresh(['authors'])));
+    }
+
+    public function destroyBook(Request $request, string $book): JsonResponse
+    {
+        $user = $request->user();
+        $model = Book::query()
+            ->where('institution_id', $user->institution_id)
+            ->where(fn ($q) => $q->where('public_id', $book)->orWhere('id', is_numeric($book) ? (int) $book : 0))
+            ->firstOrFail();
+
+        $hasActiveLoans = BookLoan::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('status', 'active')
+            ->whereHas('bookCopy', fn ($q) => $q->where('book_id', $model->id))
+            ->exists();
+
+        if ($hasActiveLoans) {
+            return $this->error('Cannot delete a book that has active loans.', 409, 'RESOURCE_IN_USE');
+        }
+
+        try {
+            $model->delete();
+        } catch (QueryException) {
+            return $this->error('Cannot delete book because it is referenced by other records.', 409, 'RESOURCE_IN_USE');
+        }
+
+        return $this->success(['message' => 'Book deleted successfully.']);
     }
 
     public function borrow(BorrowBookRequest $request): JsonResponse

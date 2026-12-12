@@ -6,8 +6,10 @@ namespace App\Modules\Organization\Http\Controllers;
 
 use App\Modules\Organization\Domain\Models\Program;
 use App\Modules\Organization\Http\Requests\StoreProgramRequest;
+use App\Modules\Organization\Http\Requests\UpdateProgramRequest;
 use App\Modules\Organization\Http\Resources\ProgramResource;
 use App\Shared\Http\Controllers\BaseApiController;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 
 final class ProgramController extends BaseApiController
@@ -29,5 +31,23 @@ final class ProgramController extends BaseApiController
     public function show(Program $program): JsonResponse
     {
         return $this->success(ProgramResource::make($program));
+    }
+
+    public function update(UpdateProgramRequest $request, Program $program): JsonResponse
+    {
+        $program->fill($request->validated())->save();
+
+        return $this->success(ProgramResource::make($program->fresh()));
+    }
+
+    public function destroy(Program $program): JsonResponse
+    {
+        try {
+            $program->delete();
+        } catch (QueryException) {
+            return $this->error('Cannot delete program because it is referenced by other records.', 409, 'RESOURCE_IN_USE');
+        }
+
+        return $this->success(['message' => 'Program deleted successfully.']);
     }
 }

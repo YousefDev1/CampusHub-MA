@@ -12,10 +12,13 @@ use App\Modules\Community\Http\Requests\StoreGroupPostRequest;
 use App\Modules\Community\Http\Requests\StorePostRequest;
 use App\Modules\Community\Http\Requests\StoreSocialCommentRequest;
 use App\Modules\Community\Http\Requests\StoreSocialGroupRequest;
+use App\Modules\Community\Http\Requests\UpdatePostRequest;
+use App\Modules\Community\Http\Requests\UpdateSocialGroupRequest;
 use App\Modules\Community\Http\Resources\SocialCommentResource;
 use App\Modules\Community\Http\Resources\SocialGroupResource;
 use App\Modules\Community\Http\Resources\SocialPostResource;
 use App\Shared\Http\Controllers\BaseApiController;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -85,6 +88,36 @@ class CommunityController extends BaseApiController
 
         return $this->created(new SocialPostResource(
             $post->load(['group', 'author.roles', 'reactions'])->loadCount(['reactions', 'comments'])
+        ));
+    }
+
+    public function update(UpdatePostRequest $request, string $post): JsonResponse
+    {
+        $user = $request->user();
+        $model = SocialPost::query()
+            ->where('institution_id', $user->institution_id)
+            ->where(fn ($q) => $q->where('public_id', $post)->orWhere('id', is_numeric($post) ? (int) $post : 0))
+            ->firstOrFail();
+
+        if ((int) $model->author_id !== (int) $user->id && ! $user->hasRole('super_admin', 'university_admin')) {
+            return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
+        }
+
+        $validated = $request->validated();
+        $payload = [];
+        if (array_key_exists('content', $validated)) {
+            $payload['body'] = $validated['content'];
+        }
+        if (array_key_exists('status', $validated) && $user->hasRole('super_admin', 'university_admin')) {
+            $payload['status'] = $validated['status'];
+        }
+
+        if ($payload !== []) {
+            $model->fill($payload)->save();
+        }
+
+        return $this->success(new SocialPostResource(
+            $model->fresh(['group', 'author.roles', 'reactions'])->loadCount(['reactions', 'comments'])
         ));
     }
 
@@ -161,6 +194,141 @@ class CommunityController extends BaseApiController
         );
 
         return $this->created(new SocialGroupResource($club));
+    }
+
+    public function updateGroup(UpdateSocialGroupRequest $request, string $group): JsonResponse
+    {
+        $user = $request->user();
+        $model = SocialGroup::query()
+            ->where('institution_id', $user->institution_id)
+            ->where(fn ($q) => $q->where('public_id', $group)->orWhere('id', is_numeric($group) ? (int) $group : 0))
+            ->firstOrFail();
+
+        if (! $this->canManageGroup($user, $model)) {
+            return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
+        }
+
+        $model->fill($request->validated())->save();
+
+        return $this->success(new SocialGroupResource($model->fresh()));
+    }
+
+    public function destroyGroup(Request $request, string $group): JsonResponse
+    {
+        $user = $request->user();
+        $model = SocialGroup::query()
+            ->where('institution_id', $user->institution_id)
+            ->where(fn ($q) => $q->where('public_id', $group)->orWhere('id', is_numeric($group) ? (int) $group : 0))
+            ->firstOrFail();
+
+        if (! $this->canManageGroup($user, $model)) {
+            return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
+        }
+
+        try {
+            $model->delete();
+        } catch (QueryException) {
+            return $this->error('Cannot delete group because it is referenced by other records.', 409, 'RESOURCE_IN_USE');
+        }
+
+        return $this->success(['message' => 'Group deleted successfully.']);
+    }
+
+    public function updateClub(UpdateSocialGroupRequest $request, string $club): JsonResponse
+    {
+        $user = $request->user();
+        $model = SocialGroup::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('type', 'club')
+            ->where(fn ($q) => $q->where('public_id', $club)->orWhere('id', is_numeric($club) ? (int) $club : 0))
+            ->firstOrFail();
+
+        if (! $this->canManageGroup($user, $model)) {
+            return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
+        }
+
+        $data = $request->validated();
+        unset($data['type']); // Clubs stay type=club
+        $model->fill($data)->save();
+
+        return $this->success(new SocialGroupResource($model->fresh()));
+    }
+
+    public function destroyClub(Request $request, string $club): JsonResponse
+    {
+        $user = $request->user();
+        $model = SocialGroup::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('type', 'club')
+            ->where(fn ($q) => $q->where('public_id', $club)->orWhere('id', is_numeric($club) ? (int) $club : 0))
+            ->firstOrFail();
+
+        if (! $this->canManageGroup($user, $model)) {
+            return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
+        }
+
+        try {
+            $model->delete();
+        } catch (QueryException) {
+            return $this->error('Cannot delete club because it is referenced by other records.', 409, 'RESOURCE_IN_USE');
+        }
+
+        return $this->success(['message' => 'Club deleted successfully.']);
+    }
+
+    public function joinClub(Request $request, string $club): JsonResponse
+    {
+        $user = $request->user();
+        $model = SocialGroup::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('type', 'club')
+            ->where(fn ($q) => $q->where('public_id', $club)->orWhere('id', is_numeric($club) ? (int) $club : 0))
+            ->firstOrFail();
+
+        SocialGroupMember::query()->firstOrCreate(
+            ['social_group_id' => $model->id, 'user_id' => $user->id],
+            ['role' => 'member']
+        );
+
+        return $this->success([
+            'club_id' => $model->public_id,
+            'joined' => true,
+            'message' => 'Joined club successfully.',
+        ]);
+    }
+
+    public function leaveClub(Request $request, string $club): JsonResponse
+    {
+        $user = $request->user();
+        $model = SocialGroup::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('type', 'club')
+            ->where(fn ($q) => $q->where('public_id', $club)->orWhere('id', is_numeric($club) ? (int) $club : 0))
+            ->firstOrFail();
+
+        SocialGroupMember::query()
+            ->where('social_group_id', $model->id)
+            ->where('user_id', $user->id)
+            ->delete();
+
+        return $this->success([
+            'club_id' => $model->public_id,
+            'joined' => false,
+            'message' => 'Left club successfully.',
+        ]);
+    }
+
+    private function canManageGroup($user, SocialGroup $group): bool
+    {
+        if ($user->hasRole('super_admin', 'university_admin', 'student_affairs_staff')) {
+            return true;
+        }
+
+        return SocialGroupMember::query()
+            ->where('social_group_id', $group->id)
+            ->where('user_id', $user->id)
+            ->whereIn('role', ['owner', 'admin'])
+            ->exists();
     }
 
     public function joinGroup(Request $request, string $group): JsonResponse

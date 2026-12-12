@@ -135,18 +135,18 @@ Route::middleware(['jwt.auth'])->group(function (): void {
 
     // Organization structure management: administrators / registrar only
     Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,registrar')->group(function (): void {
-        Route::apiResource('faculties', FacultyController::class)->only(['store', 'destroy']);
-        Route::apiResource('departments', DepartmentController::class)->only(['store', 'destroy']);
-        Route::apiResource('programs', ProgramController::class)->only(['store']);
-        Route::apiResource('academic-years', AcademicYearController::class)->only(['store']);
-        Route::apiResource('terms', TermController::class)->only(['store']);
-        Route::apiResource('rooms', RoomController::class)->only(['store']);
+        Route::apiResource('faculties', FacultyController::class)->only(['store', 'update', 'destroy']);
+        Route::apiResource('departments', DepartmentController::class)->only(['store', 'update', 'destroy']);
+        Route::apiResource('programs', ProgramController::class)->only(['store', 'update', 'destroy']);
+        Route::apiResource('academic-years', AcademicYearController::class)->only(['store', 'update', 'destroy']);
+        Route::apiResource('terms', TermController::class)->only(['store', 'update', 'destroy']);
+        Route::apiResource('rooms', RoomController::class)->only(['store', 'update', 'destroy']);
     });
 
     // Phase 3: Academic Core
     Route::apiResource('courses', CourseController::class)->only(['index', 'show']);
     Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar')->group(function (): void {
-        Route::apiResource('courses', CourseController::class)->only(['store', 'destroy']);
+        Route::apiResource('courses', CourseController::class)->only(['store', 'update', 'destroy']);
     });
     Route::get('/courses/{course}/materials', [CourseController::class, 'materials']);
     Route::get('/courses/{course}/materials/{material}/download', [CourseController::class, 'downloadMaterial']);
@@ -161,16 +161,25 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::get('/offerings/{offering}/roster', [OfferingController::class, 'roster']);
     Route::get('/course-sections', [CourseSectionController::class, 'index']);
     Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar')->group(function (): void {
-        Route::apiResource('offerings', OfferingController::class)->only(['store']);
+        Route::apiResource('offerings', OfferingController::class)->only(['store', 'update', 'destroy']);
+        Route::post('/course-sections', [CourseSectionController::class, 'store']);
+        Route::match(['put', 'patch'], '/course-sections/{courseSection}', [CourseSectionController::class, 'update']);
+        Route::delete('/course-sections/{courseSection}', [CourseSectionController::class, 'destroy']);
     });
 
     Route::get('/enrollments', [EnrollmentController::class, 'index']);
     Route::post('/enrollments', [EnrollmentController::class, 'store'])->middleware('idempotency');
     Route::delete('/enrollments/{id}', [EnrollmentController::class, 'destroy']);
     Route::get('/class-sessions', [TimetableController::class, 'index']);
-    Route::post('/class-sessions', [TimetableController::class, 'store'])->middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor');
+    Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor')->group(function (): void {
+        Route::post('/class-sessions', [TimetableController::class, 'store']);
+        Route::match(['put', 'patch'], '/class-sessions/{classSession}', [TimetableController::class, 'update']);
+        Route::delete('/class-sessions/{classSession}', [TimetableController::class, 'destroy']);
+        Route::post('/exam-sessions', [ExamSessionController::class, 'store']);
+        Route::match(['put', 'patch'], '/exam-sessions/{examSession}', [ExamSessionController::class, 'update']);
+        Route::delete('/exam-sessions/{examSession}', [ExamSessionController::class, 'destroy']);
+    });
     Route::get('/exam-sessions', [ExamSessionController::class, 'index']);
-    Route::post('/exam-sessions', [ExamSessionController::class, 'store'])->middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor');
 
     // Phase 4: Academic Operations
     Route::get('/grades', [GradebookController::class, 'index']);
@@ -185,12 +194,20 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     });
     Route::post('/grades/{grade}/publish', [GradebookController::class, 'publish'])
         ->middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor');
+    Route::get('/grades/amendments', [GradebookController::class, 'amendments'])
+        ->middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor');
+    Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar')->group(function (): void {
+        Route::post('/grades/amendments/{amendment}/approve', [GradebookController::class, 'approveAmendment']);
+        Route::post('/grades/amendments/{amendment}/reject', [GradebookController::class, 'rejectAmendment']);
+    });
 
     Route::get('/assignments', [AssignmentController::class, 'index']);
     Route::get('/assignments/{assignment}', [AssignmentController::class, 'show']);
     Route::post('/assignments/{assignment}/submit', [AssignmentController::class, 'submit']);
     Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor,teaching_assistant')->group(function (): void {
         Route::post('/assignments', [AssignmentController::class, 'store']);
+        Route::match(['put', 'patch'], '/assignments/{assignment}', [AssignmentController::class, 'update']);
+        Route::delete('/assignments/{assignment}', [AssignmentController::class, 'destroy']);
         Route::get('/assignments/{assignment}/submissions', [AssignmentController::class, 'submissions']);
         Route::post('/assignments/{assignment}/submissions/{submission}/grade', [AssignmentController::class, 'gradeSubmission']);
     });
@@ -236,11 +253,18 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/events/{event}/feedback', [EventController::class, 'feedback']);
     Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,student_affairs_staff')->group(function (): void {
         Route::post('/events', [EventController::class, 'store']);
+        Route::match(['put', 'patch'], '/events/{event}', [EventController::class, 'update']);
+        Route::delete('/events/{event}', [EventController::class, 'destroy']);
         Route::get('/events/{event}/attendees', [EventController::class, 'attendees']);
     });
 
     // Phase 6: Services & Support
     Route::get('/service-catalogue', [ServiceRequestController::class, 'catalogue']);
+    Route::middleware('role:super_admin,university_admin,campus_admin,registrar,student_affairs_staff')->group(function (): void {
+        Route::post('/service-catalogue', [ServiceRequestController::class, 'storeCatalogue']);
+        Route::match(['put', 'patch'], '/service-catalogue/{serviceCatalogue}', [ServiceRequestController::class, 'updateCatalogue']);
+        Route::delete('/service-catalogue/{serviceCatalogue}', [ServiceRequestController::class, 'destroyCatalogue']);
+    });
     Route::get('/service-requests', [ServiceRequestController::class, 'index']);
     Route::post('/service-requests', [ServiceRequestController::class, 'store']);
     Route::get('/service-requests/{serviceRequest}', [ServiceRequestController::class, 'show']);
@@ -298,6 +322,10 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/users/{user}/block', [UserBlockController::class, 'store']);
     Route::delete('/users/{user}/block', [UserBlockController::class, 'destroy']);
     Route::post('/content-reports', [ModerationController::class, 'store']);
+    Route::middleware('role:super_admin,university_admin,campus_admin,student_affairs_staff,support_agent')->group(function (): void {
+        Route::get('/content-reports', [ModerationController::class, 'index']);
+        Route::patch('/content-reports/{report}', [ModerationController::class, 'update']);
+    });
 
     // Phase 7: Hardening, Observability, Sync & Dashboards
     Route::get('/me/dashboard', [DashboardController::class, 'me']);
@@ -328,6 +356,7 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::get('/community/posts', [CommunityController::class, 'index']);
     Route::post('/community/posts', [CommunityController::class, 'store']);
     Route::get('/community/posts/{post}', [CommunityController::class, 'show']);
+    Route::match(['put', 'patch'], '/community/posts/{post}', [CommunityController::class, 'update']);
     Route::delete('/community/posts/{post}', [CommunityController::class, 'destroy']);
     Route::post('/community/posts/{post}/like', [CommunityController::class, 'toggleLike']);
     Route::post('/community/posts/{post}/save', [CommunityController::class, 'toggleSave']);
@@ -336,15 +365,26 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/community/posts/{post}/comments', [CommunityController::class, 'storeComment']);
     Route::get('/community/groups', [CommunityController::class, 'groups']);
     Route::post('/community/groups', [CommunityController::class, 'storeGroup']);
+    Route::match(['put', 'patch'], '/community/groups/{group}', [CommunityController::class, 'updateGroup']);
+    Route::delete('/community/groups/{group}', [CommunityController::class, 'destroyGroup']);
     Route::post('/community/groups/{group}/join', [CommunityController::class, 'joinGroup']);
     Route::post('/community/groups/{group}/leave', [CommunityController::class, 'leaveGroup']);
     Route::get('/community/groups/{group}/posts', [CommunityController::class, 'groupPosts']);
     Route::post('/community/groups/{group}/posts', [CommunityController::class, 'storeGroupPost']);
     Route::get('/community/clubs', [CommunityController::class, 'clubs']);
     Route::post('/community/clubs', [CommunityController::class, 'storeClub']);
+    Route::match(['put', 'patch'], '/community/clubs/{club}', [CommunityController::class, 'updateClub']);
+    Route::delete('/community/clubs/{club}', [CommunityController::class, 'destroyClub']);
+    Route::post('/community/clubs/{club}/join', [CommunityController::class, 'joinClub']);
+    Route::post('/community/clubs/{club}/leave', [CommunityController::class, 'leaveClub']);
 
     Route::get('/library/books', [LibraryController::class, 'books']);
     Route::get('/library/books/{book}', [LibraryController::class, 'showBook']);
+    Route::middleware('role:super_admin,university_admin,campus_admin,librarian')->group(function (): void {
+        Route::post('/library/books', [LibraryController::class, 'storeBook']);
+        Route::match(['put', 'patch'], '/library/books/{book}', [LibraryController::class, 'updateBook']);
+        Route::delete('/library/books/{book}', [LibraryController::class, 'destroyBook']);
+    });
     Route::post('/library/loans', [LibraryController::class, 'borrow']);
     Route::post('/library/loans/{id}/return', [LibraryController::class, 'returnBook']);
     Route::post('/library/returns', [LibraryController::class, 'returnBook']);
@@ -357,4 +397,8 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::get('/finance/transactions', [FinanceController::class, 'transactions']);
     Route::post('/finance/payment-intents', [FinanceController::class, 'createIntent'])->middleware('idempotency');
     Route::post('/finance/refunds', [FinanceController::class, 'requestRefund']);
+    Route::middleware('role:super_admin,university_admin,finance_officer')->group(function (): void {
+        Route::post('/finance/assessments', [FinanceController::class, 'storeAssessment']);
+        Route::patch('/finance/refunds/{refund}/status', [FinanceController::class, 'updateRefundStatus']);
+    });
 });

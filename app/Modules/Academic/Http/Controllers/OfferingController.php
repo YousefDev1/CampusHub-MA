@@ -8,8 +8,10 @@ use App\Modules\Academic\Domain\Models\ClassSession;
 use App\Modules\Academic\Domain\Models\CourseOffering;
 use App\Modules\Academic\Domain\Models\CourseSection;
 use App\Modules\Academic\Http\Requests\StoreOfferingRequest;
+use App\Modules\Academic\Http\Requests\UpdateOfferingRequest;
 use App\Modules\Academic\Http\Resources\CourseOfferingResource;
 use App\Shared\Http\Controllers\BaseApiController;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +36,24 @@ final class OfferingController extends BaseApiController
     public function show(CourseOffering $offering): JsonResponse
     {
         return $this->success(CourseOfferingResource::make($offering));
+    }
+
+    public function update(UpdateOfferingRequest $request, CourseOffering $offering): JsonResponse
+    {
+        $offering->fill($request->validated())->save();
+
+        return $this->success(CourseOfferingResource::make($offering->fresh()));
+    }
+
+    public function destroy(CourseOffering $offering): JsonResponse
+    {
+        try {
+            $offering->delete();
+        } catch (QueryException) {
+            return $this->error('Cannot delete course offering because it is referenced by other records.', 409, 'RESOURCE_IN_USE');
+        }
+
+        return $this->success(['message' => 'Course offering deleted successfully.']);
     }
 
     public function roster(Request $request, string $offering): JsonResponse

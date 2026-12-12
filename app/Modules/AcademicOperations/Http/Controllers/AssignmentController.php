@@ -11,10 +11,12 @@ use App\Modules\AcademicOperations\Domain\Models\SubmissionAttachment;
 use App\Modules\AcademicOperations\Http\Requests\GradeSubmissionRequest;
 use App\Modules\AcademicOperations\Http\Requests\StoreAssignmentRequest;
 use App\Modules\AcademicOperations\Http\Requests\SubmitAssignmentRequest;
+use App\Modules\AcademicOperations\Http\Requests\UpdateAssignmentRequest;
 use App\Modules\AcademicOperations\Http\Resources\AssignmentResource;
 use App\Modules\AcademicOperations\Http\Resources\SubmissionResource;
 use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -72,6 +74,38 @@ class AssignmentController extends BaseApiController
         $assignment = Assignment::query()->create($data);
 
         return $this->created(new AssignmentResource($assignment));
+    }
+
+    public function update(UpdateAssignmentRequest $request, string $assignment): JsonResponse
+    {
+        $user = $request->user();
+        $model = Assignment::query()
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->where(fn ($q) => $q->where('public_id', $assignment)->orWhere('id', is_numeric($assignment) ? (int) $assignment : 0))
+            ->firstOrFail();
+
+        $validated = $request->validated();
+        $data = Arr::only($validated, ['course_offering_id', 'title', 'max_score', 'due_at']);
+        $model->fill($data)->save();
+
+        return $this->success(new AssignmentResource($model->fresh()));
+    }
+
+    public function destroy(Request $request, string $assignment): JsonResponse
+    {
+        $user = $request->user();
+        $model = Assignment::query()
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->where(fn ($q) => $q->where('public_id', $assignment)->orWhere('id', is_numeric($assignment) ? (int) $assignment : 0))
+            ->firstOrFail();
+
+        try {
+            $model->delete();
+        } catch (QueryException) {
+            return $this->error('Cannot delete assignment because it is referenced by other records.', 409, 'RESOURCE_IN_USE');
+        }
+
+        return $this->success(['message' => 'Assignment deleted successfully.']);
     }
 
     public function submissions(Request $request, string $assignment): JsonResponse

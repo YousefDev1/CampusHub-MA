@@ -8,9 +8,11 @@ use App\Modules\Academic\Domain\Models\Enrollment;
 use App\Modules\AcademicOperations\Application\Services\GpaCalculatorService;
 use App\Modules\AcademicOperations\Application\Services\GradebookService;
 use App\Modules\AcademicOperations\Application\Services\TranscriptService;
+use App\Modules\AcademicOperations\Domain\Models\GradeAmendment;
 use App\Modules\AcademicOperations\Domain\Models\StudentCourseGrade;
 use App\Modules\AcademicOperations\Http\Requests\BatchGradesRequest;
 use App\Modules\AcademicOperations\Http\Requests\RecordGradeRequest;
+use App\Modules\AcademicOperations\Http\Requests\ReviewGradeAmendmentRequest;
 use App\Modules\AcademicOperations\Http\Requests\StoreGradeAmendmentRequest;
 use App\Modules\AcademicOperations\Http\Requests\UpdateGradeRequest;
 use App\Modules\AcademicOperations\Http\Resources\GradeAmendmentResource;
@@ -19,6 +21,7 @@ use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use RuntimeException;
 
 class GradebookController extends BaseApiController
 {
@@ -118,6 +121,67 @@ class GradebookController extends BaseApiController
         );
 
         return $this->created(new GradeAmendmentResource($amendment));
+    }
+
+    public function amendments(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $perPage = min(100, max(1, $request->integer('per_page', 15)));
+
+        $query = GradeAmendment::query()
+            ->with('studentCourseGrade.enrollment')
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
+            ->when($request->filled('student_course_grade_id'), function ($q) use ($request): void {
+                $val = (string) $request->query('student_course_grade_id');
+                if (is_numeric($val)) {
+                    $q->where('student_course_grade_id', (int) $val);
+                } else {
+                    $gradeId = StudentCourseGrade::query()->where('public_id', $val)->value('id');
+                    $q->where('student_course_grade_id', $gradeId ?? 0);
+                }
+            })
+            ->latest('id');
+
+        return $this->paginated($query->paginate($perPage), GradeAmendmentResource::class);
+    }
+
+    public function approveAmendment(ReviewGradeAmendmentRequest $request, string $amendment): JsonResponse
+    {
+        $user = $request->user();
+        $model = GradeAmendment::query()
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->where(fn ($q) => $q->where('public_id', $amendment)->orWhere('id', is_numeric($amendment) ? (int) $amendment : 0))
+            ->firstOrFail();
+
+        try {
+            $approved = $this->gradebookService->approveAmendment(
+                $model,
+                $user?->id,
+                $request->validated()['note'] ?? null,
+            );
+        } catch (RuntimeException $e) {
+            return $this->error($e->getMessage(), 409, 'INVALID_AMENDMENT_STATE');
+        }
+
+        return $this->success(new GradeAmendmentResource($approved));
+    }
+
+    public function rejectAmendment(ReviewGradeAmendmentRequest $request, string $amendment): JsonResponse
+    {
+        $user = $request->user();
+        $model = GradeAmendment::query()
+            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->where(fn ($q) => $q->where('public_id', $amendment)->orWhere('id', is_numeric($amendment) ? (int) $amendment : 0))
+            ->firstOrFail();
+
+        try {
+            $rejected = $this->gradebookService->rejectAmendment($model, $user?->id);
+        } catch (RuntimeException $e) {
+            return $this->error($e->getMessage(), 409, 'INVALID_AMENDMENT_STATE');
+        }
+
+        return $this->success(new GradeAmendmentResource($rejected));
     }
 
     public function update(UpdateGradeRequest $request, string $grade): JsonResponse

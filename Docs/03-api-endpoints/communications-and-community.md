@@ -31,7 +31,7 @@ Management endpoints (`POST`, `PUT`, `DELETE`, `publish`, `pin`) require `role:s
 
 ## Events
 
-Event creation and attendee listing require `role:super_admin,university_admin,campus_admin,faculty_admin,student_affairs_staff`.
+Event management (`POST`, `PUT`/`PATCH`, `DELETE`, `attendees`) requires `role:super_admin,university_admin,campus_admin,faculty_admin,student_affairs_staff`.
 
 | Method | Path | Role Restriction | Description |
 | :--- | :--- | :--- | :--- |
@@ -39,6 +39,8 @@ Event creation and attendee listing require `role:super_admin,university_admin,c
 | `GET` | `/events` | — | List campus events |
 | `POST` | `/events` | Admin / Student Affairs | Create an event |
 | `GET` | `/events/{event}` | — | Show event details |
+| `PUT`/`PATCH` | `/events/{event}` | Admin / Student Affairs | Update an event |
+| `DELETE` | `/events/{event}` | Admin / Student Affairs | Delete an event |
 | `POST` | `/events/{event}/register` | — | Register for an event |
 | `DELETE` | `/events/{event}/register` | — | Cancel event registration |
 | `POST` | `/events/{event}/check-in` | — | Check in to an event |
@@ -52,20 +54,27 @@ Event creation and attendee listing require `role:super_admin,university_admin,c
 | `GET` | `/community/posts` | List community feed posts |
 | `POST` | `/community/posts` | Create a community post |
 | `GET` | `/community/posts/{post}` | Show a community post |
+| `PUT`/`PATCH` | `/community/posts/{post}` | Update a community post (author or admin) |
 | `DELETE` | `/community/posts/{post}` | Delete a community post |
 | `POST` | `/community/posts/{post}/like` | Toggle like on a post |
 | `POST` | `/community/posts/{post}/save` | Toggle save/bookmark on a post |
 | `GET` | `/community/saved` | List saved posts for the authenticated user |
 | `GET` | `/community/posts/{post}/comments` | List comments on a post |
 | `POST` | `/community/posts/{post}/comments` | Add a comment to a post |
-| `GET` | `/community/groups` | List community groups (filtered by `type=group`) |
+| `GET` | `/community/groups` | List community groups |
 | `POST` | `/community/groups` | Create a community group (`type=group` or `club`) |
+| `PUT`/`PATCH` | `/community/groups/{group}` | Update a community group (owner/admin or staff) |
+| `DELETE` | `/community/groups/{group}` | Delete a community group (owner/admin or staff) |
 | `POST` | `/community/groups/{group}/join` | Join a group |
 | `POST` | `/community/groups/{group}/leave` | Leave a group |
 | `GET` | `/community/groups/{group}/posts` | List posts in a group |
 | `POST` | `/community/groups/{group}/posts` | Create a post in a group |
 | `GET` | `/community/clubs` | List campus clubs (filtered by `type=club`) |
 | `POST` | `/community/clubs` | Create a campus club (`type=club`) |
+| `PUT`/`PATCH` | `/community/clubs/{club}` | Update a campus club (owner/admin or staff) |
+| `DELETE` | `/community/clubs/{club}` | Delete a campus club (owner/admin or staff) |
+| `POST` | `/community/clubs/{club}/join` | Join a campus club |
+| `POST` | `/community/clubs/{club}/leave` | Leave a campus club |
 
 ## Conversations & Messaging
 
@@ -94,6 +103,8 @@ Broadcasting auth is mounted via `Broadcast::routes(['middleware' => ['jwt.auth'
 | `POST` | `/users/{user}/block` | Block a user |
 | `DELETE` | `/users/{user}/block` | Unblock a user |
 | `POST` | `/content-reports` | Report inappropriate content |
+| `GET` | `/content-reports` | List content moderation reports (`role:super_admin,university_admin,campus_admin,student_affairs_staff,support_agent`) |
+| `PATCH` | `/content-reports/{report}` | Review/update a content report status & moderation action (`role:super_admin,university_admin,campus_admin,student_affairs_staff,support_agent`) |
 
 ## Service Requests, Support Tickets & Complaints
 
@@ -102,6 +113,9 @@ Broadcasting auth is mounted via `Broadcast::routes(['middleware' => ['jwt.auth'
 | Method | Path | Description |
 | :--- | :--- | :--- |
 | `GET` | `/service-catalogue` | List available campus services |
+| `POST` | `/service-catalogue` | Create a service catalogue item (`role:super_admin,university_admin,campus_admin,registrar,student_affairs_staff`) |
+| `PUT`/`PATCH` | `/service-catalogue/{serviceCatalogue}` | Update a service catalogue item (`role:super_admin,university_admin,campus_admin,registrar,student_affairs_staff`) |
+| `DELETE` | `/service-catalogue/{serviceCatalogue}` | Delete a service catalogue item (`role:super_admin,university_admin,campus_admin,registrar,student_affairs_staff`) |
 | `GET` | `/service-requests` (or `/requests`) | List service requests |
 | `POST` | `/service-requests` (or `/requests`) | Submit a service request |
 | `GET` | `/service-requests/{serviceRequest}` (or `/requests/{serviceRequest}`) | Show service request details |

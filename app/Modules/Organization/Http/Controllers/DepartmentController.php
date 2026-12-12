@@ -6,6 +6,7 @@ namespace App\Modules\Organization\Http\Controllers;
 
 use App\Modules\Organization\Domain\Models\Department;
 use App\Modules\Organization\Http\Requests\StoreDepartmentRequest;
+use App\Modules\Organization\Http\Requests\UpdateDepartmentRequest;
 use App\Modules\Organization\Http\Resources\DepartmentResource;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
@@ -43,6 +44,13 @@ final class DepartmentController extends BaseApiController
     public function show(Department $department): JsonResponse
     {
         return $this->success(DepartmentResource::make($department));
+    }
+
+    public function update(UpdateDepartmentRequest $request, Department $department): JsonResponse
+    {
+        $department->fill($request->validated())->save();
+
+        return $this->success(DepartmentResource::make($department->fresh()));
     }
 
     public function destroy(Department $department): JsonResponse

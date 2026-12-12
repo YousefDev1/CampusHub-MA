@@ -10,7 +10,9 @@ use App\Modules\ServicesSupport\Domain\Models\RequestStatusHistory;
 use App\Modules\ServicesSupport\Domain\Models\ServiceCatalogue;
 use App\Modules\ServicesSupport\Domain\Models\ServiceRequest;
 use App\Modules\ServicesSupport\Domain\Models\ServiceRequestDocument;
+use App\Modules\ServicesSupport\Http\Requests\StoreServiceCatalogueRequest;
 use App\Modules\ServicesSupport\Http\Requests\StoreServiceRequestRequest;
+use App\Modules\ServicesSupport\Http\Requests\UpdateServiceCatalogueRequest;
 use App\Modules\ServicesSupport\Http\Requests\UpdateServiceRequestRequest;
 use App\Modules\ServicesSupport\Http\Requests\UpdateServiceRequestStatusRequest;
 use App\Modules\ServicesSupport\Http\Requests\UploadServiceDocumentRequest;
@@ -18,6 +20,7 @@ use App\Modules\ServicesSupport\Http\Resources\ServiceCatalogueResource;
 use App\Modules\ServicesSupport\Http\Resources\ServiceRequestResource;
 use App\Shared\Http\Controllers\BaseApiController;
 use App\Shared\Infrastructure\Models\MediaFile;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -156,6 +159,52 @@ class ServiceRequestController extends BaseApiController
         $items = $query->where('is_active', true)->get();
 
         return $this->success(ServiceCatalogueResource::collection($items));
+    }
+
+    public function storeCatalogue(StoreServiceCatalogueRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $data = $request->validated();
+
+        $item = ServiceCatalogue::query()->create([
+            'institution_id' => $user->institution_id,
+            'name' => $data['name'],
+            'code' => $data['code'],
+            'fee_amount' => $data['fee_amount'] ?? 0.00,
+            'is_active' => $data['is_active'] ?? true,
+        ]);
+
+        return $this->created(new ServiceCatalogueResource($item));
+    }
+
+    public function updateCatalogue(UpdateServiceCatalogueRequest $request, string $serviceCatalogue): JsonResponse
+    {
+        $user = $request->user();
+        $model = ServiceCatalogue::query()
+            ->where('institution_id', $user->institution_id)
+            ->where(fn ($q) => $q->where('public_id', $serviceCatalogue)->orWhere('id', is_numeric($serviceCatalogue) ? (int) $serviceCatalogue : 0))
+            ->firstOrFail();
+
+        $model->fill($request->validated())->save();
+
+        return $this->success(new ServiceCatalogueResource($model->fresh()));
+    }
+
+    public function destroyCatalogue(Request $request, string $serviceCatalogue): JsonResponse
+    {
+        $user = $request->user();
+        $model = ServiceCatalogue::query()
+            ->where('institution_id', $user->institution_id)
+            ->where(fn ($q) => $q->where('public_id', $serviceCatalogue)->orWhere('id', is_numeric($serviceCatalogue) ? (int) $serviceCatalogue : 0))
+            ->firstOrFail();
+
+        try {
+            $model->delete();
+        } catch (QueryException) {
+            return $this->error('Cannot delete service catalogue item because it is referenced by existing service requests.', 409, 'RESOURCE_IN_USE');
+        }
+
+        return $this->success(['message' => 'Service catalogue item deleted successfully.']);
     }
 
     public function uploadDocument(UploadServiceDocumentRequest $request, string $serviceRequest): JsonResponse

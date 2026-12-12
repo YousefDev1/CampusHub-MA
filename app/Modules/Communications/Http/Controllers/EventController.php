@@ -12,11 +12,13 @@ use App\Modules\Communications\Domain\Models\EventRegistration;
 use App\Modules\Communications\Http\Requests\CheckInEventRequest;
 use App\Modules\Communications\Http\Requests\StoreEventRequest;
 use App\Modules\Communications\Http\Requests\SubmitEventFeedbackRequest;
+use App\Modules\Communications\Http\Requests\UpdateEventRequest;
 use App\Modules\Communications\Http\Resources\EventRegistrationResource;
 use App\Modules\Communications\Http\Resources\EventResource;
 use App\Modules\Identity\Domain\Models\Student;
 use App\Modules\Identity\Domain\Models\User;
 use App\Shared\Http\Controllers\BaseApiController;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -81,6 +83,36 @@ class EventController extends BaseApiController
         ]);
 
         return $this->created(new EventResource($event));
+    }
+
+    public function update(UpdateEventRequest $request, string $event): JsonResponse
+    {
+        $user = $request->user();
+        $model = Event::query()
+            ->where('institution_id', $user->institution_id)
+            ->where(fn ($q) => $q->where('public_id', $event)->orWhere('id', is_numeric($event) ? (int) $event : 0))
+            ->firstOrFail();
+
+        $model->fill($request->validated())->save();
+
+        return $this->success(new EventResource($model->fresh()));
+    }
+
+    public function destroy(Request $request, string $event): JsonResponse
+    {
+        $user = $request->user();
+        $model = Event::query()
+            ->where('institution_id', $user->institution_id)
+            ->where(fn ($q) => $q->where('public_id', $event)->orWhere('id', is_numeric($event) ? (int) $event : 0))
+            ->firstOrFail();
+
+        try {
+            $model->delete();
+        } catch (QueryException) {
+            return $this->error('Cannot delete event because it is referenced by other records.', 409, 'RESOURCE_IN_USE');
+        }
+
+        return $this->success(['message' => 'Event deleted successfully.']);
     }
 
     public function register(Request $request, string $event): JsonResponse
