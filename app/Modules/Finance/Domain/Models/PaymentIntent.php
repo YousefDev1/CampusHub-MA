@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Finance\Domain\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Modules\Identity\Domain\Models\User;
 use App\Shared\Domain\Traits\HasPublicId;
@@ -14,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PaymentIntent extends Model
 {
+    use HasFactory;
     use HasPublicId;
     use ScopedToInstitution;
 
@@ -53,5 +56,10 @@ class PaymentIntent extends Model
     public function transactions(): HasMany
     {
         return $this->hasMany(PaymentTransaction::class);
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\PaymentIntentFactory::new();
     }
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Community\Domain\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Modules\Identity\Domain\Models\User;
 use App\Shared\Domain\Traits\HasPublicId;
@@ -14,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SocialPost extends Model
 {
+    use HasFactory;
     use HasPublicId;
     use ScopedToInstitution;
 
@@ -49,5 +52,10 @@ class SocialPost extends Model
     public function reactions(): HasMany
     {
         return $this->hasMany(SocialReaction::class);
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\SocialPostFactory::new();
     }
 }

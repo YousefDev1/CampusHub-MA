@@ -184,6 +184,74 @@ class PlatformAndMediaSeeder extends Seeder
                 'updated_at' => now(),
             ]
         );
+
+        // 4. Domain Events & Event Deliveries
+        $domainEvents = [
+            [
+                'event_id' => '01SEEDDOMEVT00000000000001',
+                'stream_name' => 'enrollment',
+                'stream_id' => 'seed-enroll-1',
+                'event_type' => 'enrollment.confirmed',
+                'version' => 1,
+                'institution_id' => $cu->id,
+                'actor_id' => $student->id,
+                'actor_type' => 'student',
+                'request_id' => 'seed-req-001',
+                'message' => 'Student enrolled in CS101-FALL26',
+                'payload' => ['course_code' => 'CS101', 'term' => 'FALL26'],
+            ],
+            [
+                'event_id' => '01SEEDDOMEVT00000000000002',
+                'stream_name' => 'grades',
+                'stream_id' => 'seed-grade-1',
+                'event_type' => 'grades.published',
+                'version' => 1,
+                'institution_id' => $cu->id,
+                'actor_id' => $instructor->id,
+                'actor_type' => 'instructor',
+                'request_id' => 'seed-req-002',
+                'message' => 'Midterm grades published for CS101',
+                'payload' => ['course_code' => 'CS101', 'count' => 15],
+            ],
+        ];
+        foreach ($domainEvents as $de) {
+            DB::table('domain_events')->updateOrInsert(
+                ['event_id' => $de['event_id']],
+                [
+                    'stream_name' => $de['stream_name'],
+                    'stream_id' => $de['stream_id'],
+                    'event_type' => $de['event_type'],
+                    'version' => $de['version'],
+                    'institution_id' => $de['institution_id'],
+                    'actor_id' => $de['actor_id'],
+                    'actor_type' => $de['actor_type'],
+                    'request_id' => $de['request_id'],
+                    'message' => $de['message'],
+                    'payload' => json_encode($de['payload'], JSON_THROW_ON_ERROR),
+                    'metadata' => json_encode(['source' => 'seeder'], JSON_THROW_ON_ERROR),
+                    'occurred_at' => now()->subHours(4),
+                ]
+            );
+        }
+
+        $eventDeliveries = [
+            ['event_id' => '01SEEDDOMEVT00000000000001', 'consumer' => 'notifications.enrollment_confirmed', 'status' => 'processed', 'attempts' => 1, 'processed_at' => now()->subHours(3), 'last_error' => null],
+            ['event_id' => '01SEEDDOMEVT00000000000002', 'consumer' => 'analytics.grade_aggregator', 'status' => 'pending', 'attempts' => 0, 'processed_at' => null, 'last_error' => null],
+        ];
+        foreach ($eventDeliveries as $ed) {
+            DB::table('event_deliveries')->updateOrInsert(
+                ['event_id' => $ed['event_id'], 'consumer' => $ed['consumer']],
+                [
+                    'status' => $ed['status'],
+                    'attempts' => $ed['attempts'],
+                    'available_at' => now()->subHours(4),
+                    'processed_at' => $ed['processed_at'],
+                    'last_error' => $ed['last_error'],
+                    'created_at' => now()->subHours(4),
+                    'updated_at' => now(),
+                ]
+            );
+        }
         unset($Str);
     }
 }

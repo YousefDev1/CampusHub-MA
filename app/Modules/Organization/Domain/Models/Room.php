@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Organization\Domain\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use App\Modules\Identity\Domain\Models\Campus;
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Shared\Domain\Traits\HasActiveScope;
@@ -14,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Room extends Model
 {
+    use HasFactory;
     use HasActiveScope;
     use HasPublicId;
     use ScopedToInstitution;
@@ -42,5 +45,10 @@ class Room extends Model
     public function campus(): BelongsTo
     {
         return $this->belongsTo(Campus::class);
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\RoomFactory::new();
     }
 }

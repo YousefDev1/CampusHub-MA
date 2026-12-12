@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Modules\Academic\Domain\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use App\Modules\Identity\Domain\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EnrollmentStatusHistory extends Model
 {
+    use HasFactory;
     public $timestamps = false;
 
     protected $table = 'enrollment_status_history';
@@ -35,5 +38,10 @@ class EnrollmentStatusHistory extends Model
     public function changedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'changed_by');
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\EnrollmentStatusHistoryFactory::new();
     }
 }

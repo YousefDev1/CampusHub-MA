@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Academic\Domain\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 use App\Modules\Identity\Domain\Models\Institution;
@@ -17,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Course extends Model
 {
+    use HasFactory;
     use SoftDeletes;
     use HasActiveScope;
     use HasPublicId;
@@ -60,5 +63,10 @@ class Course extends Model
     public function curriculumCourses(): HasMany
     {
         return $this->hasMany(ProgramCurriculumCourse::class);
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\CourseFactory::new();
     }
 }

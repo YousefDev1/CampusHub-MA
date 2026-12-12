@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Organization\Domain\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 use App\Modules\Identity\Domain\Models\Institution;
@@ -16,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Department extends Model
 {
+    use HasFactory;
     use SoftDeletes;
     use HasActiveScope;
     use HasPublicId;
@@ -51,5 +54,10 @@ class Department extends Model
     public function programs(): HasMany
     {
         return $this->hasMany(Program::class);
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\DepartmentFactory::new();
     }
 }

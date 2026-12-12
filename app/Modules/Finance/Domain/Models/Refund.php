@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Finance\Domain\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Modules\Identity\Domain\Models\User;
 use App\Shared\Domain\Traits\HasPublicId;
@@ -13,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Refund extends Model
 {
+    use HasFactory;
     use HasPublicId;
     use ScopedToInstitution;
 
@@ -43,5 +46,10 @@ class Refund extends Model
     public function requester(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requested_by');
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\RefundFactory::new();
     }
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Shared\EventSourcing;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
@@ -12,6 +14,7 @@ use LogicException;
  */
 final class DomainEvent extends Model
 {
+    use HasFactory;
     public $timestamps = false;
 
     protected $table = 'domain_events';
@@ -51,5 +54,10 @@ final class DomainEvent extends Model
         static::deleting(function (): void {
             throw new LogicException('Domain events are immutable and cannot be deleted.');
         });
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\DomainEventFactory::new();
     }
 }

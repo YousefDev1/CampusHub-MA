@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Domain\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use App\Shared\Domain\Traits\HasActiveScope;
 use App\Shared\Domain\Traits\ScopedToInstitution;
 use Illuminate\Database\Eloquent\Model;
@@ -11,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class UserRoleAssignment extends Model
 {
+    use HasFactory;
     use HasActiveScope;
     use ScopedToInstitution;
 
@@ -43,5 +46,10 @@ class UserRoleAssignment extends Model
     public function institution(): BelongsTo
     {
         return $this->belongsTo(Institution::class);
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\UserRoleAssignmentFactory::new();
     }
 }

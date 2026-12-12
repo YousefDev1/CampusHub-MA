@@ -18,7 +18,7 @@ return new class extends Migration
                 $table->foreignId('book_id')->constrained('books')->cascadeOnDelete();
                 $table->unsignedBigInteger('user_id');
                 $table->string('status', 24)->default('reserved');
-                $table->timestamp('expires_at');
+                $table->timestamp('expires_at')->useCurrent();
                 $table->timestamps();
 
                 $table->index(['institution_id', 'user_id']);

@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Shared\Infrastructure\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use Illuminate\Database\Eloquent\Model;
 
 class OutboxEvent extends Model
 {
+    use HasFactory;
     protected $table = 'outbox_events';
 
     protected $fillable = [
@@ -32,5 +35,10 @@ class OutboxEvent extends Model
             'failed_at' => 'datetime',
             'attempts' => 'integer',
         ];
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\OutboxEventFactory::new();
     }
 }

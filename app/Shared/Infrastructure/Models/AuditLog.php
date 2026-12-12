@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Shared\Infrastructure\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use Illuminate\Database\Eloquent\Model;
 use RuntimeException;
 
 class AuditLog extends Model
 {
+    use HasFactory;
     protected $table = 'audit_logs';
 
     public const UPDATED_AT = null;
@@ -42,5 +45,10 @@ class AuditLog extends Model
             'metadata_json' => 'array',
             'created_at' => 'datetime',
         ];
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\AuditLogFactory::new();
     }
 }

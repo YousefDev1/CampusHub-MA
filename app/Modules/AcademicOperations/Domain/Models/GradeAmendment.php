@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\AcademicOperations\Domain\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 use App\Modules\Identity\Domain\Models\Institution;
@@ -14,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class GradeAmendment extends Model
 {
+    use HasFactory;
     use SoftDeletes;
     use HasPublicId;
     use ScopedToInstitution;
@@ -45,5 +48,10 @@ class GradeAmendment extends Model
     public function studentCourseGrade(): BelongsTo
     {
         return $this->belongsTo(StudentCourseGrade::class);
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\GradeAmendmentFactory::new();
     }
 }

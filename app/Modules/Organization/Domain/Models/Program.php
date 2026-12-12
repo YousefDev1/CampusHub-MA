@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Organization\Domain\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 use App\Modules\Identity\Domain\Models\Institution;
@@ -16,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Program extends Model
 {
+    use HasFactory;
     use SoftDeletes;
     use HasActiveScope;
     use HasPublicId;
@@ -50,5 +53,10 @@ class Program extends Model
     public function academicCohorts(): HasMany
     {
         return $this->hasMany(AcademicCohort::class);
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\ProgramFactory::new();
     }
 }

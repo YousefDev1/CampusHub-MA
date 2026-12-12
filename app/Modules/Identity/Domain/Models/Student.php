@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Domain\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use App\Modules\Academic\Domain\Models\Enrollment;
 use App\Modules\AcademicOperations\Domain\Models\AcademicStanding;
 use App\Modules\Organization\Domain\Models\Department;
@@ -18,6 +20,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Student extends Model
 {
+    use HasFactory;
     use SoftDeletes;
     use HasActiveScope;
     use HasPublicId;
@@ -77,5 +80,10 @@ class Student extends Model
     public function academicStandings(): HasMany
     {
         return $this->hasMany(AcademicStanding::class);
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\StudentFactory::new();
     }
 }

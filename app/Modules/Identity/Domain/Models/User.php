@@ -130,4 +130,9 @@ class User extends Authenticatable
 
         return (string) $this->email;
     }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\UserFactory::new();
+    }
 }

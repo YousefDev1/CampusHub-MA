@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Modules\ServicesSupport\Domain\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use App\Modules\Identity\Domain\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ConversationMember extends Model
 {
+    use HasFactory;
     protected $fillable = [
         'conversation_id',
         'user_id',
@@ -39,5 +42,10 @@ class ConversationMember extends Model
     public function isActive(): bool
     {
         return $this->left_at === null;
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\ConversationMemberFactory::new();
     }
 }

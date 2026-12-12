@@ -144,7 +144,6 @@ class RolesAndPermissionsSeeder extends Seeder
             ],
             'finance_officer' => [
                 'identity.users.view', 'finance.assessments.view', 'finance.ledger.manage',
-                'platform.observability.view',
             ],
             'student_affairs_staff' => [
                 'identity.users.view', 'comms.announcements.manage', 'comms.events.manage',

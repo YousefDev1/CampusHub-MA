@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Shared\Infrastructure\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use Illuminate\Database\Eloquent\Model;
 
 class PlatformSetting extends Model
 {
+    use HasFactory;
     protected $table = 'platform_settings';
 
     protected $fillable = [
@@ -24,5 +27,10 @@ class PlatformSetting extends Model
             'value_json' => 'array',
             'is_public' => 'boolean',
         ];
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\PlatformSettingFactory::new();
     }
 }

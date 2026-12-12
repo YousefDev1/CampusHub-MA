@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\ServicesSupport\Domain\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Modules\Identity\Domain\Models\User;
 use App\Shared\Domain\Traits\ScopedToInstitution;
@@ -12,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class UserBlock extends Model
 {
+    use HasFactory;
     use ScopedToInstitution;
 
     public $timestamps = false;
@@ -40,5 +43,10 @@ class UserBlock extends Model
     public function blocked(): BelongsTo
     {
         return $this->belongsTo(User::class, 'blocked_user_id');
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\UserBlockFactory::new();
     }
 }

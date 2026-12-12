@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
             CommunicationsSeeder::class,
             ServicesAndChatSeeder::class,
             CampusEcosystemSeeder::class,
+            SguMassiveFactoriesSeeder::class,
         ]);
 
         app(\App\Shared\EventSourcing\EventRecorder::class)->record(

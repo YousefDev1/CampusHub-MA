@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Academic\Domain\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 use App\Modules\Identity\Domain\Models\Institution;
@@ -17,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Enrollment extends Model
 {
+    use HasFactory;
     use SoftDeletes;
     use HasPublicId;
     use RecordsDomainEvents;
@@ -61,5 +64,10 @@ class Enrollment extends Model
     public function statusHistory(): HasMany
     {
         return $this->hasMany(EnrollmentStatusHistory::class);
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\EnrollmentFactory::new();
     }
 }

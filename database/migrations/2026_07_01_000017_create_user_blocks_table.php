@@ -15,7 +15,7 @@ return new class extends Migration
             $table->foreignId('institution_id')->constrained('institutions')->restrictOnDelete();
             $table->foreignId('blocker_user_id')->constrained('users')->cascadeOnDelete();
             $table->foreignId('blocked_user_id')->constrained('users')->cascadeOnDelete();
-            $table->timestamp('created_at');
+            $table->timestamp('created_at')->useCurrent();
 
             $table->unique(['blocker_user_id', 'blocked_user_id']);
             $table->index(['blocked_user_id', 'blocker_user_id']);

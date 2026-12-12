@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Academic\Domain\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use App\Modules\Identity\Domain\Models\Employee;
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Modules\Organization\Domain\Models\Room;
@@ -15,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ClassSession extends Model
 {
+    use HasFactory;
     use HasPublicId;
     use ScopedToInstitution;
 
@@ -56,5 +59,10 @@ class ClassSession extends Model
     public function scheduleChangeHistory(): HasMany
     {
         return $this->hasMany(ScheduleChangeHistory::class);
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\ClassSessionFactory::new();
     }
 }

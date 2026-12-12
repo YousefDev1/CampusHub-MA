@@ -22,7 +22,7 @@ return new class extends Migration
             $table->unsignedBigInteger('reply_to_message_id')->nullable();
             $table->timestamp('edited_at')->nullable();
             $table->timestamp('deleted_at')->nullable();
-            $table->timestamp('created_at');
+            $table->timestamp('created_at')->useCurrent();
 
             $table->index(['conversation_id', 'id']);
             $table->index(['conversation_id', 'sender_id', 'client_message_id']);

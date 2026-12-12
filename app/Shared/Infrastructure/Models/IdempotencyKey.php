@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Shared\Infrastructure\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use Illuminate\Database\Eloquent\Model;
 
 class IdempotencyKey extends Model
 {
+    use HasFactory;
     protected $table = 'idempotency_keys';
 
     protected $fillable = [
@@ -25,5 +28,10 @@ class IdempotencyKey extends Model
             'response_body' => 'array',
             'expires_at' => 'datetime',
         ];
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\IdempotencyKeyFactory::new();
     }
 }

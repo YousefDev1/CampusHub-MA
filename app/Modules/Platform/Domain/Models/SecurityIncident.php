@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Platform\Domain\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
 use App\Shared\Domain\Traits\HasPublicId;
 use Illuminate\Database\Eloquent\Model;
 
@@ -12,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class SecurityIncident extends Model
 {
+    use HasFactory;
     use HasPublicId;
 
     public const UPDATED_AT = null;
@@ -41,5 +44,10 @@ class SecurityIncident extends Model
             'metadata_json' => 'array',
             'created_at' => 'datetime',
         ];
+    }
+
+    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
+    {
+        return \Database\Factories\SecurityIncidentFactory::new();
     }
 }

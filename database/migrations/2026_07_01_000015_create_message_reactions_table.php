@@ -15,7 +15,7 @@ return new class extends Migration
             $table->foreignId('message_id')->constrained('messages')->cascadeOnDelete();
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             $table->string('emoji', 32);
-            $table->timestamp('created_at');
+            $table->timestamp('created_at')->useCurrent();
 
             $table->unique(['message_id', 'user_id', 'emoji']);
         });
