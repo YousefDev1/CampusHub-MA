@@ -426,11 +426,14 @@ class SguMassiveFactoriesSeeder extends Seeder
             $copyIds = [];
             foreach ($bookRows as $bIdx => $bookId) {
                 for ($c = 1; $c <= 2; $c++) {
-                    $copy = \App\Modules\Library\Domain\Models\BookCopy::query()->create([
-                        'book_id' => $bookId,
-                        'barcode' => 'SGU-BC-'.str_pad((string) ($bIdx * 10 + $c), 6, '0', STR_PAD_LEFT),
-                        'status' => 'available',
-                    ]);
+                    $barcode = 'SGU-BC-'.str_pad((string) ($bIdx * 10 + $c), 6, '0', STR_PAD_LEFT);
+                    $copy = \App\Modules\Library\Domain\Models\BookCopy::query()->firstOrCreate(
+                        ['barcode' => $barcode],
+                        [
+                            'book_id' => $bookId,
+                            'status' => 'available',
+                        ]
+                    );
                     $copyIds[] = $copy->id;
                 }
             }
