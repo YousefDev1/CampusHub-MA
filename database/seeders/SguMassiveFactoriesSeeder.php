@@ -38,6 +38,13 @@ class SguMassiveFactoriesSeeder extends Seeder
         Factory::guessFactoryNamesUsing(fn (string $modelName): string => 'Database\\Factories\\'.class_basename($modelName).'Factory');
 
         $sgu = Institution::query()->where('code', 'SGU')->firstOrFail();
+        if (Student::query()->where('institution_id', $sgu->id)->count() >= 1500) {
+            User::query()->where('institution_id', $sgu->id)->whereNull('user_code')->eachById(function (User $user): void {
+                $user->update(['user_code' => 'SGU-USR-'.str_pad((string) $user->id, 6, '0', STR_PAD_LEFT)]);
+            });
+
+            return;
+        }
         $programs = Program::query()->where('institution_id', $sgu->id)->get();
         $roles = Role::query()->get()->keyBy('slug');
         $admin = User::query()->where('email', 'admin@sgu.edu.eg')->firstOrFail();

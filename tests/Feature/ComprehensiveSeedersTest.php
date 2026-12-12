@@ -103,7 +103,7 @@ class ComprehensiveSeedersTest extends TestCase
         $this->assertSame('269011', User::query()->where('email', 'instructor@sgu.edu.eg')->value('user_code'));
         $this->assertSame(1, DB::table('institutions')->count());
         $this->assertSame('SGU', DB::table('institutions')->value('code'));
-        $this->assertSame(500, DB::table('students')->count());
+        $this->assertSame(1500, DB::table('students')->count());
         $this->assertSame($firstCounts, $this->snapshotKeyCounts());
     }
 
