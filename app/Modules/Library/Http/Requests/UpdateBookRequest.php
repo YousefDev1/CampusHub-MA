@@ -10,6 +10,16 @@ use Illuminate\Validation\Validator;
 
 final class UpdateBookRequest extends BaseFormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if (is_array($this->input('author_ids'))) {
+            $this->merge([
+                'author_ids' => array_map(static fn ($id): string => (string) $id, $this->input('author_ids')),
+            ]);
+        }
+        parent::prepareForValidation();
+    }
+
     /**
      * @return array<string, mixed>
      */

@@ -26,7 +26,7 @@ final class UpdateCourseSectionRequest extends BaseFormRequest
     {
         return [
             'course_offering_id' => ['sometimes', 'required', 'integer', 'exists:course_offerings,id'],
-            'section_code' => ['sometimes', 'required', 'string', 'max:32'],
+            'section_code' => ['sometimes', 'required', 'string', 'max:16'],
             'capacity' => ['sometimes', 'required', 'integer', 'min:1', 'max:65535'],
         ];
     }
