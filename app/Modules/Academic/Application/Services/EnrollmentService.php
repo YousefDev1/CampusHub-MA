@@ -28,13 +28,13 @@ final class EnrollmentService
             /** @var CourseOffering $offering */
             $offering = CourseOffering::whereKey($offeringId)->lockForUpdate()->firstOrFail();
 
-            $existing = Enrollment::query()
+            $existing = Enrollment::withTrashed()
                 ->where('student_id', $studentId)
                 ->where('course_offering_id', $offering->id)
                 ->lockForUpdate()
                 ->first();
 
-            if ($existing !== null && $existing->status !== 'dropped') {
+            if ($existing !== null && ! $existing->trashed() && $existing->status !== 'dropped') {
                 abort(409, 'Student is already enrolled or waitlisted in this course offering.');
             }
 
@@ -42,7 +42,10 @@ final class EnrollmentService
             $status = $hasCapacity ? 'enrolled' : 'waitlisted';
 
             if ($existing !== null) {
-                $fromStatus = $existing->status;
+                $fromStatus = $existing->trashed() ? 'dropped' : $existing->status;
+                if ($existing->trashed()) {
+                    $existing->restore();
+                }
                 $existing->forceFill([
                     'course_section_id' => $sectionId,
                     'status' => $status,
@@ -143,7 +146,10 @@ final class EnrollmentService
             }
 
             $fromStatus = $lockedEnrollment->status;
-            $lockedEnrollment->forceFill(['status' => 'dropped'])->save();
+            $lockedEnrollment->forceFill([
+                'status' => 'dropped',
+                'dropped_at' => now(),
+            ])->save();
 
             EnrollmentStatusHistory::query()->create([
                 'enrollment_id' => $enrollment->id,

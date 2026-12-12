@@ -89,7 +89,7 @@ class GradebookController extends BaseApiController
             $user?->id,
         );
 
-        return $this->created(new StudentCourseGradeResource($grade->loadMissing('enrollment')));
+        return $this->created(new StudentCourseGradeResource($grade->loadMissing(['enrollment.courseOffering.course', 'enrollment.courseOffering.term', 'enrollment.student.user'])));
     }
 
     public function publish(Request $request, string $grade): JsonResponse
@@ -103,7 +103,7 @@ class GradebookController extends BaseApiController
 
         $published = $this->gradebookService->publishGrade($model, $user?->id);
 
-        return $this->success(new StudentCourseGradeResource($published->loadMissing('enrollment')));
+        return $this->success(new StudentCourseGradeResource($published->loadMissing(['enrollment.courseOffering.course', 'enrollment.courseOffering.term', 'enrollment.student.user'])));
     }
 
     public function requestAmendment(StoreGradeAmendmentRequest $request, string $grade): JsonResponse
@@ -223,7 +223,7 @@ class GradebookController extends BaseApiController
             }
         }
 
-        return $this->success(new StudentCourseGradeResource($model->fresh(['enrollment'])));
+        return $this->success(new StudentCourseGradeResource($model->fresh(['enrollment.courseOffering.course', 'enrollment.courseOffering.term', 'enrollment.student.user'])));
     }
 
     public function batch(BatchGradesRequest $request): JsonResponse
