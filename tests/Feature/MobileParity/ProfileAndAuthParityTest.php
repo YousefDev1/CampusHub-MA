@@ -62,14 +62,18 @@ final class ProfileAndAuthParityTest extends TestCase
             ->patchJson('/api/v1/auth/me', [
                 'name' => 'Updated Name',
                 'name_ar' => 'اسم محدث',
+                'email' => 'hacked@example.com',
+                'user_code' => '999999',
                 'bio' => 'Computer Science senior.',
                 'phone' => '+201112223334',
                 'avatar_media_id' => '01JEXAMPLEAVATARMEDIA00001',
             ]);
 
+        // Normal users cannot alter identity fields (name, name_ar, email, user_code)
         $response->assertStatus(200)
-            ->assertJsonPath('data.name', 'Updated Name')
-            ->assertJsonPath('data.name_ar', 'اسم محدث')
+            ->assertJsonPath('data.name', 'Old Name')
+            ->assertJsonPath('data.name_ar', null)
+            ->assertJsonPath('data.email', 'student@example.com')
             ->assertJsonPath('data.bio', 'Computer Science senior.')
             ->assertJsonPath('data.avatar_media_id', '01JEXAMPLEAVATARMEDIA00001');
     }

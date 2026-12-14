@@ -205,7 +205,12 @@ final class AuthController extends BaseApiController
         $validated = $request->validated();
 
         $user = $request->user();
-        $userFillable = array_intersect_key($validated, array_flip(['name', 'name_ar', 'phone', 'avatar_media_id']));
+        $isAdmin = $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'registrar');
+        $allowedUserFields = $isAdmin
+            ? ['name', 'name_ar', 'phone', 'avatar_media_id']
+            : ['phone', 'avatar_media_id'];
+
+        $userFillable = array_intersect_key($validated, array_flip($allowedUserFields));
         if (! empty($userFillable)) {
             $user->fill($userFillable)->save();
         }

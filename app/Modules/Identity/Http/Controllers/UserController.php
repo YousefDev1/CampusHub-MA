@@ -101,7 +101,7 @@ final class UserController extends BaseApiController
 
         $validated = $request->validated();
         if ($isSelf && ! $this->canManageUsers($actor)) {
-            unset($validated['status']);
+            unset($validated['status'], $validated['name'], $validated['name_ar'], $validated['email'], $validated['user_code']);
         }
 
         $user->fill($validated)->save();
