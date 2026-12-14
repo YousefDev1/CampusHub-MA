@@ -22,6 +22,7 @@ import com.sgu.app.navigation.homeRouteForRole
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,7 +72,9 @@ class SguAppState @JvmOverloads constructor(
         }
     }
     internal val pusherChatClient = PusherChatClient(
-        isNetworkAvailable = { !isCurrentlyOffline() }
+        isNetworkAvailable = { !isCurrentlyOffline() },
+        tokenProvider = { syncService?.currentAccessToken() },
+        refreshAccessToken = { syncService?.tryRefreshAccessTokenForRealtime() },
     )
 
     @PublishedApi
@@ -127,6 +130,8 @@ class SguAppState @JvmOverloads constructor(
         if (authSessionGeneration.get() != opGeneration) return
         pendingSnapshotPersistJob?.cancel()
         pendingSnapshotPersistJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(300L)
+            if (authSessionGeneration.get() != opGeneration) return@launch
             val encoded = SguSnapshotCacheCodec.encode(snapshot) ?: return@launch
             synchronized(snapshotPersistLock) {
                 if (authSessionGeneration.get() == opGeneration) {
@@ -211,7 +216,20 @@ class SguAppState @JvmOverloads constructor(
         }
         viewModelScope.launch {
             repository.snapshotFlow.collect { snap ->
-                _uiState.update { s -> if (s.data === snap) s else s.copy(data = snap) }
+                val wasSame = _uiState.value.data === snap
+                if (!wasSame) {
+                    _uiState.update { s -> if (s.data === snap) s else s.copy(data = snap) }
+                    if (_uiState.value.isAuthenticated) {
+                        persistCachedSnapshot(snap)
+                    }
+                    val pusherKey = snap.platformPolicy.pusherAppKey
+                    if (!pusherKey.isNullOrBlank()) {
+                        pusherChatClient.updateConfig(
+                            appKey = pusherKey,
+                            cluster = snap.platformPolicy.pusherCluster ?: "eu",
+                        )
+                    }
+                }
             }
         }
         viewModelScope.launch {
@@ -348,7 +366,9 @@ class SguAppState @JvmOverloads constructor(
             current.copy(
                 currentRoute = route,
                 backStack = updatedStack,
-                permissionDeniedRoute = null
+                permissionDeniedRoute = null,
+                screenErrorEn = null,
+                screenErrorAr = null,
             )
         }
         ensureRouteDataLoaded(route)
@@ -380,7 +400,9 @@ class SguAppState @JvmOverloads constructor(
             it.copy(
                 currentRoute = route,
                 backStack = listOf(route),
-                permissionDeniedRoute = null
+                permissionDeniedRoute = null,
+                screenErrorEn = null,
+                screenErrorAr = null,
             )
         }
         ensureRouteDataLoaded(route)
@@ -395,7 +417,9 @@ class SguAppState @JvmOverloads constructor(
             it.copy(
                 currentRoute = newStack.last(),
                 backStack = newStack,
-                permissionDeniedRoute = null
+                permissionDeniedRoute = null,
+                screenErrorEn = null,
+                screenErrorAr = null,
             )
         }
         return true
@@ -722,6 +746,9 @@ class SguAppState @JvmOverloads constructor(
         SguRoute.ExamsSchedule -> "timetable"
         is SguRoute.ExamDetail -> "exams"
         SguRoute.AttendanceOverview -> "attendance"
+        SguRoute.InstructorAttendance -> "instructor_attendance"
+        SguRoute.FinanceHub,
+        SguRoute.FinanceTransactions -> "finance"
         SguRoute.EventsList,
         is SguRoute.EventDetail -> "events"
         SguRoute.LibraryCatalog,
@@ -761,6 +788,9 @@ class SguAppState @JvmOverloads constructor(
         SguRoute.ExamsSchedule -> data.timetable.isEmpty() && data.exams.isEmpty()
         is SguRoute.ExamDetail -> data.exams.isEmpty()
         SguRoute.AttendanceOverview -> data.attendanceRecords.isEmpty()
+        SguRoute.InstructorAttendance -> data.timetable.isEmpty() && data.attendanceExcuses.isEmpty()
+        SguRoute.FinanceHub,
+        SguRoute.FinanceTransactions -> data.financeAssessments.isEmpty() && data.paymentTransactions.isEmpty()
         SguRoute.EventsList,
         is SguRoute.EventDetail -> data.events.isEmpty()
         SguRoute.LibraryCatalog,
@@ -784,6 +814,8 @@ class SguAppState @JvmOverloads constructor(
             UserRole.STAFF_ACADEMIC_AFFAIRS -> data.courses.isEmpty() && data.studentGradeRows.isEmpty()
             UserRole.STAFF_STUDENT_AFFAIRS -> data.adminRequests.isEmpty() && data.complaints.isEmpty()
             UserRole.STAFF_SUPPORT -> data.supportTickets.isEmpty() && data.complaints.isEmpty()
+            UserRole.STAFF_FINANCE -> data.financeAssessments.isEmpty() && data.paymentTransactions.isEmpty()
+            UserRole.STAFF_GENERAL -> data.announcements.isEmpty() && data.departments.isEmpty()
             UserRole.STUDENT -> false
         }
         else -> false
@@ -867,13 +899,19 @@ class SguAppState @JvmOverloads constructor(
             timetable = if (failed("/class-sessions")) incoming.timetable.ifEmpty { existing.timetable } else incoming.timetable,
             exams = if (failed("/exam-sessions")) incoming.exams.ifEmpty { existing.exams } else incoming.exams,
             attendanceRecords = if (failed("/attendance")) incoming.attendanceRecords.ifEmpty { existing.attendanceRecords } else incoming.attendanceRecords,
+            attendanceExcuses = if (failed("/attendance/excuses")) incoming.attendanceExcuses.ifEmpty { existing.attendanceExcuses } else incoming.attendanceExcuses,
+            financeAssessments = if (failed("/finance/assessments")) incoming.financeAssessments.ifEmpty { existing.financeAssessments } else incoming.financeAssessments,
+            paymentTransactions = if (failed("/finance/transactions")) incoming.paymentTransactions.ifEmpty { existing.paymentTransactions } else incoming.paymentTransactions,
             adminRequests = if (failed("/service-requests")) incoming.adminRequests.ifEmpty { existing.adminRequests } else incoming.adminRequests,
             supportTickets = if (failed("/support-tickets")) incoming.supportTickets.ifEmpty { existing.supportTickets } else incoming.supportTickets,
             complaints = if (failed("/complaints")) incoming.complaints.ifEmpty { existing.complaints } else incoming.complaints,
             faculties = if (failed("/faculties")) incoming.faculties.ifEmpty { existing.faculties } else incoming.faculties,
             departments = if (failed("/departments")) incoming.departments.ifEmpty { existing.departments } else incoming.departments,
+            departmentContacts = if (failed("/departments/contacts", "/departments")) incoming.departmentContacts.ifEmpty { existing.departmentContacts } else incoming.departmentContacts,
+            courseMaterials = if (failed("/courses")) incoming.courseMaterials.ifEmpty { existing.courseMaterials } else incoming.courseMaterials,
             studentGradeRows = if (failed("/grades")) incoming.studentGradeRows.ifEmpty { existing.studentGradeRows } else incoming.studentGradeRows,
             analyticsSummary = incoming.analyticsSummary ?: if (failed("/analytics")) existing.analyticsSummary else null,
+            platformPolicy = if (failed("/platform/settings")) existing.platformPolicy else incoming.platformPolicy,
         )
     }
 }

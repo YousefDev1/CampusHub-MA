@@ -87,6 +87,7 @@ sealed interface SguRoute {
     // Module F – Timetable, Campus Directory & Exams
     // ------------------------------------------------------------------------
     data object Timetable : SguRoute
+    data object InstructorAttendance : SguRoute
     data object RoomDirectory : SguRoute
     data class RoomDetail(val roomId: String) : SguRoute
     data object ExamsSchedule : SguRoute
@@ -98,7 +99,6 @@ sealed interface SguRoute {
     // ------------------------------------------------------------------------
     data object AnnouncementsFeed : SguRoute
     data class AnnouncementDetail(val announcementId: String) : SguRoute
-    data class CreateAnnouncement(val editAnnouncementId: String? = null) : SguRoute
 
     // ------------------------------------------------------------------------
     // Module H – Campus Events
@@ -106,7 +106,6 @@ sealed interface SguRoute {
     data object EventsList : SguRoute
     data class EventDetail(val eventId: String) : SguRoute
     data class EventTicket(val eventId: String) : SguRoute
-    data class EventCheckIn(val eventId: String) : SguRoute
     data class EventFeedbackScreen(val eventId: String) : SguRoute
 
     // ------------------------------------------------------------------------
@@ -125,7 +124,6 @@ sealed interface SguRoute {
     data class SubmitServiceRequest(val serviceId: String? = null) : SguRoute
     data object MyRequests : SguRoute
     data class RequestDetail(val requestId: String) : SguRoute
-    data class StaffRequestReview(val requestId: String) : SguRoute
     data object DepartmentDirectory : SguRoute
 
     // ------------------------------------------------------------------------
@@ -157,6 +155,12 @@ sealed interface SguRoute {
     // Module N – Notifications Center
     // ------------------------------------------------------------------------
     data object NotificationsCenter : SguRoute
+
+    // ------------------------------------------------------------------------
+    // Module O – Tuition & Finance
+    // ------------------------------------------------------------------------
+    data object FinanceHub : SguRoute
+    data object FinanceTransactions : SguRoute
 }
 
 /**
@@ -183,44 +187,36 @@ fun homeRouteForRole(role: UserRole): SguRoute = when (role) {
     UserRole.STAFF_STUDENT_AFFAIRS,
     UserRole.STAFF_ACADEMIC_AFFAIRS,
     UserRole.STAFF_DEPT_HEAD,
-    UserRole.STAFF_SUPPORT -> SguRoute.StaffHome
+    UserRole.STAFF_SUPPORT,
+    UserRole.STAFF_FINANCE,
+    UserRole.STAFF_GENERAL -> SguRoute.StaffHome
 }
 
 /**
  * Student gets the full 5-tab navigation bar; non-student roles get a clean
- * 3-tab navigation bar (Manage CRUD, Home KPIs, Profile).
+ * 3-tab navigation bar (View-Only Workspace, Home KPIs, Profile).
  */
 fun bottomNavTabsForRole(role: UserRole): List<SguNavTab> = when (role) {
     UserRole.STUDENT -> listOf(
-        SguNavTab(SguRoute.StudentHome, "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
+        SguNavTab(SguRoute.StudentHome, "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home, showBadge = true),
         SguNavTab(SguRoute.CoursesList, "Academics", "الدراسة", Icons.Filled.School, Icons.Outlined.School),
-        SguNavTab(SguRoute.ServicesHub, "Services", "الخدمات", Icons.Filled.Tune, Icons.Outlined.Tune),
+        SguNavTab(SguRoute.ServicesHub, "Services", "الخدمات", Icons.Filled.Tune, Icons.Outlined.Tune, showBadge = true),
         SguNavTab(SguRoute.CommunityFeed, "Community", "المجتمع", Icons.Filled.Groups, Icons.Outlined.Groups),
         SguNavTab(SguRoute.Profile, "Profile", "حسابي", Icons.Filled.Person, Icons.Outlined.Person)
     )
     else -> listOf(
-        SguNavTab(SguRoute.RoleManage, "Manage", "الإدارة", Icons.Filled.Tune, Icons.Outlined.Tune),
+        SguNavTab(SguRoute.RoleManage, "Workspace", "الإدارة", Icons.Filled.Tune, Icons.Outlined.Tune),
         SguNavTab(homeRouteForRole(role), "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
         SguNavTab(SguRoute.Profile, "Profile", "حسابي", Icons.Filled.Person, Icons.Outlined.Person)
     )
 }
 
 /**
- * Fine-grained action-level RBAC permissions enforced by [SguAppState.requirePermission]
- * before any privileged server mutation is dispatched.
+ * Fine-grained action-level RBAC permissions enforced before privileged mutations.
  */
 enum class SguPermission {
-    MANAGE_GRADES,
-    APPROVE_GRADES,
-    PUBLISH_GRADES,
     MANAGE_ATTENDANCE,
-    POST_OFFICIAL_ANNOUNCEMENTS,
-    CHECK_IN_EVENTS,
-    MANAGE_STAFF_REQUESTS,
-    MANAGE_COMPLAINTS,
-    MANAGE_SUPPORT_TICKETS,
-    ADMIN_GOVERNANCE,
-    ADMIN_AUDIT_LOGS,
+    MANAGE_PERSONAL_FINANCE,
 }
 
 object SguRbac {
@@ -239,45 +235,108 @@ object SguRbac {
         SguRoute.RoleSelection,
         SguRoute.AccountPending -> true
 
-        // Role-specific Home screens
-        SguRoute.StudentHome -> role == UserRole.STUDENT || role == UserRole.ADMIN
-        SguRoute.AcademicProfile, SguRoute.PersonalDossier -> role == UserRole.STUDENT
-        SguRoute.InstructorHome -> role == UserRole.TEACHING_ASSISTANT || role == UserRole.STAFF_DEPT_HEAD || role == UserRole.ADMIN
-        SguRoute.StaffHome -> role.isStaff || role == UserRole.ADMIN
+        // Personal account, messaging & campus read-only info (all roles)
+        SguRoute.Profile,
+        SguRoute.EditProfile,
+        SguRoute.AccountSettings,
+        SguRoute.NotificationSettings,
+        SguRoute.PrivacySettings,
+        SguRoute.SecuritySettings,
+        SguRoute.ActiveSessions,
+        SguRoute.LanguageAppearance,
+        SguRoute.HelpAbout,
+        SguRoute.NotificationsCenter,
+        SguRoute.ChatList,
+        is SguRoute.ChatRoom,
+        SguRoute.NewConversation,
+        is SguRoute.SharedMedia,
+        SguRoute.GlobalSearch,
+        SguRoute.AnnouncementsFeed,
+        is SguRoute.AnnouncementDetail,
+        SguRoute.RoomDirectory,
+        is SguRoute.RoomDetail,
+        SguRoute.DepartmentDirectory,
+        SguRoute.EventsList,
+        is SguRoute.EventDetail,
+        SguRoute.LibraryCatalog,
+        is SguRoute.BookDetail -> true
+
+        // Student-only routes
+        SguRoute.StudentHome,
+        SguRoute.ServicesHub,
+        SguRoute.AcademicProfile,
+        SguRoute.PersonalDossier,
+        is SguRoute.CourseMaterials,
+        is SguRoute.CourseAssignments,
+        is SguRoute.AssignmentDetail,
+        SguRoute.CourseRegistration,
+        SguRoute.AttendanceOverview,
+        SguRoute.GradesOverview,
+        is SguRoute.CourseGradesDetail,
+        SguRoute.TranscriptView,
+        SguRoute.GpaCalculator,
+        SguRoute.InstructorFeedbackList,
+        SguRoute.ExamsSchedule,
+        is SguRoute.ExamDetail,
+        SguRoute.ExamNotifications,
+        is SguRoute.EventTicket,
+        is SguRoute.EventFeedbackScreen,
+        SguRoute.ServiceCatalog,
+        is SguRoute.ServiceDetail,
+        is SguRoute.SubmitServiceRequest,
+        SguRoute.SupportHome,
+        SguRoute.FaqList,
+        SguRoute.CreateTicket,
+        SguRoute.SubmitComplaint,
+        SguRoute.CommunityFeed,
+        SguRoute.CreatePost,
+        is SguRoute.PostDetail,
+        SguRoute.MyBorrowedBooks -> role == UserRole.STUDENT
+
+        // Finance (Student owns personal finance; Finance Officer / Admin view-only)
+        SguRoute.FinanceHub,
+        SguRoute.FinanceTransactions ->
+            role == UserRole.STUDENT || role == UserRole.STAFF_FINANCE || role == UserRole.ADMIN
+
+        // Academic courses & timetable (Student + Academic roles)
+        SguRoute.CoursesList,
+        is SguRoute.CourseDetail,
+        SguRoute.Timetable ->
+            role == UserRole.STUDENT ||
+                role == UserRole.TEACHING_ASSISTANT ||
+                role == UserRole.STAFF_DEPT_HEAD ||
+                role == UserRole.STAFF_ACADEMIC_AFFAIRS ||
+                role == UserRole.ADMIN
+
+        // Instructor Attendance & Excuse Review (TA/Instructor only)
+        SguRoute.InstructorAttendance -> role == UserRole.TEACHING_ASSISTANT
+
+        // Role-specific dashboards & View-Only operational workspaces
+        SguRoute.InstructorHome -> role == UserRole.TEACHING_ASSISTANT
+        SguRoute.StaffHome -> role.isStaff
         SguRoute.AdminHome, SguRoute.AdminDashboard -> role == UserRole.ADMIN
         SguRoute.RoleManage -> role != UserRole.STUDENT
 
-        // Official Announcement Authoring
-        is SguRoute.CreateAnnouncement -> role.canPostOfficialAnnouncements
-
-        // Event Organizer Check-In
-        is SguRoute.EventCheckIn ->
-            role == UserRole.STAFF_STUDENT_AFFAIRS ||
-                role == UserRole.TEACHING_ASSISTANT ||
+        // Shared Request / Support / Complaint views (Student creates; Staff/Admin View-Only)
+        SguRoute.MyRequests,
+        is SguRoute.RequestDetail -> role == UserRole.STUDENT || role.isStaff || role == UserRole.ADMIN
+        SguRoute.SupportTickets,
+        is SguRoute.TicketDetail ->
+            role == UserRole.STUDENT ||
+                role == UserRole.STAFF_SUPPORT ||
+                role == UserRole.STAFF_GENERAL ||
                 role == UserRole.ADMIN
-
-        // Staff Request Review
-        is SguRoute.StaffRequestReview -> role.isStaff || role == UserRole.ADMIN
-
-        // Shared Campus Screens
-        else -> true
+        SguRoute.ComplaintsList ->
+            role == UserRole.STUDENT ||
+                role == UserRole.STAFF_STUDENT_AFFAIRS ||
+                role == UserRole.STAFF_SUPPORT ||
+                role == UserRole.STAFF_GENERAL ||
+                role == UserRole.ADMIN
     }
 
     fun canPerform(role: UserRole, permission: SguPermission): Boolean = when (permission) {
-        SguPermission.MANAGE_GRADES -> role.canManageGrades
-        SguPermission.APPROVE_GRADES -> role.canApproveGrades
-        SguPermission.PUBLISH_GRADES -> role.canPublishGrades
-        SguPermission.MANAGE_ATTENDANCE -> role.canManageGrades
-        SguPermission.POST_OFFICIAL_ANNOUNCEMENTS -> role.canPostOfficialAnnouncements
-        SguPermission.CHECK_IN_EVENTS ->
-            role == UserRole.STAFF_STUDENT_AFFAIRS ||
-                role == UserRole.TEACHING_ASSISTANT ||
-                role == UserRole.ADMIN
-        SguPermission.MANAGE_STAFF_REQUESTS -> role.isStaff || role == UserRole.ADMIN
-        SguPermission.MANAGE_COMPLAINTS -> role == UserRole.STAFF_STUDENT_AFFAIRS || role == UserRole.ADMIN
-        SguPermission.MANAGE_SUPPORT_TICKETS -> role == UserRole.STAFF_SUPPORT || role == UserRole.ADMIN
-        SguPermission.ADMIN_GOVERNANCE -> role == UserRole.ADMIN
-        SguPermission.ADMIN_AUDIT_LOGS -> role == UserRole.ADMIN
+        SguPermission.MANAGE_ATTENDANCE -> role == UserRole.TEACHING_ASSISTANT
+        SguPermission.MANAGE_PERSONAL_FINANCE -> role == UserRole.STUDENT
     }
 
     fun isAuthRoute(route: SguRoute): Boolean = when (route) {

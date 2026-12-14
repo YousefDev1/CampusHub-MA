@@ -76,6 +76,7 @@ import com.sgu.app.core.designsystem.components.feedback.SguPullToRefreshBox
 import com.sgu.app.core.designsystem.components.feedback.LoadingStateView
 import com.sgu.app.core.designsystem.components.feedback.OfflineStateView
 import com.sgu.app.core.designsystem.components.feedback.PermissionDeniedView
+import com.sgu.app.features.academic.AcademicViewModel
 import com.sgu.app.features.academic.AssignmentDetailScreen
 import com.sgu.app.features.academic.CourseAssignmentsScreen
 import com.sgu.app.features.academic.CourseDetailScreen
@@ -85,10 +86,11 @@ import com.sgu.app.features.academic.CourseRegistrationScreen
 import com.sgu.app.features.academic.CoursesListScreen
 import com.sgu.app.features.academic.GpaCalculatorScreen
 import com.sgu.app.features.academic.GradesOverviewScreen
+import com.sgu.app.features.academic.InstructorAttendanceScreen
 import com.sgu.app.features.academic.InstructorFeedbackScreen
 import com.sgu.app.features.announcements.AnnouncementDetailScreen
 import com.sgu.app.features.announcements.AnnouncementsFeedScreen
-import com.sgu.app.features.announcements.CreateEditAnnouncementScreen
+import com.sgu.app.features.finance.FinanceHubScreen
 import com.sgu.app.features.profile.AcademicProfileScreen
 import com.sgu.app.features.profile.PersonalDossierScreen
 import com.sgu.app.features.auth.AccountPendingScreen
@@ -111,7 +113,6 @@ import com.sgu.app.features.chat.ChatListScreen
 import com.sgu.app.features.chat.ChatRoomScreen
 import com.sgu.app.features.chat.NewConversationScreen
 import com.sgu.app.features.chat.SharedMediaScreen
-import com.sgu.app.features.events.EventCheckInScreen
 import com.sgu.app.features.events.EventDetailScreen
 import com.sgu.app.features.events.EventFeedbackScreen
 import com.sgu.app.features.events.EventTicketScreen
@@ -128,7 +129,6 @@ import com.sgu.app.features.services.RequestDetailScreen
 import com.sgu.app.features.services.ServiceCatalogScreen
 import com.sgu.app.features.services.ServiceDetailScreen
 import com.sgu.app.features.services.ServicesHubScreen
-import com.sgu.app.features.services.StaffRequestReviewScreen
 import com.sgu.app.features.services.SubmitComplaintScreen
 import com.sgu.app.features.services.SubmitServiceRequestScreen
 import com.sgu.app.features.social.CommunityFeedScreen
@@ -641,8 +641,10 @@ fun SguApp(
 }
 
 private fun badgeCountForTab(route: SguRoute, uiState: SguUiState): Int = when (route) {
+    SguRoute.StudentHome,
     SguRoute.NotificationsCenter -> uiState.unreadNotificationsCount
     SguRoute.ChatList -> uiState.unreadMessagesCount
+    SguRoute.ServicesHub,
     SguRoute.MyRequests -> uiState.data.adminRequests.count {
         it.status == RequestStatus.PENDING ||
             it.status == RequestStatus.IN_REVIEW ||
@@ -749,6 +751,27 @@ private fun SguRouteContent(
         )
         SguRoute.CourseRegistration -> CourseRegistrationScreen(uiState = uiState, appState = appState)
         SguRoute.AttendanceOverview -> AttendanceOverviewScreen(uiState = uiState, appState = appState)
+        SguRoute.InstructorAttendance -> {
+            val academicViewModel: AcademicViewModel = viewModel()
+            val academicUiState by academicViewModel.uiState.collectAsStateWithLifecycle()
+            InstructorAttendanceScreen(
+                isArabic = uiState.isArabic,
+                timetable = uiState.data.timetable,
+                roster = academicUiState.activeRoster,
+                excuses = uiState.data.attendanceExcuses,
+                isLoadingRoster = academicUiState.isLoadingRoster,
+                isMutating = academicUiState.isMutating,
+                isRefreshing = uiState.isManualRefreshing,
+                onRefresh = { appState.refreshCurrentScreen() },
+                onLoadRoster = { offeringId -> academicViewModel.loadSessionRoster(offeringId) },
+                onSaveSession = { sessionId, records, remarks ->
+                    academicViewModel.saveAttendanceSession(sessionId, records, remarks)
+                },
+                onApproveExcuse = { excuseId -> academicViewModel.approveAttendanceExcuse(excuseId) },
+                onRejectExcuse = { excuseId -> academicViewModel.rejectAttendanceExcuse(excuseId) },
+                onBack = { appState.navigateBack() },
+            )
+        }
 
         // --------------------------------------------------------------------
         // Module E – Grades, GPA & Approval Workflow
@@ -797,10 +820,6 @@ private fun SguRouteContent(
             announcementId = route.announcementId,
             appState = appState
         )
-        is SguRoute.CreateAnnouncement -> CreateEditAnnouncementScreen(
-            appState = appState,
-            editAnnouncementId = route.editAnnouncementId
-        )
 
         // --------------------------------------------------------------------
         // Module H – Campus Events
@@ -811,10 +830,6 @@ private fun SguRouteContent(
             appState = appState
         )
         is SguRoute.EventTicket -> EventTicketScreen(
-            eventId = route.eventId,
-            appState = appState
-        )
-        is SguRoute.EventCheckIn -> EventCheckInScreen(
             eventId = route.eventId,
             appState = appState
         )
@@ -946,12 +961,9 @@ private fun SguRouteContent(
         )
 
         // --------------------------------------------------------------------
-        // Module O – Staff Operational Desks
+        // Module O – Student & Staff Finance
         // --------------------------------------------------------------------
-        is SguRoute.StaffRequestReview -> StaffRequestReviewScreen(
-            requestId = route.requestId,
-            appState = appState
-        )
-
+        SguRoute.FinanceHub -> FinanceHubScreen(appState = appState, initialTab = 0)
+        SguRoute.FinanceTransactions -> FinanceHubScreen(appState = appState, initialTab = 1)
     }
 }

@@ -59,11 +59,18 @@ internal fun SguAppState.roleToBackendSlug(role: UserRole): String = role.backen
 
 fun SguAppState.subscribeConversationRealtime(conversationId: String) {
     val token = syncService?.currentAccessToken() ?: return
-    val currentUserId = _uiState.value.currentUser.id
+    val opGeneration = authSessionGeneration.get()
+    val currentUser = _uiState.value.currentUser
+    val currentUserId = currentUser.id
+    val currentStudentNumId = currentUser.studentNumericId
     pusherChatClient.subscribe(conversationId, token) { incoming ->
+        if (authSessionGeneration.get() != opGeneration) return@subscribe
         val msgId = incoming.id.ifBlank { return@subscribe }
         val text = incoming.body.orEmpty()
-        val isFromMe = incoming.sender_id.isNotBlank() && incoming.sender_id.equals(currentUserId, ignoreCase = true)
+        val isFromMe = incoming.sender_id.isNotBlank() && (
+            incoming.sender_id.equals(currentUserId, ignoreCase = true) ||
+                (currentStudentNumId.isNotBlank() && incoming.sender_id == currentStudentNumId)
+            )
         val localTimestamp = formatIsoToLocalTimestamp(incoming.created_at).ifBlank { formatNowLocalTimestamp() }
         val mapped = ChatMessage(
             id = msgId,
@@ -78,6 +85,7 @@ fun SguAppState.subscribeConversationRealtime(conversationId: String) {
             isRead = false,
         )
         viewModelScope.launch {
+            if (authSessionGeneration.get() != opGeneration) return@launch
             val isViewingThisChat = _uiState.value.currentRoute == SguRoute.ChatRoom(mapped.conversationId)
             if (!isFromMe && isViewingThisChat) {
                 runCatching { syncService.markConversationRead(conversationId, msgId) }
@@ -108,7 +116,7 @@ fun SguAppState.subscribeConversationRealtime(conversationId: String) {
                 val user = _uiState.value.currentUser
                 val usersById = _uiState.value.data.users.associateBy { it.id }
                 val res = service?.getConversationMessages(mapped.conversationId, user, usersById)
-                if (res is ApiResult.Success) {
+                if (res is ApiResult.Success && authSessionGeneration.get() == opGeneration) {
                     updateDataSnapshot { d ->
                         d.copy(chatMessages = d.chatMessages.filterNot { it.conversationId == mapped.conversationId } + res.data)
                     }

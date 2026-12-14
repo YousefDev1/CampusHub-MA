@@ -82,10 +82,11 @@ fun SguAppState.logout(allDevices: Boolean = false) {
         }
     }
     if (service != null) {
+        val deviceIdToUnregister = sessionDeviceId
         val prevLogout = pendingLogoutJob
         pendingLogoutJob = viewModelScope.launch {
             prevLogout?.join()
-            runCatching { service.logout(allDevices) }
+            runCatching { service.logout(allDevices, devicePublicId = deviceIdToUnregister) }
         }
     }
 }
@@ -233,12 +234,13 @@ fun SguAppState.restoreSession() {
             }
             is ApiResult.HttpError -> {
                 if (authSessionGeneration.get() != opGeneration) return@launch
-                val unauthorized = result.statusCode == 401 || result.statusCode == 403
+                val unauthorized = result.statusCode == 401 || result.statusCode == 403 || result.statusCode == 422
                 if (unauthorized) {
                     userSessionStore.incrementGeneration()
                     sessionLoadedRouteKeys.clear()
                     persistCachedUser(null)
                     persistCachedSnapshot(null)
+                    syncService?.clearCache()
                     userSessionStore.update {
                         it.copy(
                             isAuthenticated = false,
@@ -269,17 +271,26 @@ fun SguAppState.restoreSession() {
                         }
                     }
                 } else {
+                    val safeMsg = ApiResult.sanitizeUserMessage(
+                        result.message,
+                        "Temporary server issue. Showing cached data."
+                    )
                     _uiState.update {
+                        val keepCached = hasInstantSession && it.currentUser.id.isNotBlank()
                         it.copy(
                             isLoading = false,
+                            isSyncing = false,
                             isRestoringSession = false,
-                            isAuthenticated = false,
-                            currentUser = User.empty(),
-                            currentRoute = if (it.currentRoute == SguRoute.Splash) SguRoute.Welcome else it.currentRoute,
-                            backStack = if (it.currentRoute == SguRoute.Splash) listOf(SguRoute.Welcome) else it.backStack,
-                            screenErrorEn = result.message,
-                            screenErrorAr = result.message,
-                            authError = result.message
+                            isAuthenticated = keepCached,
+                            isOffline = keepCached,
+                            currentRoute = if (!keepCached && it.currentRoute == SguRoute.Splash) SguRoute.Welcome else it.currentRoute,
+                            backStack = if (!keepCached && it.currentRoute == SguRoute.Splash) listOf(SguRoute.Welcome) else it.backStack,
+                            screenErrorEn = safeMsg,
+                            screenErrorAr = "تعذر تحديث البيانات من الخادم حالياً.",
+                            authError = if (keepCached) null else safeMsg,
+                            lastBannerMessageEn = safeMsg,
+                            lastBannerMessageAr = "تعذر تحديث البيانات من الخادم حالياً.",
+                            isBannerError = true
                         )
                     }
                 }
@@ -319,6 +330,7 @@ fun SguAppState.onSessionExpired() {
     activeMutationCount.set(0)
     activeSyncCount.set(0)
     pusherChatClient.disconnect()
+    syncService?.clearCache()
     persistCachedUser(null)
     sessionLoadedRouteKeys.clear()
     persistCachedSnapshot(null)
