@@ -3,7 +3,7 @@
 
     <style name="Theme.SGU" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/sgu_splash_canvas</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowSplashScreenBackground">@color/sgu_splash_canvas</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_empty</item>
         <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>

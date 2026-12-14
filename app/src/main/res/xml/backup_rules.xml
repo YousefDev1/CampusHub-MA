@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <exclude domain="sharedpref" path="sgu_secure_auth_prefs.xml" />
-    <exclude domain="sharedpref" path="sgu_fallback_auth_prefs.xml" />
     <exclude domain="sharedpref" path="sgu_fcm_prefs.xml" />
     <exclude domain="sharedpref" path="sgu_app_preferences.xml" />
     <exclude domain="file" path="sgu_snapshot_cache_v1.json" />
     <exclude domain="file" path="sgu_snapshot_cache_v1.enc" />
+    <exclude domain="file" path="sgu_user_profile_v1.enc" />
 </full-backup-content>

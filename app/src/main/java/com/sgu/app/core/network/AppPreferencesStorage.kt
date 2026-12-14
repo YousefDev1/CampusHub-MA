@@ -67,9 +67,16 @@ class SharedPreferencesAppPreferences(context: Context) : AppPreferencesStorage 
     private val appContext = context.applicationContext
     private val prefs: SharedPreferences =
         appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val snapshotCipher: AndroidKeystoreSnapshotCipher = AndroidKeystoreSnapshotCipher()
     private val snapshotStore: EncryptedSnapshotStore = EncryptedSnapshotStore(
         directory = appContext.filesDir,
-        cipher = AndroidKeystoreSnapshotCipher(),
+        cipher = snapshotCipher,
+    )
+    private val userProfileStore: EncryptedSnapshotStore = EncryptedSnapshotStore(
+        directory = appContext.filesDir,
+        cipher = snapshotCipher,
+        encryptedFilename = "sgu_user_profile_v1.enc",
+        legacyPlaintextFilename = "sgu_user_profile_v1.json",
     )
 
     override fun getIsArabic(): Boolean? =
@@ -93,12 +100,21 @@ class SharedPreferencesAppPreferences(context: Context) : AppPreferencesStorage 
         prefs.edit().putBoolean(KEY_HAS_COMPLETED_ONBOARDING, completed).apply()
     }
 
-    override fun getCachedUserJson(): String? = prefs.getString(KEY_CACHED_USER, null)
+    override fun getCachedUserJson(): String? {
+        val encrypted = userProfileStore.readSnapshotJson()
+        if (!encrypted.isNullOrBlank()) return encrypted
+        // One-time migration from legacy plaintext SharedPreferences entry
+        val legacy = prefs.getString(KEY_CACHED_USER, null)?.takeIf { it.isNotBlank() } ?: return null
+        userProfileStore.writeSnapshotJson(legacy)
+        prefs.edit().remove(KEY_CACHED_USER).apply()
+        return legacy
+    }
 
     override fun setCachedUserJson(json: String?) {
-        val editor = prefs.edit()
-        if (json.isNullOrBlank()) editor.remove(KEY_CACHED_USER) else editor.putString(KEY_CACHED_USER, json)
-        editor.apply()
+        userProfileStore.writeSnapshotJson(json)
+        if (prefs.contains(KEY_CACHED_USER)) {
+            prefs.edit().remove(KEY_CACHED_USER).apply()
+        }
     }
 
     override fun getCachedSnapshotJson(): String? = snapshotStore.readSnapshotJson()

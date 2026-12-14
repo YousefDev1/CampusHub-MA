@@ -4,12 +4,12 @@ package com.sgu.app.core.network
  * Central network, caching, and release-channel configuration for SGU (Beta).
  */
 object BackendConfig {
-    const val BASE_URL: String = "https://ro2ya-tech.com/api/v1"
+    val BASE_URL: String get() = com.sgu.app.BuildConfig.API_BASE_URL
 
-    const val APP_NAME: String = "SGU"
+    val APP_NAME: String get() = com.sgu.app.BuildConfig.APP_DISPLAY_NAME
     val APP_VERSION_NAME: String get() = com.sgu.app.BuildConfig.VERSION_NAME
-    const val APP_CHANNEL: String = "beta"
-    const val IS_BETA: Boolean = true
+    val APP_CHANNEL: String get() = com.sgu.app.BuildConfig.APP_CHANNEL
+    val IS_BETA: Boolean get() = com.sgu.app.BuildConfig.IS_BETA
     const val ENABLE_LAUNCH_LOGO_LOADER: Boolean = true
 
     const val CONNECT_TIMEOUT_SECONDS: Long = 15L

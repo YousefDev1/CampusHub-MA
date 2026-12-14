@@ -24,37 +24,41 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import com.sgu.app.core.network.EncryptedTokenStorage
-import com.sgu.app.core.network.BackendConfig
-import com.sgu.app.core.network.*
+import com.sgu.app.core.di.ApplicationScope
 import com.sgu.app.core.network.RegisterDeviceRequest
+import com.sgu.app.core.network.SguApiClient
+import com.sgu.app.core.network.TokenStorage
 import com.sgu.app.core.network.registerDevice
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.util.UUID
+import javax.inject.Inject
 
 /**
  * Handles incoming Firebase Cloud Messaging (FCM) push notifications and token refreshes
  * for SGU / Campus Hub (`https://ro2ya-tech.com/api/v1/devices`).
  */
+@AndroidEntryPoint
 class SguFirebaseMessagingService : FirebaseMessagingService() {
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Inject
+    lateinit var tokenStorage: TokenStorage
+
+    @Inject
+    lateinit var apiClient: SguApiClient
+
+    @Inject
+    @ApplicationScope
+    lateinit var appScope: CoroutineScope
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         SguPushTokenManager.saveToken(applicationContext, token)
-        val tokenStorage = EncryptedTokenStorage(applicationContext)
+        if (!::tokenStorage.isInitialized || !::apiClient.isInitialized || !::appScope.isInitialized) return
         if (tokenStorage.getAccessToken().isNullOrBlank()) return
         val deviceUuid = SguPushTokenManager.getOrCreateDeviceUuid(applicationContext)
-        val apiClient = SguApiClient(
-            baseUrl = BackendConfig.BASE_URL,
-            tokenStorage = tokenStorage,
-        )
-        serviceScope.launch {
+        appScope.launch {
             runCatching {
                 apiClient.registerDevice(
                     RegisterDeviceRequest(
@@ -123,11 +127,6 @@ class SguFirebaseMessagingService : FirebaseMessagingService() {
             NotificationManagerCompat.from(applicationContext)
                 .notify((System.currentTimeMillis() and 0x7FFFFFFF).toInt(), notification)
         }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        serviceScope.cancel()
     }
 
     companion object {
@@ -229,13 +228,16 @@ object SguNotificationDeepLinkRouter {
     fun resolveRouteFromData(data: Map<String, String?>): SguRoute? {
         fun clean(key: String): String? = data[key]?.trim()?.takeIf { it.isNotEmpty() }
 
-        clean("conversation_id")?.let { return SguRoute.ChatRoom(it) }
-        clean("service_request_id")?.let { return SguRoute.RequestDetail(it) }
+        (clean("conversation_id") ?: clean("conversationId") ?: clean("chat_id"))
+            ?.let { return SguRoute.ChatRoom(it) }
+        (clean("service_request_id") ?: clean("request_id"))
+            ?.let { return SguRoute.RequestDetail(it) }
         clean("ticket_id")?.let { return SguRoute.TicketDetail(it) }
         clean("complaint_id")?.let { return SguRoute.ComplaintsList }
         clean("announcement_id")?.let { return SguRoute.AnnouncementDetail(it) }
         clean("event_id")?.let { return SguRoute.EventDetail(it) }
         clean("post_id")?.let { return SguRoute.PostDetail(it) }
+        clean("assignment_id")?.let { return SguRoute.AssignmentDetail(it) }
         clean("course_id")?.let { return SguRoute.CourseDetail(it) }
 
         val type = clean("type")?.lowercase() ?: return null
@@ -254,8 +256,10 @@ object SguNotificationDeepLinkRouter {
     fun handleIntent(intent: Intent?) {
         val extras = intent?.extras ?: return
         val keys = listOf(
-            "type", "conversation_id", "service_request_id", "ticket_id",
-            "complaint_id", "announcement_id", "event_id", "post_id", "course_id"
+            "type", "conversation_id", "conversationId", "chat_id",
+            "service_request_id", "request_id", "ticket_id",
+            "complaint_id", "announcement_id", "event_id", "post_id",
+            "assignment_id", "course_id"
         )
         val map = keys.associateWith { key -> extras.getString(key) }
         val resolved = resolveRouteFromData(map) ?: return

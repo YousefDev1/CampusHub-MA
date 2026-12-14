@@ -41,6 +41,20 @@ jobs:
       - name: Run debug unit tests and lint
         run: ./gradlew testDebugUnitTest lintDebug --no-daemon
 
+      - name: Verify R8 release build
+        run: |
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/ci-release.jks" \
+            -alias ci_key \
+            -keyalg RSA -keysize 2048 -validity 1 \
+            -storepass ci-pass-1234 -keypass ci-pass-1234 \
+            -dname "CN=SGU CI, OU=Mobile, O=SGU, C=EG"
+          RELEASE_KEYSTORE_PATH="$RUNNER_TEMP/ci-release.jks" \
+          RELEASE_KEYSTORE_PASSWORD="ci-pass-1234" \
+          RELEASE_KEY_ALIAS="ci_key" \
+          RELEASE_KEY_PASSWORD="ci-pass-1234" \
+          ./gradlew assembleRelease --no-daemon
+
       - name: Upload test and lint reports
         if: always()
         uses: actions/upload-artifact@v4
