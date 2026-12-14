@@ -131,20 +131,6 @@ suspend fun SguApiClient.getFaculties(
     deserializer = PaginatedApiResponse.serializer(FacultyDto.serializer()),
 )
 
-suspend fun SguApiClient.createFaculty(
-    request: CreateFacultyRequest,
-    idempotencyKey: String = newIdempotencyKey(),
-): ApiResult<FacultyDto> = executeJson(
-    method = "POST",
-    path = "/faculties",
-    jsonBody = json.encodeToString(CreateFacultyRequest.serializer(), request),
-    idempotencyKey = idempotencyKey,
-    deserializer = ApiResponse.serializer(FacultyDto.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.deleteFaculty(facultyId: String): ApiResult<Unit> =
-    executeUnit(method = "DELETE", path = "/faculties/$facultyId")
-
 suspend fun SguApiClient.getDepartments(
     page: Int = 1,
     perPage: Int = 50,
@@ -155,19 +141,11 @@ suspend fun SguApiClient.getDepartments(
     deserializer = PaginatedApiResponse.serializer(DepartmentDto.serializer()),
 )
 
-suspend fun SguApiClient.createDepartment(
-    request: CreateDepartmentRequest,
-    idempotencyKey: String = newIdempotencyKey(),
-): ApiResult<DepartmentDto> = executeJson(
-    method = "POST",
-    path = "/departments",
-    jsonBody = json.encodeToString(CreateDepartmentRequest.serializer(), request),
-    idempotencyKey = idempotencyKey,
-    deserializer = ApiResponse.serializer(DepartmentDto.serializer()),
+suspend fun SguApiClient.getDepartmentContacts(): ApiResult<List<DepartmentDto>> = executeJson(
+    method = "GET",
+    path = "/departments/contacts",
+    deserializer = ApiResponse.serializer(ListSerializer(DepartmentDto.serializer())),
 ).map { it.data }
-
-suspend fun SguApiClient.deleteDepartment(departmentId: String): ApiResult<Unit> =
-    executeUnit(method = "DELETE", path = "/departments/$departmentId")
 
 suspend fun SguApiClient.getRooms(
     page: Int = 1,
@@ -199,11 +177,12 @@ suspend fun SguApiClient.getTerms(
     deserializer = PaginatedApiResponse.serializer(TermDto.serializer()),
 )
 
-suspend fun SguApiClient.createAuditLog(request: CreateAuditLogRequest): ApiResult<Unit> = executeUnit(
-    method = "POST",
-    path = "/audit-logs",
-    jsonBody = json.encodeToString(CreateAuditLogRequest.serializer(), request),
-)
+suspend fun SguApiClient.getPlatformSettings(): ApiResult<List<SystemSettingDto>> = executeJson(
+    method = "GET",
+    path = "/platform/settings",
+    requiresAuth = false,
+    deserializer = ApiResponse.serializer(ListSerializer(SystemSettingDto.serializer())),
+).map { it.data }
 
 suspend fun SguApiClient.search(
     query: String,
@@ -232,16 +211,6 @@ suspend fun SguApiClient.getDashboard(path: String = "/me/dashboard"): ApiResult
     deserializer = ApiResponse.serializer(RoleDashboardDto.serializer()),
 ).map { it.data }
 
-suspend fun SguApiClient.updateSystemSetting(
-    key: String,
-    request: UpdateSystemSettingRequest,
-): ApiResult<SystemSettingDto> = executeJson(
-    method = "PUT",
-    path = "/system-settings/$key",
-    jsonBody = json.encodeToString(UpdateSystemSettingRequest.serializer(), request),
-    deserializer = ApiResponse.serializer(SystemSettingDto.serializer()),
-).map { it.data }
-
 suspend fun SguApiClient.checkHealth(): ApiResult<Unit> = executeUnit(
     method = "GET",
     path = "/health",
@@ -258,47 +227,6 @@ suspend fun SguApiClient.deleteNotification(notificationId: String): ApiResult<D
         path = "/notifications/$notificationId",
         deserializer = ApiResponse.serializer(DeleteNotificationResponseDto.serializer()),
     ).map { it.data }
-
-suspend fun SguApiClient.updateServiceRequestStatus(
-    requestId: String,
-    status: String,
-    staffNote: String? = null,
-): ApiResult<ServiceRequestDto> = executeJson(
-    method = "PATCH",
-    path = "/service-requests/$requestId/status",
-    jsonBody = json.encodeToString(
-        UpdateServiceRequestStatusBody.serializer(),
-        UpdateServiceRequestStatusBody(status = status, staff_note = staffNote)
-    ),
-    deserializer = ApiResponse.serializer(ServiceRequestDto.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.updateComplaintStatus(
-    complaintId: String,
-    status: String,
-    resolutionNote: String? = null,
-): ApiResult<ComplaintDto> = executeJson(
-    method = "PATCH",
-    path = "/complaints/$complaintId/status",
-    jsonBody = json.encodeToString(
-        UpdateComplaintStatusBody.serializer(),
-        UpdateComplaintStatusBody(status = status, resolution_note = resolutionNote)
-    ),
-    deserializer = ApiResponse.serializer(ComplaintDto.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.updateSupportTicketStatus(
-    ticketId: String,
-    status: String,
-): ApiResult<SupportTicketDto> = executeJson(
-    method = "PATCH",
-    path = "/support-tickets/$ticketId/status",
-    jsonBody = json.encodeToString(
-        UpdateTicketStatusBody.serializer(),
-        UpdateTicketStatusBody(status = status)
-    ),
-    deserializer = ApiResponse.serializer(SupportTicketDto.serializer()),
-).map { it.data }
 
 suspend fun SguApiClient.rateSupportTicket(
     ticketId: String,
@@ -351,12 +279,6 @@ suspend fun SguApiClient.upsertPersonalDetails(
     path = "/me/personal-details",
     jsonBody = json.encodeToString(UpsertStudentPersonalDetailsRequest.serializer(), request),
     deserializer = ApiResponse.serializer(StudentPersonalDetailsDto.serializer().nullable),
-).map { it.data }
-
-suspend fun SguApiClient.getStudentDocuments(studentId: String): ApiResult<List<StudentDocumentDto>> = executeJson(
-    method = "GET",
-    path = "/students/$studentId/documents",
-    deserializer = ApiResponse.serializer(kotlinx.serialization.builtins.ListSerializer(StudentDocumentDto.serializer())),
 ).map { it.data }
 
 suspend fun SguApiClient.getMediaDownloadUrlPost(mediaId: String): ApiResult<MediaDownloadUrlDto> = executeJson(

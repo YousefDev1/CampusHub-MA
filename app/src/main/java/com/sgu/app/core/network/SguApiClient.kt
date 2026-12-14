@@ -116,6 +116,28 @@ class SguApiClient(
         }
     }
 
+    private val cacheBypassCounter = java.util.concurrent.atomic.AtomicInteger(0)
+
+    suspend fun <T> withCacheBypass(block: suspend () -> T): T {
+        cacheBypassCounter.incrementAndGet()
+        return try {
+            block()
+        } finally {
+            cacheBypassCounter.decrementAndGet()
+        }
+    }
+
+    suspend fun tryRefreshAccessTokenForRealtime(): String? = withContext(ioDispatcher) {
+        val refreshed = synchronized(refreshLock) {
+            val refreshToken = tokenStorage.getRefreshToken() ?: return@synchronized null
+            when (val res = performRefreshLocked(refreshToken)) {
+                is ApiResult.Success -> res.data.access_token
+                else -> null
+            }
+        }
+        refreshed
+    }
+
     private fun invalidateCacheForMutation(mutationPath: String) {
         val cleanPath = mutationPath.trim().lowercase()
         if (cleanPath.startsWith("/auth/")) {
@@ -127,7 +149,14 @@ class SguApiClient(
             if (firstSegment.isNotBlank()) add("/$firstSegment")
             when {
                 cleanPath.startsWith("/enrollments") || cleanPath.startsWith("/courses") || cleanPath.startsWith("/offerings") -> {
-                    add("/enrollments"); add("/courses"); add("/offerings"); add("/class-sessions"); add("/me/dashboard")
+                    add("/enrollments"); add("/courses"); add("/offerings"); add("/course-sections")
+                    add("/class-sessions"); add("/exam-sessions"); add("/me/academic-profile"); add("/me/dashboard")
+                }
+                cleanPath.startsWith("/assignments") -> {
+                    add("/assignments"); add("/me/dashboard")
+                }
+                cleanPath.startsWith("/attendance") -> {
+                    add("/attendance"); add("/attendance/excuses"); add("/me/dashboard")
                 }
                 cleanPath.startsWith("/grades") -> {
                     add("/grades"); add("/me/academic-profile"); add("/me/dashboard"); add("/instructor/dashboard")
@@ -138,20 +167,37 @@ class SguApiClient(
                 cleanPath.startsWith("/events") -> {
                     add("/events"); add("/me/events")
                 }
-                cleanPath.startsWith("/library") -> add("/library")
+                cleanPath.startsWith("/library") -> {
+                    add("/library"); add("/me/dashboard")
+                }
+                cleanPath.startsWith("/finance") -> {
+                    add("/finance"); add("/me/dashboard")
+                }
                 cleanPath.startsWith("/community") -> add("/community")
+                cleanPath.startsWith("/me/blocks") || cleanPath.contains("/block") -> {
+                    add("/me/blocks"); add("/community"); add("/conversations")
+                }
+                cleanPath.startsWith("/conversations") || cleanPath.startsWith("/messages") -> {
+                    add("/conversations"); add("/me/dashboard")
+                }
                 cleanPath.startsWith("/notifications") -> add("/notifications")
                 cleanPath.startsWith("/service-requests") || cleanPath.startsWith("/requests") -> {
-                    add("/service-requests"); add("/requests"); add("/staff/dashboard")
+                    add("/service-requests"); add("/requests"); add("/staff/dashboard"); add("/analytics")
                 }
                 cleanPath.startsWith("/complaints") -> {
-                    add("/complaints"); add("/staff/dashboard")
+                    add("/complaints"); add("/staff/dashboard"); add("/analytics")
                 }
                 cleanPath.startsWith("/support-tickets") -> {
-                    add("/support-tickets"); add("/staff/dashboard")
+                    add("/support-tickets"); add("/staff/dashboard"); add("/analytics")
                 }
                 cleanPath.startsWith("/users") || cleanPath.startsWith("/faculties") -> {
                     add("/users"); add("/faculties"); add("/admin/dashboard"); add("/analytics")
+                }
+                cleanPath.startsWith("/me/personal-details") -> {
+                    add("/me/personal-details"); add("/auth/me")
+                }
+                cleanPath.startsWith("/system-settings") || cleanPath.startsWith("/platform/settings") -> {
+                    add("/system-settings"); add("/platform/settings")
                 }
             }
         }
@@ -178,11 +224,6 @@ class SguApiClient(
     internal var lastDeltaResponse: DeltaSyncResponseData? = null
 
     internal val client: OkHttpClient = okHttpClient ?: SharedHttpClient.baseClient.newBuilder()
-        .apply {
-            if (cacheDir != null) {
-                cache(Cache(File(cacheDir, "sgu_http_cache"), BackendConfig.HTTP_DISK_CACHE_BYTES))
-            }
-        }
         .callTimeout(BackendConfig.CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .addInterceptor(
             HttpLoggingInterceptor().apply {
@@ -461,14 +502,23 @@ class SguApiClient(
                 }
 
                 parseResponse(response) { bodyText, statusCode, requestId ->
-                    val parsed = json.decodeFromString(
-                        ApiResponse.serializer(DeltaSyncResponseData.serializer()),
-                        bodyText,
-                    )
-                    response.header("ETag")?.let { lastDeltaEtag = it }
-                    parsed.data.effectiveSyncTimestamp?.let { tokenStorage.saveLastSyncTimestamp(it) }
-                    lastDeltaResponse = parsed.data
-                    ApiResult.Success(parsed.data, statusCode = statusCode, requestId = requestId)
+                    try {
+                        val parsed = json.decodeFromString(
+                            ApiResponse.serializer(DeltaSyncResponseData.serializer()),
+                            bodyText,
+                        )
+                        response.header("ETag")?.let { lastDeltaEtag = it }
+                        parsed.data.effectiveSyncTimestamp?.let { tokenStorage.saveLastSyncTimestamp(it) }
+                        lastDeltaResponse = parsed.data
+                        ApiResult.Success(parsed.data, statusCode = statusCode, requestId = requestId)
+                    } catch (se: kotlinx.serialization.SerializationException) {
+                        ApiResult.HttpError(
+                            statusCode = statusCode,
+                            code = "DESERIALIZATION_ERROR",
+                            message = se.message ?: "Failed to parse delta sync response.",
+                            requestId = requestId,
+                        )
+                    }
                 }
             }
         } catch (e: IOException) {
@@ -551,8 +601,9 @@ class SguApiClient(
         if (upperMethod != "GET") {
             invalidateCacheForMutation(path)
         }
+        val bypassCache = cacheBypassCounter.get() > 0
         val cacheKey = if (isCacheableGet) "$sessionGeneration|${url}" else null
-        if (cacheKey != null) {
+        if (cacheKey != null && !bypassCache) {
             val cached = getCachedEntry(cacheKey)
             if (cached != null) {
                 return@withContext onSuccess(cached.bodyText, cached.statusCode, cached.requestId)
@@ -568,9 +619,11 @@ class SguApiClient(
         if (cacheKey != null && dedupLock != null) {
             try {
                 dedupLock.mutex.withLock {
-                    val cachedAfterWait = getCachedEntry(cacheKey)
-                    if (cachedAfterWait != null) {
-                        return@withContext onSuccess(cachedAfterWait.bodyText, cachedAfterWait.statusCode, cachedAfterWait.requestId)
+                    if (!bypassCache) {
+                        val cachedAfterWait = getCachedEntry(cacheKey)
+                        if (cachedAfterWait != null) {
+                            return@withContext onSuccess(cachedAfterWait.bodyText, cachedAfterWait.statusCode, cachedAfterWait.requestId)
+                        }
                     }
                     return@withContext executeRawNetwork(
                         url = url,

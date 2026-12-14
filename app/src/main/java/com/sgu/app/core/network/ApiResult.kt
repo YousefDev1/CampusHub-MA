@@ -22,6 +22,7 @@ sealed interface ApiResult<out T> {
         val message: String,
         val details: JsonObject? = null,
         val requestId: String? = null,
+        val retryAfterSeconds: Int? = null,
     ) : ApiResult<Nothing>
 
     data class NetworkError(

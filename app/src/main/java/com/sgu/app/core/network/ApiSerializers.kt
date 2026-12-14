@@ -8,8 +8,10 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonEncoder
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -88,9 +90,97 @@ object FlexibleIntSerializer : KSerializer<Int> {
     }
 }
 
+/**
+ * Decodes a nullable JSON number or decimal string as [Double?], returning `null` for `null`/blank/invalid.
+ */
+object NullableFlexibleDoubleSerializer : KSerializer<Double?> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("NullableFlexibleDouble", PrimitiveKind.DOUBLE)
+
+    override fun serialize(encoder: Encoder, value: Double?) {
+        if (value == null) encoder.encodeNull() else encoder.encodeDouble(value)
+    }
+
+    override fun deserialize(decoder: Decoder): Double? {
+        val jsonDecoder = decoder as? JsonDecoder ?: return decoder.decodeDouble()
+        val element = jsonDecoder.decodeJsonElement()
+        if (element is JsonNull) return null
+        val primitive = element as? JsonPrimitive ?: return null
+        return primitive.doubleOrNull ?: primitive.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.toDoubleOrNull()
+    }
+}
+
+/**
+ * Decodes a nullable JSON int, decimal, or numeric string as [Int?], returning `null` for `null`/blank/invalid.
+ */
+object NullableFlexibleIntSerializer : KSerializer<Int?> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("NullableFlexibleInt", PrimitiveKind.INT)
+
+    override fun serialize(encoder: Encoder, value: Int?) {
+        if (value == null) encoder.encodeNull() else encoder.encodeInt(value)
+    }
+
+    override fun deserialize(decoder: Decoder): Int? {
+        val jsonDecoder = decoder as? JsonDecoder ?: return decoder.decodeInt()
+        val element = jsonDecoder.decodeJsonElement()
+        if (element is JsonNull) return null
+        val primitive = element as? JsonPrimitive ?: return null
+        return primitive.intOrNull
+            ?: primitive.doubleOrNull?.toInt()
+            ?: primitive.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.toDoubleOrNull()?.toInt()
+    }
+}
+
+/**
+ * Handles Laravel/PHP payloads that serialize an empty associative array as `[]` instead of `{}` or `null`.
+ */
+open class PhpNullableObjectSerializer<T : Any>(
+    private val delegate: KSerializer<T>,
+) : KSerializer<T?> {
+    override val descriptor: SerialDescriptor = delegate.descriptor
+
+    override fun serialize(encoder: Encoder, value: T?) {
+        if (value == null) encoder.encodeNull() else encoder.encodeSerializableValue(delegate, value)
+    }
+
+    override fun deserialize(decoder: Decoder): T? {
+        val jsonDecoder = decoder as? JsonDecoder ?: return decoder.decodeSerializableValue(delegate)
+        val element = jsonDecoder.decodeJsonElement()
+        if (element is JsonNull || element is JsonArray) return null
+        return jsonDecoder.json.decodeFromJsonElement(delegate, element)
+    }
+}
+
+object PhpNullableJsonObjectSerializer : KSerializer<JsonObject?> {
+    override val descriptor: SerialDescriptor = JsonObject.serializer().descriptor
+
+    override fun serialize(encoder: Encoder, value: JsonObject?) {
+        if (value == null) {
+            encoder.encodeNull()
+        } else if (encoder is JsonEncoder) {
+            encoder.encodeJsonElement(value)
+        } else {
+            encoder.encodeSerializableValue(JsonObject.serializer(), value)
+        }
+    }
+
+    override fun deserialize(decoder: Decoder): JsonObject? {
+        val jsonDecoder = decoder as? JsonDecoder ?: return decoder.decodeSerializableValue(JsonObject.serializer())
+        val element = jsonDecoder.decodeJsonElement()
+        if (element is JsonNull || element is JsonArray) return null
+        return element as? JsonObject
+    }
+}
+
+object PhpApiLinksSerializer : PhpNullableObjectSerializer<ApiLinks>(ApiLinks.serializer())
+object PhpApiMetaSerializer : PhpNullableObjectSerializer<ApiMeta>(ApiMeta.serializer())
+
 typealias FlexibleId = @Serializable(with = FlexibleIdSerializer::class) String
 typealias FlexibleDouble = @Serializable(with = FlexibleDoubleSerializer::class) Double
 typealias FlexibleInt = @Serializable(with = FlexibleIntSerializer::class) Int
+typealias NullableFlexibleDouble = @Serializable(with = NullableFlexibleDoubleSerializer::class) Double?
+typealias NullableFlexibleInt = @Serializable(with = NullableFlexibleIntSerializer::class) Int?
 
 // ---------------------------------------------------------------------------
 // Envelopes, Pagination & Errors
@@ -105,7 +195,9 @@ data class ApiResponse<T>(
 @Serializable
 data class PaginatedApiResponse<T>(
     val data: List<T> = emptyList(),
+    @Serializable(with = PhpApiLinksSerializer::class)
     val links: ApiLinks? = null,
+    @Serializable(with = PhpApiMetaSerializer::class)
     val meta: ApiMeta? = null,
 ) {
     /**
@@ -168,6 +260,7 @@ data class ApiPagination(
 data class ApiErrorResponse(
     val error: ApiErrorDetail? = null,
     val message: String? = null,
+    @Serializable(with = PhpNullableJsonObjectSerializer::class)
     val errors: JsonObject? = null,
 )
 
@@ -175,6 +268,7 @@ data class ApiErrorResponse(
 data class ApiErrorDetail(
     val code: String = "UNKNOWN_ERROR",
     val message: String = "An unexpected error occurred.",
+    @Serializable(with = PhpNullableJsonObjectSerializer::class)
     val details: JsonObject? = null,
     val request_id: String? = null,
 )

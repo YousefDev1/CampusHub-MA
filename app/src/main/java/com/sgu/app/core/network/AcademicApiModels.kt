@@ -56,14 +56,6 @@ data class CourseMaterialDto(
 )
 
 @Serializable
-data class CreateCourseMaterialRequest(
-    val title: String,
-    val course_offering_id: String? = null,
-    val media_file_id: String? = null,
-    val is_published: Boolean = true,
-)
-
-@Serializable
 data class MaterialDownloadResponseDto(
     val id: FlexibleId? = null,
     val title: String = "",
@@ -163,14 +155,6 @@ data class AttendanceRecordDto(
 )
 
 @Serializable
-data class CreateAttendanceRequest(
-    val class_session_id: String,
-    val student_id: String,
-    val status: String,
-    val remarks: String? = null,
-)
-
-@Serializable
 data class AttendanceSessionRecordInput(
     val student_id: String,
     val status: String,
@@ -198,6 +182,29 @@ data class AttendanceExcuseRequest(
 )
 
 @Serializable
+data class AttendanceExcuseDto(
+    val id: FlexibleId,
+    val public_id: String? = null,
+    val attendance_record_id: FlexibleId? = null,
+    val student_id: FlexibleId? = null,
+    val student_name: String? = null,
+    val student_name_ar: String? = null,
+    val course_code: String? = null,
+    val course_title: String? = null,
+    val session_date: String? = null,
+    val reason: String = "",
+    val attachment_media_id: FlexibleId? = null,
+    val status: String = "pending",
+    val reviewed_by: FlexibleId? = null,
+    val review_note: String? = null,
+    val reviewed_at: String? = null,
+    val created_at: String? = null,
+    val updated_at: String? = null,
+) {
+    val effectiveId: String get() = public_id ?: id
+}
+
+@Serializable
 data class GradeDto(
     val id: FlexibleId,
     val public_id: String? = null,
@@ -205,11 +212,15 @@ data class GradeDto(
     val course_offering_id: FlexibleId? = null,
     val student_id: FlexibleId? = null,
     val grading_scheme_id: FlexibleId? = null,
-    val numeric_score: FlexibleDouble? = null,
-    val total_score: FlexibleDouble? = null,
+    val component_type: String? = null,
+    val numeric_score: NullableFlexibleDouble = null,
+    val total_score: NullableFlexibleDouble = null,
+    val max_score: NullableFlexibleDouble = null,
+    val weight: NullableFlexibleDouble = null,
+    val weight_percentage: NullableFlexibleDouble = null,
     val letter_grade: String? = null,
-    val grade_points: FlexibleDouble? = null,
-    val gpa: FlexibleDouble? = null,
+    val grade_points: NullableFlexibleDouble = null,
+    val gpa: NullableFlexibleDouble = null,
     val status: String? = null,
     val reason: String? = null,
     val feedback: String? = null,
@@ -221,50 +232,6 @@ data class GradeDto(
 }
 
 @Serializable
-data class CreateGradeRequest(
-    val enrollment_id: String,
-    val course_offering_id: String,
-    val student_id: String,
-    val grading_scheme_id: String? = null,
-    val numeric_score: Double,
-    val letter_grade: String? = null,
-    val grade_points: Double? = null,
-    val status: String = "draft",
-    val reason: String? = null,
-)
-
-@Serializable
-data class UpdateGradeRequest(
-    val total_score: Double? = null,
-    val numeric_score: Double? = null,
-    val letter_grade: String? = null,
-    val grade_points: Double? = null,
-    val status: String? = null,
-    val reason: String? = null,
-)
-
-@Serializable
-data class BatchGradesRequest(
-    val course_offering_id: String? = null,
-    val grade_ids: List<String>? = null,
-    val status: String = "published",
-)
-
-@Serializable
-data class BatchGradesResponse(
-    val updated_count: Int = 0,
-    val status: String = "",
-    val message: String? = null,
-)
-
-@Serializable
-data class CreateGradeAmendmentRequest(
-    val proposed_numeric_score: Double,
-    val proposed_letter_grade: String? = null,
-    val reason: String,
-)
-
-@Serializable
 data class AssignmentDto(
     val id: FlexibleId? = null,
     val public_id: String? = null,
@@ -272,21 +239,10 @@ data class AssignmentDto(
     val title: String = "",
     val description: String? = null,
     val due_at: String? = null,
-    val max_score: FlexibleDouble? = null,
+    val max_score: NullableFlexibleDouble = null,
     val status: String? = null,
     val created_at: String? = null,
     val updated_at: String? = null,
-)
-
-@Serializable
-data class CreateAssignmentRequest(
-    val course_offering_id: String,
-    val title: String,
-    val description: String? = null,
-    val max_score: Double = 100.0,
-    val weight: Double = 10.0,
-    val due_at: String? = null,
-    val is_published: Boolean = true,
 )
 
 @Serializable
@@ -303,17 +259,11 @@ data class AssignmentSubmissionDto(
     val student_id: FlexibleId? = null,
     val content: String? = null,
     val attachment_media_id: FlexibleId? = null,
-    val score: FlexibleDouble? = null,
+    val score: NullableFlexibleDouble = null,
     val feedback: String? = null,
     val status: String? = null,
     val submitted_at: String? = null,
     val created_at: String? = null,
-)
-
-@Serializable
-data class GradeSubmissionRequest(
-    val score: Double,
-    val feedback: String? = null,
 )
 
 @Serializable

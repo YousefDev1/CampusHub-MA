@@ -74,35 +74,6 @@ data class AnnouncementDto(
 }
 
 @Serializable
-data class CreateAnnouncementRequest(
-    val title: String,
-    val body: String,
-    val priority: String = "normal",
-    val title_ar: String? = null,
-    val body_ar: String? = null,
-    val scope: String? = null,
-    val course_offering_id: String? = null,
-)
-
-@Serializable
-data class UpdateAnnouncementRequest(
-    val title: String? = null,
-    val body: String? = null,
-    val priority: String? = null,
-    val is_pinned: Boolean? = null,
-    val title_ar: String? = null,
-    val body_ar: String? = null,
-    val scope: String? = null,
-    val course_offering_id: String? = null,
-)
-
-@Serializable
-data class TogglePinResponseDto(
-    val is_pinned: Boolean = false,
-    val message: String? = null,
-)
-
-@Serializable
 data class EventDto(
     val id: FlexibleId? = null,
     val public_id: String? = null,
@@ -127,14 +98,6 @@ data class EventRegistrationDto(
     val event_id: FlexibleId? = null,
     val status: String? = null,
     val position: Int? = null,
-)
-
-@Serializable
-data class EventCheckInRequest(
-    val registration_id: String? = null,
-    val qr_code: String? = null,
-    val user_id: String? = null,
-    val student_id: String? = null,
 )
 
 @Serializable

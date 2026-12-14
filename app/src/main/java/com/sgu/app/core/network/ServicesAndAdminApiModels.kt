@@ -1,7 +1,14 @@
 package com.sgu.app.core.network
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 
 // ---------------------------------------------------------------------------
@@ -31,36 +38,6 @@ data class DirectoryUserDto(
 }
 
 @Serializable
-data class CreateUserRequest(
-    val name: String,
-    val name_ar: String? = null,
-    val email: String,
-    val password: String,
-    val phone: String? = null,
-    val institution_id: Int? = null,
-    val status: String = "active",
-    val role_slug: String? = null,
-    val preferred_locale: String = "en",
-    val timezone: String = "Africa/Cairo",
-)
-
-@Serializable
-data class UpdateUserRequest(
-    val name: String? = null,
-    val name_ar: String? = null,
-    val phone: String? = null,
-    val avatar_media_id: String? = null,
-    val status: String? = null,
-)
-
-@Serializable
-data class AssignUserRoleRequest(
-    val role_slug: String,
-    val institution_id: Int? = null,
-    val campus_id: Int? = null,
-)
-
-@Serializable
 data class PermissionDto(
     val id: FlexibleId,
     val slug: String = "",
@@ -87,6 +64,8 @@ data class SupportTicketDto(
     val description: String? = null,
     val status: String? = null,
     val priority: String? = null,
+    val assigned_to: FlexibleId? = null,
+    val assigned_to_name: String? = null,
     val rating: Int? = null,
     val feedback: String? = null,
     val created_at: String? = null,
@@ -217,15 +196,6 @@ data class FacultyDto(
 )
 
 @Serializable
-data class CreateFacultyRequest(
-    val institution_id: String,
-    val campus_id: String? = null,
-    val name: String,
-    val code: String,
-    val is_active: Boolean = true,
-)
-
-@Serializable
 data class DepartmentDto(
     val id: FlexibleId,
     val institution_id: FlexibleId? = null,
@@ -237,25 +207,6 @@ data class DepartmentDto(
     val email: String? = null,
     val office_location: String? = null,
     val head_name: String? = null,
-)
-
-@Serializable
-data class CreateDepartmentRequest(
-    val institution_id: String,
-    val faculty_id: String,
-    val name: String,
-    val code: String,
-    val is_active: Boolean = true,
-)
-
-@Serializable
-data class CreateCourseRequest(
-    val institution_id: String,
-    val department_id: String,
-    val code: String,
-    val title: String,
-    val credits: Double,
-    val is_active: Boolean = true,
 )
 
 @Serializable
@@ -312,14 +263,6 @@ data class AuditLogDto(
 }
 
 @Serializable
-data class CreateAuditLogRequest(
-    val action: String,
-    val subject_type: String? = null,
-    val subject_id: String? = null,
-    val metadata: JsonObject? = null,
-)
-
-@Serializable
 data class SearchResultItemDto(
     val type: String = "",
     val id: FlexibleId = "",
@@ -358,19 +301,12 @@ data class RoleDashboardDto(
 
 @Serializable
 data class SystemSettingDto(
-    val id: FlexibleId,
+    val id: FlexibleId = "",
     val key: String = "",
     val value: JsonElement? = null,
     val value_json: JsonElement? = null,
     val is_public: Boolean = false,
     val updated_at: String? = null,
-)
-
-@Serializable
-data class UpdateSystemSettingRequest(
-    val value: JsonElement,
-    val description: String? = null,
-    val is_public: Boolean? = null,
 )
 
 // ---------------------------------------------------------------------------
@@ -386,10 +322,27 @@ data class DeltaSyncEntitiesDto(
     val notifications: List<NotificationDto> = emptyList(),
 )
 
+object PhpDeltaSyncEntitiesSerializer : KSerializer<DeltaSyncEntitiesDto> {
+    private val delegate = DeltaSyncEntitiesDto.serializer()
+    override val descriptor: SerialDescriptor = delegate.descriptor
+
+    override fun serialize(encoder: Encoder, value: DeltaSyncEntitiesDto) {
+        encoder.encodeSerializableValue(delegate, value)
+    }
+
+    override fun deserialize(decoder: Decoder): DeltaSyncEntitiesDto {
+        val jsonDecoder = decoder as? JsonDecoder ?: return decoder.decodeSerializableValue(delegate)
+        val element = jsonDecoder.decodeJsonElement()
+        if (element is JsonNull || element is JsonArray) return DeltaSyncEntitiesDto()
+        return jsonDecoder.json.decodeFromJsonElement(delegate, element)
+    }
+}
+
 @Serializable
 data class DeltaSyncResponseData(
     val since: String? = null,
     val server_time: String? = null,
+    @Serializable(with = PhpDeltaSyncEntitiesSerializer::class)
     val entities: DeltaSyncEntitiesDto = DeltaSyncEntitiesDto(),
     val sync_timestamp: String? = null,
     val changes: JsonElement? = null,
@@ -398,23 +351,6 @@ data class DeltaSyncResponseData(
     val effectiveSyncTimestamp: String?
         get() = server_time ?: sync_timestamp
 }
-
-@Serializable
-data class UpdateServiceRequestStatusBody(
-    val status: String,
-    val staff_note: String? = null,
-)
-
-@Serializable
-data class UpdateComplaintStatusBody(
-    val status: String,
-    val resolution_note: String? = null,
-)
-
-@Serializable
-data class UpdateTicketStatusBody(
-    val status: String,
-)
 
 @Serializable
 data class RateSupportTicketBody(
@@ -431,11 +367,6 @@ data class FaqHelpfulBody(
 data class FaqHelpfulResponseDto(
     val helpful_count: Int = 0,
     val not_helpful_count: Int = 0,
-)
-
-@Serializable
-data class UpdateRolePermissionsRequest(
-    val permission_ids: List<String>,
 )
 
 @Serializable
@@ -507,19 +438,4 @@ data class UpsertStudentPersonalDetailsRequest(
     val military_education_grade: String? = null,
     val military_education_certificate_number: String? = null,
     val military_education_completed_at: String? = null,
-)
-
-@Serializable
-data class StudentDocumentDto(
-    val id: FlexibleId? = null,
-    val public_id: String? = null,
-    val student_id: FlexibleId? = null,
-    val document_type: String = "",
-    val title: String = "",
-    val mime_type: String? = null,
-    val file_size: Long? = null,
-    val status: String = "pending",
-    val verified_at: String? = null,
-    val expires_at: String? = null,
-    val created_at: String? = null,
 )

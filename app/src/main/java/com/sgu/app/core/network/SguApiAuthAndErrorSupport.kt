@@ -35,7 +35,7 @@ import java.util.concurrent.TimeUnit
 
 
 internal fun SguApiClient.isTerminalRefreshStatus(statusCode: Int): Boolean =
-    statusCode == 401 || statusCode == 403 || statusCode == 422 || statusCode == 500
+    statusCode == 401 || statusCode == 403 || statusCode == 422
 
 internal fun SguApiClient.expireSessionLocked(expectedToken: String?, expectedGeneration: Long) {
     val shouldNotify = synchronized(refreshLock) {
@@ -211,13 +211,25 @@ internal fun <T> SguApiClient.parseResponse(
     } else {
         baseMessage
     }
+    val retryAfterSeconds = parseRetryAfterSeconds(response.header("Retry-After"))
     return ApiResult.HttpError(
         statusCode = response.code,
         code = errorDetail?.code ?: defaultErrorCodeForStatus(response.code),
         message = resolvedMessage,
         details = validationDetails,
         requestId = errorDetail?.request_id ?: requestId,
+        retryAfterSeconds = retryAfterSeconds,
     )
+}
+
+internal fun parseRetryAfterSeconds(raw: String?): Int? {
+    val clean = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    clean.toIntOrNull()?.let { return it.coerceAtLeast(0) }
+    return runCatching {
+        val sdf = java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", java.util.Locale.US)
+        val targetMs = sdf.parse(clean)?.time ?: return null
+        ((targetMs - System.currentTimeMillis()) / 1000L).toInt().coerceAtLeast(0)
+    }.getOrNull()
 }
 
 internal fun SguApiClient.extractFirstValidationMessage(details: JsonObject): String? {
@@ -243,6 +255,7 @@ internal fun SguApiClient.defaultErrorCodeForStatus(statusCode: Int): String = w
     404 -> "NOT_FOUND"
     409 -> "IDEMPOTENCY_CONFLICT"
     422 -> "VALIDATION_ERROR"
+    429 -> "TOO_MANY_REQUESTS"
     in 500..599 -> "INTERNAL_SERVER_ERROR"
     else -> "HTTP_$statusCode"
 }

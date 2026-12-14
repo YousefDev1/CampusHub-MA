@@ -14,12 +14,14 @@ suspend fun SguApiClient.login(
     email: String,
     password: String,
     deviceName: String? = null,
+    deviceId: String? = null,
 ): ApiResult<LoginResponseData> {
-    val req = LoginRequest.fromIdentifier(email, password, deviceName)
+    val req = LoginRequest.fromIdentifier(email, password, deviceName, deviceId)
     val body = buildJsonObject {
         req.user_code?.let { put("user_code", it) }
         req.email?.let { put("email", it) }
         put("password", req.password)
+        req.device_id?.takeIf { it.isNotBlank() }?.let { put("device_id", it) }
         req.device_name?.takeIf { it.isNotBlank() }?.let { put("device_name", it) }
     }.toString()
     val result = executeJson(
@@ -46,13 +48,20 @@ suspend fun SguApiClient.login(
 suspend fun SguApiClient.completeTwoFactorLogin(
     challengeToken: String,
     code: String,
+    deviceId: String? = null,
+    deviceName: String? = null,
 ): ApiResult<LoginResponseData> {
     val result = executeJson(
         method = "POST",
         path = "/auth/2fa/login",
         jsonBody = json.encodeToString(
             TwoFactorLoginRequest.serializer(),
-            TwoFactorLoginRequest(challenge_token = challengeToken, code = code.trim())
+            TwoFactorLoginRequest(
+                challenge_token = challengeToken,
+                code = code.trim(),
+                device_id = deviceId?.takeIf { it.isNotBlank() },
+                device_name = deviceName?.takeIf { it.isNotBlank() },
+            )
         ),
         requiresAuth = false,
         deserializer = ApiResponse.serializer(LoginResponseData.serializer()),
@@ -187,12 +196,30 @@ suspend fun SguApiClient.me(): ApiResult<AuthMeDto> = executeJson(
     deserializer = ApiResponse.serializer(AuthMeDto.serializer()),
 ).map { it.data }
 
+suspend fun SguApiClient.getAcademicProfile(): ApiResult<AcademicProfileDto> = executeJson(
+    method = "GET",
+    path = "/me/academic-profile",
+    deserializer = ApiResponse.serializer(AcademicProfileDto.serializer()),
+).map { it.data }
+
+suspend fun SguApiClient.getInstitutions(): ApiResult<List<InstitutionDto>> = executeJson(
+    method = "GET",
+    path = "/institutions",
+    deserializer = ApiResponse.serializer(ListSerializer(InstitutionDto.serializer())),
+).map { it.data }
+
 /**
  * Calls [path] and clears stored tokens and client session caches only if no newer token
  * generation replaced them while the network request was in flight.
  */
-private suspend fun SguApiClient.performLogout(path: String): ApiResult<Unit> {
+private suspend fun SguApiClient.performLogout(
+    path: String,
+    devicePublicId: String? = null,
+): ApiResult<Unit> {
     val expectedTokenGen = synchronized(refreshLock) { tokenStorage.currentGeneration() }
+    if (!devicePublicId.isNullOrBlank()) {
+        runCatching { deleteDevice(devicePublicId) }
+    }
     val result = executeUnit(
         method = "POST",
         path = path,
@@ -208,9 +235,11 @@ private suspend fun SguApiClient.performLogout(path: String): ApiResult<Unit> {
     return result
 }
 
-suspend fun SguApiClient.logout(): ApiResult<Unit> = performLogout("/auth/logout")
+suspend fun SguApiClient.logout(devicePublicId: String? = null): ApiResult<Unit> =
+    performLogout("/auth/logout", devicePublicId = devicePublicId)
 
-suspend fun SguApiClient.logoutAll(): ApiResult<Unit> = performLogout("/auth/logout-all")
+suspend fun SguApiClient.logoutAll(devicePublicId: String? = null): ApiResult<Unit> =
+    performLogout("/auth/logout-all", devicePublicId = devicePublicId)
 
 // -----------------------------------------------------------------------
 // Devices (`/devices`)
@@ -260,47 +289,3 @@ suspend fun SguApiClient.getUsers(
     queryParams = mapOf("page" to page.toString(), "per_page" to perPage.toString()),
     deserializer = PaginatedApiResponse.serializer(DirectoryUserDto.serializer()),
 )
-
-suspend fun SguApiClient.createUser(
-    request: CreateUserRequest,
-    idempotencyKey: String = newIdempotencyKey(),
-): ApiResult<DirectoryUserDto> = executeJson(
-    method = "POST",
-    path = "/users",
-    jsonBody = json.encodeToString(CreateUserRequest.serializer(), request),
-    idempotencyKey = idempotencyKey,
-    deserializer = ApiResponse.serializer(DirectoryUserDto.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.updateUser(userId: String, request: UpdateUserRequest): ApiResult<DirectoryUserDto> = executeJson(
-    method = "PATCH",
-    path = "/users/$userId",
-    jsonBody = json.encodeToString(UpdateUserRequest.serializer(), request),
-    deserializer = ApiResponse.serializer(DirectoryUserDto.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.deleteUser(userId: String): ApiResult<Unit> =
-    executeUnit(method = "DELETE", path = "/users/$userId")
-
-suspend fun SguApiClient.assignUserRole(
-    userId: String,
-    request: AssignUserRoleRequest,
-): ApiResult<DirectoryUserDto> = executeJson(
-    method = "POST",
-    path = "/users/$userId/roles",
-    jsonBody = json.encodeToString(AssignUserRoleRequest.serializer(), request),
-    deserializer = ApiResponse.serializer(DirectoryUserDto.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.updateRolePermissions(
-    roleSlugOrId: String,
-    permissionIds: List<String>,
-): ApiResult<RoleMatrixDto> = executeJson(
-    method = "PUT",
-    path = "/roles/$roleSlugOrId/permissions",
-    jsonBody = json.encodeToString(
-        UpdateRolePermissionsRequest.serializer(),
-        UpdateRolePermissionsRequest(permission_ids = permissionIds)
-    ),
-    deserializer = ApiResponse.serializer(RoleMatrixDto.serializer()),
-).map { it.data }

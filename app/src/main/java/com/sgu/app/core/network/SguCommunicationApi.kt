@@ -66,48 +66,11 @@ suspend fun SguApiClient.getAnnouncements(
     )
 }
 
-suspend fun SguApiClient.createAnnouncement(
-    request: CreateAnnouncementRequest,
-    idempotencyKey: String = newIdempotencyKey(),
-): ApiResult<AnnouncementDto> = executeJson(
-    method = "POST",
-    path = "/announcements",
-    jsonBody = json.encodeToString(CreateAnnouncementRequest.serializer(), request),
-    idempotencyKey = idempotencyKey,
-    deserializer = ApiResponse.serializer(AnnouncementDto.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.publishAnnouncement(id: String): ApiResult<AnnouncementDto> = executeJson(
-    method = "POST",
-    path = "/announcements/$id/publish",
-    jsonBody = "{}",
-    deserializer = ApiResponse.serializer(AnnouncementDto.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.editAnnouncement(id: String, request: UpdateAnnouncementRequest): ApiResult<AnnouncementDto> = executeJson(
-    method = "PUT",
-    path = "/announcements/$id",
-    jsonBody = json.encodeToString(UpdateAnnouncementRequest.serializer(), request),
-    deserializer = ApiResponse.serializer(AnnouncementDto.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.deleteAnnouncement(id: String): ApiResult<Unit> = executeUnit(
-    method = "DELETE",
-    path = "/announcements/$id",
-)
-
 suspend fun SguApiClient.markAnnouncementRead(id: String): ApiResult<Unit> = executeUnit(
     method = "POST",
     path = "/announcements/$id/read",
     jsonBody = "{}",
 )
-
-suspend fun SguApiClient.togglePinAnnouncement(id: String): ApiResult<TogglePinResponseDto> = executeJson(
-    method = "POST",
-    path = "/announcements/$id/pin",
-    jsonBody = "{}",
-    deserializer = ApiResponse.serializer(TogglePinResponseDto.serializer()),
-).map { it.data }
 
 suspend fun SguApiClient.getEvents(
     page: Int = 1,
@@ -132,15 +95,6 @@ suspend fun SguApiClient.registerForEvent(
 
 suspend fun SguApiClient.unregisterEvent(eventId: String): ApiResult<Unit> =
     executeUnit(method = "DELETE", path = "/events/$eventId/register")
-
-suspend fun SguApiClient.checkInEvent(
-    eventId: String,
-    request: EventCheckInRequest = EventCheckInRequest(),
-): ApiResult<Unit> = executeUnit(
-    method = "POST",
-    path = "/events/$eventId/check-in",
-    jsonBody = json.encodeToString(EventCheckInRequest.serializer(), request),
-)
 
 suspend fun SguApiClient.submitEventFeedback(eventId: String, request: EventFeedbackRequest): ApiResult<Unit> = executeUnit(
     method = "POST",
@@ -348,11 +302,13 @@ suspend fun SguApiClient.markConversationRead(
 suspend fun SguApiClient.getConversationMessages(
     conversationId: String,
     cursor: String? = null,
+    beforeId: String? = null,
     limit: Int = 30,
 ): ApiResult<PaginatedApiResponse<ChatMessageDto>> {
     val query = buildMap {
         put("limit", limit.toString())
         if (!cursor.isNullOrBlank()) put("cursor", cursor)
+        if (!beforeId.isNullOrBlank()) put("before_id", beforeId)
     }
     return executeJson(
         method = "GET",
