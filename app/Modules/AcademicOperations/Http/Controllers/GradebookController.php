@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\AcademicOperations\Http\Controllers;
 
+use App\Modules\Academic\Application\Services\InstructorScopeService;
 use App\Modules\Academic\Domain\Models\Enrollment;
 use App\Modules\AcademicOperations\Application\Services\GpaCalculatorService;
 use App\Modules\AcademicOperations\Application\Services\GradebookService;
@@ -63,7 +64,11 @@ class GradebookController extends BaseApiController
             })
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()));
 
-        if ($user && ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
+        $scope = app(InstructorScopeService::class);
+        if ($user && $scope->isRestrictedInstructor($user)) {
+            $offeringIds = $scope->assignedOfferingIds($user);
+            $query->whereHas('enrollment', fn ($eq) => $eq->whereIn('course_offering_id', $offeringIds !== [] ? $offeringIds : [0]));
+        } elseif ($user && ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
             $studentId = Student::query()->where('user_id', $user->id)->value('id');
             $query->where('status', 'published')
                 ->whereHas('enrollment', fn ($eq) => $eq->where('student_id', $studentId ?? 0));
@@ -84,6 +89,10 @@ class GradebookController extends BaseApiController
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->findOrFail($validated['enrollment_id']);
 
+        if (! app(InstructorScopeService::class)->canAccessOffering($user, (int) $enrollment->course_offering_id)) {
+            return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+        }
+
         $grade = $this->gradebookService->recordGrade(
             $validated,
             $user?->id,
@@ -97,9 +106,14 @@ class GradebookController extends BaseApiController
         $user = $request->user();
 
         $model = StudentCourseGrade::query()
+            ->with('enrollment')
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $grade)->orWhere('id', is_numeric($grade) ? (int) $grade : 0))
             ->firstOrFail();
+
+        if ($model->enrollment && ! app(InstructorScopeService::class)->canAccessOffering($user, (int) $model->enrollment->course_offering_id)) {
+            return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+        }
 
         $published = $this->gradebookService->publishGrade($model, $user?->id);
 
@@ -111,9 +125,14 @@ class GradebookController extends BaseApiController
         $user = $request->user();
 
         $model = StudentCourseGrade::query()
+            ->with('enrollment')
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $grade)->orWhere('id', is_numeric($grade) ? (int) $grade : 0))
             ->firstOrFail();
+
+        if ($model->enrollment && ! app(InstructorScopeService::class)->canAccessOffering($user, (int) $model->enrollment->course_offering_id)) {
+            return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+        }
 
         $amendment = $this->gradebookService->requestAmendment(
             $model,
@@ -190,9 +209,14 @@ class GradebookController extends BaseApiController
         $user = $request->user();
         $validated = $request->validated();
         $model = StudentCourseGrade::query()
+            ->with('enrollment')
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $grade)->orWhere('id', is_numeric($grade) ? (int) $grade : 0))
             ->firstOrFail();
+
+        if ($model->enrollment && ! app(InstructorScopeService::class)->canAccessOffering($user, (int) $model->enrollment->course_offering_id)) {
+            return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+        }
 
         $payload = [];
         if (array_key_exists('total_score', $validated) || array_key_exists('numeric_score', $validated)) {
@@ -245,6 +269,12 @@ class GradebookController extends BaseApiController
 
         $query = StudentCourseGrade::query()
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id));
+
+        $scope = app(InstructorScopeService::class);
+        if ($user && $scope->isRestrictedInstructor($user)) {
+            $offeringIds = $scope->assignedOfferingIds($user);
+            $query->whereHas('enrollment', fn ($eq) => $eq->whereIn('course_offering_id', $offeringIds !== [] ? $offeringIds : [0]));
+        }
 
         if (! empty($validated['course_offering_id'])) {
             $offeringVal = $validated['course_offering_id'];

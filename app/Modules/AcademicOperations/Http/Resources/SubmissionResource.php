@@ -24,6 +24,7 @@ class SubmissionResource extends BaseResource
             'student_id' => $this->student_id,
             'student_name' => $studentUser?->name,
             'student_number' => $student?->student_number,
+            'content' => $this->content,
             'score' => $this->score !== null ? (float) $this->score : null,
             'feedback' => $this->feedback,
             'status' => $this->status ?? ($this->score !== null ? 'graded' : 'submitted'),

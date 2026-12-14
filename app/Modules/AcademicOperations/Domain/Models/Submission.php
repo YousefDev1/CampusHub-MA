@@ -28,6 +28,7 @@ class Submission extends Model
         'institution_id',
         'assignment_id',
         'student_id',
+        'content',
         'status',
         'score',
         'feedback',

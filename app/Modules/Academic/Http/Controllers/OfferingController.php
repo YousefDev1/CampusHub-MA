@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Academic\Http\Controllers;
 
+use App\Modules\Academic\Application\Services\InstructorScopeService;
 use App\Modules\Academic\Domain\Models\ClassSession;
 use App\Modules\Academic\Domain\Models\CourseOffering;
 use App\Modules\Academic\Domain\Models\CourseSection;
@@ -70,6 +71,10 @@ final class OfferingController extends BaseApiController
             ->where('institution_id', $user->institution_id)
             ->where(fn ($q) => $q->where('public_id', $offering)->orWhere('id', is_numeric($offering) ? (int) $offering : 0))
             ->firstOrFail();
+
+        if (! app(InstructorScopeService::class)->canAccessOffering($user, $offeringModel->id)) {
+            return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+        }
 
         $sectionIds = CourseSection::query()
             ->where('course_offering_id', $offeringModel->id)

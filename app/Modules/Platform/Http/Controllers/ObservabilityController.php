@@ -6,6 +6,7 @@ namespace App\Modules\Platform\Http\Controllers;
 
 use App\Modules\Platform\Domain\Models\SecurityIncident;
 use App\Modules\Platform\Http\Requests\StoreAuditLogRequest;
+use App\Modules\Platform\Http\Resources\AuditLogResource;
 use App\Shared\Http\Controllers\BaseApiController;
 use App\Shared\Infrastructure\Models\AuditLog;
 use App\Shared\Infrastructure\Models\OutboxEvent;
@@ -62,11 +63,12 @@ class ObservabilityController extends BaseApiController
 
         $perPage = max(1, min((int) $request->query('per_page', 25), 100));
         $paginator = AuditLog::query()
+            ->with('actor')
             ->when($user?->institution_id !== null, fn ($q) => $q->where('institution_id', $user->institution_id))
             ->latest('id')
             ->paginate($perPage);
 
-        return $this->paginated($paginator, JsonResource::class);
+        return $this->paginated($paginator, AuditLogResource::class);
     }
 
     public function deadLetterOutbox(Request $request): JsonResponse

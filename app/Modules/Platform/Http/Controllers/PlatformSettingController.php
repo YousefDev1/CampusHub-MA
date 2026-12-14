@@ -53,6 +53,7 @@ class PlatformSettingController extends BaseApiController
                 ->update([
                     'value_json' => $encodedValue,
                     'is_public' => $validated['is_public'] ?? $existing->is_public ?? false,
+                    'description' => array_key_exists('description', $validated) ? $validated['description'] : ($existing->description ?? null),
                     'updated_at' => $now,
                 ]);
         } else {
@@ -62,6 +63,7 @@ class PlatformSettingController extends BaseApiController
                 'key' => $key,
                 'value_json' => $encodedValue,
                 'is_public' => $validated['is_public'] ?? false,
+                'description' => $validated['description'] ?? null,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);

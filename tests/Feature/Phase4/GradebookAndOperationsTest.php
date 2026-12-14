@@ -73,6 +73,24 @@ class GradebookAndOperationsTest extends TestCase
         $offering = CourseOffering::create(['institution_id' => $inst->id, 'course_id' => $course->id, 'term_id' => $term->id, 'capacity' => 30]);
         $this->offeringId = $offering->id;
 
+        $emp = \App\Modules\Identity\Domain\Models\Employee::create([
+            'institution_id' => $inst->id,
+            'user_id' => $admin->id,
+            'employee_number' => 'EMP-GB-1',
+            'job_title' => 'Instructor',
+        ]);
+        $section = \App\Modules\Academic\Domain\Models\CourseSection::create([
+            'institution_id' => $inst->id,
+            'course_offering_id' => $offering->id,
+            'section_code' => 'SEC-1',
+            'capacity' => 30,
+        ]);
+        \App\Modules\Academic\Domain\Models\CourseInstructor::create([
+            'course_section_id' => $section->id,
+            'employee_id' => $emp->id,
+            'role' => 'primary',
+        ]);
+
         $u1 = User::create(['institution_id' => $inst->id, 'name' => 'S1', 'email' => 's1@cu.edu.eg', 'password' => Hash::make('Secret123!')]);
         $student = Student::create(['institution_id' => $inst->id, 'user_id' => $u1->id, 'student_number' => '2026001']);
         $this->studentId = $student->id;

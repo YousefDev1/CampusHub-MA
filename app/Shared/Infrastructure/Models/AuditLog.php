@@ -47,6 +47,11 @@ class AuditLog extends Model
         ];
     }
 
+    public function actor(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\App\Modules\Identity\Domain\Models\User::class, 'actor_id');
+    }
+
     protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
     {
         return \Database\Factories\AuditLogFactory::new();

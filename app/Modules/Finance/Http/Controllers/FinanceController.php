@@ -15,6 +15,7 @@ use App\Modules\Finance\Http\Requests\RequestRefundRequest;
 use App\Modules\Finance\Http\Requests\StoreFeeAssessmentRequest;
 use App\Modules\Finance\Http\Requests\UpdateRefundStatusRequest;
 use App\Modules\Finance\Http\Resources\PaymentIntentResource;
+use App\Modules\Finance\Http\Resources\PaymentTransactionResource;
 use App\Modules\Finance\Http\Resources\StudentFeeAssessmentResource;
 use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
@@ -98,7 +99,7 @@ class FinanceController extends BaseApiController
             ->latest('id')
             ->paginate(20);
 
-        return $this->paginated($paginator, JsonResource::class);
+        return $this->paginated($paginator, PaymentTransactionResource::class);
     }
 
     public function createIntent(CreatePaymentIntentRequest $request): JsonResponse

@@ -28,13 +28,18 @@ class Assignment extends Model
         'institution_id',
         'course_offering_id',
         'title',
+        'description',
         'max_score',
+        'weight',
         'due_at',
+        'is_published',
     ];
 
     protected $casts = [
         'max_score' => 'decimal:2',
+        'weight' => 'decimal:2',
         'due_at' => 'datetime',
+        'is_published' => 'boolean',
     ];
 
     public function institution(): BelongsTo

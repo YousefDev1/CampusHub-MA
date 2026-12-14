@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\AcademicOperations\Http\Controllers;
 
+use App\Modules\Academic\Application\Services\InstructorScopeService;
 use App\Modules\Academic\Domain\Models\CourseOffering;
 use App\Modules\AcademicOperations\Domain\Models\Assignment;
 use App\Modules\AcademicOperations\Domain\Models\Submission;
@@ -29,8 +30,13 @@ class AssignmentController extends BaseApiController
     {
         $user = $request->user();
 
+        $scope = app(InstructorScopeService::class);
         $query = Assignment::query()
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->when($user && $scope->isRestrictedInstructor($user), function ($q) use ($scope, $user): void {
+                $offeringIds = $scope->assignedOfferingIds($user);
+                $q->whereIn('course_offering_id', $offeringIds !== [] ? $offeringIds : [0]);
+            })
             ->when($request->filled('course_offering_id'), function ($q) use ($request): void {
                 $val = (string) $request->query('course_offering_id');
                 if (is_numeric($val)) {
@@ -68,7 +74,11 @@ class AssignmentController extends BaseApiController
         }
 
         $validated = $request->validated();
-        $data = Arr::only($validated, ['course_offering_id', 'title', 'max_score', 'due_at']);
+        if (! app(InstructorScopeService::class)->canAccessOffering($user, (int) $validated['course_offering_id'])) {
+            return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+        }
+
+        $data = Arr::only($validated, ['course_offering_id', 'title', 'description', 'max_score', 'weight', 'due_at', 'is_published']);
         $data['institution_id'] = $user->institution_id;
         $data['public_id'] = (string) Str::ulid();
 
@@ -85,8 +95,12 @@ class AssignmentController extends BaseApiController
             ->where(fn ($q) => $q->where('public_id', $assignment)->orWhere('id', is_numeric($assignment) ? (int) $assignment : 0))
             ->firstOrFail();
 
+        if (! app(InstructorScopeService::class)->canAccessOffering($user, (int) $model->course_offering_id)) {
+            return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+        }
+
         $validated = $request->validated();
-        $data = Arr::only($validated, ['course_offering_id', 'title', 'max_score', 'due_at']);
+        $data = Arr::only($validated, ['course_offering_id', 'title', 'description', 'max_score', 'weight', 'due_at', 'is_published']);
         $model->fill($data)->save();
 
         return $this->success(new AssignmentResource($model->fresh()));
@@ -99,6 +113,10 @@ class AssignmentController extends BaseApiController
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $assignment)->orWhere('id', is_numeric($assignment) ? (int) $assignment : 0))
             ->firstOrFail();
+
+        if (! app(InstructorScopeService::class)->canAccessOffering($user, (int) $model->course_offering_id)) {
+            return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+        }
 
         try {
             $model->delete();
@@ -117,6 +135,10 @@ class AssignmentController extends BaseApiController
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $assignment)->orWhere('id', is_numeric($assignment) ? (int) $assignment : 0))
             ->firstOrFail();
+
+        if (! app(InstructorScopeService::class)->canAccessOffering($user, (int) $assignmentModel->course_offering_id)) {
+            return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+        }
 
         $paginator = Submission::query()
             ->with(['assignment', 'student.user'])
@@ -152,6 +174,7 @@ class AssignmentController extends BaseApiController
             ],
             [
                 'institution_id' => $assignmentModel->institution_id,
+                'content' => $validated['content'] ?? null,
                 'status' => 'submitted',
                 'submitted_at' => now(),
             ],
@@ -187,6 +210,10 @@ class AssignmentController extends BaseApiController
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $assignment)->orWhere('id', is_numeric($assignment) ? (int) $assignment : 0))
             ->firstOrFail();
+
+        if (! app(InstructorScopeService::class)->canAccessOffering($user, (int) $assignmentModel->course_offering_id)) {
+            return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+        }
 
         $submissionModel = Submission::query()
             ->where('assignment_id', $assignmentModel->id)

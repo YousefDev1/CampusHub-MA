@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\AcademicOperations\Http\Controllers;
 
+use App\Modules\Academic\Application\Services\InstructorScopeService;
 use App\Modules\Academic\Domain\Models\ClassSession;
 use App\Modules\AcademicOperations\Domain\Models\AttendanceExcuseRequest;
 use App\Modules\AcademicOperations\Domain\Models\AttendanceRecord;
 use App\Modules\AcademicOperations\Http\Requests\RecordAttendanceRequest;
 use App\Modules\AcademicOperations\Http\Requests\SaveAttendanceSessionRequest;
 use App\Modules\AcademicOperations\Http\Requests\SubmitAttendanceExcuseRequest;
+use App\Modules\AcademicOperations\Http\Resources\AttendanceExcuseResource;
 use App\Modules\AcademicOperations\Http\Resources\AttendanceRecordResource;
 use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
@@ -39,7 +41,11 @@ class AttendanceController extends BaseApiController
                 $q->where('student_id', $id ?? 0);
             });
 
-        if ($user && ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
+        $scope = app(InstructorScopeService::class);
+        if ($user && $scope->isRestrictedInstructor($user)) {
+            $sectionIds = $scope->assignedSectionIds($user);
+            $query->whereHas('classSession', fn ($sq) => $sq->whereIn('course_section_id', $sectionIds !== [] ? $sectionIds : [0]));
+        } elseif ($user && ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
             $studentId = Student::query()->where('user_id', $user->id)->value('id');
             $query->where('student_id', $studentId ?? 0);
         }
@@ -60,13 +66,17 @@ class AttendanceController extends BaseApiController
 
         $data = $request->validated();
 
-        $sessionExists = ClassSession::query()
+        $session = ClassSession::query()
             ->where('institution_id', $institutionId)
             ->whereKey($data['class_session_id'])
-            ->exists();
+            ->first();
 
-        if (! $sessionExists) {
+        if (! $session) {
             return $this->error('Class session not found in your institution.', 404, 'SESSION_NOT_FOUND');
+        }
+
+        if (! app(InstructorScopeService::class)->canAccessSection($user, (int) $session->course_section_id)) {
+            return $this->error('You are not assigned to this class session.', 403, 'PERMISSION_DENIED');
         }
 
         $studentExists = Student::query()
@@ -105,14 +115,20 @@ class AttendanceController extends BaseApiController
         $validated = $request->validated();
 
         $rawSession = $validated['class_session_id'];
-        $sessionId = ClassSession::query()
+        $session = ClassSession::query()
             ->where('institution_id', $institutionId)
             ->where(fn ($q) => is_numeric($rawSession) ? $q->where('id', (int) $rawSession) : $q->where('public_id', (string) $rawSession))
-            ->value('id');
+            ->first();
 
-        if (! $sessionId) {
+        if (! $session) {
             return $this->error('Class session not found.', 404, 'SESSION_NOT_FOUND');
         }
+
+        if (! app(InstructorScopeService::class)->canAccessSection($user, (int) $session->course_section_id)) {
+            return $this->error('You are not assigned to this class session.', 403, 'PERMISSION_DENIED');
+        }
+
+        $sessionId = $session->id;
 
         $created = [];
         foreach ($validated['records'] as $item) {
@@ -154,6 +170,7 @@ class AttendanceController extends BaseApiController
         $studentId = Student::query()->where('user_id', $user->id)->value('id');
 
         $query = AttendanceExcuseRequest::query()
+            ->with(['student.user'])
             ->when($user?->institution_id, fn ($q) => $q->where('institution_id', $user->institution_id))
             ->when(
                 ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor'),
@@ -162,14 +179,7 @@ class AttendanceController extends BaseApiController
             ->latest('id')
             ->paginate(max(1, min($request->integer('per_page', 15), 100)));
 
-        return $this->success($query->items(), 200, [
-            'pagination' => [
-                'current_page' => $query->currentPage(),
-                'per_page' => $query->perPage(),
-                'total' => $query->total(),
-                'last_page' => $query->lastPage(),
-            ],
-        ]);
+        return $this->paginated($query, AttendanceExcuseResource::class);
     }
 
     public function submitExcuse(SubmitAttendanceExcuseRequest $request): JsonResponse

@@ -347,6 +347,7 @@ class EventController extends BaseApiController
             'user_code' => $reg->user?->user_code,
             'student_number' => $reg->user?->student?->student_number,
             'name' => $reg->user?->name,
+            'user_name' => $reg->user?->name,
             'name_ar' => $reg->user?->name_ar,
             'email' => $reg->user?->email,
             'status' => $reg->status,
