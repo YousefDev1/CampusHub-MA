@@ -78,11 +78,9 @@ class AcademicViewModelTest {
     }
 
     @Test
-    fun createGrade_withoutPermission_deniesWithoutNetworkCall() {
+    fun approveAttendanceExcuse_withoutPermission_deniesWithoutNetworkCall() {
         val (vm, _, _) = newVm(role = UserRole.STUDENT)
-        var ok = true
-        vm.createGrade("c-1", "stu-1", 95.0) { ok = it }
-        assertFalse(ok)
+        vm.approveAttendanceExcuse("exc-1")
         assertTrue(vm.uiState.value.isBannerError)
     }
 
@@ -109,18 +107,18 @@ class AcademicViewModelTest {
     }
 
     @Test
-    fun batchUpdateGrades_staleGeneration_isIgnored() {
+    fun approveAttendanceExcuse_staleGeneration_isIgnored() {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 entered.countDown()
                 release.await(4, TimeUnit.SECONDS)
-                return MockResponse().setResponseCode(200).setBody("""{"data":{"updated_count":2}}""")
+                return MockResponse().setResponseCode(200).setBody("""{"data":{"id":"exc-1","status":"approved"}}""")
             }
         }
-        val (vm, _, store) = newVm(role = UserRole.ADMIN)
-        vm.batchUpdateGrades("c-1", GradeStatus.SUBMITTED)
+        val (vm, _, store) = newVm(role = UserRole.TEACHING_ASSISTANT)
+        vm.approveAttendanceExcuse("exc-1")
         assertTrue(entered.await(3, TimeUnit.SECONDS))
         store.incrementGeneration()
         release.countDown()

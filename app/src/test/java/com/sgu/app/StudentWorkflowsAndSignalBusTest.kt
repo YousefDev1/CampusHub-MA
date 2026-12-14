@@ -299,13 +299,18 @@ class StudentWorkflowsAndSignalBusTest {
     }
 
     @Test
-    fun personalDossierViewModel_loadStudentDocuments_populatesProfileUiState() {
+    fun personalDossierViewModel_loadPersonalDetails_neverCallsForbiddenStudentDocumentsEndpoint() {
+        val hitForbiddenDocuments = AtomicInteger(0)
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.requestUrl?.encodedPath.orEmpty()
-                if (request.method == "GET" && path.endsWith("/students/42/documents")) {
+                if (path.contains("/students/") && path.endsWith("/documents")) {
+                    hitForbiddenDocuments.incrementAndGet()
+                    return MockResponse().setResponseCode(403).setBody("""{"message":"Forbidden"}""")
+                }
+                if (request.method == "GET" && path.endsWith("/me/personal-details")) {
                     return MockResponse().setResponseCode(200).setBody(
-                        """{"data":[{"id":7,"document_type":"certificate","title":"Enrollment Letter","status":"verified"}]}"""
+                        """{"data":{"national_id":"29901011234567","nationality":"Egyptian","address_city":"New Salheya"}}"""
                     )
                 }
                 return MockResponse().setResponseCode(404)
@@ -320,14 +325,11 @@ class StudentWorkflowsAndSignalBusTest {
             userSessionStore = sessionStore,
         )
 
-        dossierVm.loadStudentDocuments()
+        dossierVm.loadPersonalDetails()
 
-        awaitCondition { dossierVm.uiState.value.studentDocuments.isNotEmpty() }
-        assertFalse(dossierVm.uiState.value.isLoadingDocuments)
-        val doc = dossierVm.uiState.value.studentDocuments.first()
-        assertEquals("Enrollment Letter", doc.title)
-        assertEquals("certificate", doc.document_type)
-        assertEquals("verified", doc.status)
+        awaitCondition { dossierVm.uiState.value.personalDetails != null }
+        assertEquals(0, hitForbiddenDocuments.get())
+        assertEquals("29901011234567", dossierVm.uiState.value.personalDetails?.national_id)
     }
 
     @Test

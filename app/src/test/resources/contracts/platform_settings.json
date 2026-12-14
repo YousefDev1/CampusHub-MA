@@ -1,0 +1,40 @@
+{
+  "data": [
+    {
+      "key": "library_policy",
+      "value": {
+        "max_active_loans": 5,
+        "loan_duration_days": 14,
+        "max_reservations": 3
+      },
+      "is_public": true
+    },
+    {
+      "key": "academic_registration_open",
+      "value": {
+        "enabled": true
+      },
+      "is_public": true
+    },
+    {
+      "key": "maintenance_mode",
+      "value": {
+        "enabled": false,
+        "message": ""
+      },
+      "is_public": true
+    },
+    {
+      "key": "mobile_min_version",
+      "value": {
+        "android": "1.2.0"
+      },
+      "is_public": true
+    },
+    {
+      "key": "supported_locales",
+      "value": ["en", "ar"],
+      "is_public": true
+    }
+  ]
+}

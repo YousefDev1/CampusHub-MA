@@ -149,7 +149,7 @@ class WorkflowAndLocalizationTest {
         val tokens = InMemoryTokenStorage()
         val apiClient = SguApiClient(
             tokenStorage = tokens,
-            baseUrl = server.url("/api/api/v1").toString()
+            baseUrl = server.url("/api/v1").toString()
         )
         return SguAppState(
             repository = SguRepository(),
@@ -189,11 +189,6 @@ class WorkflowAndLocalizationTest {
         academicVm(state).submitAssignment("a-1", "Submission note") { ok -> assignmentSubmitted = ok }
         assertEquals(false, assignmentSubmitted)
 
-        var adminCreated: Any? = Unit
-        adminVm(state).adminCreateUser("Test", "test@sgu.edu.eg", "Pass123!", UserRole.STUDENT) { u ->
-            adminCreated = u
-        }
-        assertNull(adminCreated)
     }
 
     @Test

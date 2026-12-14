@@ -194,6 +194,8 @@ class FullBackendIntegrationTest {
                                 """.trimIndent()
                             )
 
+                        path.endsWith("/me/academic-profile") -> MockResponse().setResponseCode(200).setBody("""{"data":{"gpa":4.0,"completed_credits":90,"total_required_credits":132,"standing":"good_standing"}}""")
+
                         path.endsWith("/grades") -> MockResponse()
                             .setResponseCode(200)
                             .setBody(
@@ -325,7 +327,7 @@ class FullBackendIntegrationTest {
     // -----------------------------------------------------------------------
 
     @Test
-    fun terminal500OnRefresh_clearsTokensAndExpiresSession() = runBlocking {
+    fun transient500OnRefresh_preservesTokensAndDoesNotExpireSession() = runBlocking {
         val storage = InMemoryTokenStorage(
             initialAccessToken = "expired-access",
             initialRefreshToken = "malformed-token-without-dot",
@@ -343,9 +345,9 @@ class FullBackendIntegrationTest {
 
         val result = client.me()
         assertTrue(result is ApiResult.HttpError)
-        assertEquals(1, expiredCalls.get())
-        assertNull(storage.getAccessToken())
-        assertNull(storage.getRefreshToken())
+        assertEquals(0, expiredCalls.get())
+        assertEquals("expired-access", storage.getAccessToken())
+        assertEquals("malformed-token-without-dot", storage.getRefreshToken())
     }
 
     // -----------------------------------------------------------------------

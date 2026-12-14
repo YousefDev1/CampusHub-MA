@@ -661,7 +661,8 @@ class ProfileViewModelTest {
         )
 
         assertEquals(3, merged.size)
-        assertEquals("dev-current", merged[0].id)
+        assertEquals("auth-me", merged[0].id)
+        assertEquals("dev-current", merged[0].devicePublicId)
         assertTrue(merged[0].isCurrent)
         assertEquals("Android", merged[0].osVersion)
         assertEquals("197.50.10.2", merged[0].ipAddress)
@@ -723,10 +724,9 @@ class ProfileViewModelTest {
         assertTrue(hitPaths.isEmpty())
         assertEquals(2, secVm.uiState.value.activeSessions.size)
 
-        // Revoking auth-other triggers 400 on /devices/auth-other and falls back to /auth/sessions/auth-other
+        // Revoking auth-other calls DELETE /auth/sessions/auth-other directly
         secVm.revokeSession("auth-other")
         awaitCondition { secVm.uiState.value.activeSessions.size == 1 && !secVm.uiState.value.isMutatingSecurityOrAccount }
-        assertTrue(hitPaths.any { it.contains("DELETE") && it.contains("/devices/auth-other") })
         assertTrue(hitPaths.any { it.contains("DELETE") && it.contains("/auth/sessions/auth-other") })
     }
 }

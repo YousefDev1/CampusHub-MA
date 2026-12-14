@@ -233,10 +233,10 @@ class NetworkAndApiClientTest {
                 }
               ],
               "links": {
-                "first": "https://ro2ya-tech.com/api/api/v1/announcements?page=1",
-                "last": "https://ro2ya-tech.com/api/api/v1/announcements?page=3",
+                "first": "https://ro2ya-tech.com/api/v1/announcements?page=1",
+                "last": "https://ro2ya-tech.com/api/v1/announcements?page=3",
                 "prev": null,
-                "next": "https://ro2ya-tech.com/api/api/v1/announcements?page=2"
+                "next": "https://ro2ya-tech.com/api/v1/announcements?page=2"
               },
               "meta": {
                 "current_page": 1,
@@ -244,9 +244,9 @@ class NetworkAndApiClientTest {
                 "last_page": 3,
                 "links": [
                   { "url": null, "label": "&laquo; Previous", "active": false },
-                  { "url": "https://ro2ya-tech.com/api/api/v1/announcements?page=1", "label": "1", "active": true }
+                  { "url": "https://ro2ya-tech.com/api/v1/announcements?page=1", "label": "1", "active": true }
                 ],
-                "path": "https://ro2ya-tech.com/api/api/v1/announcements",
+                "path": "https://ro2ya-tech.com/api/v1/announcements",
                 "per_page": 20,
                 "to": 1,
                 "total": 45
@@ -474,7 +474,7 @@ class NetworkAndApiClientTest {
 
         val client = SguApiClient(
             tokenStorage = storage,
-            baseUrl = server.url("/api/api/v1").toString(),
+            baseUrl = server.url("/api/v1").toString(),
         )
 
         val result = client.createEnrollment(
@@ -490,7 +490,7 @@ class NetworkAndApiClientTest {
         assertTrue(result is ApiResult.Success)
         val recorded = server.takeRequest()
         assertEquals("POST", recorded.method)
-        assertEquals("/api/api/v1/enrollments", recorded.path)
+        assertEquals("/api/v1/enrollments", recorded.path)
         assertEquals("application/json", recorded.getHeader("Accept"))
         assertFalse(recorded.getHeader("X-Request-ID").isNullOrBlank())
         assertEquals("Bearer token-abc", recorded.getHeader("Authorization"))
@@ -546,7 +546,7 @@ class NetworkAndApiClientTest {
 
         val client = SguApiClient(
             tokenStorage = storage,
-            baseUrl = server.url("/api/api/v1").toString(),
+            baseUrl = server.url("/api/v1").toString(),
         )
 
         val result = client.me()
@@ -556,16 +556,16 @@ class NetworkAndApiClientTest {
         assertEquals("rt-2.rotated", storage.getRefreshToken())
 
         val req1 = server.takeRequest()
-        assertEquals("/api/api/v1/auth/me", req1.path)
+        assertEquals("/api/v1/auth/me", req1.path)
         assertEquals("Bearer expired-access", req1.getHeader("Authorization"))
 
         val req2 = server.takeRequest()
-        assertEquals("/api/api/v1/auth/refresh", req2.path)
+        assertEquals("/api/v1/auth/refresh", req2.path)
         assertEquals("POST", req2.method)
         assertTrue(req2.body.readUtf8().contains("rt-1.old"))
 
         val req3 = server.takeRequest()
-        assertEquals("/api/api/v1/auth/me", req3.path)
+        assertEquals("/api/v1/auth/me", req3.path)
         assertEquals("Bearer fresh-access", req3.getHeader("Authorization"))
     }
 
@@ -580,7 +580,7 @@ class NetworkAndApiClientTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 return when (request.path) {
-                    "/api/api/v1/auth/refresh" -> {
+                    "/api/v1/auth/refresh" -> {
                         val count = refreshCount.incrementAndGet()
                         if (count == 1) {
                             MockResponse()
@@ -602,7 +602,7 @@ class NetworkAndApiClientTest {
                             MockResponse().setResponseCode(401)
                         }
                     }
-                    "/api/api/v1/auth/me" -> {
+                    "/api/v1/auth/me" -> {
                         val auth = request.getHeader("Authorization")
                         if (auth == "Bearer rotated-access") {
                             MockResponse()
@@ -621,7 +621,7 @@ class NetworkAndApiClientTest {
 
         val client = SguApiClient(
             tokenStorage = storage,
-            baseUrl = server.url("/api/api/v1").toString(),
+            baseUrl = server.url("/api/v1").toString(),
         )
 
         val results = (1..4).map {
@@ -657,7 +657,7 @@ class NetworkAndApiClientTest {
 
         val client = SguApiClient(
             tokenStorage = storage,
-            baseUrl = server.url("/api/api/v1").toString(),
+            baseUrl = server.url("/api/v1").toString(),
             onSessionExpired = { sessionExpiredCount.incrementAndGet() },
         )
 
@@ -698,7 +698,7 @@ class NetworkAndApiClientTest {
 
         val client = SguApiClient(
             tokenStorage = storage,
-            baseUrl = server.url("/api/api/v1").toString(),
+            baseUrl = server.url("/api/v1").toString(),
         )
 
         val result = client.getConversationMessages("01UNKNOWN")
@@ -738,7 +738,7 @@ class NetworkAndApiClientTest {
 
         val client = SguApiClient(
             tokenStorage = storage,
-            baseUrl = server.url("/api/api/v1").toString(),
+            baseUrl = server.url("/api/v1").toString(),
         )
         val syncService = SguRemoteSyncService(client, storage)
         val result = syncService.uploadMediaToR2(
@@ -801,7 +801,7 @@ class NetworkAndApiClientTest {
 
         val client = SguApiClient(
             tokenStorage = storage,
-            baseUrl = server.url("/api/api/v1").toString(),
+            baseUrl = server.url("/api/v1").toString(),
         )
         val syncService = SguRemoteSyncService(client, storage)
         val result = syncService.uploadMediaToR2(
@@ -829,7 +829,7 @@ class NetworkAndApiClientTest {
         val postJson = """
             {
               "data": [
-                {"id": "01M8ES231M13MA3WFSKF1PBGZ4", "group_id": null, "author_id": 3, "content": null, "likes_count": 0, "comments_count": 0}
+                {"id": "01M8ES231M13MA3WFSKF1PBGZ4", "author_id": 3, "content": null, "likes_count": 0, "comments_count": 0}
               ],
               "meta": {"pagination": {"current_page": 1, "per_page": 20, "total": 1, "last_page": 1}}
             }
@@ -887,15 +887,10 @@ class NetworkAndApiClientTest {
         server.enqueue(
             MockResponse()
                 .setResponseCode(200)
-                .setBody("""{"data":{"id":"gr-1","public_id":"gr-1","numeric_score":91.5,"letter_grade":"A-","status":"submitted"}}""")
-        )
-        server.enqueue(
-            MockResponse()
-                .setResponseCode(200)
                 .setBody("""{"data":{"id":"loan-7","book_id":"bk-1","status":"returned","returned_at":"2026-11-27T18:00:00Z"}}""")
         )
 
-        val client = SguApiClient(tokenStorage = storage, baseUrl = server.url("/api/api/v1").toString())
+        val client = SguApiClient(tokenStorage = storage, baseUrl = server.url("/api/v1").toString())
         val otpRes = client.verifyOtp("student@cu.edu.eg", "123456")
         assertTrue(otpRes is ApiResult.Success<*>)
         assertEquals("rst-abc-999", (otpRes as ApiResult.Success).data.reset_token)
@@ -903,24 +898,17 @@ class NetworkAndApiClientTest {
         val resetRes = client.resetPassword("rst-abc-999", "NewPass123!")
         assertTrue(resetRes is ApiResult.Success<*>)
 
-        val gradeRes = client.updateGrade("gr-1", UpdateGradeRequest(status = "submitted"))
-        assertTrue(gradeRes is ApiResult.Success<*>)
-        assertEquals("submitted", (gradeRes as ApiResult.Success).data.status)
-
         val returnRes = client.returnBook("loan-7")
         assertTrue(returnRes is ApiResult.Success<*>)
 
         val req1 = server.takeRequest()
-        assertEquals("/api/api/v1/auth/verify-otp", req1.path)
+        assertEquals("/api/v1/auth/verify-otp", req1.path)
         val req2 = server.takeRequest()
-        assertEquals("/api/api/v1/auth/reset-password", req2.path)
+        assertEquals("/api/v1/auth/reset-password", req2.path)
         assertTrue(req2.body.readUtf8().contains(""""reset_token":"rst-abc-999""""))
-        val req3 = server.takeRequest()
-        assertEquals("PUT", req3.method)
-        assertEquals("/api/api/v1/grades/gr-1", req3.path)
         val req4 = server.takeRequest()
         assertEquals("POST", req4.method)
-        assertEquals("/api/api/v1/library/loans/loan-7/return", req4.path)
+        assertEquals("/api/v1/library/loans/loan-7/return", req4.path)
     }
 
     @Test
@@ -1150,7 +1138,7 @@ class NetworkAndApiClientTest {
 
         val client = SguApiClient(
             tokenStorage = InMemoryTokenStorage(initialAccessToken = "valid-tok", initialRefreshToken = "valid-rt"),
-            baseUrl = server.url("/api/api/v1").toString(),
+            baseUrl = server.url("/api/v1").toString(),
             getCacheTtlMs = 30_000L,
         )
 
@@ -1203,7 +1191,7 @@ class NetworkAndApiClientTest {
 
         val client = SguApiClient(
             tokenStorage = storage,
-            baseUrl = server.url("/api/api/v1").toString(),
+            baseUrl = server.url("/api/v1").toString(),
             onSessionExpired = { sessionExpiredCount.incrementAndGet() },
         )
 
@@ -1234,7 +1222,7 @@ class NetworkAndApiClientTest {
 
         val client = SguApiClient(
             tokenStorage = storage,
-            baseUrl = server.url("/api/api/v1").toString(),
+            baseUrl = server.url("/api/v1").toString(),
         )
 
         val res = client.me()
@@ -1271,7 +1259,7 @@ class NetworkAndApiClientTest {
 
         val client = SguApiClient(
             tokenStorage = storage,
-            baseUrl = server.url("/api/api/v1").toString(),
+            baseUrl = server.url("/api/v1").toString(),
         )
 
         val initial = client.syncDelta()

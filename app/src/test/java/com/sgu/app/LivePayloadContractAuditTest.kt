@@ -1,10 +1,17 @@
 package com.sgu.app
 
+import com.sgu.app.core.data.SguBackendMapper
+import com.sgu.app.core.data.mapAttendanceExcuse
+import com.sgu.app.core.data.mapper.mapPaymentTransaction
+import com.sgu.app.core.data.parsePlatformPolicy
+import com.sgu.app.core.data.mapper.toDomain
 import com.sgu.app.core.network.*
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -111,6 +118,32 @@ class LivePayloadContractAuditTest {
         check("admin_audit_logs") { json.decodeFromString(PaginatedApiResponse.serializer(AuditLogDto.serializer()), it) }
         check("admin_analytics") { json.decodeFromString(ApiResponse.serializer(AnalyticsDto.serializer()), it) }
         check("admin_system_settings") { json.decodeFromString(ApiResponse.serializer(ListSerializer(SystemSettingDto.serializer())), it) }
+        check("finance_assessments") {
+            val res = json.decodeFromString(PaginatedApiResponse.serializer(FinanceAssessmentDto.serializer()), it)
+            val mapped = res.data.map { dto -> dto.toDomain() }
+            assertEquals(2, mapped.size)
+            assertEquals(8500.0, mapped[0].remainingAmount, 0.01)
+            assertTrue(mapped[1].isPayable)
+        }
+        check("finance_transactions") {
+            val res = json.decodeFromString(PaginatedApiResponse.serializer(PaymentTransactionDto.serializer()), it)
+            val mapped = res.data.map { dto -> SguBackendMapper.mapPaymentTransaction(dto) }
+            assertEquals(1, mapped.size)
+            assertTrue(mapped[0].isRefundEligible)
+        }
+        check("attendance_excuses") {
+            val res = json.decodeFromString(PaginatedApiResponse.serializer(AttendanceExcuseDto.serializer()), it)
+            val mapped = res.data.map { dto -> SguBackendMapper.mapAttendanceExcuse(dto, emptyMap()) }
+            assertEquals(2, mapped.size)
+        }
+        check("platform_settings") {
+            val res = json.decodeFromString(ApiResponse.serializer(ListSerializer(SystemSettingDto.serializer())), it)
+            val policy = SguBackendMapper.parsePlatformPolicy(res.data)
+            assertEquals(5, policy.libraryMaxActiveLoans)
+            assertEquals(14, policy.libraryLoanDays)
+            assertEquals(3, policy.libraryReservationDays)
+            assertTrue(policy.registrationOpen)
+        }
 
         return failures
     }

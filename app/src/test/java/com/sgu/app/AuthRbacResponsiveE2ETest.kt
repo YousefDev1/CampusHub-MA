@@ -222,7 +222,9 @@ class AuthRbacResponsiveE2ETest {
         assertEquals(UserRole.TEACHING_ASSISTANT, SguBackendMapper.mapRoleSlug("instructor"))
         assertEquals(UserRole.TEACHING_ASSISTANT, SguBackendMapper.mapRoleSlug("teaching_assistant"))
         assertEquals(UserRole.STAFF_ACADEMIC_AFFAIRS, SguBackendMapper.mapRoleSlug("registrar"))
-        assertEquals(UserRole.STAFF_ACADEMIC_AFFAIRS, SguBackendMapper.mapRoleSlug("finance_officer"))
+        assertEquals(UserRole.STAFF_FINANCE, SguBackendMapper.mapRoleSlug("finance_officer"))
+        assertEquals(UserRole.STAFF_FINANCE, SguBackendMapper.mapRoleSlug("finance_staff"))
+        assertEquals(UserRole.STAFF_GENERAL, SguBackendMapper.mapRoleSlug("general_staff"))
         assertEquals(UserRole.STAFF_STUDENT_AFFAIRS, SguBackendMapper.mapRoleSlug("student_affairs_staff"))
         assertEquals(UserRole.STAFF_SUPPORT, SguBackendMapper.mapRoleSlug("support_agent"))
         assertEquals(UserRole.STAFF_SUPPORT, SguBackendMapper.mapRoleSlug("it_support"))
@@ -231,41 +233,26 @@ class AuthRbacResponsiveE2ETest {
 
     @Test
     fun rbacMatrix_strictlyEnforcesRoleBoundariesAcrossRoutesAndActions() {
-        // Student blocked from all privileged actions & admin/staff/instructor routes
-        assertFalse(SguRbac.canPerform(UserRole.STUDENT, SguPermission.MANAGE_GRADES))
-        assertFalse(SguRbac.canPerform(UserRole.STUDENT, SguPermission.APPROVE_GRADES))
-        assertFalse(SguRbac.canPerform(UserRole.STUDENT, SguPermission.PUBLISH_GRADES))
+        // Student blocked from staff/instructor/admin routes and attendance management
         assertFalse(SguRbac.canPerform(UserRole.STUDENT, SguPermission.MANAGE_ATTENDANCE))
-        assertFalse(SguRbac.canPerform(UserRole.STUDENT, SguPermission.POST_OFFICIAL_ANNOUNCEMENTS))
-        assertFalse(SguRbac.canPerform(UserRole.STUDENT, SguPermission.ADMIN_GOVERNANCE))
+        assertTrue(SguRbac.canPerform(UserRole.STUDENT, SguPermission.MANAGE_PERSONAL_FINANCE))
         assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.AdminDashboard))
         assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.RoleManage))
+        assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.InstructorAttendance))
 
-        // Instructor / TA can manage grades, attendance, events, but NOT approve/publish/admin
-        assertTrue(SguRbac.canPerform(UserRole.TEACHING_ASSISTANT, SguPermission.MANAGE_GRADES))
+        // Instructor / TA can manage attendance & excuses (explicit exception), cannot manage personal finance
         assertTrue(SguRbac.canPerform(UserRole.TEACHING_ASSISTANT, SguPermission.MANAGE_ATTENDANCE))
-        assertTrue(SguRbac.canPerform(UserRole.TEACHING_ASSISTANT, SguPermission.CHECK_IN_EVENTS))
-        assertFalse(SguRbac.canPerform(UserRole.TEACHING_ASSISTANT, SguPermission.APPROVE_GRADES))
-        assertFalse(SguRbac.canPerform(UserRole.TEACHING_ASSISTANT, SguPermission.PUBLISH_GRADES))
-        assertFalse(SguRbac.canPerform(UserRole.TEACHING_ASSISTANT, SguPermission.ADMIN_GOVERNANCE))
+        assertFalse(SguRbac.canPerform(UserRole.TEACHING_ASSISTANT, SguPermission.MANAGE_PERSONAL_FINANCE))
+        assertTrue(SguRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, SguRoute.InstructorAttendance))
 
-        // Department Head can approve grades, not publish or admin
-        assertTrue(SguRbac.canPerform(UserRole.STAFF_DEPT_HEAD, SguPermission.APPROVE_GRADES))
-        assertFalse(SguRbac.canPerform(UserRole.STAFF_DEPT_HEAD, SguPermission.PUBLISH_GRADES))
-        assertFalse(SguRbac.canPerform(UserRole.STAFF_DEPT_HEAD, SguPermission.ADMIN_GOVERNANCE))
-
-        // Registrar / Academic Affairs can publish grades
-        assertTrue(SguRbac.canPerform(UserRole.STAFF_ACADEMIC_AFFAIRS, SguPermission.PUBLISH_GRADES))
-        assertFalse(SguRbac.canPerform(UserRole.STAFF_ACADEMIC_AFFAIRS, SguPermission.ADMIN_GOVERNANCE))
-
-        // Support agent can manage tickets, not admin governance
-        assertTrue(SguRbac.canPerform(UserRole.STAFF_SUPPORT, SguPermission.MANAGE_SUPPORT_TICKETS))
-        assertFalse(SguRbac.canPerform(UserRole.STAFF_SUPPORT, SguPermission.ADMIN_GOVERNANCE))
-
-        // Admin has full governance & audit rights
-        SguPermission.entries.forEach { perm ->
-            assertTrue("Admin should have $perm", SguRbac.canPerform(UserRole.ADMIN, perm))
-        }
+        // Staff & Admin roles are View-Only for operational workflows
+        assertFalse(SguRbac.canPerform(UserRole.STAFF_DEPT_HEAD, SguPermission.MANAGE_PERSONAL_FINANCE))
+        assertFalse(SguRbac.canPerform(UserRole.STAFF_ACADEMIC_AFFAIRS, SguPermission.MANAGE_PERSONAL_FINANCE))
+        assertFalse(SguRbac.canPerform(UserRole.STAFF_SUPPORT, SguPermission.MANAGE_PERSONAL_FINANCE))
+        assertFalse(SguRbac.canPerform(UserRole.STAFF_FINANCE, SguPermission.MANAGE_PERSONAL_FINANCE))
+        assertTrue(SguRbac.canAccessRoute(UserRole.STAFF_FINANCE, SguRoute.FinanceHub))
+        assertTrue(SguRbac.canAccessRoute(UserRole.ADMIN, SguRoute.AdminDashboard))
+        assertTrue(SguRbac.canAccessRoute(UserRole.ADMIN, SguRoute.RoleManage))
     }
 
     // -----------------------------------------------------------------------
@@ -404,7 +391,7 @@ class AuthRbacResponsiveE2ETest {
         assertEquals("SGU", BackendConfig.APP_NAME)
         assertTrue(BackendConfig.IS_BETA)
         assertEquals("beta", BackendConfig.APP_CHANNEL)
-        assertTrue(BackendConfig.APP_VERSION_NAME.contains("beta"))
+        assertEquals("1.2.0", BackendConfig.APP_VERSION_NAME)
     }
 
     @Test

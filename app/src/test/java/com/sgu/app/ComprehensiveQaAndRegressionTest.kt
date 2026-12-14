@@ -14,7 +14,7 @@ import com.sgu.app.core.network.MessageAttachmentDto
 import com.sgu.app.core.network.MessageSenderDto
 import com.sgu.app.core.network.UpsertStudentPersonalDetailsRequest
 import com.sgu.app.core.network.getPersonalDetails
-import com.sgu.app.core.network.getStudentDocuments
+import com.sgu.app.core.network.getFinanceAssessments
 import com.sgu.app.core.network.upsertPersonalDetails
 import com.sgu.app.core.notifications.ActiveChatTracker
 import kotlinx.coroutines.test.runTest
@@ -185,7 +185,7 @@ class ComprehensiveQaAndRegressionTest {
                 """{"error":{"code":"FORBIDDEN","message":"Insufficient role permissions."}}"""
             )
         )
-        val r403 = apiClient.getStudentDocuments("01STU1")
+        val r403 = apiClient.getFinanceAssessments()
         assertTrue(r403 is ApiResult.HttpError)
         assertEquals(403, (r403 as ApiResult.HttpError).statusCode)
 

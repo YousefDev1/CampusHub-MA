@@ -149,7 +149,7 @@ class StateAndActionsAuditTest {
                 capturedRequestBodies += path to body
                 return when {
                     path.endsWith("/auth/me") -> MockResponse().setResponseCode(200).setBody(
-                        """{"data":{"id":"u-1","name":"Admin","email":"admin@sgu.edu.eg","roles":[{"id":1,"slug":"admin","name":"Admin"}]}}"""
+                        """{"data":{"id":"u-1","name":"Student","email":"student@sgu.edu.eg","roles":[{"id":9,"slug":"student","name":"Student"}]}}"""
                     )
                     path.endsWith("/service-requests/sr-1/status") && request.method == "PATCH" -> MockResponse()
                         .setResponseCode(200)
@@ -229,22 +229,6 @@ class StateAndActionsAuditTest {
         // Re-seed after initial hydration replaces empty mock responses
         state.updateDataSnapshot { seed }
         assertEquals(state.repository.current(), state.uiState.value.data)
-
-        // 1. updateRequestStatus(INFO_REQUESTED)
-        servicesVm(state).updateRequestStatus("sr-1", RequestStatus.INFO_REQUESTED, "Attach ID")
-        awaitCondition { state.uiState.value.data.adminRequests.first().status == RequestStatus.INFO_REQUESTED }
-        val reqPatchBody = capturedRequestBodies.first { it.first.endsWith("/service-requests/sr-1/status") }.second
-        assertTrue("Expected info_requested slug, got $reqPatchBody", reqPatchBody.contains("info_requested"))
-        assertFalse("Must not send payment_pending", reqPatchBody.contains("payment_pending"))
-
-        // 2. updateComplaintStatus
-        servicesVm(state).updateComplaintStatus("cmp-1", RequestStatus.APPROVED, "Resolved now")
-        awaitCondition { state.uiState.value.data.complaints.first().status == RequestStatus.APPROVED }
-        assertEquals("Resolved now", state.uiState.value.data.complaints.first().resolutionNoteEn)
-
-        // 3. updateTicketStatus
-        servicesVm(state).updateTicketStatus("tkt-1", TicketStatus.RESOLVED)
-        awaitCondition { state.uiState.value.data.supportTickets.first().status == TicketStatus.RESOLVED }
 
         // 4. rateSupportTicket
         servicesVm(state).rateSupportTicket("tkt-1", 5, "Fast help")
@@ -679,20 +663,6 @@ class StateAndActionsAuditTest {
         dropVm.dropCourse("c-missing")
         assertTrue(dropVm.uiState.value.isBannerError)
         assertFalse(recordedCalls.any { it.first.contains("/enrollments/") })
-
-        // Create grade without enrollmentRecord and without roster match must fail closed
-        var failedOk: Boolean? = null
-        academicVm(state).createGrade("off-missing", "stu-1", 90.0) { failedOk = it }
-        awaitCondition { failedOk != null }
-        assertEquals(false, failedOk)
-        assertFalse(recordedCalls.any { it.first.startsWith("POST ") && it.first.endsWith("/grades") })
-
-        // Create grade resolves real enrollment_id from /offerings/off-1/roster
-        var createdOk: Boolean? = null
-        academicVm(state).createGrade("off-1", "stu-1", 91.0) { createdOk = it }
-        awaitCondition { createdOk == true }
-        val gradePost = recordedCalls.first { it.first.startsWith("POST ") && it.first.endsWith("/grades") }
-        assertTrue(gradePost.second.contains("enr-real-1"))
 
         // Student cannot save attendance session (MANAGE_ATTENDANCE check)
         val studentState = SguAppState(

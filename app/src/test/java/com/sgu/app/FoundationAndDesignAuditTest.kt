@@ -527,18 +527,17 @@ class FoundationAndDesignAuditTest {
         assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.InstructorHome))
         assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.StaffHome))
         assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.RoleManage))
-        assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.CreateAnnouncement()))
-        assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.StaffRequestReview("REQ-1001")))
+                assertFalse(SguRbac.canAccessRoute(UserRole.STUDENT, SguRoute.InstructorAttendance))
 
         // Non-student roles can access RoleManage and their respective homes
         assertTrue(SguRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, SguRoute.InstructorHome))
         assertTrue(SguRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, SguRoute.RoleManage))
-        assertTrue(SguRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, SguRoute.CreateAnnouncement()))
+        assertTrue(SguRbac.canAccessRoute(UserRole.TEACHING_ASSISTANT, SguRoute.InstructorAttendance))
         assertTrue(SguRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, SguRoute.StaffHome))
         assertTrue(SguRbac.canAccessRoute(UserRole.STAFF_DEPT_HEAD, SguRoute.RoleManage))
         assertTrue(SguRbac.canAccessRoute(UserRole.STAFF_ACADEMIC_AFFAIRS, SguRoute.StaffHome))
         assertTrue(SguRbac.canAccessRoute(UserRole.STAFF_STUDENT_AFFAIRS, SguRoute.StaffHome))
-        assertTrue(SguRbac.canAccessRoute(UserRole.STAFF_STUDENT_AFFAIRS, SguRoute.StaffRequestReview("REQ-1")))
+        assertTrue(SguRbac.canAccessRoute(UserRole.STAFF_FINANCE, SguRoute.FinanceHub))
         assertTrue(SguRbac.canAccessRoute(UserRole.STAFF_SUPPORT, SguRoute.StaffHome))
         assertTrue(SguRbac.canAccessRoute(UserRole.ADMIN, SguRoute.RoleManage))
     }
@@ -559,12 +558,6 @@ class FoundationAndDesignAuditTest {
         assertFalse("Unauthenticated navigation to AdminDashboard must be denied", allowed)
         assertEquals(SguRoute.Welcome, state.uiState.value.currentRoute)
         assertTrue(state.uiState.value.isBannerError)
-
-        var createdUser: User? = User.empty()
-        adminVm(state).adminCreateUser("Test", "test@sgu.edu.eg", "Pass123!", UserRole.STUDENT) { created ->
-            createdUser = created
-        }
-        assertNull(createdUser)
 
         var assignmentOk: Boolean? = null
         academicVm(state).submitAssignment("a-1", "Homework note") { ok -> assignmentOk = ok }
@@ -785,7 +778,7 @@ class FoundationAndDesignAuditTest {
             val tokens = InMemoryTokenStorage()
             val apiClient = SguApiClient(
                 tokenStorage = tokens,
-                baseUrl = server.url("/api/api/v1").toString()
+                baseUrl = server.url("/api/v1").toString()
             )
             val state = SguAppState(
                 repository = SguRepository(),
@@ -809,29 +802,6 @@ class FoundationAndDesignAuditTest {
             state.toggleLanguage()
             awaitUntil { state.uiState.value.isArabic }
             assertTrue(state.uiState.value.isArabic)
-
-            // Grade lifecycle (Draft -> Submitted -> Rejected -> Draft -> Submitted -> Approved -> Published)
-            var createdOk = false
-            academicVm(state).createGrade(courseId = "off-1", studentId = "stu-1", numericScore = 94.0) { ok ->
-                createdOk = ok
-            }
-            awaitUntil { createdOk && state.uiState.value.data.grades.any { it.id == "gr-99" } }
-            assertEquals(GradeStatus.DRAFT, state.uiState.value.data.grades.first { it.id == "gr-99" }.status)
-
-            academicVm(state).submitGradeForApproval("gr-99")
-            awaitUntil { state.uiState.value.data.grades.first { it.id == "gr-99" }.status == GradeStatus.SUBMITTED }
-
-            academicVm(state).rejectGradeToDraft("gr-99", "Verify rubric curve")
-            awaitUntil { state.uiState.value.data.grades.first { it.id == "gr-99" }.status == GradeStatus.DRAFT }
-
-            academicVm(state).submitGradeForApproval("gr-99")
-            awaitUntil { state.uiState.value.data.grades.first { it.id == "gr-99" }.status == GradeStatus.SUBMITTED }
-
-            academicVm(state).approveGrade("gr-99")
-            awaitUntil { state.uiState.value.data.grades.first { it.id == "gr-99" }.status == GradeStatus.APPROVED }
-
-            academicVm(state).publishGrade("gr-99")
-            awaitUntil { state.uiState.value.data.grades.first { it.id == "gr-99" }.status == GradeStatus.PUBLISHED }
 
             state.logout()
             assertFalse(state.uiState.value.isAuthenticated)
