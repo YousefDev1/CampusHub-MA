@@ -324,6 +324,15 @@ final class AuditFixesVerificationTest extends TestCase
         $this->assertSame(1, $this->offering->fresh()->enrolled_count);
 
         // 2. Auto GPA & AcademicStanding on grade publish + Transcript
+        $emp = \App\Modules\Identity\Domain\Models\Employee::firstOrCreate(
+            ['user_id' => $this->instructorUser->id],
+            ['institution_id' => $this->inst->id, 'employee_number' => 'EMP-AF-1', 'job_title' => 'Instructor']
+        );
+        \App\Modules\Academic\Domain\Models\CourseInstructor::firstOrCreate([
+            'course_section_id' => $this->section->id,
+            'employee_id' => $emp->id,
+        ], ['role' => 'primary']);
+
         $scheme = GradingScheme::create(['institution_id' => $this->inst->id, 'name' => '4.0', 'scale_json' => ['A' => 90]]);
         $gradeRes = $this->withToken($this->instructorToken)
             ->postJson('/api/v1/grades', [

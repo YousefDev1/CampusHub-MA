@@ -133,23 +133,6 @@ final class AcademicParityTest extends TestCase
             'status' => 'open',
         ]);
 
-        $section = CourseSection::create([
-            'public_id' => (string) Str::ulid(),
-            'institution_id' => $this->institution->id,
-            'course_offering_id' => $offering->id,
-            'section_code' => 'S2',
-            'capacity' => 30,
-        ]);
-        $emp = \App\Modules\Identity\Domain\Models\Employee::firstOrCreate(
-            ['user_id' => $this->user->id],
-            ['institution_id' => $this->institution->id, 'employee_number' => 'EMP-AP-2', 'job_title' => 'Instructor']
-        );
-        \App\Modules\Academic\Domain\Models\CourseInstructor::create([
-            'course_section_id' => $section->id,
-            'employee_id' => $emp->id,
-            'role' => 'primary',
-        ]);
-
         $enrollment = Enrollment::create([
             'public_id' => (string) Str::ulid(),
             'institution_id' => $this->institution->id,
@@ -177,23 +160,6 @@ final class AcademicParityTest extends TestCase
             'capacity' => 30,
             'enrolled_count' => 1,
             'status' => 'open',
-        ]);
-
-        $section = CourseSection::create([
-            'public_id' => (string) Str::ulid(),
-            'institution_id' => $this->institution->id,
-            'course_offering_id' => $offering->id,
-            'section_code' => 'S2',
-            'capacity' => 30,
-        ]);
-        $emp = \App\Modules\Identity\Domain\Models\Employee::firstOrCreate(
-            ['user_id' => $this->user->id],
-            ['institution_id' => $this->institution->id, 'employee_number' => 'EMP-AP-2', 'job_title' => 'Instructor']
-        );
-        \App\Modules\Academic\Domain\Models\CourseInstructor::create([
-            'course_section_id' => $section->id,
-            'employee_id' => $emp->id,
-            'role' => 'primary',
         ]);
 
         $section = CourseSection::create([

@@ -169,9 +169,14 @@ class AttendanceController extends BaseApiController
         $user = $request->user();
         $studentId = Student::query()->where('user_id', $user->id)->value('id');
 
+        $scope = app(InstructorScopeService::class);
         $query = AttendanceExcuseRequest::query()
             ->with(['student.user'])
             ->when($user?->institution_id, fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->when($user && $scope->isRestrictedInstructor($user), function ($q) use ($scope, $user): void {
+                $sectionIds = $scope->assignedSectionIds($user);
+                $q->whereHas('attendanceRecord.classSession', fn ($sq) => $sq->whereIn('course_section_id', $sectionIds !== [] ? $sectionIds : [0]));
+            })
             ->when(
                 ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor'),
                 fn ($q) => $q->where('student_id', $studentId ?? 0)
@@ -242,9 +247,15 @@ class AttendanceController extends BaseApiController
     {
         $user = $request->user();
         $model = AttendanceExcuseRequest::query()
+            ->with('attendanceRecord.classSession')
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $excuse)->orWhere('id', is_numeric($excuse) ? (int) $excuse : 0))
             ->firstOrFail();
+
+        $sectionId = $model->attendanceRecord?->classSession?->course_section_id;
+        if ($sectionId !== null && ! app(InstructorScopeService::class)->canAccessSection($user, (int) $sectionId)) {
+            return $this->error('You are not assigned to this class session.', 403, 'PERMISSION_DENIED');
+        }
 
         $model->forceFill([
             'status' => 'approved',
@@ -265,9 +276,15 @@ class AttendanceController extends BaseApiController
     {
         $user = $request->user();
         $model = AttendanceExcuseRequest::query()
+            ->with('attendanceRecord.classSession')
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $excuse)->orWhere('id', is_numeric($excuse) ? (int) $excuse : 0))
             ->firstOrFail();
+
+        $sectionId = $model->attendanceRecord?->classSession?->course_section_id;
+        if ($sectionId !== null && ! app(InstructorScopeService::class)->canAccessSection($user, (int) $sectionId)) {
+            return $this->error('You are not assigned to this class session.', 403, 'PERMISSION_DENIED');
+        }
 
         $model->forceFill([
             'status' => 'rejected',
