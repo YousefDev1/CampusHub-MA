@@ -6,6 +6,9 @@ namespace App\Shared\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 
 /**
  * Base form request for API endpoints.
@@ -14,6 +17,11 @@ use Illuminate\Support\Facades\DB;
  */
 abstract class BaseFormRequest extends FormRequest
 {
+    /**
+     * @var array<string, bool>
+     */
+    private static array $institutionColumnCache = [];
+
     public function authorize(): bool
     {
         return true;
@@ -29,12 +37,53 @@ abstract class BaseFormRequest extends FormRequest
         return [];
     }
 
+    /**
+     * Returns an `exists` validation rule scoped to the authenticated user's institution
+     * unless the user is a `super_admin` or has no `institution_id`.
+     */
+    protected function scopedExists(string $table, string $column = 'id'): Exists
+    {
+        $rule = Rule::exists($table, $column);
+        $institutionId = $this->scopedInstitutionId();
+
+        if ($institutionId !== null) {
+            $rule->where('institution_id', $institutionId);
+        }
+
+        return $rule;
+    }
+
+    protected function scopedInstitutionId(): ?int
+    {
+        $user = $this->user();
+        if ($user === null) {
+            return null;
+        }
+
+        if (method_exists($user, 'hasRole') && $user->hasRole('super_admin')) {
+            return null;
+        }
+
+        return $user->institution_id !== null ? (int) $user->institution_id : null;
+    }
+
+    private function tableHasInstitutionId(string $table): bool
+    {
+        if (! array_key_exists($table, self::$institutionColumnCache)) {
+            self::$institutionColumnCache[$table] = Schema::hasColumn($table, 'institution_id');
+        }
+
+        return self::$institutionColumnCache[$table];
+    }
+
     protected function prepareForValidation(): void
     {
         $map = $this->publicIdMap();
         if ($map === []) {
             return;
         }
+
+        $institutionId = $this->scopedInstitutionId();
 
         $resolved = [];
         foreach ($map as $field => $table) {
@@ -48,8 +97,6 @@ abstract class BaseFormRequest extends FormRequest
                 if ($trimmed === '') {
                     continue;
                 }
-
-                $institutionId = $this->user()?->institution_id;
 
                 if ($table === 'users') {
                     $numericId = DB::table('users')
@@ -81,7 +128,11 @@ abstract class BaseFormRequest extends FormRequest
                         $resolved[$field] = (int) $numericId;
                     }
                 } elseif (! ctype_digit($trimmed)) {
-                    $numericId = DB::table($table)->where('public_id', $trimmed)->value('id');
+                    $query = DB::table($table)->where('public_id', $trimmed);
+                    if ($institutionId !== null && $this->tableHasInstitutionId($table)) {
+                        $query->where('institution_id', $institutionId);
+                    }
+                    $numericId = $query->value('id');
                     if ($numericId !== null) {
                         $resolved[$field] = (int) $numericId;
                     }

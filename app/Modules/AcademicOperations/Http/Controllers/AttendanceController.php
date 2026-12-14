@@ -50,9 +50,34 @@ class AttendanceController extends BaseApiController
             $query->where('student_id', $studentId ?? 0);
         }
 
+        $statusCounts = (clone $query)
+            ->setEagerLoads([])
+            ->reorder()
+            ->select('status', DB::raw('COUNT(*) as cnt'))
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
+
+        $present = (int) ($statusCounts['present'] ?? 0);
+        $absent = (int) ($statusCounts['absent'] ?? 0);
+        $late = (int) ($statusCounts['late'] ?? 0);
+        $excused = (int) ($statusCounts['excused'] ?? 0);
+        $total = (int) $statusCounts->sum();
+        $attended = $present + $late + $excused;
+        $attendanceRate = $total > 0 ? round(($attended / $total) * 100, 1) : 0.0;
+
         return $this->paginated(
             $query->latest('id')->paginate($perPage),
             AttendanceRecordResource::class,
+            [
+                'summary' => [
+                    'total' => $total,
+                    'present' => $present,
+                    'absent' => $absent,
+                    'late' => $late,
+                    'excused' => $excused,
+                    'attendance_rate' => $attendanceRate,
+                ],
+            ],
         );
     }
 
@@ -130,33 +155,69 @@ class AttendanceController extends BaseApiController
 
         $sessionId = $session->id;
 
-        $created = [];
+        $numericIds = [];
+        $publicIds = [];
         foreach ($validated['records'] as $item) {
-            $rawStudent = $item['student_id'];
-            $studentId = Student::query()
-                ->where('institution_id', $institutionId)
-                ->where(fn ($q) => is_numeric($rawStudent) ? $q->where('id', (int) $rawStudent) : $q->where('public_id', (string) $rawStudent))
-                ->value('id');
-
-            if (! $studentId) {
-                continue;
+            $rawStudent = (string) $item['student_id'];
+            if (ctype_digit($rawStudent)) {
+                $numericIds[] = (int) $rawStudent;
+            } else {
+                $publicIds[] = $rawStudent;
             }
-
-            $record = AttendanceRecord::query()->firstOrNew([
-                'class_session_id' => $sessionId,
-                'student_id' => $studentId,
-            ]);
-
-            if (! $record->exists) {
-                $record->public_id = (string) Str::ulid();
-            }
-            $record->institution_id = $institutionId;
-            $record->status = $item['status'];
-            $record->recorded_at = now();
-            $record->save();
-
-            $created[] = new AttendanceRecordResource($record);
         }
+
+        $studentLookup = [];
+        if ($numericIds !== [] || $publicIds !== []) {
+            $students = Student::query()
+                ->where('institution_id', $institutionId)
+                ->where(function ($q) use ($numericIds, $publicIds): void {
+                    if ($numericIds !== []) {
+                        $q->whereIn('id', array_unique($numericIds));
+                    }
+                    if ($publicIds !== []) {
+                        if ($numericIds !== []) {
+                            $q->orWhereIn('public_id', array_unique($publicIds));
+                        } else {
+                            $q->whereIn('public_id', array_unique($publicIds));
+                        }
+                    }
+                })
+                ->get(['id', 'public_id']);
+
+            foreach ($students as $student) {
+                $studentLookup[(string) $student->id] = (int) $student->id;
+                $studentLookup[(string) $student->public_id] = (int) $student->id;
+            }
+        }
+
+        $created = DB::transaction(function () use ($validated, $studentLookup, $sessionId, $institutionId): array {
+            $saved = [];
+            $now = now();
+            foreach ($validated['records'] as $item) {
+                $rawStudent = (string) $item['student_id'];
+                $studentId = $studentLookup[$rawStudent] ?? null;
+                if (! $studentId) {
+                    continue;
+                }
+
+                $record = AttendanceRecord::query()->firstOrNew([
+                    'class_session_id' => $sessionId,
+                    'student_id' => $studentId,
+                ]);
+
+                if (! $record->exists) {
+                    $record->public_id = (string) Str::ulid();
+                }
+                $record->institution_id = $institutionId;
+                $record->status = $item['status'];
+                $record->recorded_at = $now;
+                $record->save();
+
+                $saved[] = new AttendanceRecordResource($record);
+            }
+
+            return $saved;
+        });
 
         return $this->success([
             'saved_count' => count($created),
@@ -171,7 +232,7 @@ class AttendanceController extends BaseApiController
 
         $scope = app(InstructorScopeService::class);
         $query = AttendanceExcuseRequest::query()
-            ->with(['student.user'])
+            ->with(['student.user', 'attendanceRecord.classSession.courseSection.courseOffering.course'])
             ->when($user?->institution_id, fn ($q) => $q->where('institution_id', $user->institution_id))
             ->when($user && $scope->isRestrictedInstructor($user), function ($q) use ($scope, $user): void {
                 $sectionIds = $scope->assignedSectionIds($user);
@@ -257,6 +318,10 @@ class AttendanceController extends BaseApiController
             return $this->error('You are not assigned to this class session.', 403, 'PERMISSION_DENIED');
         }
 
+        if ($model->status !== 'pending') {
+            return $this->error('Attendance excuse request has already been reviewed.', 409, 'INVALID_EXCUSE_STATE');
+        }
+
         $model->forceFill([
             'status' => 'approved',
             'reviewed_by' => $user?->id,
@@ -284,6 +349,10 @@ class AttendanceController extends BaseApiController
         $sectionId = $model->attendanceRecord?->classSession?->course_section_id;
         if ($sectionId !== null && ! app(InstructorScopeService::class)->canAccessSection($user, (int) $sectionId)) {
             return $this->error('You are not assigned to this class session.', 403, 'PERMISSION_DENIED');
+        }
+
+        if ($model->status !== 'pending') {
+            return $this->error('Attendance excuse request has already been reviewed.', 409, 'INVALID_EXCUSE_STATE');
         }
 
         $model->forceFill([

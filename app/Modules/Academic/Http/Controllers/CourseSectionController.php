@@ -49,6 +49,17 @@ final class CourseSectionController extends BaseApiController
             });
         }
 
+        if ($request->filled('q')) {
+            $search = trim($request->string('q')->toString());
+            $query->where(function ($q) use ($search): void {
+                $q->where('section_code', 'like', "%{$search}%")
+                    ->orWhereHas('courseOffering.course', function ($cq) use ($search): void {
+                        $cq->where('title', 'like', "%{$search}%")
+                            ->orWhere('code', 'like', "%{$search}%");
+                    });
+            });
+        }
+
         $sections = $query->latest('id')->paginate($perPage);
 
         $data = $sections->getCollection()->map(fn (CourseSection $section): array => $this->formatSection($section))->values();

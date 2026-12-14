@@ -17,6 +17,19 @@ class SubmissionResource extends BaseResource
         $assignment = $this->resource->relationLoaded('assignment') ? $this->assignment : null;
         $student = $this->resource->relationLoaded('student') ? $this->student : null;
         $studentUser = ($student && $student->relationLoaded('user')) ? $student->user : null;
+        $attachments = $this->resource->relationLoaded('attachments')
+            ? $this->attachments->map(static function ($attachment): array {
+                $media = $attachment->relationLoaded('mediaFile') ? $attachment->mediaFile : null;
+
+                return [
+                    'id' => $attachment->id,
+                    'media_id' => $media?->public_id,
+                    'original_name' => $media?->original_name,
+                    'mime_type' => $media?->mime_type,
+                ];
+            })->values()->all()
+            : [];
+        $firstMediaId = $attachments[0]['media_id'] ?? null;
 
         return [
             'id' => $this->public_id,
@@ -25,6 +38,8 @@ class SubmissionResource extends BaseResource
             'student_name' => $studentUser?->name,
             'student_number' => $student?->student_number,
             'content' => $this->content,
+            'attachment_media_id' => $firstMediaId,
+            'attachments' => $attachments,
             'score' => $this->score !== null ? (float) $this->score : null,
             'feedback' => $this->feedback,
             'status' => $this->status ?? ($this->score !== null ? 'graded' : 'submitted'),

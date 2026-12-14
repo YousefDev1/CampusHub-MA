@@ -75,9 +75,18 @@ class LibraryController extends BaseApiController
             ]);
 
             if (! empty($data['author_ids'])) {
+                $authorIdsInput = $data['author_ids'];
+                $numericAuthorIds = array_values(array_filter(
+                    $authorIdsInput,
+                    static fn ($id): bool => is_int($id) || (is_string($id) && ctype_digit($id))
+                ));
                 $authorIds = Author::query()
-                    ->whereIn('public_id', $data['author_ids'])
-                    ->orWhereIn('id', array_filter($data['author_ids'], 'is_numeric'))
+                    ->where(function ($q) use ($authorIdsInput, $numericAuthorIds): void {
+                        $q->whereIn('public_id', $authorIdsInput);
+                        if ($numericAuthorIds !== []) {
+                            $q->orWhereIn('id', array_map('intval', $numericAuthorIds));
+                        }
+                    })
                     ->pluck('id')
                     ->all();
                 $book->authors()->sync($authorIds);
@@ -112,10 +121,60 @@ class LibraryController extends BaseApiController
         DB::transaction(function () use ($model, $data, $authorIdsInput): void {
             $model->fill($data)->save();
 
+            if (array_key_exists('total_copies', $data)) {
+                $targetTotal = max(0, (int) $data['total_copies']);
+                $existingCount = BookCopy::withoutGlobalScopes()->where('book_id', $model->id)->count();
+
+                if ($targetTotal > $existingCount) {
+                    $toAdd = $targetTotal - $existingCount;
+                    for ($i = 1; $i <= $toAdd; $i++) {
+                        BookCopy::query()->create([
+                            'book_id' => $model->id,
+                            'barcode' => 'BC-'.strtoupper(Str::random(10)).'-'.($existingCount + $i),
+                            'status' => 'available',
+                        ]);
+                    }
+                } elseif ($targetTotal < $existingCount) {
+                    $toRemove = $existingCount - $targetTotal;
+                    $referencedCopyIds = BookLoan::withoutGlobalScopes()
+                        ->whereIn('book_copy_id', BookCopy::withoutGlobalScopes()->where('book_id', $model->id)->select('id'))
+                        ->pluck('book_copy_id')
+                        ->all();
+
+                    $removableIds = BookCopy::withoutGlobalScopes()
+                        ->where('book_id', $model->id)
+                        ->where('status', 'available')
+                        ->when($referencedCopyIds !== [], fn ($q) => $q->whereNotIn('id', $referencedCopyIds))
+                        ->latest('id')
+                        ->limit($toRemove)
+                        ->pluck('id')
+                        ->all();
+
+                    if ($removableIds !== []) {
+                        BookCopy::withoutGlobalScopes()->whereIn('id', $removableIds)->delete();
+                    }
+                }
+
+                $actualTotal = BookCopy::withoutGlobalScopes()->where('book_id', $model->id)->count();
+                $actualAvailable = BookCopy::withoutGlobalScopes()->where('book_id', $model->id)->where('status', 'available')->count();
+                $model->forceFill([
+                    'total_copies' => $actualTotal,
+                    'available_copies' => $actualAvailable,
+                ])->save();
+            }
+
             if (is_array($authorIdsInput)) {
+                $numericAuthorIds = array_values(array_filter(
+                    $authorIdsInput,
+                    static fn ($id): bool => is_int($id) || (is_string($id) && ctype_digit($id))
+                ));
                 $authorIds = Author::query()
-                    ->whereIn('public_id', $authorIdsInput)
-                    ->orWhereIn('id', array_filter($authorIdsInput, 'is_numeric'))
+                    ->where(function ($q) use ($authorIdsInput, $numericAuthorIds): void {
+                        $q->whereIn('public_id', $authorIdsInput);
+                        if ($numericAuthorIds !== []) {
+                            $q->orWhereIn('id', array_map('intval', $numericAuthorIds));
+                        }
+                    })
                     ->pluck('id')
                     ->all();
                 $model->authors()->sync($authorIds);
@@ -162,14 +221,9 @@ class LibraryController extends BaseApiController
             ->where('public_id', $data['book_id'])
             ->firstOrFail();
 
-        $copy = BookCopy::withoutGlobalScopes()
-            ->where('book_id', $book->id)
-            ->where('status', 'available')
-            ->firstOrFail();
-
         $loan = app(LibraryLoanService::class)->borrowCopy(
             institutionId: (int) $user->institution_id,
-            bookCopyId: (int) $copy->id,
+            bookId: (int) $book->id,
             userId: (int) $user->id,
         );
 

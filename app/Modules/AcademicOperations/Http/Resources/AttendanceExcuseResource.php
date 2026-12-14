@@ -16,6 +16,11 @@ class AttendanceExcuseResource extends BaseResource
     {
         $student = $this->resource->relationLoaded('student') ? $this->student : null;
         $studentUser = ($student && $student->relationLoaded('user')) ? $student->user : null;
+        $record = $this->resource->relationLoaded('attendanceRecord') ? $this->attendanceRecord : null;
+        $session = ($record && $record->relationLoaded('classSession')) ? $record->classSession : null;
+        $section = ($session && $session->relationLoaded('courseSection')) ? $session->courseSection : null;
+        $offering = ($section && $section->relationLoaded('courseOffering')) ? $section->courseOffering : null;
+        $course = ($offering && $offering->relationLoaded('course')) ? $offering->course : null;
 
         return [
             'id' => $this->public_id,
@@ -23,6 +28,8 @@ class AttendanceExcuseResource extends BaseResource
             'student_id' => $this->student_id,
             'student_name' => $studentUser?->name,
             'student_number' => $student?->student_number,
+            'course_code' => $course?->code,
+            'recorded_at' => $this->formatTimestamp($record?->recorded_at),
             'reason' => $this->reason,
             'status' => $this->status,
             'reviewed_by' => $this->reviewed_by,

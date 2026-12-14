@@ -30,11 +30,16 @@ class CommunityController extends BaseApiController
     {
         $user = $request->user();
         $perPage = min(100, max(1, $request->integer('per_page', 20)));
+        $isAdmin = $this->isCommunityAdmin($user);
 
         $query = SocialPost::query()
             ->with(['group', 'author.roles', 'reactions'])
             ->withCount(['reactions', 'comments'])
             ->where('institution_id', $user->institution_id);
+
+        if (! $isAdmin) {
+            $query->where('status', 'published');
+        }
 
         if ($request->filled('group_id')) {
             $gid = (string) $request->query('group_id');
@@ -42,8 +47,17 @@ class CommunityController extends BaseApiController
                 ->where('institution_id', $user->institution_id)
                 ->where(fn ($q) => $q->where('public_id', $gid)->orWhere('id', is_numeric($gid) ? (int) $gid : 0))
                 ->first();
+
+            if ($group !== null && ! $this->canAccessGroup($user, $group)) {
+                return $this->error('You must be a member of this private group.', 403, 'NOT_A_MEMBER');
+            }
+
             $query->where('social_group_id', $group?->id ?? 0);
+        } elseif (! $isAdmin) {
+            $this->excludeInaccessiblePrivateGroups($query, (int) $user->id);
         }
+
+        $this->applySavedFlag($query, (int) $user->id);
 
         $paginator = $query->latest('id')->paginate($perPage);
 
@@ -53,12 +67,22 @@ class CommunityController extends BaseApiController
     public function show(Request $request, string $post): JsonResponse
     {
         $user = $request->user();
-        $model = SocialPost::query()
+        $isAdmin = $this->isCommunityAdmin($user);
+
+        $query = SocialPost::query()
             ->with(['group', 'author.roles', 'reactions'])
             ->withCount(['reactions', 'comments'])
             ->where('institution_id', $user->institution_id)
-            ->where('public_id', $post)
-            ->firstOrFail();
+            ->when(! $isAdmin, fn ($q) => $q->where('status', 'published'))
+            ->where('public_id', $post);
+
+        $this->applySavedFlag($query, (int) $user->id);
+
+        $model = $query->firstOrFail();
+
+        if ($model->group !== null && ! $this->canAccessGroup($user, $model->group)) {
+            return $this->error('You must be a member of this private group.', 403, 'NOT_A_MEMBER');
+        }
 
         return $this->success(new SocialPostResource($model));
     }
@@ -75,7 +99,16 @@ class CommunityController extends BaseApiController
                 ->where('institution_id', $user->institution_id)
                 ->where(fn ($q) => $q->where('public_id', (string) $gid)->orWhere('id', is_numeric($gid) ? (int) $gid : 0))
                 ->first();
-            $groupId = $group?->id;
+
+            if ($group === null) {
+                return $this->error('Group not found.', 404, 'NOT_FOUND');
+            }
+
+            if (! $this->canAccessGroup($user, $group)) {
+                return $this->error('You must be a member of this group to post.', 403, 'NOT_A_MEMBER');
+            }
+
+            $groupId = $group->id;
         }
 
         $post = SocialPost::query()->create([
@@ -86,9 +119,10 @@ class CommunityController extends BaseApiController
             'status' => 'published',
         ]);
 
-        return $this->created(new SocialPostResource(
-            $post->load(['group', 'author.roles', 'reactions'])->loadCount(['reactions', 'comments'])
-        ));
+        $post->load(['group', 'author.roles', 'reactions'])->loadCount(['reactions', 'comments']);
+        $post->setAttribute('is_saved', false);
+
+        return $this->created(new SocialPostResource($post));
     }
 
     public function update(UpdatePostRequest $request, string $post): JsonResponse
@@ -285,6 +319,10 @@ class CommunityController extends BaseApiController
             ->where(fn ($q) => $q->where('public_id', $club)->orWhere('id', is_numeric($club) ? (int) $club : 0))
             ->firstOrFail();
 
+        if ($model->is_private && ! $this->isCommunityAdmin($user)) {
+            return $this->error('This club is private and requires an invitation to join.', 403, 'PRIVATE_GROUP');
+        }
+
         SocialGroupMember::query()->firstOrCreate(
             ['social_group_id' => $model->id, 'user_id' => $user->id],
             ['role' => 'member']
@@ -318,6 +356,50 @@ class CommunityController extends BaseApiController
         ]);
     }
 
+    private function isCommunityAdmin($user): bool
+    {
+        return $user->hasRole('super_admin', 'university_admin');
+    }
+
+    private function canAccessGroup($user, SocialGroup $group): bool
+    {
+        if (! $group->is_private || $this->isCommunityAdmin($user)) {
+            return true;
+        }
+
+        return SocialGroupMember::query()
+            ->where('social_group_id', $group->id)
+            ->where('user_id', $user->id)
+            ->exists();
+    }
+
+    private function excludeInaccessiblePrivateGroups($query, int $userId): void
+    {
+        $query->where(function ($q) use ($userId): void {
+            $q->whereNull('social_group_id')
+                ->orWhereHas('group', function ($gq) use ($userId): void {
+                    $gq->where('is_private', false)
+                        ->orWhereExists(function ($mq) use ($userId): void {
+                            $mq->select(DB::raw(1))
+                                ->from('social_group_members')
+                                ->whereColumn('social_group_members.social_group_id', 'social_groups.id')
+                                ->where('social_group_members.user_id', $userId);
+                        });
+                });
+        });
+    }
+
+    private function applySavedFlag($query, int $userId): void
+    {
+        $query->selectSub(
+            DB::table('social_post_saves')
+                ->selectRaw('COUNT(*)')
+                ->whereColumn('social_post_saves.social_post_id', 'social_posts.id')
+                ->where('social_post_saves.user_id', $userId),
+            'is_saved'
+        );
+    }
+
     private function canManageGroup($user, SocialGroup $group): bool
     {
         if ($user->hasRole('super_admin', 'university_admin', 'student_affairs_staff')) {
@@ -338,6 +420,10 @@ class CommunityController extends BaseApiController
             ->where('institution_id', $user->institution_id)
             ->where('public_id', $group)
             ->firstOrFail();
+
+        if ($model->is_private && ! $this->isCommunityAdmin($user)) {
+            return $this->error('This group is private and requires an invitation to join.', 403, 'PRIVATE_GROUP');
+        }
 
         SocialGroupMember::query()->firstOrCreate(
             ['social_group_id' => $model->id, 'user_id' => $user->id],
@@ -380,13 +466,20 @@ class CommunityController extends BaseApiController
             ->where('public_id', $group)
             ->firstOrFail();
 
-        $posts = SocialPost::query()
+        if (! $this->canAccessGroup($user, $model)) {
+            return $this->error('You must be a member of this private group.', 403, 'NOT_A_MEMBER');
+        }
+
+        $query = SocialPost::query()
             ->with(['group', 'author.roles', 'reactions'])
             ->withCount(['reactions', 'comments'])
             ->where('institution_id', $user->institution_id)
             ->where('social_group_id', $model->id)
-            ->latest('id')
-            ->paginate($perPage);
+            ->when(! $this->isCommunityAdmin($user), fn ($q) => $q->where('status', 'published'));
+
+        $this->applySavedFlag($query, (int) $user->id);
+
+        $posts = $query->latest('id')->paginate($perPage);
 
         return $this->paginated($posts, SocialPostResource::class);
     }
@@ -399,15 +492,8 @@ class CommunityController extends BaseApiController
             ->where('public_id', $group)
             ->firstOrFail();
 
-        if ($model->is_private) {
-            $isMember = SocialGroupMember::query()
-                ->where('social_group_id', $model->id)
-                ->where('user_id', $user->id)
-                ->exists();
-
-            if (! $isMember && ! $user->hasRole('super_admin', 'university_admin')) {
-                return $this->error('You must be a member of this group to post.', 403, 'NOT_A_MEMBER');
-            }
+        if (! $this->canAccessGroup($user, $model)) {
+            return $this->error('You must be a member of this group to post.', 403, 'NOT_A_MEMBER');
         }
 
         $validated = $request->validated();
@@ -421,9 +507,10 @@ class CommunityController extends BaseApiController
             'status' => 'published',
         ]);
 
-        return $this->created(new SocialPostResource(
-            $post->load(['group', 'author.roles', 'reactions'])->loadCount(['reactions', 'comments'])
-        ));
+        $post->load(['group', 'author.roles', 'reactions'])->loadCount(['reactions', 'comments']);
+        $post->setAttribute('is_saved', false);
+
+        return $this->created(new SocialPostResource($post));
     }
 
     public function clubs(Request $request): JsonResponse
@@ -443,69 +530,80 @@ class CommunityController extends BaseApiController
     {
         $user = $request->user();
         $model = SocialPost::query()
+            ->with('group')
             ->where('institution_id', $user->institution_id)
+            ->when(! $this->isCommunityAdmin($user), fn ($q) => $q->where('status', 'published'))
             ->where('public_id', $post)
             ->firstOrFail();
 
-        $existing = DB::table('social_reactions')
-            ->where('social_post_id', $model->id)
-            ->where('user_id', $user->id)
-            ->first();
+        if ($model->group !== null && ! $this->canAccessGroup($user, $model->group)) {
+            return $this->error('You must be a member of this private group.', 403, 'NOT_A_MEMBER');
+        }
 
-        if ($existing) {
-            DB::table('social_reactions')
+        $result = DB::transaction(function () use ($model, $user): array {
+            $deleted = DB::table('social_reactions')
                 ->where('social_post_id', $model->id)
                 ->where('user_id', $user->id)
                 ->delete();
-            $liked = false;
-        } else {
-            DB::table('social_reactions')->insert([
-                'social_post_id' => $model->id,
-                'user_id' => $user->id,
-                'type' => 'like',
-                'created_at' => now(),
-            ]);
-            $liked = true;
-        }
 
-        $likesCount = DB::table('social_reactions')
-            ->where('social_post_id', $model->id)
-            ->count();
+            if ($deleted > 0) {
+                $liked = false;
+            } else {
+                DB::table('social_reactions')->insertOrIgnore([
+                    'social_post_id' => $model->id,
+                    'user_id' => $user->id,
+                    'type' => 'like',
+                    'created_at' => now(),
+                ]);
+                $liked = true;
+            }
 
-        return $this->success([
-            'liked' => $liked,
-            'is_liked' => $liked,
-            'likes_count' => $likesCount,
-        ]);
+            $likesCount = DB::table('social_reactions')
+                ->where('social_post_id', $model->id)
+                ->count();
+
+            return [
+                'liked' => $liked,
+                'is_liked' => $liked,
+                'likes_count' => $likesCount,
+            ];
+        });
+
+        return $this->success($result);
     }
 
     public function toggleSave(Request $request, string $post): JsonResponse
     {
         $user = $request->user();
         $model = SocialPost::query()
+            ->with('group')
             ->where('institution_id', $user->institution_id)
+            ->when(! $this->isCommunityAdmin($user), fn ($q) => $q->where('status', 'published'))
             ->where('public_id', $post)
             ->firstOrFail();
 
-        $existing = DB::table('social_post_saves')
-            ->where('social_post_id', $model->id)
-            ->where('user_id', $user->id)
-            ->first();
+        if ($model->group !== null && ! $this->canAccessGroup($user, $model->group)) {
+            return $this->error('You must be a member of this private group.', 403, 'NOT_A_MEMBER');
+        }
 
-        if ($existing) {
-            DB::table('social_post_saves')
+        $saved = DB::transaction(function () use ($model, $user): bool {
+            $deleted = DB::table('social_post_saves')
                 ->where('social_post_id', $model->id)
                 ->where('user_id', $user->id)
                 ->delete();
-            $saved = false;
-        } else {
-            DB::table('social_post_saves')->insert([
+
+            if ($deleted > 0) {
+                return false;
+            }
+
+            DB::table('social_post_saves')->insertOrIgnore([
                 'social_post_id' => $model->id,
                 'user_id' => $user->id,
                 'created_at' => now(),
             ]);
-            $saved = true;
-        }
+
+            return true;
+        });
 
         return $this->success([
             'saved' => $saved,
@@ -516,18 +614,26 @@ class CommunityController extends BaseApiController
     public function savedPosts(Request $request): JsonResponse
     {
         $user = $request->user();
+        $isAdmin = $this->isCommunityAdmin($user);
 
-        $paginator = SocialPost::query()
+        $query = SocialPost::query()
             ->with(['group', 'author.roles', 'reactions'])
             ->withCount(['reactions', 'comments'])
             ->where('institution_id', $user->institution_id)
-            ->whereIn('id', function ($query) use ($user): void {
-                $query->select('social_post_id')
+            ->when(! $isAdmin, fn ($q) => $q->where('status', 'published'))
+            ->whereIn('id', function ($sub) use ($user): void {
+                $sub->select('social_post_id')
                     ->from('social_post_saves')
                     ->where('user_id', $user->id);
-            })
-            ->latest('id')
-            ->paginate(20);
+            });
+
+        if (! $isAdmin) {
+            $this->excludeInaccessiblePrivateGroups($query, (int) $user->id);
+        }
+
+        $this->applySavedFlag($query, (int) $user->id);
+
+        $paginator = $query->latest('id')->paginate(20);
 
         return $this->paginated($paginator, SocialPostResource::class);
     }
@@ -536,9 +642,15 @@ class CommunityController extends BaseApiController
     {
         $user = $request->user();
         $model = SocialPost::query()
+            ->with('group')
             ->where('institution_id', $user->institution_id)
+            ->when(! $this->isCommunityAdmin($user), fn ($q) => $q->where('status', 'published'))
             ->where('public_id', $post)
             ->firstOrFail();
+
+        if ($model->group !== null && ! $this->canAccessGroup($user, $model->group)) {
+            return $this->error('You must be a member of this private group.', 403, 'NOT_A_MEMBER');
+        }
 
         $comments = SocialComment::query()
             ->with('author.roles')
@@ -553,9 +665,15 @@ class CommunityController extends BaseApiController
     {
         $user = $request->user();
         $model = SocialPost::query()
+            ->with('group')
             ->where('institution_id', $user->institution_id)
+            ->when(! $this->isCommunityAdmin($user), fn ($q) => $q->where('status', 'published'))
             ->where('public_id', $post)
             ->firstOrFail();
+
+        if ($model->group !== null && ! $this->canAccessGroup($user, $model->group)) {
+            return $this->error('You must be a member of this private group.', 403, 'NOT_A_MEMBER');
+        }
 
         $validated = $request->validated();
 

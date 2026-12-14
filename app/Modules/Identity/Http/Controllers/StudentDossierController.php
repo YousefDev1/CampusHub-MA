@@ -85,7 +85,7 @@ final class StudentDossierController extends BaseApiController
             'title' => $validated['title'],
             'disk' => $disk,
             'file_path' => $path,
-            'mime_type' => $file->getClientMimeType() ?? 'application/octet-stream',
+            'mime_type' => $file->getMimeType() ?? $file->getClientMimeType() ?? 'application/octet-stream',
             'file_size' => $file->getSize(),
             'status' => 'verified',
             'verified_by' => $request->user()?->id,

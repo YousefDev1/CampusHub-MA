@@ -299,7 +299,9 @@ final class AuthController extends BaseApiController
             ]);
         }
 
-        $user = User::withoutGlobalScopes()->where('email', $email)->firstOrFail();
+        $user = User::withoutGlobalScopes()
+            ->whereRaw('LOWER(email) = ?', [strtolower(trim((string) $email))])
+            ->firstOrFail();
         $user->forceFill([
             'password' => Hash::make($validated['password']),
             'tokens_invalid_before' => now(),
@@ -506,11 +508,11 @@ final class AuthController extends BaseApiController
         return $this->success($sessions);
     }
 
-    public function revokeSession(Request $request, string $sessionId): Response
+    public function revokeSession(Request $request, string $sessionId): Response|JsonResponse
     {
         $user = $request->user();
 
-        RefreshToken::query()
+        $updated = RefreshToken::query()
             ->where('user_id', $user->id)
             ->where('family_id', $sessionId)
             ->whereNull('revoked_at')
@@ -518,6 +520,10 @@ final class AuthController extends BaseApiController
                 'revoked_at' => now(),
                 'revoked_reason' => 'session_revoked',
             ]);
+
+        if ($updated === 0) {
+            return $this->error('Session not found.', 404, 'SESSION_NOT_FOUND');
+        }
 
         // Immediately block any active access tokens belonging to this revoked session family until TTL expiry.
         Cache::put("auth:revoked_family:{$sessionId}", true, now()->addMinutes(16));

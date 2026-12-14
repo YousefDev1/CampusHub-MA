@@ -43,6 +43,6 @@ final class FacultyController extends BaseApiController
     {
         $faculty->delete();
 
-        return response()->json(['data' => ['message' => 'Faculty deleted successfully.']]);
+        return $this->success(['message' => 'Faculty deleted successfully.']);
     }
 }

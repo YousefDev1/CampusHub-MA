@@ -18,6 +18,7 @@ final class DepartmentResource extends BaseResource
             'id' => $this->public_id,
             'institution_id' => $this->institution_id,
             'faculty_id' => $this->faculty_id,
+            'faculty_name' => $this->relationLoaded('faculty') ? $this->faculty?->name : null,
             'name' => $this->name,
             'code' => $this->code,
             'phone' => $this->phone,

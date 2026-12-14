@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature\MobileParity;
 
 use App\Modules\Academic\Domain\Models\Course;
+use App\Modules\Academic\Domain\Models\CourseInstructor;
 use App\Modules\Academic\Domain\Models\CourseOffering;
+use App\Modules\Academic\Domain\Models\CourseSection;
 use App\Modules\Academic\Domain\Models\Enrollment;
 use App\Modules\AcademicOperations\Domain\Models\GradingScheme;
 use App\Modules\AcademicOperations\Domain\Models\StudentCourseGrade;
@@ -18,6 +20,7 @@ use App\Modules\Finance\Domain\Models\PaymentIntent;
 use App\Modules\Finance\Domain\Models\PaymentTransaction;
 use App\Modules\Finance\Domain\Models\StudentFeeAssessment;
 use App\Modules\Identity\Application\Services\JwtTokenService;
+use App\Modules\Identity\Domain\Models\Employee;
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Modules\Identity\Domain\Models\Student;
 use App\Modules\Identity\Domain\Models\User;
@@ -78,6 +81,24 @@ class FullRouteAuditParityTest extends TestCase
     public function test_course_materials_media_and_search_work_end_to_end(): void
     {
         $this->grantRole($this->user, 'instructor');
+        $section = CourseSection::create([
+            'institution_id' => $this->inst->id,
+            'course_offering_id' => $this->offering->id,
+            'section_code' => 'S1',
+            'capacity' => 30,
+        ]);
+        $employee = Employee::create([
+            'institution_id' => $this->inst->id,
+            'user_id' => $this->user->id,
+            'employee_number' => 'EMP-AUD-1',
+            'title' => 'Lecturer',
+            'status' => 'active',
+        ]);
+        CourseInstructor::create([
+            'course_section_id' => $section->id,
+            'employee_id' => $employee->id,
+            'role' => 'primary',
+        ]);
         // Media init + direct upload fallback + confirm + download-url
         $init = $this->withHeaders($this->auth())->postJson('/api/v1/media/upload-init', [
             'filename' => 'notes.pdf',

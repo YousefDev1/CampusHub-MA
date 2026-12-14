@@ -60,6 +60,27 @@ final class OfferingController extends BaseApiController
         return $this->success(['message' => 'Course offering deleted successfully.']);
     }
 
+    public function sectionRoster(Request $request, string $courseSection): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user->hasRole('super_admin', 'university_admin', 'instructor', 'teaching_assistant', 'department_head', 'registrar')) {
+            return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
+        }
+
+        $section = CourseSection::query()
+            ->when($user->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->where(fn ($q) => $q->where('public_id', $courseSection)->orWhere('id', ctype_digit($courseSection) ? (int) $courseSection : 0))
+            ->firstOrFail();
+
+        if (! app(InstructorScopeService::class)->canAccessSection($user, $section->id)) {
+            return $this->error('You are not assigned to this course section.', 403, 'PERMISSION_DENIED');
+        }
+
+        $request->query->set('course_section_id', $section->public_id);
+
+        return $this->roster($request, (string) $section->course_offering_id);
+    }
+
     public function roster(Request $request, string $offering): JsonResponse
     {
         $user = $request->user();
@@ -68,18 +89,40 @@ final class OfferingController extends BaseApiController
         }
 
         $offeringModel = CourseOffering::query()
-            ->where('institution_id', $user->institution_id)
+            ->when($user->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $offering)->orWhere('id', is_numeric($offering) ? (int) $offering : 0))
             ->firstOrFail();
 
-        if (! app(InstructorScopeService::class)->canAccessOffering($user, $offeringModel->id)) {
+        $scopeService = app(InstructorScopeService::class);
+        if (! $scopeService->canAccessOffering($user, $offeringModel->id)) {
             return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
         }
 
-        $sectionIds = CourseSection::query()
-            ->where('course_offering_id', $offeringModel->id)
-            ->pluck('id')
-            ->all();
+        $filteredSectionId = null;
+        if ($request->filled('course_section_id')) {
+            $sectionParam = trim((string) $request->query('course_section_id'));
+            $sectionModel = CourseSection::query()
+                ->where('course_offering_id', $offeringModel->id)
+                ->where(fn ($q) => $q->where('public_id', $sectionParam)->orWhere('id', ctype_digit($sectionParam) ? (int) $sectionParam : 0))
+                ->first();
+
+            if (! $sectionModel) {
+                return $this->error('Course section not found.', 404, 'SECTION_NOT_FOUND');
+            }
+
+            if (! $scopeService->canAccessSection($user, $sectionModel->id)) {
+                return $this->error('You are not assigned to this course section.', 403, 'PERMISSION_DENIED');
+            }
+
+            $filteredSectionId = $sectionModel->id;
+        }
+
+        $sectionIds = $filteredSectionId !== null
+            ? [$filteredSectionId]
+            : CourseSection::query()
+                ->where('course_offering_id', $offeringModel->id)
+                ->pluck('id')
+                ->all();
 
         $sessionIds = $sectionIds !== []
             ? ClassSession::query()->whereIn('course_section_id', $sectionIds)->pluck('id')->all()
@@ -106,6 +149,7 @@ final class OfferingController extends BaseApiController
         $roster = $offeringModel
             ->enrollments()
             ->with(['student.user', 'courseSection'])
+            ->when($filteredSectionId !== null, fn ($q) => $q->where('course_section_id', $filteredSectionId))
             ->whereIn('status', ['enrolled', 'completed', 'waitlisted'])
             ->get()
             ->map(function ($enrollment) use ($attendanceByStudent): array {

@@ -29,14 +29,14 @@ final class StoreExamSessionRequest extends BaseFormRequest
     }
 
     /**
-     * @return array<string, array<int, string>>
+     * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
         return [
             'institution_id' => ['required', 'integer', 'exists:institutions,id'],
-            'course_offering_id' => ['required', 'integer', 'exists:course_offerings,id'],
-            'room_id' => ['nullable', 'integer', 'exists:rooms,id'],
+            'course_offering_id' => ['required', 'integer', $this->scopedExists('course_offerings')],
+            'room_id' => ['nullable', 'integer', $this->scopedExists('rooms')],
             'exam_type' => ['required', 'string', 'max:24'],
             'starts_at' => ['required', 'date'],
             'ends_at' => ['required', 'date', 'after:starts_at'],

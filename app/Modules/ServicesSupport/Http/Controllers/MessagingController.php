@@ -144,7 +144,10 @@ class MessagingController extends BaseApiController
     {
         $message = Message::query()
             ->where(function ($q) use ($messageId): void {
-                $q->where('public_id', $messageId)->orWhere('id', $messageId);
+                $q->where('public_id', $messageId);
+                if (ctype_digit($messageId)) {
+                    $q->orWhere('id', (int) $messageId);
+                }
             })
             ->firstOrFail();
 

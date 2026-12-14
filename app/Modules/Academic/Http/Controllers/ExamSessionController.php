@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Academic\Http\Controllers;
 
+use App\Modules\Academic\Application\Services\InstructorScopeService;
 use App\Modules\Academic\Domain\Models\Enrollment;
 use App\Modules\Academic\Domain\Models\ExamSession;
 use App\Modules\Academic\Http\Requests\StoreExamSessionRequest;
@@ -51,7 +52,12 @@ final class ExamSessionController extends BaseApiController
 
     public function store(StoreExamSessionRequest $request): JsonResponse
     {
-        $examSession = ExamSession::query()->create($request->validated());
+        $data = $request->validated();
+        if (! app(InstructorScopeService::class)->canAccessOffering($request->user(), (int) $data['course_offering_id'])) {
+            return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+        }
+
+        $examSession = ExamSession::query()->create($data);
         $examSession->loadMissing(['courseOffering.course', 'room']);
 
         return $this->created(ExamSessionResource::make($examSession));
@@ -59,14 +65,30 @@ final class ExamSessionController extends BaseApiController
 
     public function update(UpdateExamSessionRequest $request, ExamSession $examSession): JsonResponse
     {
-        $examSession->fill($request->validated())->save();
+        $scope = app(InstructorScopeService::class);
+        if (! $scope->canAccessOffering($request->user(), (int) $examSession->course_offering_id)) {
+            return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+        }
+
+        $data = $request->validated();
+        if (isset($data['course_offering_id']) && (int) $data['course_offering_id'] !== (int) $examSession->course_offering_id) {
+            if (! $scope->canAccessOffering($request->user(), (int) $data['course_offering_id'])) {
+                return $this->error('You are not assigned to the target course offering.', 403, 'PERMISSION_DENIED');
+            }
+        }
+
+        $examSession->fill($data)->save();
         $examSession->load(['courseOffering.course', 'room']);
 
         return $this->success(ExamSessionResource::make($examSession));
     }
 
-    public function destroy(ExamSession $examSession): JsonResponse
+    public function destroy(Request $request, ExamSession $examSession): JsonResponse
     {
+        if (! app(InstructorScopeService::class)->canAccessOffering($request->user(), (int) $examSession->course_offering_id)) {
+            return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+        }
+
         try {
             $examSession->delete();
         } catch (QueryException) {

@@ -98,6 +98,9 @@ final class UserController extends BaseApiController
         if (! $isSelf && ! $this->canManageUsers($actor)) {
             abort(403, 'Insufficient permissions to update users.');
         }
+        if (! $isSelf) {
+            $this->ensureCanManageTarget($actor, $user);
+        }
 
         $validated = $request->validated();
         if ($isSelf && ! $this->canManageUsers($actor)) {
@@ -121,6 +124,7 @@ final class UserController extends BaseApiController
         if (! $this->canManageUsers($actor)) {
             abort(403, 'Insufficient permissions to delete users.');
         }
+        $this->ensureCanManageTarget($actor, $user);
 
         $user->forceFill([
             'status' => 'inactive',
@@ -136,6 +140,21 @@ final class UserController extends BaseApiController
     {
         if (! $actor->hasRole('super_admin') && (int) $actor->institution_id !== (int) $target->institution_id) {
             abort(403, 'Cross-institution access is forbidden.');
+        }
+    }
+
+    private function ensureCanManageTarget(User $actor, User $target): void
+    {
+        if ($actor->hasRole('super_admin')) {
+            return;
+        }
+
+        if ($target->hasRole('super_admin')) {
+            abort(403, 'Insufficient permissions to modify a super administrator.');
+        }
+
+        if ($target->hasRole('university_admin') && ! $actor->hasRole('university_admin')) {
+            abort(403, 'Insufficient permissions to modify a university administrator.');
         }
     }
 

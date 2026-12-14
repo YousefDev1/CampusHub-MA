@@ -17,7 +17,7 @@ final class DepartmentController extends BaseApiController
     public function index(Request $request): JsonResponse
     {
         $perPage = min(100, max(1, $request->integer('per_page', 15)));
-        $departments = Department::query()->paginate($perPage);
+        $departments = Department::query()->with('faculty')->paginate($perPage);
 
         return $this->paginated($departments, DepartmentResource::class);
     }
@@ -26,6 +26,7 @@ final class DepartmentController extends BaseApiController
     {
         $user = $request->user();
         $departments = Department::query()
+            ->with('faculty')
             ->when($user?->institution_id, fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where('is_active', true)
             ->orderBy('name')
@@ -37,12 +38,15 @@ final class DepartmentController extends BaseApiController
     public function store(StoreDepartmentRequest $request): JsonResponse
     {
         $department = Department::query()->create($request->validated());
+        $department->load('faculty');
 
         return $this->created(DepartmentResource::make($department));
     }
 
     public function show(Department $department): JsonResponse
     {
+        $department->load('faculty');
+
         return $this->success(DepartmentResource::make($department));
     }
 
@@ -50,13 +54,13 @@ final class DepartmentController extends BaseApiController
     {
         $department->fill($request->validated())->save();
 
-        return $this->success(DepartmentResource::make($department->fresh()));
+        return $this->success(DepartmentResource::make($department->fresh('faculty')));
     }
 
     public function destroy(Department $department): JsonResponse
     {
         $department->delete();
 
-        return response()->json(['data' => ['message' => 'Department deleted successfully.']]);
+        return $this->success(['message' => 'Department deleted successfully.']);
     }
 }

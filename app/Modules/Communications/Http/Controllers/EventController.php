@@ -21,6 +21,7 @@ use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class EventController extends BaseApiController
 {
@@ -142,18 +143,30 @@ class EventController extends BaseApiController
             ->where('public_id', $event)
             ->firstOrFail();
 
-        $deleted = EventRegistration::query()
-            ->where('event_id', $model->id)
-            ->where('user_id', $user->id)
-            ->delete();
+        $cancelled = DB::transaction(function () use ($model, $user): bool {
+            $registration = EventRegistration::query()
+                ->where('event_id', $model->id)
+                ->where('user_id', $user->id)
+                ->lockForUpdate()
+                ->first();
 
-        if ($deleted > 0 && $model->registered_count > 0) {
-            $model->decrement('registered_count');
-        }
+            if (! $registration) {
+                return false;
+            }
+
+            $wasRegistered = $registration->status === 'registered';
+            $registration->delete();
+
+            if ($wasRegistered && $model->registered_count > 0) {
+                $model->decrement('registered_count');
+            }
+
+            return true;
+        });
 
         return $this->success([
             'event_id' => $model->public_id,
-            'cancelled' => $deleted > 0,
+            'cancelled' => $cancelled,
             'message' => 'Event registration cancelled.',
         ]);
     }
@@ -169,6 +182,7 @@ class EventController extends BaseApiController
         $validated = $request->validated();
 
         $registration = null;
+        $resolvedTargetUserId = null;
         $hasTargetParam = ! empty($validated['registration_id'])
             || ! empty($validated['qr_code'])
             || ! empty($validated['user_id'])
@@ -191,7 +205,10 @@ class EventController extends BaseApiController
 
             // Fallback: QR code might carry user public_id
             if (! $registration) {
-                $targetUid = User::query()->where('public_id', $candidate)->value('id');
+                $targetUid = User::query()
+                    ->where('institution_id', $user->institution_id)
+                    ->where('public_id', $candidate)
+                    ->value('id');
                 if ($targetUid) {
                     $registration = EventRegistration::query()
                         ->where('event_id', $model->id)
@@ -211,24 +228,35 @@ class EventController extends BaseApiController
                 ], 404);
             }
         } elseif (! empty($validated['user_id'])) {
-            $rawUid = $validated['user_id'];
-            $uid = is_numeric($rawUid)
-                ? (int) $rawUid
-                : User::query()->where('public_id', (string) $rawUid)->value('id');
+            $rawUid = (string) $validated['user_id'];
+            $uid = User::query()
+                ->where('institution_id', $user->institution_id)
+                ->where(fn ($q) => ctype_digit($rawUid) ? $q->where('id', (int) $rawUid) : $q->where('public_id', $rawUid))
+                ->value('id');
+            if (! $uid) {
+                return $this->error('Attendee user not found in your institution.', 404, 'USER_NOT_FOUND');
+            }
+            $resolvedTargetUserId = (int) $uid;
             $registration = EventRegistration::query()
                 ->where('event_id', $model->id)
-                ->where('user_id', $uid ?: 0)
+                ->where('user_id', $resolvedTargetUserId)
                 ->first();
         } elseif (! empty($validated['student_id'])) {
-            $rawStu = $validated['student_id'];
-            $uid = is_numeric($rawStu)
-                ? Student::query()->where('id', (int) $rawStu)->value('user_id')
-                : Student::query()->where('public_id', (string) $rawStu)->value('user_id');
+            $rawStu = (string) $validated['student_id'];
+            $uid = Student::query()
+                ->where('institution_id', $user->institution_id)
+                ->where(fn ($q) => ctype_digit($rawStu) ? $q->where('id', (int) $rawStu) : $q->where('public_id', $rawStu))
+                ->value('user_id');
+            if (! $uid) {
+                return $this->error('Student not found in your institution.', 404, 'STUDENT_NOT_FOUND');
+            }
+            $resolvedTargetUserId = (int) $uid;
             $registration = EventRegistration::query()
                 ->where('event_id', $model->id)
-                ->where('user_id', $uid ?: 0)
+                ->where('user_id', $resolvedTargetUserId)
                 ->first();
         } else {
+            $resolvedTargetUserId = (int) $user->id;
             $registration = EventRegistration::query()
                 ->where('event_id', $model->id)
                 ->where('user_id', $user->id)
@@ -247,18 +275,7 @@ class EventController extends BaseApiController
                 'checked_in_at' => $now,
             ])->save();
         } elseif (! $hasTargetParam || ! empty($validated['student_id']) || ! empty($validated['user_id'])) {
-            $targetUserId = $user->id;
-            if (! empty($validated['user_id'])) {
-                $rawUid = $validated['user_id'];
-                $targetUserId = is_numeric($rawUid)
-                    ? (int) $rawUid
-                    : (int) (User::query()->where('public_id', (string) $rawUid)->value('id') ?? 0);
-            } elseif (! empty($validated['student_id'])) {
-                $rawStu = $validated['student_id'];
-                $targetUserId = is_numeric($rawStu)
-                    ? (int) (Student::query()->where('id', (int) $rawStu)->value('user_id') ?? 0)
-                    : (int) (Student::query()->where('public_id', (string) $rawStu)->value('user_id') ?? 0);
-            }
+            $targetUserId = $resolvedTargetUserId ?? (int) $user->id;
 
             if ($targetUserId !== (int) $user->id
                 && ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'student_affairs_staff')) {
@@ -268,7 +285,7 @@ class EventController extends BaseApiController
             $registration = EventRegistration::query()->updateOrCreate(
                 [
                     'event_id' => $model->id,
-                    'user_id' => $targetUserId ?: $user->id,
+                    'user_id' => $targetUserId,
                 ],
                 [
                     'institution_id' => $user->institution_id,

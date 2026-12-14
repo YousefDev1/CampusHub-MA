@@ -7,9 +7,11 @@ namespace App\Shared\Exceptions;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
@@ -36,6 +38,18 @@ final class ApiExceptionHandler
                 'VALIDATION_ERROR',
                 'The given data was invalid.',
                 $e->errors(),
+            ],
+            $e instanceof InvalidArgumentException => [
+                422,
+                'VALIDATION_ERROR',
+                $e->getMessage() !== '' ? $e->getMessage() : 'The given data was invalid.',
+                null,
+            ],
+            $e instanceof QueryException && self::isIntegrityConstraintViolation($e) => [
+                409,
+                'CONFLICT',
+                'The operation could not be completed due to a data conflict or constraint violation.',
+                null,
             ],
             $e instanceof AuthenticationException => [
                 401,
@@ -77,6 +91,13 @@ final class ApiExceptionHandler
                 'request_id' => $request->attributes->get('request_id'),
             ],
         ], $status);
+    }
+
+    private static function isIntegrityConstraintViolation(QueryException $e): bool
+    {
+        $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
+
+        return in_array($sqlState, ['23000', '23503', '23505'], true);
     }
 
     private static function httpCodeToErrorCode(int $status): string

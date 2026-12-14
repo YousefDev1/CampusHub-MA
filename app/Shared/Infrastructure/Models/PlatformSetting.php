@@ -19,6 +19,7 @@ class PlatformSetting extends Model
         'key',
         'value_json',
         'is_public',
+        'description',
     ];
 
     protected function casts(): array

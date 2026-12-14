@@ -8,29 +8,34 @@ use App\Modules\Library\Domain\Models\Book;
 use App\Modules\Library\Domain\Models\BookCopy;
 use App\Modules\Library\Domain\Models\BookLoan;
 use Illuminate\Support\Facades\DB;
-use InvalidArgumentException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class LibraryLoanService
 {
-    public function borrowCopy(int $institutionId, int $bookCopyId, int $userId): BookLoan
+    public function borrowCopy(int $institutionId, int $bookId, int $userId): BookLoan
     {
-        return DB::transaction(function () use ($institutionId, $bookCopyId, $userId): BookLoan {
-            $copy = BookCopy::query()
-                ->whereKey($bookCopyId)
+        return DB::transaction(function () use ($institutionId, $bookId, $userId): BookLoan {
+            $book = Book::query()
+                ->where('institution_id', $institutionId)
+                ->whereKey($bookId)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($copy->status !== 'available') {
-                throw new InvalidArgumentException('Book copy is not available for borrowing.');
+            $copy = BookCopy::withoutGlobalScopes()
+                ->where('book_id', $book->id)
+                ->where('status', 'available')
+                ->lockForUpdate()
+                ->first();
+
+            if (! $copy) {
+                throw new HttpException(409, 'No available copies of this book.');
             }
 
             $copy->update(['status' => 'borrowed']);
 
-            Book::query()
-                ->where('institution_id', $institutionId)
-                ->whereKey($copy->book_id)
-                ->lockForUpdate()
-                ->decrement('available_copies');
+            if ((int) $book->available_copies > 0) {
+                $book->decrement('available_copies');
+            }
 
             return BookLoan::query()->create([
                 'institution_id' => $institutionId,

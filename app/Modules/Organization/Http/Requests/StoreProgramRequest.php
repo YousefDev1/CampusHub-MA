@@ -25,13 +25,13 @@ final class StoreProgramRequest extends BaseFormRequest
     }
 
     /**
-     * @return array<string, array<int, string>>
+     * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
         return [
             'institution_id' => ['required', 'integer', 'exists:institutions,id'],
-            'department_id' => ['required', 'integer', 'exists:departments,id'],
+            'department_id' => ['required', 'integer', $this->scopedExists('departments')],
             'name' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:64'],
             'degree_type' => ['required', 'string', 'max:32'],

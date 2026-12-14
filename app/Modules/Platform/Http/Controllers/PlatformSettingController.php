@@ -21,6 +21,28 @@ class PlatformSettingController extends BaseApiController
 
         if ($user === null) {
             $query->where('is_public', true);
+
+            $instParam = $request->query('institution_id');
+            if (is_string($instParam) && $instParam !== '') {
+                $resolvedId = DB::table('institutions')
+                    ->where('public_id', $instParam)
+                    ->orWhere('code', $instParam)
+                    ->when(ctype_digit($instParam), fn ($q) => $q->orWhere('id', (int) $instParam))
+                    ->value('id');
+
+                if ($resolvedId !== null) {
+                    $query->where(fn ($q) => $q->where('institution_id', (int) $resolvedId)->orWhereNull('institution_id'));
+                } else {
+                    $query->whereNull('institution_id');
+                }
+            } else {
+                $defaultInstitutionId = DB::table('institutions')->orderBy('id')->value('id');
+                if ($defaultInstitutionId !== null) {
+                    $query->where(fn ($q) => $q->where('institution_id', (int) $defaultInstitutionId)->orWhereNull('institution_id'));
+                } else {
+                    $query->whereNull('institution_id');
+                }
+            }
         } else {
             if ($user->institution_id !== null) {
                 $query->where(fn ($q) => $q->where('institution_id', $user->institution_id)->orWhereNull('institution_id'));

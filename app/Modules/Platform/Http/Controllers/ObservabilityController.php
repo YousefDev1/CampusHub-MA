@@ -7,6 +7,7 @@ namespace App\Modules\Platform\Http\Controllers;
 use App\Modules\Platform\Domain\Models\SecurityIncident;
 use App\Modules\Platform\Http\Requests\StoreAuditLogRequest;
 use App\Modules\Platform\Http\Resources\AuditLogResource;
+use App\Modules\Platform\Http\Resources\SecurityIncidentResource;
 use App\Shared\Http\Controllers\BaseApiController;
 use App\Shared\Infrastructure\Models\AuditLog;
 use App\Shared\Infrastructure\Models\OutboxEvent;
@@ -25,13 +26,14 @@ class ObservabilityController extends BaseApiController
     public function metrics(Request $request): Response
     {
         $user = $request->user();
-        $scopeWhere = ($user && ! $user->hasRole('super_admin') && $user->institution_id !== null)
+        $isSuperAdmin = (bool) $user?->hasRole('super_admin');
+        $scopeWhere = (! $isSuperAdmin && $user?->institution_id !== null)
             ? ['institution_id' => $user->institution_id]
             : [];
 
         $usersTotal = $this->safeCount('users', $scopeWhere);
-        $outboxPending = $this->safeOutboxCount(pending: true);
-        $outboxFailed = $this->safeOutboxCount(pending: false);
+        $outboxPending = $isSuperAdmin ? $this->safeOutboxCount(pending: true) : 0;
+        $outboxFailed = $isSuperAdmin ? $this->safeOutboxCount(pending: false) : 0;
         $incidentsTotal = $this->safeCount('security_incidents', $scopeWhere);
 
         $lines = [
@@ -119,7 +121,7 @@ class ObservabilityController extends BaseApiController
             ->latest('id')
             ->paginate($perPage);
 
-        return $this->paginated($paginator, JsonResource::class);
+        return $this->paginated($paginator, SecurityIncidentResource::class);
     }
 
     public function storeAuditLog(StoreAuditLogRequest $request): JsonResponse
@@ -149,18 +151,37 @@ class ObservabilityController extends BaseApiController
     public function analytics(Request $request): JsonResponse
     {
         $user = $request->user();
+        $isSuperAdmin = (bool) $user?->hasRole('super_admin');
         $institutionId = $user?->institution_id;
-        if ($institutionId === null) {
+
+        if ($isSuperAdmin && $request->filled('institution_id')) {
+            $param = (string) $request->query('institution_id');
+            $resolved = DB::table('institutions')
+                ->where('public_id', $param)
+                ->orWhere('code', $param)
+                ->when(ctype_digit($param), fn ($q) => $q->orWhere('id', (int) $param))
+                ->value('id');
+
+            if ($resolved === null) {
+                return $this->error('Institution not found.', 404, 'NOT_FOUND');
+            }
+
+            $institutionId = (int) $resolved;
+        }
+
+        if (! $isSuperAdmin && $institutionId === null) {
             return $this->error('Institution context required.', 403, 'FORBIDDEN');
         }
 
+        $scope = $institutionId !== null ? ['institution_id' => $institutionId] : [];
+
         $stats = [
-            'total_users' => $this->safeCount('users', ['institution_id' => $institutionId]),
-            'total_courses' => $this->safeCount('courses', ['institution_id' => $institutionId]),
-            'total_enrollments' => $this->safeCount('enrollments', ['institution_id' => $institutionId]),
-            'announcements_published' => $this->safeCount('announcements', ['institution_id' => $institutionId, 'status' => 'published']),
-            'open_support_tickets' => $this->safeCount('support_tickets', ['institution_id' => $institutionId, 'status' => 'open']),
-            'events_total' => $this->safeCount('events', ['institution_id' => $institutionId]),
+            'total_users' => $this->safeCount('users', $scope),
+            'total_courses' => $this->safeCount('courses', $scope),
+            'total_enrollments' => $this->safeCount('enrollments', $scope),
+            'announcements_published' => $this->safeCount('announcements', array_merge($scope, ['status' => 'published'])),
+            'open_support_tickets' => $this->safeCount('support_tickets', array_merge($scope, ['status' => 'open'])),
+            'events_total' => $this->safeCount('events', $scope),
             'system_timestamp' => now()->toIso8601String(),
         ];
 

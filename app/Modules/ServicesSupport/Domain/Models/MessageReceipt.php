@@ -18,10 +18,12 @@ class MessageReceipt extends Model
     protected $fillable = [
         'message_id',
         'user_id',
+        'delivered_at',
         'read_at',
     ];
 
     protected $casts = [
+        'delivered_at' => 'datetime',
         'read_at' => 'datetime',
     ];
 

@@ -25,12 +25,23 @@ class SyncController extends BaseApiController
         $studentId = Student::query()->where('user_id', $userId)->value('id') ?? 0;
 
         $sinceParam = $request->query('since');
-        $since = $sinceParam ? Carbon::parse((string) $sinceParam) : now()->subDay();
+        if ($sinceParam !== null && $sinceParam !== '') {
+            try {
+                $since = Carbon::parse((string) $sinceParam);
+            } catch (\Throwable) {
+                return $this->error('Invalid since parameter. Expected a valid ISO-8601 date/time string.', 422, 'INVALID_SINCE_PARAMETER');
+            }
+        } else {
+            $since = now()->subDay();
+        }
 
-        $isStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'student_affairs_staff');
+        $isStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'teaching_assistant', 'student_affairs_staff');
         $announcementFilters = $isStaff
             ? ['institution_id' => $institutionId]
             : ['institution_id' => $institutionId, 'status' => 'published'];
+        $assignmentFilters = $isStaff
+            ? ['institution_id' => $institutionId]
+            : ['institution_id' => $institutionId, 'is_published' => true];
 
         $payload = [
             'since' => $since->toIso8601String(),
@@ -38,7 +49,7 @@ class SyncController extends BaseApiController
             'entities' => [
                 'enrollments' => $studentId ? $this->fetchUpdated('enrollments', $since, ['student_id' => $studentId], 'updated_at', true) : [],
                 'timetable_events' => $this->fetchUpdated('class_sessions', $since, ['institution_id' => $institutionId]),
-                'assignments' => $this->fetchUpdated('assignments', $since, ['institution_id' => $institutionId], 'updated_at', true),
+                'assignments' => $this->fetchUpdated('assignments', $since, $assignmentFilters, 'updated_at', true),
                 'announcements' => $this->fetchUpdated('announcements', $since, $announcementFilters),
                 'notifications' => $this->fetchUpdated('notifications', $since, ['user_id' => $userId], 'created_at'),
             ],

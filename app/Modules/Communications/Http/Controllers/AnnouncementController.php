@@ -24,9 +24,11 @@ class AnnouncementController extends BaseApiController
     {
         $user = $request->user();
         $perPage = min(100, max(1, $request->integer('per_page', 20)));
+        $isStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'student_affairs_staff', 'instructor');
 
         $announcements = Announcement::query()
             ->where('institution_id', $user->institution_id)
+            ->when(! $isStaff, fn ($q) => $q->where('status', 'published'))
             ->when($request->filled('priority'), fn ($q) => $q->where('priority', $request->string('priority')->toString()))
             ->orderByDesc('is_pinned')
             ->latest('id')
@@ -38,9 +40,11 @@ class AnnouncementController extends BaseApiController
     public function show(Request $request, string $announcement): JsonResponse
     {
         $user = $request->user();
+        $isStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'student_affairs_staff', 'instructor');
 
         $model = Announcement::query()
             ->where('institution_id', $user->institution_id)
+            ->when(! $isStaff, fn ($q) => $q->where('status', 'published'))
             ->where('public_id', $announcement)
             ->firstOrFail();
 
@@ -69,6 +73,10 @@ class AnnouncementController extends BaseApiController
             ->where('public_id', $announcement)
             ->firstOrFail();
 
+        if (! $this->isAnnouncementAdmin($user) && (int) $model->author_id !== (int) $user->id) {
+            return $this->error('You can only publish your own announcements.', 403, 'PERMISSION_DENIED');
+        }
+
         $published = $this->announcementService->publish($model);
 
         return $this->success(new AnnouncementResource($published));
@@ -84,6 +92,10 @@ class AnnouncementController extends BaseApiController
             ->where('public_id', $announcement)
             ->firstOrFail();
 
+        if (! $this->isAnnouncementAdmin($user) && (int) $model->author_id !== (int) $user->id) {
+            return $this->error('You can only edit your own announcements.', 403, 'PERMISSION_DENIED');
+        }
+
         $model->fill($validated)->save();
 
         return $this->success(new AnnouncementResource($model->fresh()));
@@ -96,6 +108,10 @@ class AnnouncementController extends BaseApiController
             ->where('institution_id', $user->institution_id)
             ->where('public_id', $announcement)
             ->firstOrFail();
+
+        if (! $this->isAnnouncementAdmin($user) && (int) $model->author_id !== (int) $user->id) {
+            return $this->error('You can only delete your own announcements.', 403, 'PERMISSION_DENIED');
+        }
 
         DB::transaction(function () use ($model): void {
             $model->revisions()->delete();
@@ -129,6 +145,10 @@ class AnnouncementController extends BaseApiController
     public function togglePin(Request $request, string $announcement): JsonResponse
     {
         $user = $request->user();
+        if (! $this->isAnnouncementAdmin($user)) {
+            return $this->error('Only administrators can pin or unpin announcements.', 403, 'PERMISSION_DENIED');
+        }
+
         $model = Announcement::query()
             ->where('institution_id', $user->institution_id)
             ->where('public_id', $announcement)
@@ -140,5 +160,17 @@ class AnnouncementController extends BaseApiController
             'is_pinned' => $model->is_pinned,
             'message' => $model->is_pinned ? 'Announcement pinned.' : 'Announcement unpinned.',
         ]);
+    }
+
+    private function isAnnouncementAdmin(?\App\Modules\Identity\Domain\Models\User $user): bool
+    {
+        return $user !== null && $user->hasRole(
+            'super_admin',
+            'university_admin',
+            'campus_admin',
+            'faculty_admin',
+            'department_head',
+            'student_affairs_staff',
+        );
     }
 }

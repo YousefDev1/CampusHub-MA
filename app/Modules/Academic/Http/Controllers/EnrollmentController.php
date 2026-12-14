@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Academic\Http\Controllers;
 
 use App\Modules\Academic\Application\Services\EnrollmentService;
+use App\Modules\Academic\Application\Services\InstructorScopeService;
 use App\Modules\Academic\Domain\Models\Enrollment;
 use App\Modules\Academic\Http\Requests\EnrollStudentRequest;
 use App\Modules\Academic\Http\Resources\EnrollmentResource;
@@ -34,6 +35,13 @@ final class EnrollmentController extends BaseApiController
                 ->value('id');
             if ($studentId) {
                 $query->where('student_id', $studentId);
+            } else {
+                $query->whereRaw('1=0');
+            }
+        } elseif (app(InstructorScopeService::class)->isRestrictedInstructor($user)) {
+            $offeringIds = app(InstructorScopeService::class)->assignedOfferingIds($user);
+            if ($offeringIds !== []) {
+                $query->whereIn('course_offering_id', $offeringIds);
             } else {
                 $query->whereRaw('1=0');
             }

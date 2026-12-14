@@ -25,13 +25,13 @@ final class StoreTermRequest extends BaseFormRequest
     }
 
     /**
-     * @return array<string, array<int, string>>
+     * @return array<string, array<int, mixed>>
      */
     public function rules(): array
     {
         return [
             'institution_id' => ['required', 'integer', 'exists:institutions,id'],
-            'academic_year_id' => ['required', 'integer', 'exists:academic_years,id'],
+            'academic_year_id' => ['required', 'integer', $this->scopedExists('academic_years')],
             'name' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:64'],
             'starts_on' => ['required', 'date'],

@@ -118,10 +118,12 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/institutions', [InstitutionController::class, 'store'])->middleware('role:super_admin');
     Route::apiResource('users', UserController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
     Route::post('/users/{user}/roles', [UserController::class, 'assignRole'])->middleware('role:super_admin,university_admin');
-    Route::get('/roles', [RoleController::class, 'index']);
-    Route::get('/roles/matrix', [RoleController::class, 'matrix']);
+    Route::middleware('role:super_admin,university_admin,campus_admin')->group(function (): void {
+        Route::get('/roles', [RoleController::class, 'index']);
+        Route::get('/roles/matrix', [RoleController::class, 'matrix']);
+        Route::get('/permissions', [RoleController::class, 'permissions']);
+    });
     Route::put('/roles/{role}/permissions', [RoleController::class, 'updatePermissions'])->middleware('role:super_admin');
-    Route::get('/permissions', [RoleController::class, 'permissions']);
     Route::apiResource('devices', DeviceController::class)->only(['index', 'store', 'destroy']);
 
     // Phase 2: Organization
@@ -159,6 +161,7 @@ Route::middleware(['jwt.auth'])->group(function (): void {
 
     Route::apiResource('offerings', OfferingController::class)->only(['index', 'show']);
     Route::get('/offerings/{offering}/roster', [OfferingController::class, 'roster']);
+    Route::get('/course-sections/{courseSection}/roster', [OfferingController::class, 'sectionRoster']);
     Route::get('/course-sections', [CourseSectionController::class, 'index']);
     Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar')->group(function (): void {
         Route::apiResource('offerings', OfferingController::class)->only(['store', 'update', 'destroy']);
@@ -269,7 +272,8 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/service-requests', [ServiceRequestController::class, 'store']);
     Route::get('/service-requests/{serviceRequest}', [ServiceRequestController::class, 'show']);
     Route::match(['put', 'patch'], '/service-requests/{serviceRequest}', [ServiceRequestController::class, 'update']);
-    Route::patch('/service-requests/{serviceRequest}/status', [ServiceRequestController::class, 'updateStatus']);
+    Route::patch('/service-requests/{serviceRequest}/status', [ServiceRequestController::class, 'updateStatus'])
+        ->middleware('role:super_admin,university_admin,student_affairs_staff,registrar');
     Route::post('/service-requests/{serviceRequest}/documents', [ServiceRequestController::class, 'uploadDocument']);
 
     // Prompt 10 mobile compatibility paths for service requests
@@ -277,7 +281,8 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::post('/requests', [ServiceRequestController::class, 'store']);
     Route::get('/requests/{serviceRequest}', [ServiceRequestController::class, 'show']);
     Route::match(['put', 'patch'], '/requests/{serviceRequest}', [ServiceRequestController::class, 'update']);
-    Route::patch('/requests/{serviceRequest}/status', [ServiceRequestController::class, 'updateStatus']);
+    Route::patch('/requests/{serviceRequest}/status', [ServiceRequestController::class, 'updateStatus'])
+        ->middleware('role:super_admin,university_admin,student_affairs_staff,registrar');
     Route::post('/requests/{serviceRequest}/documents', [ServiceRequestController::class, 'uploadDocument']);
 
     Route::get('/complaints', [ComplaintController::class, 'index']);

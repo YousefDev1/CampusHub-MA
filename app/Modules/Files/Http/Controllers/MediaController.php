@@ -10,6 +10,7 @@ use App\Modules\Files\Http\Resources\MediaFileResource;
 use App\Modules\Identity\Domain\Models\User;
 use App\Shared\Http\Controllers\BaseApiController;
 use App\Shared\Infrastructure\Models\MediaFile;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -165,8 +166,16 @@ class MediaController extends BaseApiController
             return $this->error('Media file not found.', 404, 'MEDIA_NOT_FOUND');
         }
 
-        Storage::disk($media->disk)->delete($media->object_key);
-        $media->delete();
+        $disk = $media->disk;
+        $objectKey = $media->object_key;
+
+        try {
+            $media->delete();
+        } catch (QueryException) {
+            return $this->error('Cannot delete media file because it is referenced by other records.', 409, 'RESOURCE_IN_USE');
+        }
+
+        Storage::disk($disk)->delete($objectKey);
 
         return $this->noContent();
     }
@@ -232,7 +241,10 @@ class MediaController extends BaseApiController
         $mediaId = $media->id;
 
         // Public profile avatar within the institution
-        if (\Illuminate\Support\Facades\DB::table('users')->where('avatar_media_id', $mediaId)->exists()) {
+        if (\Illuminate\Support\Facades\DB::table('users')
+            ->where('avatar_media_id', $media->public_id)
+            ->when($user->institution_id !== null, fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->exists()) {
             return true;
         }
 

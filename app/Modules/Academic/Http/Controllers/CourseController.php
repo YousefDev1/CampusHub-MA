@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Academic\Http\Controllers;
 
+use App\Modules\Academic\Application\Services\InstructorScopeService;
 use App\Modules\Academic\Domain\Models\Course;
 use App\Modules\Academic\Domain\Models\CourseOffering;
 use App\Modules\Academic\Http\Requests\StoreCourseMaterialRequest;
@@ -23,7 +24,17 @@ final class CourseController extends BaseApiController
     public function index(Request $request): JsonResponse
     {
         $perPage = min(100, max(1, $request->integer('per_page', 15)));
-        $courses = Course::query()->paginate($perPage);
+        $query = Course::query()->with('department');
+
+        if ($request->filled('q')) {
+            $search = trim($request->string('q')->toString());
+            $query->where(function ($q) use ($search): void {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('code', 'like', "%{$search}%");
+            });
+        }
+
+        $courses = $query->paginate($perPage);
 
         return $this->paginated($courses, CourseResource::class);
     }
@@ -37,12 +48,15 @@ final class CourseController extends BaseApiController
         }
 
         $course = Course::query()->create($data);
+        $course->loadMissing('department');
 
         return $this->created(CourseResource::make($course));
     }
 
     public function show(Course $course): JsonResponse
     {
+        $course->loadMissing('department');
+
         return $this->success(CourseResource::make($course));
     }
 
@@ -50,7 +64,7 @@ final class CourseController extends BaseApiController
     {
         $course->fill($request->validated())->save();
 
-        return $this->success(CourseResource::make($course->fresh()));
+        return $this->success(CourseResource::make($course->fresh(['department'])));
     }
 
     public function destroy(Course $course): JsonResponse
@@ -140,6 +154,10 @@ final class CourseController extends BaseApiController
             return $this->error('No course offering found for this course.', 422, 'OFFERING_NOT_FOUND');
         }
 
+        if (! app(InstructorScopeService::class)->canAccessOffering($user, (int) $offering->id)) {
+            return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+        }
+
         $mediaFileId = null;
         if (! empty($validated['media_file_id'])) {
             $rawMedia = $validated['media_file_id'];
@@ -180,10 +198,12 @@ final class CourseController extends BaseApiController
     public function downloadMaterial(Request $request, string $course, string $material): JsonResponse
     {
         $user = $request->user();
+        $offeringIds = $this->resolveOfferingIds($course);
         $isAcademicStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'teaching_assistant');
 
         $row = DB::table('course_materials')
             ->where('institution_id', $user->institution_id)
+            ->whereIn('course_offering_id', $offeringIds)
             ->when(! $isAcademicStaff, fn ($q) => $q->where('is_published', true))
             ->where(fn ($q) => $q->where('public_id', $material)->orWhere('id', is_numeric($material) ? (int) $material : 0))
             ->first();
@@ -215,10 +235,29 @@ final class CourseController extends BaseApiController
     public function destroyMaterial(Request $request, string $course, string $material): JsonResponse
     {
         $user = $request->user();
-        DB::table('course_materials')
+        $offeringIds = $this->resolveOfferingIds($course);
+
+        $row = DB::table('course_materials')
             ->where('institution_id', $user->institution_id)
+            ->whereIn('course_offering_id', $offeringIds)
             ->where(fn ($q) => $q->where('public_id', $material)->orWhere('id', is_numeric($material) ? (int) $material : 0))
+            ->first();
+
+        if (! $row) {
+            return $this->error('Material not found.', 404, 'MATERIAL_NOT_FOUND');
+        }
+
+        if (! app(InstructorScopeService::class)->canAccessOffering($user, (int) $row->course_offering_id)) {
+            return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+        }
+
+        $deleted = DB::table('course_materials')
+            ->where('id', $row->id)
             ->delete();
+
+        if ($deleted === 0) {
+            return $this->error('Material not found.', 404, 'MATERIAL_NOT_FOUND');
+        }
 
         return $this->success(['message' => 'Material deleted successfully.']);
     }

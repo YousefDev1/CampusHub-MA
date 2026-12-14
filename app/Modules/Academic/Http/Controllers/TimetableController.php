@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Academic\Http\Controllers;
 
+use App\Modules\Academic\Application\Services\InstructorScopeService;
 use App\Modules\Academic\Domain\Models\ClassSession;
 use App\Modules\Academic\Domain\Models\CourseOffering;
 use App\Modules\Academic\Domain\Models\Enrollment;
@@ -77,7 +78,12 @@ final class TimetableController extends BaseApiController
 
     public function store(StoreClassSessionRequest $request): JsonResponse
     {
-        $session = ClassSession::query()->create($request->validated());
+        $data = $request->validated();
+        if (! app(InstructorScopeService::class)->canAccessSection($request->user(), (int) $data['course_section_id'])) {
+            return $this->error('You are not assigned to this course section.', 403, 'PERMISSION_DENIED');
+        }
+
+        $session = ClassSession::query()->create($data);
         $session->loadMissing(['courseSection.courseOffering.course', 'room', 'instructor.user']);
 
         return $this->created(ClassSessionResource::make($session));
@@ -85,14 +91,30 @@ final class TimetableController extends BaseApiController
 
     public function update(UpdateClassSessionRequest $request, ClassSession $classSession): JsonResponse
     {
-        $classSession->fill($request->validated())->save();
+        $scope = app(InstructorScopeService::class);
+        if (! $scope->canAccessSection($request->user(), (int) $classSession->course_section_id)) {
+            return $this->error('You are not assigned to this course section.', 403, 'PERMISSION_DENIED');
+        }
+
+        $data = $request->validated();
+        if (isset($data['course_section_id']) && (int) $data['course_section_id'] !== (int) $classSession->course_section_id) {
+            if (! $scope->canAccessSection($request->user(), (int) $data['course_section_id'])) {
+                return $this->error('You are not assigned to the target course section.', 403, 'PERMISSION_DENIED');
+            }
+        }
+
+        $classSession->fill($data)->save();
         $classSession->load(['courseSection.courseOffering.course', 'room', 'instructor.user']);
 
         return $this->success(ClassSessionResource::make($classSession));
     }
 
-    public function destroy(ClassSession $classSession): JsonResponse
+    public function destroy(Request $request, ClassSession $classSession): JsonResponse
     {
+        if (! app(InstructorScopeService::class)->canAccessSection($request->user(), (int) $classSession->course_section_id)) {
+            return $this->error('You are not assigned to this course section.', 403, 'PERMISSION_DENIED');
+        }
+
         try {
             $classSession->delete();
         } catch (QueryException) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Platform\Http\Controllers;
 
+use App\Modules\Academic\Application\Services\InstructorScopeService;
 use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
@@ -21,6 +22,10 @@ class DashboardController extends BaseApiController
 
     private const CACHE_TTL_SECONDS = 60;
 
+    public function __construct(
+        private readonly InstructorScopeService $instructorScope,
+    ) {}
+
     public function me(Request $request): JsonResponse|Response
     {
         $user = $request->user();
@@ -31,12 +36,35 @@ class DashboardController extends BaseApiController
         $cacheKey = sprintf('dashboard:%s:me:%d:%d', self::CACHE_VERSION, $institutionId, $userId);
 
         $payload = Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($institutionId, $userId, $studentId): array {
+            $pendingAssignments = 0;
+            if ($studentId) {
+                try {
+                    $enrolledOfferingIds = DB::table('enrollments')
+                        ->where('student_id', $studentId)
+                        ->where('status', 'enrolled')
+                        ->whereNull('deleted_at')
+                        ->pluck('course_offering_id')
+                        ->all();
+
+                    if ($enrolledOfferingIds !== []) {
+                        $pendingAssignments = (int) DB::table('assignments')
+                            ->where('institution_id', $institutionId)
+                            ->whereIn('course_offering_id', $enrolledOfferingIds)
+                            ->where('is_published', true)
+                            ->whereNull('deleted_at')
+                            ->count();
+                    }
+                } catch (\Throwable) {
+                    $pendingAssignments = 0;
+                }
+            }
+
             return [
                 'role' => 'student',
                 'user_id' => $userId,
                 'institution_id' => $institutionId,
                 'enrollments_count' => $studentId ? $this->safeCount('enrollments', ['student_id' => $studentId, 'status' => 'enrolled']) : 0,
-                'pending_assignments' => $this->safeCount('assignments', ['institution_id' => $institutionId]),
+                'pending_assignments' => $pendingAssignments,
                 'unread_notifications' => $this->safeCount('notifications', ['user_id' => $userId, 'read_at' => null]),
                 'generated_at' => now()->toIso8601String(),
             ];
@@ -50,16 +78,54 @@ class DashboardController extends BaseApiController
         $user = $request->user();
         $institutionId = (int) ($user?->institution_id ?? 0);
         $userId = (int) ($user?->id ?? 0);
+        $isRestricted = $this->instructorScope->isRestrictedInstructor($user);
 
         $cacheKey = sprintf('dashboard:%s:instructor:%d:%d', self::CACHE_VERSION, $institutionId, $userId);
 
-        $payload = Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($institutionId, $userId): array {
+        $payload = Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($user, $institutionId, $userId, $isRestricted): array {
+            if ($isRestricted && $user !== null) {
+                $assignedSectionIds = $this->instructorScope->assignedSectionIds($user);
+                $assignedOfferingIds = $this->instructorScope->assignedOfferingIds($user);
+
+                $activeCourses = 0;
+                if ($assignedSectionIds !== []) {
+                    try {
+                        $activeCourses = (int) DB::table('course_sections')
+                            ->where('institution_id', $institutionId)
+                            ->whereIn('id', $assignedSectionIds)
+                            ->whereNull('deleted_at')
+                            ->count();
+                    } catch (\Throwable) {
+                        $activeCourses = 0;
+                    }
+                }
+
+                $pendingSubmissions = 0;
+                if ($assignedOfferingIds !== []) {
+                    try {
+                        $pendingSubmissions = (int) DB::table('submissions')
+                            ->join('assignments', 'assignments.id', '=', 'submissions.assignment_id')
+                            ->where('submissions.institution_id', $institutionId)
+                            ->where('submissions.status', 'submitted')
+                            ->whereNull('submissions.deleted_at')
+                            ->whereNull('assignments.deleted_at')
+                            ->whereIn('assignments.course_offering_id', $assignedOfferingIds)
+                            ->count();
+                    } catch (\Throwable) {
+                        $pendingSubmissions = 0;
+                    }
+                }
+            } else {
+                $activeCourses = $this->safeCount('course_sections', ['institution_id' => $institutionId]);
+                $pendingSubmissions = $this->safeCount('submissions', ['institution_id' => $institutionId, 'status' => 'submitted']);
+            }
+
             return [
                 'role' => 'instructor',
                 'user_id' => $userId,
                 'institution_id' => $institutionId,
-                'active_courses' => $this->safeCount('course_sections', ['institution_id' => $institutionId]),
-                'pending_submissions' => $this->safeCount('submissions', ['institution_id' => $institutionId, 'status' => 'submitted']),
+                'active_courses' => $activeCourses,
+                'pending_submissions' => $pendingSubmissions,
                 'generated_at' => now()->toIso8601String(),
             ];
         });

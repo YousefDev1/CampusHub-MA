@@ -14,9 +14,20 @@ class GradeAmendmentResource extends BaseResource
      */
     public function toArray(Request $request): array
     {
+        $grade = $this->resource->relationLoaded('studentCourseGrade') ? $this->studentCourseGrade : null;
+        $enrollment = ($grade && $grade->relationLoaded('enrollment')) ? $grade->enrollment : null;
+        $student = ($enrollment && $enrollment->relationLoaded('student')) ? $enrollment->student : null;
+        $studentUser = ($student && $student->relationLoaded('user')) ? $student->user : null;
+        $offering = ($enrollment && $enrollment->relationLoaded('courseOffering')) ? $enrollment->courseOffering : null;
+        $course = ($offering && $offering->relationLoaded('course')) ? $offering->course : null;
+
         return [
             'id' => $this->public_id,
             'student_course_grade_id' => $this->student_course_grade_id,
+            'student_name' => $studentUser?->name,
+            'student_number' => $student?->student_number,
+            'course_code' => $course?->code,
+            'course_name' => $course?->title,
             'previous_score' => $this->previous_score,
             'new_score' => $this->new_score,
             'reason' => $this->reason,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\AcademicOperations\Domain\Models;
 
+use App\Shared\Infrastructure\Models\MediaFile;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,11 @@ class SubmissionAttachment extends Model
     public function submission(): BelongsTo
     {
         return $this->belongsTo(Submission::class);
+    }
+
+    public function mediaFile(): BelongsTo
+    {
+        return $this->belongsTo(MediaFile::class, 'media_file_id');
     }
 
     protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory

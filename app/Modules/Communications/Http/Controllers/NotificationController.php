@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace App\Modules\Communications\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use App\Modules\Communications\Domain\Models\Notification;
 use App\Modules\Communications\Domain\Models\NotificationPreference;
 use App\Modules\Communications\Http\Requests\UpdateNotificationPreferencesRequest;
 use App\Modules\Communications\Http\Resources\NotificationResource;
+use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
-class NotificationController extends Controller
+class NotificationController extends BaseApiController
 {
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
         $user = $request->user();
 
@@ -27,7 +26,7 @@ class NotificationController extends Controller
             ->latest('id')
             ->paginate($perPage);
 
-        return NotificationResource::collection($notifications);
+        return $this->paginated($notifications, NotificationResource::class);
     }
 
     public function unreadCount(Request $request): JsonResponse
@@ -40,14 +39,12 @@ class NotificationController extends Controller
             ->whereNull('read_at')
             ->count();
 
-        return response()->json([
-            'data' => [
-                'unread_count' => $count,
-            ],
+        return $this->success([
+            'unread_count' => $count,
         ]);
     }
 
-    public function markRead(Request $request, string $notification): NotificationResource
+    public function markRead(Request $request, string $notification): JsonResponse
     {
         $user = $request->user();
 
@@ -61,7 +58,7 @@ class NotificationController extends Controller
             $model->update(['read_at' => now()]);
         }
 
-        return new NotificationResource($model);
+        return $this->success(new NotificationResource($model));
     }
 
     public function preferences(Request $request): JsonResponse
@@ -71,7 +68,7 @@ class NotificationController extends Controller
             ->where('user_id', $user->id)
             ->get();
 
-        return response()->json(['data' => $prefs]);
+        return $this->success($prefs);
     }
 
     public function updatePreferences(UpdateNotificationPreferencesRequest $request): JsonResponse
@@ -113,7 +110,7 @@ class NotificationController extends Controller
             }
         }
 
-        return response()->json(['data' => $preferences]);
+        return $this->success($preferences);
     }
 
     public function markAllRead(Request $request): JsonResponse
@@ -126,11 +123,9 @@ class NotificationController extends Controller
             ->whereNull('read_at')
             ->update(['read_at' => now()]);
 
-        return response()->json([
-            'data' => [
-                'updated_count' => $updated,
-                'message'       => 'All notifications marked as read.',
-            ],
+        return $this->success([
+            'updated_count' => $updated,
+            'message'       => 'All notifications marked as read.',
         ]);
     }
 
@@ -145,6 +140,6 @@ class NotificationController extends Controller
 
         $model->delete();
 
-        return response()->json(['data' => ['deleted' => true, 'id' => $notification]]);
+        return $this->success(['deleted' => true, 'id' => $notification]);
     }
 }

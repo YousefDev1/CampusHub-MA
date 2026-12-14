@@ -18,6 +18,7 @@ final class CourseResource extends BaseResource
             'id' => $this->public_id,
             'institution_id' => $this->institution_id,
             'department_id' => $this->department_id,
+            'department_name' => $this->relationLoaded('department') ? $this->department?->name : null,
             'code' => $this->code,
             'title' => $this->title,
             'credits' => $this->credits,

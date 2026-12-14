@@ -29,10 +29,12 @@ class AssignmentController extends BaseApiController
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
+        $isAcademicStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'teaching_assistant');
 
         $scope = app(InstructorScopeService::class);
         $query = Assignment::query()
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->when(! $isAcademicStaff, fn ($q) => $q->where('is_published', true))
             ->when($user && $scope->isRestrictedInstructor($user), function ($q) use ($scope, $user): void {
                 $offeringIds = $scope->assignedOfferingIds($user);
                 $q->whereIn('course_offering_id', $offeringIds !== [] ? $offeringIds : [0]);
@@ -57,9 +59,11 @@ class AssignmentController extends BaseApiController
     public function show(Request $request, string $assignment): JsonResponse
     {
         $user = $request->user();
+        $isAcademicStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'teaching_assistant');
 
         $model = Assignment::query()
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->when(! $isAcademicStaff, fn ($q) => $q->where('is_published', true))
             ->where(fn ($q) => $q->where('public_id', $assignment)->orWhere('id', is_numeric($assignment) ? (int) $assignment : 0))
             ->firstOrFail();
 
@@ -100,6 +104,12 @@ class AssignmentController extends BaseApiController
         }
 
         $validated = $request->validated();
+        if (isset($validated['course_offering_id']) && (int) $validated['course_offering_id'] !== (int) $model->course_offering_id) {
+            if (! app(InstructorScopeService::class)->canAccessOffering($user, (int) $validated['course_offering_id'])) {
+                return $this->error('You are not assigned to the target course offering.', 403, 'PERMISSION_DENIED');
+            }
+        }
+
         $data = Arr::only($validated, ['course_offering_id', 'title', 'description', 'max_score', 'weight', 'due_at', 'is_published']);
         $model->fill($data)->save();
 
@@ -141,7 +151,7 @@ class AssignmentController extends BaseApiController
         }
 
         $paginator = Submission::query()
-            ->with(['assignment', 'student.user'])
+            ->with(['assignment', 'student.user', 'attachments.mediaFile'])
             ->where('assignment_id', $assignmentModel->id)
             ->latest('id')
             ->paginate(max(1, min($request->integer('per_page', 20), 100)));
@@ -198,7 +208,7 @@ class AssignmentController extends BaseApiController
             ]);
         }
 
-        return $this->created(new SubmissionResource($submission->fresh(['assignment', 'student.user'])));
+        return $this->created(new SubmissionResource($submission->fresh(['assignment', 'student.user', 'attachments.mediaFile'])));
     }
 
     public function gradeSubmission(GradeSubmissionRequest $request, string $assignment, string $submission): JsonResponse
@@ -228,6 +238,6 @@ class AssignmentController extends BaseApiController
             'graded_at' => now(),
         ])->save();
 
-        return $this->success(new SubmissionResource($submissionModel->fresh(['assignment', 'student.user'])));
+        return $this->success(new SubmissionResource($submissionModel->fresh(['assignment', 'student.user', 'attachments.mediaFile'])));
     }
 }

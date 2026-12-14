@@ -147,10 +147,18 @@ class GradebookController extends BaseApiController
     {
         $user = $request->user();
         $perPage = min(100, max(1, $request->integer('per_page', 15)));
+        $scope = app(InstructorScopeService::class);
 
         $query = GradeAmendment::query()
-            ->with('studentCourseGrade.enrollment')
+            ->with([
+                'studentCourseGrade.enrollment.student.user',
+                'studentCourseGrade.enrollment.courseOffering.course',
+            ])
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->when($user && $scope->isRestrictedInstructor($user), function ($q) use ($scope, $user): void {
+                $offeringIds = $scope->assignedOfferingIds($user);
+                $q->whereHas('studentCourseGrade.enrollment', fn ($eq) => $eq->whereIn('course_offering_id', $offeringIds !== [] ? $offeringIds : [0]));
+            })
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
             ->when($request->filled('student_course_grade_id'), function ($q) use ($request): void {
                 $val = (string) $request->query('student_course_grade_id');

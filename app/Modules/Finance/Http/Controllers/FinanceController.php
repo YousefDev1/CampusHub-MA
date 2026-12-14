@@ -53,9 +53,18 @@ class FinanceController extends BaseApiController
             }
         }
 
+        $totalOutstanding = (float) ((clone $query)
+            ->setEagerLoads([])
+            ->selectRaw('COALESCE(SUM(CASE WHEN total_amount > paid_amount THEN total_amount - paid_amount ELSE 0 END), 0) as total_outstanding')
+            ->value('total_outstanding') ?? 0);
+
         $paginator = $query->latest('id')->paginate(20);
 
-        return $this->paginated($paginator, StudentFeeAssessmentResource::class);
+        return $this->paginated($paginator, StudentFeeAssessmentResource::class, [
+            'summary' => [
+                'total_outstanding' => round($totalOutstanding, 2),
+            ],
+        ]);
     }
 
     public function storeAssessment(StoreFeeAssessmentRequest $request): JsonResponse
@@ -210,6 +219,13 @@ class FinanceController extends BaseApiController
                     409,
                     'INVALID_REFUND_STATE',
                 );
+            }
+
+            $alreadyRefunded = in_array($model->status, ['approved', 'completed', 'processed'], true);
+            $isApprovingOrCompleting = in_array($newStatus, ['approved', 'completed', 'processed'], true);
+
+            if (! $alreadyRefunded && $isApprovingOrCompleting) {
+                app(PaymentService::class)->executeApprovedRefund($model);
             }
 
             $model->forceFill(['status' => $newStatus])->save();

@@ -33,10 +33,17 @@ class SocialPostResource extends BaseResource
             $isLiked = false;
         }
 
-        $isSaved = $userId !== null && DB::table('social_post_saves')
-            ->where('social_post_id', $this->id)
-            ->where('user_id', $userId)
-            ->exists();
+        $attributes = $this->resource->getAttributes();
+        if (array_key_exists('is_saved', $attributes)) {
+            $isSaved = (bool) $attributes['is_saved'];
+        } elseif ($userId !== null) {
+            $isSaved = DB::table('social_post_saves')
+                ->where('social_post_id', $this->id)
+                ->where('user_id', $userId)
+                ->exists();
+        } else {
+            $isSaved = false;
+        }
 
         return [
             'id' => $this->public_id,

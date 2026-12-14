@@ -24,7 +24,7 @@ final class UpdateAssignmentRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'course_offering_id' => ['sometimes', 'required', 'integer', 'exists:course_offerings,id'],
+            'course_offering_id' => ['sometimes', 'required', 'integer', $this->scopedExists('course_offerings')],
             'title' => ['sometimes', 'required', 'string', 'max:200'],
             'description' => ['sometimes', 'nullable', 'string'],
             'max_score' => ['sometimes', 'required', 'numeric', 'min:0.01'],

@@ -18,9 +18,9 @@ class ServiceRequestService
      *
      * @param  array<string, mixed>  $data
      */
-    public function submit(int $institutionId, int $requesterId, array $data): ServiceRequest
+    public function submit(int $institutionId, int $requesterId, array $data, bool $isStaff = false): ServiceRequest
     {
-        return DB::transaction(function () use ($institutionId, $requesterId, $data): ServiceRequest {
+        return DB::transaction(function () use ($institutionId, $requesterId, $data, $isStaff): ServiceRequest {
             $catalogue = ServiceCatalogue::query()
                 ->where('institution_id', $institutionId)
                 ->where('public_id', $data['service_catalogue_id'])
@@ -47,16 +47,40 @@ class ServiceRequestService
                     }
                 }
 
-                $resolvedIds = $numericIds;
+                $numericIds = array_values(array_unique($numericIds));
+                $publicIds = array_values(array_unique($publicIds));
+                $resolvedIds = [];
+
+                if ($numericIds !== []) {
+                    $matchedNumeric = MediaFile::query()
+                        ->where('institution_id', $institutionId)
+                        ->when(! $isStaff, fn ($q) => $q->where('uploaded_by', $requesterId))
+                        ->whereIn('id', $numericIds)
+                        ->pluck('id')
+                        ->map(static fn ($id): int => (int) $id)
+                        ->all();
+
+                    if (count($matchedNumeric) !== count($numericIds)) {
+                        abort(403, 'One or more media files are not accessible.');
+                    }
+
+                    $resolvedIds = array_merge($resolvedIds, $matchedNumeric);
+                }
+
                 if ($publicIds !== []) {
-                    $resolvedIds = array_merge(
-                        $resolvedIds,
-                        MediaFile::withoutGlobalScope('institution')
-                            ->whereIn('public_id', $publicIds)
-                            ->pluck('id')
-                            ->map(static fn ($id): int => (int) $id)
-                            ->all(),
-                    );
+                    $matchedPublic = MediaFile::query()
+                        ->where('institution_id', $institutionId)
+                        ->when(! $isStaff, fn ($q) => $q->where('uploaded_by', $requesterId))
+                        ->whereIn('public_id', $publicIds)
+                        ->pluck('id')
+                        ->map(static fn ($id): int => (int) $id)
+                        ->all();
+
+                    if (count($matchedPublic) !== count($publicIds)) {
+                        abort(403, 'One or more media files are not accessible.');
+                    }
+
+                    $resolvedIds = array_merge($resolvedIds, $matchedPublic);
                 }
 
                 $rows = array_map(static fn (int $mediaId): array => [

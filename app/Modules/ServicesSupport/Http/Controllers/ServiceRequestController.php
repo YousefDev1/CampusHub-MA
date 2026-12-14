@@ -72,11 +72,13 @@ class ServiceRequestController extends BaseApiController
     public function store(StoreServiceRequestRequest $request): JsonResponse
     {
         $user = $request->user();
+        $isStaff = $user->hasRole('super_admin', 'university_admin', 'student_affairs_staff', 'registrar');
 
         $serviceRequest = $this->serviceRequestService->submit(
             institutionId: (int) $user->institution_id,
             requesterId: (int) $user->id,
             data: $request->validated(),
+            isStaff: $isStaff,
         );
 
         return $this->created(new ServiceRequestResource($serviceRequest));
@@ -94,22 +96,33 @@ class ServiceRequestController extends BaseApiController
             return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
         }
 
+        if (in_array($model->status, ['approved', 'completed', 'rejected'], true)) {
+            return $this->error(
+                "Cannot modify a service request in '{$model->status}' status.",
+                409,
+                'REQUEST_LOCKED',
+            );
+        }
+
         $validated = $request->validated();
         $incomingPayload = $validated['payload_json'] ?? $validated['payload'] ?? null;
         $merged = $model->payload_json ?? [];
-        $changed = false;
+        $updates = [];
 
         if (is_array($incomingPayload)) {
             $merged = array_merge($merged, $incomingPayload);
-            $changed = true;
+            $updates['payload_json'] = $merged;
         }
         if (array_key_exists('notes', $validated)) {
-            $merged['notes'] = $validated['notes'];
-            $changed = true;
+            $updates['notes'] = $validated['notes'];
+            if (array_key_exists('notes', $merged)) {
+                $merged['notes'] = $validated['notes'];
+                $updates['payload_json'] = $merged;
+            }
         }
 
-        if ($changed) {
-            $model->forceFill(['payload_json' => $merged])->save();
+        if ($updates !== []) {
+            $model->forceFill($updates)->save();
         }
 
         return $this->success(new ServiceRequestResource($model->fresh(['serviceCatalogue', 'documents'])));

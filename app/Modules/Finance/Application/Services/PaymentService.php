@@ -13,6 +13,7 @@ use App\Shared\Outbox\OutboxPublisher;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class PaymentService
 {
@@ -191,23 +192,30 @@ class PaymentService
                 throw new InvalidArgumentException('Refund amount must be greater than zero and not exceed the transaction amount.');
             }
 
-            $provider = (string) ($transaction->paymentIntent?->provider ?? 'stripe');
-            $gateway = $this->gatewayFactory->resolve($provider);
-            $gatewayResponse = $gateway->refund((string) $transaction->provider_transaction_id, $amount, $reason);
+            $refundedSum = (string) Refund::query()
+                ->where('payment_transaction_id', $transaction->id)
+                ->where('status', '!=', 'rejected')
+                ->sum('amount');
+
+            $remaining = bcsub((string) $transaction->amount, number_format((float) $refundedSum, 2, '.', ''), 2);
+
+            if (bccomp($remaining, '0.00', 2) <= 0 || bccomp($amount, $remaining, 2) > 0) {
+                throw new HttpException(409, 'Refund amount exceeds the remaining refundable balance for this transaction.');
+            }
 
             $refund = Refund::query()->create([
                 'institution_id' => $institutionId,
                 'payment_transaction_id' => $transaction->id,
                 'amount' => $amount,
                 'reason' => $reason,
-                'status' => $gatewayResponse['status'] ?? 'pending',
+                'status' => 'requested',
                 'requested_by' => $userId,
             ]);
 
             $this->outboxPublisher->record(
                 aggregateType: 'refund',
                 aggregateId: (string) $refund->id,
-                eventType: 'payment.refunded',
+                eventType: 'payment.refund_requested',
                 payload: [
                     'institution_id' => $institutionId,
                     'user_id' => $userId,
@@ -220,5 +228,72 @@ class PaymentService
 
             return $refund;
         });
+    }
+
+    /**
+     * Execute gateway refund and decrement fee assessment paid_amount when a refund is approved/completed.
+     * Must be invoked inside an active DB transaction while holding a lock on the refund row.
+     */
+    public function executeApprovedRefund(Refund $refund): void
+    {
+        $transaction = PaymentTransaction::query()
+            ->with('paymentIntent')
+            ->whereKey($refund->payment_transaction_id)
+            ->lockForUpdate()
+            ->first();
+
+        if ($transaction === null) {
+            return;
+        }
+
+        $provider = (string) ($transaction->paymentIntent?->provider ?? 'stripe');
+        $gateway = $this->gatewayFactory->resolve($provider);
+        $gateway->refund(
+            (string) $transaction->provider_transaction_id,
+            (string) $refund->amount,
+            (string) $refund->reason,
+        );
+
+        $assessmentId = $transaction->paymentIntent?->assessment_id;
+        if ($assessmentId !== null) {
+            $assessment = StudentFeeAssessment::query()
+                ->whereKey($assessmentId)
+                ->lockForUpdate()
+                ->first();
+
+            if ($assessment !== null) {
+                $newPaidAmount = bcsub((string) $assessment->paid_amount, (string) $refund->amount, 2);
+                if (bccomp($newPaidAmount, '0.00', 2) < 0) {
+                    $newPaidAmount = '0.00';
+                }
+
+                if (bccomp($newPaidAmount, '0.00', 2) <= 0) {
+                    $newStatus = 'unpaid';
+                } elseif (bccomp($newPaidAmount, (string) $assessment->total_amount, 2) >= 0) {
+                    $newStatus = 'paid';
+                } else {
+                    $newStatus = 'partial';
+                }
+
+                $assessment->update([
+                    'paid_amount' => $newPaidAmount,
+                    'status' => $newStatus,
+                ]);
+            }
+        }
+
+        $this->outboxPublisher->record(
+            aggregateType: 'refund',
+            aggregateId: (string) $refund->id,
+            eventType: 'payment.refunded',
+            payload: [
+                'institution_id' => $refund->institution_id,
+                'user_id' => $refund->requested_by,
+                'transaction_id' => $transaction->id,
+                'refund_id' => $refund->id,
+                'amount' => (string) $refund->amount,
+                'reason' => (string) $refund->reason,
+            ],
+        );
     }
 }

@@ -48,7 +48,7 @@ class SupportTicketController extends BaseApiController
     {
         $user = $request->user();
         $model = SupportTicket::query()
-            ->with('messages')
+            ->with('messages.user')
             ->where('institution_id', $user->institution_id)
             ->where('public_id', $ticket)
             ->firstOrFail();
@@ -61,7 +61,9 @@ class SupportTicketController extends BaseApiController
             'ticket' => new SupportTicketResource($model),
             'messages' => $model->messages->map(fn (SupportTicketMessage $m) => [
                 'id' => $m->id,
-                'user_id' => $m->user_id,
+                'user_id' => $m->user?->public_id ?? (string) $m->user_id,
+                'user_public_id' => $m->user?->public_id,
+                'user_name' => $m->user?->name,
                 'body' => $m->body,
                 'created_at' => $m->created_at?->toIso8601String(),
             ]),
@@ -134,7 +136,9 @@ class SupportTicketController extends BaseApiController
         return $this->created([
             'id' => $message->id,
             'ticket_id' => $model->public_id,
-            'user_id' => $user->id,
+            'user_id' => $user->public_id,
+            'user_public_id' => $user->public_id,
+            'user_name' => $user->name,
             'body' => $message->body,
             'created_at' => $message->created_at?->toIso8601String(),
         ]);
