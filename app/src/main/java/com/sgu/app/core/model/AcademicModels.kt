@@ -32,6 +32,34 @@ enum class AttendanceStatus(
     LATE("Late", "متأخر")
 }
 
+enum class ExcuseStatus(
+    val labelEn: String,
+    val labelAr: String
+) {
+    PENDING("Pending", "قيد الانتظار"),
+    APPROVED("Approved", "مقبول"),
+    REJECTED("Rejected", "مرفوض")
+}
+
+@Immutable
+data class AttendanceExcuse(
+    val id: String,
+    val attendanceRecordId: String,
+    val studentId: String,
+    val studentNameEn: String,
+    val studentNameAr: String,
+    val courseCode: String,
+    val courseNameEn: String,
+    val courseNameAr: String,
+    val sessionDate: String,
+    val reason: String,
+    val status: ExcuseStatus,
+    val attachmentMediaId: String? = null,
+    val reviewNote: String? = null,
+    val submittedAt: String = "",
+    val reviewedAt: String? = null,
+)
+
 @Immutable
 data class Course(
     val id: String,
@@ -224,7 +252,8 @@ data class TimetableEntry(
     val instructorEn: String,
     val instructorAr: String,
     val dayIndex: Int = 0,
-    val colorTag: String = "navy"
+    val colorTag: String = "navy",
+    val offeringId: String = "",
 )
 
 data class RoomBuildingInfo(

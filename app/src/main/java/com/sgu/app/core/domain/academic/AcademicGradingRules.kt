@@ -1,11 +1,9 @@
 package com.sgu.app.core.domain.academic
 
-import com.sgu.app.core.model.GradeStatus
-import com.sgu.app.core.model.UserRole
 import kotlin.math.roundToInt
 
 /**
- * Pure-Kotlin academic grading and grade-governance domain rules.
+ * Pure-Kotlin academic grading domain rules.
  * Independent of Android, Compose, and data-layer persistence.
  */
 object AcademicGradingRules {
@@ -48,27 +46,5 @@ object AcademicGradingRules {
         if (totalCredits <= 0) return 0.0
         val weighted = entries.sumOf { it.first * it.second }
         return ((weighted / totalCredits) * 100.0).roundToInt() / 100.0
-    }
-
-    /**
-     * Enforces SGU grade governance lifecycle:
-     * - Draft -> Submitted: TA, Dept Head, Academic Affairs, Admin
-     * - Submitted -> Approved / Draft (return): Dept Head, Academic Affairs, Admin
-     * - Approved -> Published: Academic Affairs, Admin
-     */
-    fun canTransitionGradeStatus(
-        role: UserRole,
-        from: GradeStatus,
-        to: GradeStatus
-    ): Boolean = when {
-        from == GradeStatus.DRAFT && to == GradeStatus.SUBMITTED ->
-            role.canManageGrades
-        from == GradeStatus.SUBMITTED && to == GradeStatus.APPROVED ->
-            role.canApproveGrades
-        from == GradeStatus.SUBMITTED && to == GradeStatus.DRAFT ->
-            role.canApproveGrades
-        from == GradeStatus.APPROVED && to == GradeStatus.PUBLISHED ->
-            role.canPublishGrades
-        else -> false
     }
 }

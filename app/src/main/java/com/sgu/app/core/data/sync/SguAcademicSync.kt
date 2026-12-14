@@ -41,28 +41,8 @@ suspend fun SguRemoteSyncService.getCourseMaterials(courseOrOfferingId: String):
     }
 }
 
-suspend fun SguRemoteSyncService.createCourseMaterial(
-    courseOrOfferingId: String,
-    title: String,
-    mediaFileId: String?,
-    offeringId: String? = null,
-): ApiResult<CourseMaterial> {
-    return apiClient.createCourseMaterial(
-        courseOrOfferingId = courseOrOfferingId,
-        request = CreateCourseMaterialRequest(
-            title = title,
-            course_offering_id = offeringId ?: courseOrOfferingId,
-            media_file_id = mediaFileId,
-            is_published = true,
-        ),
-    ).map { SguBackendMapper.mapCourseMaterial(it, courseOrOfferingId) }
-}
-
 suspend fun SguRemoteSyncService.getCourseMaterialDownloadUrl(courseOrOfferingId: String, materialId: String): ApiResult<String> =
     apiClient.getCourseMaterialDownloadUrl(courseOrOfferingId, materialId).map { it.download_url }
-
-suspend fun SguRemoteSyncService.deleteCourseMaterial(courseOrOfferingId: String, materialId: String): ApiResult<Unit> =
-    apiClient.deleteCourseMaterial(courseOrOfferingId, materialId)
 
 
 suspend fun SguRemoteSyncService.saveAttendanceSession(
@@ -90,31 +70,26 @@ suspend fun SguRemoteSyncService.submitAttendanceExcuse(
     )
 }
 
+suspend fun SguRemoteSyncService.getAttendanceExcuses(
+    status: String? = null,
+    page: Int = 1,
+    perPage: Int = 50,
+): ApiResult<List<AttendanceExcuse>> {
+    val usersById = MapperUtils.buildIndexedMap(
+        cachedLookups.users,
+        { it.id },
+        { it.studentNumericId.takeIf { sid -> sid.isNotBlank() } },
+    )
+    return apiClient.getAttendanceExcuses(page = page, perPage = perPage, status = status).map { res ->
+        res.data.map { SguBackendMapper.mapAttendanceExcuse(it, usersById) }
+    }
+}
+
 suspend fun SguRemoteSyncService.approveAttendanceExcuse(excuseId: String): ApiResult<Unit> =
     apiClient.approveAttendanceExcuse(excuseId)
 
 suspend fun SguRemoteSyncService.rejectAttendanceExcuse(excuseId: String): ApiResult<Unit> =
     apiClient.rejectAttendanceExcuse(excuseId)
-
-suspend fun SguRemoteSyncService.createAssignment(
-    courseOfferingId: String,
-    title: String,
-    description: String?,
-    maxScore: Double,
-    weight: Double,
-    dueAt: String?,
-): ApiResult<Assignment> {
-    return apiClient.createAssignment(
-        CreateAssignmentRequest(
-            course_offering_id = courseOfferingId,
-            title = title,
-            description = description,
-            max_score = maxScore,
-            weight = weight,
-            due_at = dueAt,
-        )
-    ).map { SguBackendMapper.mapAssignment(it) }
-}
 
 suspend fun SguRemoteSyncService.getAssignmentSubmissions(assignmentId: String): ApiResult<List<AssignmentSubmissionDto>> =
     apiClient.getAssignmentSubmissions(assignmentId).map { it.data }
@@ -134,72 +109,6 @@ suspend fun SguRemoteSyncService.submitAssignment(
         ),
     )
 }
-
-suspend fun SguRemoteSyncService.gradeAssignmentSubmission(
-    assignmentId: String,
-    submissionId: String,
-    score: Double,
-    feedback: String?,
-): ApiResult<AssignmentSubmissionDto> =
-    apiClient.gradeAssignmentSubmission(assignmentId, submissionId, GradeSubmissionRequest(score, feedback))
-
-suspend fun SguRemoteSyncService.createGrade(
-    enrollmentId: String,
-    courseOfferingId: String,
-    studentId: String,
-    numericScore: Double,
-    letterGrade: String?,
-): ApiResult<GradeItem> {
-    return apiClient.createGrade(
-        CreateGradeRequest(
-            enrollment_id = enrollmentId,
-            course_offering_id = courseOfferingId,
-            student_id = studentId,
-            numeric_score = numericScore,
-            letter_grade = letterGrade,
-            status = "draft",
-        )
-    ).map { SguBackendMapper.mapGrade(it) }
-}
-
-suspend fun SguRemoteSyncService.updateGrade(
-    gradeId: String,
-    numericScore: Double? = null,
-    letterGrade: String? = null,
-    status: String? = null,
-    reason: String? = null,
-): ApiResult<GradeItem> {
-    return apiClient.updateGrade(
-        gradeId,
-        UpdateGradeRequest(
-            total_score = numericScore,
-            numeric_score = numericScore,
-            letter_grade = letterGrade,
-            status = status,
-            reason = reason,
-        ),
-    ).map { SguBackendMapper.mapGrade(it) }
-}
-
-suspend fun SguRemoteSyncService.batchUpdateGrades(
-    courseOfferingId: String?,
-    gradeIds: List<String>?,
-    status: String,
-): ApiResult<BatchGradesResponse> =
-    apiClient.batchUpdateGrades(BatchGradesRequest(courseOfferingId, gradeIds, status))
-
-suspend fun SguRemoteSyncService.publishGrade(gradeId: String): ApiResult<GradeItem> =
-    apiClient.publishGrade(gradeId).map { SguBackendMapper.mapGrade(it) }
-
-suspend fun SguRemoteSyncService.createGradeAmendment(
-    gradeId: String,
-    proposedScore: Double,
-    proposedLetter: String?,
-    reason: String,
-): ApiResult<Unit> = apiClient.createGradeAmendment(
-    gradeId,
-    CreateGradeAmendmentRequest(proposedScore, proposedLetter, reason),
-)
 
 
 suspend fun SguRemoteSyncService.getOfferingRoster(offeringId: String): ApiResult<List<CourseRosterEntryDto>> =
@@ -474,11 +383,46 @@ suspend fun SguRemoteSyncService.fetchAttendanceOnly(): ApiResult<List<Attendanc
 }
 
 
+data class InstructorAttendanceBundle(
+    val timetable: List<TimetableEntry>?,
+    val attendanceRecords: List<AttendanceRecord>?,
+    val excuses: List<AttendanceExcuse>?,
+)
+
+suspend fun SguRemoteSyncService.fetchInstructorAttendanceBundle(): ApiResult<InstructorAttendanceBundle> = coroutineScope {
+    val ttD = async { fetchTimetableOnly() }
+    val attD = async { fetchAttendanceOnly() }
+    val excD = async { getAttendanceExcuses(perPage = 50) }
+
+    val ttRes = ttD.await()
+    val attRes = attD.await()
+    val excRes = excD.await()
+
+    val anySuccess = ttRes is ApiResult.Success || attRes is ApiResult.Success || excRes is ApiResult.Success
+    if (!anySuccess) {
+        return@coroutineScope when {
+            excRes is ApiResult.HttpError -> excRes
+            excRes is ApiResult.NetworkError -> excRes
+            ttRes is ApiResult.HttpError -> ttRes
+            ttRes is ApiResult.NetworkError -> ttRes
+            else -> ApiResult.NetworkError(IllegalStateException("Unable to load attendance workspace"))
+        }
+    }
+
+    ApiResult.Success(
+        InstructorAttendanceBundle(
+            timetable = (ttRes as? ApiResult.Success)?.data,
+            attendanceRecords = (attRes as? ApiResult.Success)?.data,
+            excuses = (excRes as? ApiResult.Success)?.data,
+        )
+    )
+}
+
 data class StudentHomeSummary(
     val updatedUser: User?,
-    val timetable: List<TimetableEntry>,
-    val conversations: List<ChatConversation>,
-    val notifications: List<NotificationItem>,
+    val timetable: List<TimetableEntry>?,
+    val conversations: List<ChatConversation>?,
+    val notifications: List<NotificationItem>?,
 )
 
 suspend fun SguRemoteSyncService.fetchStudentHomeSummary(
@@ -526,13 +470,13 @@ suspend fun SguRemoteSyncService.fetchStudentHomeSummary(
     }
     val timetable = (ttRes as? ApiResult.Success)?.data?.data?.map {
         SguBackendMapper.mapTimetableEntry(it, coursesById, offeringsById, roomsById, sectionToOfferingId)
-    }.orEmpty()
+    }
     val conversations = (convRes as? ApiResult.Success)?.data?.data?.map {
         SguBackendMapper.mapConversation(it, usersById, currentUser.id)
-    }.orEmpty()
+    }
     val notifications = (notifRes as? ApiResult.Success)?.data?.data?.map {
         SguBackendMapper.mapNotification(it)
-    }.orEmpty()
+    }
 
     ApiResult.Success(
         StudentHomeSummary(

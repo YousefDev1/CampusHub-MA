@@ -54,19 +54,26 @@ internal data class CachedSnapshotPayload(
     val studentNumericId: String = "",
     val timetable: List<CachedTimetable> = emptyList(),
     val courses: List<CachedCourse> = emptyList(),
+    val courseMaterials: List<CachedCourseMaterial> = emptyList(),
     val enrollmentRecords: List<CachedEnrollmentRecord> = emptyList(),
     val assignments: List<CachedAssignment> = emptyList(),
     val transcriptEntries: List<CachedTranscriptEntry> = emptyList(),
     val studentGradeRows: List<CachedStudentGradeRow> = emptyList(),
     val conversations: List<CachedConversation> = emptyList(),
     val chatMessages: List<CachedChatMessage> = emptyList(),
+    val blockedUsers: List<CachedBlockedUser> = emptyList(),
     val notifications: List<CachedNotification> = emptyList(),
     val announcements: List<CachedAnnouncement> = emptyList(),
     val faculties: List<CachedFaculty> = emptyList(),
     val departments: List<CachedDepartment> = emptyList(),
+    val departmentContacts: List<CachedDepartmentContact> = emptyList(),
     val grades: List<CachedGrade> = emptyList(),
     val exams: List<CachedExam> = emptyList(),
     val attendanceRecords: List<CachedAttendance> = emptyList(),
+    val attendanceExcuses: List<CachedAttendanceExcuse> = emptyList(),
+    val financeAssessments: List<CachedFinanceAssessment> = emptyList(),
+    val paymentTransactions: List<CachedPaymentTransaction> = emptyList(),
+    val platformPolicy: CachedPlatformPolicy? = null,
     @SerialName("campusEvents")
     val events: List<CachedEvent> = emptyList(),
     val libraryBooks: List<CachedLibraryBook> = emptyList(),
@@ -104,6 +111,7 @@ internal data class CachedTimetable(
     val instructorEn: String,
     val instructorAr: String,
     val colorTag: String = "navy",
+    val offeringId: String = "",
 )
 
 @Serializable
@@ -237,6 +245,10 @@ internal data class CachedChatMessage(
     val isFromMe: Boolean,
     val isRead: Boolean = true,
     val replyToMessageId: String? = null,
+    val replyPreviewEn: String? = null,
+    val replyPreviewAr: String? = null,
+    val attachmentName: String? = null,
+    val attachmentType: String? = null,
     val reactions: List<String> = emptyList(),
     val isDeleted: Boolean = false,
 )
@@ -590,5 +602,113 @@ internal data class CachedAnalytics(
     val openSupportTickets: Int = 0,
     val eventsTotal: Int = 0,
     val systemTimestamp: String = "",
+)
+
+@Serializable
+internal data class CachedCourseMaterial(
+    val id: String,
+    val courseId: String,
+    val titleEn: String,
+    val titleAr: String,
+    val typeEn: String,
+    val typeAr: String,
+    val fileSize: String = "",
+    val uploadedAt: String = "",
+    val uploadedByEn: String = "",
+    val uploadedByAr: String = "",
+    val weekNumber: Int = 1,
+    val isDownloaded: Boolean = false,
+    val downloadUrl: String = "",
+    val mediaFileId: String = "",
+    val courseOfferingId: String = "",
+)
+
+@Serializable
+internal data class CachedBlockedUser(
+    val userId: String,
+    val name: String,
+    val email: String = "",
+    val blockedAt: String = "",
+)
+
+@Serializable
+internal data class CachedDepartmentContact(
+    val id: String,
+    val departmentEn: String,
+    val departmentAr: String,
+    val headNameEn: String = "",
+    val headNameAr: String = "",
+    val email: String = "",
+    val phone: String = "",
+    val officeLocationEn: String = "",
+    val officeLocationAr: String = "",
+    val officeHoursEn: String = "",
+    val officeHoursAr: String = "",
+)
+
+@Serializable
+internal data class CachedAttendanceExcuse(
+    val id: String,
+    val attendanceRecordId: String,
+    val studentId: String,
+    val studentNameEn: String,
+    val studentNameAr: String,
+    val courseCode: String,
+    val courseNameEn: String,
+    val courseNameAr: String,
+    val sessionDate: String,
+    val reason: String,
+    val status: String,
+    val attachmentMediaId: String? = null,
+    val reviewNote: String? = null,
+    val submittedAt: String = "",
+    val reviewedAt: String? = null,
+)
+
+@Serializable
+internal data class CachedFinanceAssessment(
+    val id: String,
+    val studentId: String? = null,
+    val termId: String? = null,
+    val feeTypeCode: String? = null,
+    val title: String = "",
+    val totalAmount: Double = 0.0,
+    val paidAmount: Double = 0.0,
+    val currency: String = "EGP",
+    val status: String = "",
+    val dueAt: String? = null,
+    val createdAt: String? = null,
+)
+
+@Serializable
+internal data class CachedPaymentTransaction(
+    val id: String,
+    val assessmentId: String = "",
+    val paymentIntentId: String? = null,
+    val providerTransactionId: String? = null,
+    val amount: Double = 0.0,
+    val currency: String = "EGP",
+    val type: String = "charge",
+    val status: String = "",
+    val provider: String = "",
+    val createdAt: String = "",
+)
+
+@Serializable
+internal data class CachedPlatformPolicy(
+    val maintenanceEnabled: Boolean = false,
+    val maintenanceBanner: String = "",
+    val minAndroidVersion: String = "",
+    val forceUpdate: Boolean = false,
+    val libraryMaxActiveLoans: Int = 5,
+    val libraryLoanDays: Int = 14,
+    val libraryReservationDays: Int = 3,
+    val registrationOpen: Boolean = true,
+    val registrationTermCode: String = "",
+    val chatEditWindowMinutes: Int = 15,
+    val chatMaxMediaAttachments: Int = 10,
+    val supportedLocales: List<String> = listOf("en", "ar"),
+    val pusherAppKey: String? = null,
+    val pusherCluster: String? = null,
 )
 

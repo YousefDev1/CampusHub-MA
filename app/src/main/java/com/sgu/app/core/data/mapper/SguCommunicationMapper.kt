@@ -100,7 +100,10 @@ fun SguBackendMapper.mapLibraryBook(
         shelfLocation = "",
         copiesAvailable = dto.available_copies,
         totalCopies = dto.total_copies.coerceAtLeast(dto.available_copies),
-        isReserved = reservation != null && reservation.status.equals("reserved", ignoreCase = true),
+        isReserved = reservation != null && (
+            reservation.status.equals("active", ignoreCase = true) ||
+                reservation.status.equals("reserved", ignoreCase = true)
+            ),
         activeLoanId = activeLoan?.effectiveId,
         reservationId = reservation?.effectiveId,
     )
@@ -189,6 +192,7 @@ fun SguBackendMapper.mapPostComment(dto: SocialCommentDto, usersById: Map<String
     return PostComment(
         id = dto.id,
         postId = dto.post_id.orEmpty(),
+        authorId = dto.author?.id ?: dto.author_id.orEmpty(),
         authorNameEn = nameEn,
         authorNameAr = nameAr,
         authorRole = role,
@@ -210,6 +214,7 @@ fun SguBackendMapper.mapChatMessage(
     val text = if (dto.is_deleted) "" else dto.body?.takeIf { it.isNotBlank() } ?: dto.content.orEmpty()
     val isFromMe = currentUser != null && (
         (senderId.isNotBlank() && senderId.equals(currentUser.id, ignoreCase = true)) ||
+        (senderId.isNotBlank() && currentUser.studentNumericId.isNotBlank() && senderId == currentUser.studentNumericId) ||
         (!dto.sender?.email.isNullOrBlank() && dto.sender.email.equals(currentUser.email, ignoreCase = true))
     )
     val senderName = dto.sender?.name?.takeIf { it.isNotBlank() }
@@ -281,7 +286,11 @@ fun SguBackendMapper.mapConversation(
         participantRole = dto.participant_role?.let { mapRoleSlug(it) } ?: participant?.role ?: UserRole.STUDENT,
         lastMessageEn = lastMessageText,
         lastMessageAr = lastMessageText,
-        timestamp = formatTimestamp(dto.updated_at),
+        timestamp = formatTimestamp(
+            dto.last_message_at
+                ?: extractJsonLabel(dto.last_message, "created_at", "sent_at")
+                ?: dto.updated_at
+        ),
         unreadCount = dto.unread_count.coerceAtLeast(0),
         isOnline = false,
         avatarInitials = initialsFromName(name),
@@ -294,6 +303,24 @@ fun SguBackendMapper.mapConversation(
 fun SguBackendMapper.mapNotification(dto: NotificationDto): NotificationItem {
     val resolvedId = dto.effectiveId ?: fallbackId("notif", dto.title, dto.created_at)
     val category = dto.type?.takeIf { it.isNotBlank() }.orEmpty()
+    val dataObj = (dto.data_json ?: dto.data) as? kotlinx.serialization.json.JsonObject
+    fun dataField(vararg keys: String): String? = keys.firstNotNullOfOrNull { k ->
+        (dataObj?.get(k) as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+    }
+    val actionRoute = when {
+        dataField("conversation_id", "conversationId", "chat_id") != null ->
+            "chat:${dataField("conversation_id", "conversationId", "chat_id")}"
+        dataField("service_request_id", "request_id") != null ->
+            "request:${dataField("service_request_id", "request_id")}"
+        dataField("ticket_id") != null -> "ticket:${dataField("ticket_id")}"
+        dataField("announcement_id") != null -> "announcement:${dataField("announcement_id")}"
+        dataField("event_id") != null -> "event:${dataField("event_id")}"
+        dataField("post_id") != null -> "post:${dataField("post_id")}"
+        dataField("assignment_id") != null -> "assignment:${dataField("assignment_id")}"
+        dataField("course_id") != null -> "course:${dataField("course_id")}"
+        category.isNotBlank() -> category.lowercase()
+        else -> null
+    }
 
     return NotificationItem(
         id = resolvedId,
@@ -303,7 +330,8 @@ fun SguBackendMapper.mapNotification(dto: NotificationDto): NotificationItem {
         bodyAr = dto.body,
         timestamp = formatTimestamp(dto.created_at),
         category = category,
-        isRead = !dto.read_at.isNullOrBlank(),
+        isRead = dto.is_read ?: !dto.read_at.isNullOrBlank(),
+        actionRoute = actionRoute,
         categoryAr = category,
     )
 }

@@ -30,6 +30,9 @@ data class SguDataSnapshot(
     val exams: List<ExamItem> = emptyList(),
     val examNotifications: List<ExamNotification> = emptyList(),
     val attendanceRecords: List<AttendanceRecord> = emptyList(),
+    val attendanceExcuses: List<AttendanceExcuse> = emptyList(),
+    val financeAssessments: List<FinanceAssessment> = emptyList(),
+    val paymentTransactions: List<PaymentTransactionItem> = emptyList(),
     val announcements: List<Announcement> = emptyList(),
     val events: List<SguEvent> = emptyList(),
     val eventFeedbacks: List<EventFeedback> = emptyList(),
@@ -62,6 +65,8 @@ data class SguDataSnapshot(
     val institutionName: String = "",
     val institutionNumericId: String = "",
     val studentNumericId: String = "",
+    val platformPolicy: PlatformPolicyConfig = PlatformPolicyConfig(),
+    val pagination: Map<String, PaginatedListState> = emptyMap(),
 )
 
 /**
@@ -112,11 +117,5 @@ class SguRepository(
 
         fun calculateGpa(entries: List<Pair<Int, Double>>): Double =
             AcademicGradingRules.calculateGpa(entries)
-
-        fun canTransitionGradeStatus(
-            role: UserRole,
-            from: GradeStatus,
-            to: GradeStatus
-        ): Boolean = AcademicGradingRules.canTransitionGradeStatus(role, from, to)
     }
 }

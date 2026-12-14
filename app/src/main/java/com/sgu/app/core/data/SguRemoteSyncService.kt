@@ -66,6 +66,7 @@ class SguRemoteSyncService(
             email = email,
             password = password,
             deviceName = deviceName,
+            deviceId = deviceId,
         )
         if (loginResult !is ApiResult.Success) {
             return when (loginResult) {
@@ -93,7 +94,12 @@ class SguRemoteSyncService(
         deviceId: String,
         deviceName: String,
     ): ApiResult<SyncHydrationResult> {
-        val res = apiClient.completeTwoFactorLogin(challengeToken = challengeToken, code = code)
+        val res = apiClient.completeTwoFactorLogin(
+            challengeToken = challengeToken,
+            code = code,
+            deviceId = deviceId,
+            deviceName = deviceName,
+        )
         if (res !is ApiResult.Success) {
             return when (res) {
                 is ApiResult.HttpError -> res
@@ -273,11 +279,29 @@ class SguRemoteSyncService(
 
         val coursesById = MapperUtils.buildIndexedMap(lookups.courses, { it.id }, { it.effectiveId })
         val offeringsById = MapperUtils.buildIndexedMap(lookups.offerings, { it.id }, { it.effectiveId })
+        val roomsById = MapperUtils.buildIndexedMap(lookups.rooms, { it.id })
+        val termsById = MapperUtils.buildIndexedMap(lookups.terms, { it.id })
+        val usersById = MapperUtils.buildIndexedMap(
+            lookups.users,
+            { it.id },
+            { it.studentNumericId.takeIf { sid -> sid.isNotBlank() } },
+        )
+        val sectionToOfferingId = buildMap {
+            lookups.enrollments.forEach { enr ->
+                val sec = enr.course_section_id
+                val off = enr.course_offering_id
+                if (!sec.isNullOrBlank() && !off.isNullOrBlank()) put(sec, off)
+            }
+        }
         val merged = SguBackendMapper.mergeDeltaEntities(
             current = currentSnapshot,
             delta = deltaData.entities,
             coursesById = coursesById,
             offeringsById = offeringsById,
+            roomsById = roomsById,
+            termsById = termsById,
+            usersById = usersById,
+            sectionToOfferingId = sectionToOfferingId,
         )
         return ApiResult.Success(
             applyDeltaDeletions(merged, deltaData.deletions as? JsonObject),
@@ -291,10 +315,20 @@ class SguRemoteSyncService(
         apiClient.clearResponseCache()
     }
 
-    suspend fun logout(allDevices: Boolean = false): ApiResult<Unit> {
+    suspend fun tryRefreshAccessTokenForRealtime(): String? =
+        apiClient.tryRefreshAccessTokenForRealtime()
+
+    suspend fun <T> withCacheBypass(block: suspend () -> T): T =
+        apiClient.withCacheBypass(block)
+
+    suspend fun logout(allDevices: Boolean = false, devicePublicId: String? = null): ApiResult<Unit> {
         cachedLookups = ReferenceLookups()
         apiClient.clearResponseCache()
-        return if (allDevices) apiClient.logoutAll() else apiClient.logout()
+        return if (allDevices) {
+            apiClient.logoutAll(devicePublicId = devicePublicId)
+        } else {
+            apiClient.logout(devicePublicId = devicePublicId)
+        }
     }
 
     // -----------------------------------------------------------------------

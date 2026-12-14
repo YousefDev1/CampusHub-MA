@@ -135,10 +135,11 @@ fun SguBackendMapper.mapDirectoryUser(dto: DirectoryUserDto, institutionName: St
 internal fun SguBackendMapper.selectPrimaryRole(roles: List<AuthRoleDto>): AuthRoleDto? {
     if (roles.isEmpty()) return null
     val priority = listOf(
-        "super_admin", "university_admin", "campus_admin", "faculty_admin", "admin",
+        "super_admin", "university_admin", "campus_admin", "faculty_admin", "dean", "admin",
         "academic_affairs", "registrar", "department_head", "dept_head",
         "student_affairs_staff", "student_affairs", "finance_officer",
-        "support_agent", "academic_advisor", "instructor", "teaching_assistant", "student"
+        "support_agent", "academic_advisor", "advisor", "instructor", "teaching_assistant",
+        "staff", "student"
     )
     return roles.minByOrNull { role ->
         val idx = priority.indexOf(role.slug.trim().lowercase())
@@ -181,6 +182,8 @@ fun SguBackendMapper.mapDeviceToSession(dto: DeviceDto, currentDeviceUuid: Strin
         lastActiveEn = ts,
         lastActiveAr = ts,
         isCurrent = !currentDeviceUuid.isNullOrBlank() && dto.device_uuid == currentDeviceUuid,
+        devicePublicId = dto.public_id?.takeIf { it.isNotBlank() } ?: dto.device_uuid?.takeIf { it.isNotBlank() } ?: id,
+        isPushDeviceOnly = true,
     )
 }
 
@@ -192,6 +195,7 @@ fun SguBackendMapper.mapAuthSession(dto: AuthSessionDto, currentDeviceUuid: Stri
         ?: dto.device_id?.takeIf { it.isNotBlank() }
         ?: "جلسة موبايل"
     val ts = formatTimestamp(dto.last_active_at)
+    val resolvedDeviceUuid = dto.device_uuid?.takeIf { it.isNotBlank() } ?: dto.device_id?.takeIf { it.isNotBlank() }
     return ActiveSession(
         id = dto.session_id,
         deviceNameEn = nameEn,
@@ -202,7 +206,9 @@ fun SguBackendMapper.mapAuthSession(dto: AuthSessionDto, currentDeviceUuid: Stri
         ipAddress = dto.ip_address.orEmpty(),
         lastActiveEn = ts,
         lastActiveAr = ts,
-        isCurrent = dto.is_current == true || (!currentDeviceUuid.isNullOrBlank() && dto.device_id == currentDeviceUuid),
+        isCurrent = dto.is_current == true || (!currentDeviceUuid.isNullOrBlank() && resolvedDeviceUuid == currentDeviceUuid),
+        devicePublicId = dto.device_public_id?.takeIf { it.isNotBlank() } ?: resolvedDeviceUuid,
+        isPushDeviceOnly = false,
     )
 }
 
@@ -211,42 +217,44 @@ fun SguBackendMapper.mergeActiveSessions(
     authSessions: List<AuthSessionDto>,
     currentDeviceUuid: String? = null,
 ): List<ActiveSession> {
-    val authByDeviceId = authSessions
-        .filter { !it.device_id.isNullOrBlank() }
-        .associateBy { it.device_id!!.trim() }
-    val coveredDeviceIds = mutableSetOf<String>()
+    val activeDevices = devices.filter { it.is_active }
+    val devicesByKey = mutableMapOf<String, DeviceDto>()
+    activeDevices.forEach { d ->
+        d.id?.trim()?.takeIf { it.isNotBlank() }?.let { devicesByKey[it] = d }
+        d.public_id?.trim()?.takeIf { it.isNotBlank() }?.let { devicesByKey[it] = d }
+        d.device_uuid?.trim()?.takeIf { it.isNotBlank() }?.let { devicesByKey[it] = d }
+    }
+    val matchedDevices = mutableSetOf<DeviceDto>()
     val result = mutableListOf<ActiveSession>()
 
-    devices.filter { it.is_active }.forEach { device ->
-        val mapped = mapDeviceToSession(device, currentDeviceUuid)
-        val uuid = device.device_uuid?.trim().orEmpty()
-        val matchingAuth = uuid.takeIf { it.isNotBlank() }?.let { authByDeviceId[it] }
-        if (uuid.isNotBlank()) coveredDeviceIds.add(uuid)
-        val enriched = if (matchingAuth != null) {
-            val authTs = formatTimestamp(matchingAuth.last_active_at)
-            mapped.copy(
-                ipAddress = mapped.ipAddress.ifBlank { matchingAuth.ip_address.orEmpty() },
-                locationEn = mapped.locationEn.ifBlank { matchingAuth.location.orEmpty() },
-                locationAr = mapped.locationAr.ifBlank { matchingAuth.location.orEmpty() },
-                lastActiveEn = mapped.lastActiveEn.ifBlank { authTs },
-                lastActiveAr = mapped.lastActiveAr.ifBlank { authTs },
-                isCurrent = mapped.isCurrent || matchingAuth.is_current == true,
+    authSessions.forEach { auth ->
+        val mappedAuth = mapAuthSession(auth, currentDeviceUuid)
+        val matchedDevice = auth.device_id?.trim()?.let { devicesByKey[it] }
+            ?: auth.device_uuid?.trim()?.let { devicesByKey[it] }
+            ?: auth.device_public_id?.trim()?.let { devicesByKey[it] }
+        if (matchedDevice != null) {
+            matchedDevices.add(matchedDevice)
+            val devMapped = mapDeviceToSession(matchedDevice, currentDeviceUuid)
+            val merged = mappedAuth.copy(
+                deviceNameEn = devMapped.deviceNameEn.ifBlank { mappedAuth.deviceNameEn },
+                deviceNameAr = devMapped.deviceNameAr.ifBlank { mappedAuth.deviceNameAr },
+                osVersion = mappedAuth.osVersion.ifBlank { devMapped.osVersion },
+                lastActiveEn = mappedAuth.lastActiveEn.ifBlank { devMapped.lastActiveEn },
+                lastActiveAr = mappedAuth.lastActiveAr.ifBlank { devMapped.lastActiveAr },
+                isCurrent = mappedAuth.isCurrent || devMapped.isCurrent,
+                devicePublicId = devMapped.devicePublicId ?: mappedAuth.devicePublicId,
+                isPushDeviceOnly = false,
             )
-        } else {
-            mapped
-        }
-        if (enriched.id.isNotBlank()) {
-            result.add(enriched)
+            if (merged.id.isNotBlank()) result.add(merged)
+        } else if (mappedAuth.id.isNotBlank()) {
+            result.add(mappedAuth)
         }
     }
 
-    authSessions.forEach { auth ->
-        val devId = auth.device_id?.trim().orEmpty()
-        if (devId.isBlank() || devId !in coveredDeviceIds) {
-            val mappedAuth = mapAuthSession(auth, currentDeviceUuid)
-            if (mappedAuth.id.isNotBlank()) {
-                result.add(mappedAuth)
-            }
+    activeDevices.filterNot { it in matchedDevices }.forEach { device ->
+        val mapped = mapDeviceToSession(device, currentDeviceUuid)
+        if (mapped.id.isNotBlank()) {
+            result.add(mapped)
         }
     }
 
@@ -279,8 +287,9 @@ fun SguBackendMapper.enabledFor(category: String, default: Boolean): Boolean {
             ?: return default
         return row.push_enabled ?: row.is_enabled
     }
-    val emailRow = rows.firstOrNull { it.channel.equals("email", ignoreCase = true) }
-        ?: rows.firstOrNull { it.email_enabled != null }
+    val emailRow = rows.firstOrNull {
+        it.channel.equals("email", ignoreCase = true) || it.channel.equals("all", ignoreCase = true)
+    }
     val quietRow = rows.firstOrNull { !it.quiet_hours_start.isNullOrBlank() && !it.quiet_hours_end.isNullOrBlank() }
     return NotificationPreferences(
         academicUpdates = enabledFor("academic", true),
@@ -293,6 +302,8 @@ fun SguBackendMapper.enabledFor(category: String, default: Boolean): Boolean {
         socialActivity = enabledFor("social", enabledFor("community", false)),
         emailDigest = emailRow?.email_enabled ?: emailRow?.is_enabled ?: true,
         quietHoursEnabled = quietRow != null,
+        quietHoursStart = quietRow?.quiet_hours_start,
+        quietHoursEnd = quietRow?.quiet_hours_end,
     )
 }
 

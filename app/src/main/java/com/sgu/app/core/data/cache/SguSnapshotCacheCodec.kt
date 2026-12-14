@@ -7,23 +7,31 @@ import com.sgu.app.core.model.Announcement
 import com.sgu.app.core.model.AnnouncementScope
 import com.sgu.app.core.model.Assignment
 import com.sgu.app.core.model.AssignmentStatus
+import com.sgu.app.core.model.AttendanceExcuse
 import com.sgu.app.core.model.AttendanceRecord
 import com.sgu.app.core.model.AttendanceStatus
+import com.sgu.app.core.model.BlockedUserItem
 import com.sgu.app.core.model.SguEvent
 import com.sgu.app.core.model.ChatConversation
 import com.sgu.app.core.model.ChatMessage
 import com.sgu.app.core.model.ComplaintItem
 import com.sgu.app.core.model.Course
+import com.sgu.app.core.model.CourseMaterial
+import com.sgu.app.core.model.DepartmentContact
 import com.sgu.app.core.model.DepartmentItem
 import com.sgu.app.core.model.EnrollmentRecord
 import com.sgu.app.core.model.ExamItem
+import com.sgu.app.core.model.ExcuseStatus
 import com.sgu.app.core.model.FacultyItem
 import com.sgu.app.core.model.FaqItem
+import com.sgu.app.core.model.FinanceAssessment
 import com.sgu.app.core.model.GradeItem
 import com.sgu.app.core.model.GradeStatus
 import com.sgu.app.core.model.LibraryBook
 import com.sgu.app.core.model.LibraryLoanHistoryItem
 import com.sgu.app.core.model.NotificationItem
+import com.sgu.app.core.model.PaymentTransactionItem
+import com.sgu.app.core.model.PlatformPolicyConfig
 import com.sgu.app.core.model.RequestStatus
 import com.sgu.app.core.model.RoomBuildingInfo
 import com.sgu.app.core.model.SocialPost
@@ -68,7 +76,7 @@ object SguSnapshotCacheCodec {
                     buildingEn = it.buildingEn, buildingAr = it.buildingAr,
                     typeEn = it.typeEn, typeAr = it.typeAr,
                     instructorEn = it.instructorEn, instructorAr = it.instructorAr,
-                    colorTag = it.colorTag
+                    colorTag = it.colorTag, offeringId = it.offeringId
                 )
             },
             courses = snapshot.courses.map {
@@ -82,6 +90,16 @@ object SguSnapshotCacheCodec {
                     room = it.room, isEnrolled = it.isEnrolled,
                     offeringId = it.offeringId, descriptionEn = it.descriptionEn, descriptionAr = it.descriptionAr,
                     numericId = it.numericId, institutionNumericId = it.institutionNumericId
+                )
+            },
+            courseMaterials = snapshot.courseMaterials.map {
+                CachedCourseMaterial(
+                    id = it.id, courseId = it.courseId, titleEn = it.titleEn, titleAr = it.titleAr,
+                    typeEn = it.typeEn, typeAr = it.typeAr, fileSize = it.fileSize,
+                    uploadedAt = it.uploadedAt, uploadedByEn = it.uploadedByEn, uploadedByAr = it.uploadedByAr,
+                    weekNumber = it.weekNumber, isDownloaded = it.isDownloaded,
+                    downloadUrl = it.downloadUrl, mediaFileId = it.mediaFileId,
+                    courseOfferingId = it.courseOfferingId
                 )
             },
             enrollmentRecords = snapshot.enrollmentRecords.map {
@@ -143,7 +161,16 @@ object SguSnapshotCacheCodec {
                     textAr = it.textAr, timestamp = it.timestamp,
                     isFromMe = it.isFromMe, isRead = it.isRead,
                     replyToMessageId = it.replyToMessageId,
+                    replyPreviewEn = it.replyPreviewEn,
+                    replyPreviewAr = it.replyPreviewAr,
+                    attachmentName = it.attachment?.fileName,
+                    attachmentType = it.attachment?.fileType,
                     reactions = it.reactions, isDeleted = it.isDeleted
+                )
+            },
+            blockedUsers = snapshot.blockedUsers.map {
+                CachedBlockedUser(
+                    userId = it.userId, name = it.name, email = it.email, blockedAt = it.blockedAt
                 )
             },
             notifications = snapshot.notifications.map {
@@ -176,6 +203,15 @@ object SguSnapshotCacheCodec {
                     nameEn = it.nameEn, nameAr = it.nameAr, headNameEn = it.headNameEn, headNameAr = it.headNameAr,
                     facultyNameEn = it.facultyNameEn, facultyNameAr = it.facultyNameAr,
                     studentsCount = it.studentsCount, coursesCount = it.coursesCount
+                )
+            },
+            departmentContacts = snapshot.departmentContacts.map {
+                CachedDepartmentContact(
+                    id = it.id, departmentEn = it.departmentEn, departmentAr = it.departmentAr,
+                    headNameEn = it.headNameEn, headNameAr = it.headNameAr,
+                    email = it.email, phone = it.phone,
+                    officeLocationEn = it.officeLocationEn, officeLocationAr = it.officeLocationAr,
+                    officeHoursEn = it.officeHoursEn, officeHoursAr = it.officeHoursAr
                 )
             },
             grades = snapshot.grades.map {
@@ -211,6 +247,53 @@ object SguSnapshotCacheCodec {
                     studentId = it.studentId, studentNameEn = it.studentNameEn, studentNameAr = it.studentNameAr,
                     sessionTitleEn = it.sessionTitleEn, sessionTitleAr = it.sessionTitleAr,
                     classSessionId = it.classSessionId
+                )
+            },
+            attendanceExcuses = snapshot.attendanceExcuses.map {
+                CachedAttendanceExcuse(
+                    id = it.id, attendanceRecordId = it.attendanceRecordId,
+                    studentId = it.studentId, studentNameEn = it.studentNameEn, studentNameAr = it.studentNameAr,
+                    courseCode = it.courseCode, courseNameEn = it.courseNameEn, courseNameAr = it.courseNameAr,
+                    sessionDate = it.sessionDate, reason = it.reason, status = it.status.name,
+                    attachmentMediaId = it.attachmentMediaId, reviewNote = it.reviewNote,
+                    submittedAt = it.submittedAt, reviewedAt = it.reviewedAt
+                )
+            },
+            financeAssessments = snapshot.financeAssessments.map {
+                CachedFinanceAssessment(
+                    id = it.id, studentId = it.studentId, termId = it.termId,
+                    feeTypeCode = it.feeTypeCode, title = it.title,
+                    totalAmount = it.totalAmount, paidAmount = it.paidAmount,
+                    currency = it.currency, status = it.status,
+                    dueAt = it.dueAt, createdAt = it.createdAt
+                )
+            },
+            paymentTransactions = snapshot.paymentTransactions.map {
+                CachedPaymentTransaction(
+                    id = it.id, assessmentId = it.assessmentId,
+                    paymentIntentId = it.paymentIntentId,
+                    providerTransactionId = it.providerTransactionId,
+                    amount = it.amount, currency = it.currency,
+                    type = it.type, status = it.status,
+                    provider = it.provider, createdAt = it.createdAt
+                )
+            },
+            platformPolicy = snapshot.platformPolicy.let {
+                CachedPlatformPolicy(
+                    maintenanceEnabled = it.maintenanceEnabled,
+                    maintenanceBanner = it.maintenanceBanner,
+                    minAndroidVersion = it.minAndroidVersion,
+                    forceUpdate = it.forceUpdate,
+                    libraryMaxActiveLoans = it.libraryMaxActiveLoans,
+                    libraryLoanDays = it.libraryLoanDays,
+                    libraryReservationDays = it.libraryReservationDays,
+                    registrationOpen = it.registrationOpen,
+                    registrationTermCode = it.registrationTermCode,
+                    chatEditWindowMinutes = it.chatEditWindowMinutes,
+                    chatMaxMediaAttachments = it.chatMaxMediaAttachments,
+                    supportedLocales = it.supportedLocales,
+                    pusherAppKey = it.pusherAppKey,
+                    pusherCluster = it.pusherCluster,
                 )
             },
             events = snapshot.events.map {
@@ -389,7 +472,7 @@ object SguSnapshotCacheCodec {
                         buildingEn = it.buildingEn, buildingAr = it.buildingAr,
                         typeEn = it.typeEn, typeAr = it.typeAr,
                         instructorEn = it.instructorEn, instructorAr = it.instructorAr,
-                        colorTag = it.colorTag
+                        colorTag = it.colorTag, offeringId = it.offeringId
                     )
                 },
                 courses = p.courses.map {
@@ -403,6 +486,16 @@ object SguSnapshotCacheCodec {
                         room = it.room, descriptionEn = it.descriptionEn, descriptionAr = it.descriptionAr,
                         isEnrolled = it.isEnrolled, offeringId = it.offeringId,
                         numericId = it.numericId, institutionNumericId = it.institutionNumericId
+                    )
+                },
+                courseMaterials = p.courseMaterials.map {
+                    CourseMaterial(
+                        id = it.id, courseId = it.courseId, titleEn = it.titleEn, titleAr = it.titleAr,
+                        typeEn = it.typeEn, typeAr = it.typeAr, fileSize = it.fileSize,
+                        uploadedAt = it.uploadedAt, uploadedByEn = it.uploadedByEn, uploadedByAr = it.uploadedByAr,
+                        weekNumber = it.weekNumber, isDownloaded = it.isDownloaded,
+                        downloadUrl = it.downloadUrl, mediaFileId = it.mediaFileId,
+                        courseOfferingId = it.courseOfferingId
                     )
                 },
                 enrollmentRecords = p.enrollmentRecords.map {
@@ -467,7 +560,22 @@ object SguSnapshotCacheCodec {
                         textAr = it.textAr, timestamp = it.timestamp,
                         isFromMe = it.isFromMe, isRead = it.isRead,
                         replyToMessageId = it.replyToMessageId,
+                        replyPreviewEn = it.replyPreviewEn,
+                        replyPreviewAr = it.replyPreviewAr,
+                        attachment = it.attachmentName?.takeIf { name -> name.isNotBlank() }?.let { name ->
+                            com.sgu.app.core.model.ChatAttachment(
+                                id = "att_${it.id}",
+                                fileName = name,
+                                fileType = it.attachmentType ?: "file",
+                                fileSize = "",
+                            )
+                        },
                         reactions = it.reactions, isDeleted = it.isDeleted
+                    )
+                },
+                blockedUsers = p.blockedUsers.map {
+                    BlockedUserItem(
+                        userId = it.userId, name = it.name, email = it.email, blockedAt = it.blockedAt
                     )
                 },
                 notifications = p.notifications.map {
@@ -502,6 +610,16 @@ object SguSnapshotCacheCodec {
                         nameEn = it.nameEn, nameAr = it.nameAr, headNameEn = it.headNameEn, headNameAr = it.headNameAr,
                         facultyNameEn = it.facultyNameEn, facultyNameAr = it.facultyNameAr,
                         studentsCount = it.studentsCount, coursesCount = it.coursesCount
+                    )
+                },
+                departmentContacts = p.departmentContacts.map {
+                    DepartmentContact(
+                        id = it.id, departmentEn = it.departmentEn, departmentAr = it.departmentAr,
+                        facultyEn = "", facultyAr = "",
+                        headNameEn = it.headNameEn, headNameAr = it.headNameAr,
+                        email = it.email, phone = it.phone,
+                        officeLocationEn = it.officeLocationEn, officeLocationAr = it.officeLocationAr,
+                        officeHoursEn = it.officeHoursEn, officeHoursAr = it.officeHoursAr
                     )
                 },
                 grades = p.grades.map {
@@ -541,6 +659,54 @@ object SguSnapshotCacheCodec {
                         classSessionId = it.classSessionId
                     )
                 },
+                attendanceExcuses = p.attendanceExcuses.map {
+                    AttendanceExcuse(
+                        id = it.id, attendanceRecordId = it.attendanceRecordId,
+                        studentId = it.studentId, studentNameEn = it.studentNameEn, studentNameAr = it.studentNameAr,
+                        courseCode = it.courseCode, courseNameEn = it.courseNameEn, courseNameAr = it.courseNameAr,
+                        sessionDate = it.sessionDate, reason = it.reason,
+                        status = runCatching { ExcuseStatus.valueOf(it.status) }.getOrDefault(ExcuseStatus.PENDING),
+                        attachmentMediaId = it.attachmentMediaId, reviewNote = it.reviewNote,
+                        submittedAt = it.submittedAt, reviewedAt = it.reviewedAt
+                    )
+                },
+                financeAssessments = p.financeAssessments.map {
+                    FinanceAssessment(
+                        id = it.id, studentId = it.studentId, termId = it.termId,
+                        feeTypeCode = it.feeTypeCode, title = it.title,
+                        totalAmount = it.totalAmount, paidAmount = it.paidAmount,
+                        currency = it.currency, status = it.status,
+                        dueAt = it.dueAt, createdAt = it.createdAt
+                    )
+                },
+                paymentTransactions = p.paymentTransactions.map {
+                    PaymentTransactionItem(
+                        id = it.id, assessmentId = it.assessmentId,
+                        paymentIntentId = it.paymentIntentId,
+                        providerTransactionId = it.providerTransactionId,
+                        amount = it.amount, currency = it.currency,
+                        type = it.type, status = it.status,
+                        provider = it.provider, createdAt = it.createdAt
+                    )
+                },
+                platformPolicy = p.platformPolicy?.let {
+                    PlatformPolicyConfig(
+                        maintenanceEnabled = it.maintenanceEnabled,
+                        maintenanceBanner = it.maintenanceBanner,
+                        minAndroidVersion = it.minAndroidVersion,
+                        forceUpdate = it.forceUpdate,
+                        libraryMaxActiveLoans = it.libraryMaxActiveLoans,
+                        libraryLoanDays = it.libraryLoanDays,
+                        libraryReservationDays = it.libraryReservationDays,
+                        registrationOpen = it.registrationOpen,
+                        registrationTermCode = it.registrationTermCode,
+                        chatEditWindowMinutes = it.chatEditWindowMinutes,
+                        chatMaxMediaAttachments = it.chatMaxMediaAttachments,
+                        supportedLocales = it.supportedLocales,
+                        pusherAppKey = it.pusherAppKey,
+                        pusherCluster = it.pusherCluster,
+                    )
+                } ?: PlatformPolicyConfig(),
                 events = p.events.map {
                     SguEvent(
                         id = it.id, titleEn = it.titleEn, titleAr = it.titleAr,

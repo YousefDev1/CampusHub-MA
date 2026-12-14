@@ -90,87 +90,8 @@ suspend fun SguRemoteSyncService.updateServiceRequest(
 suspend fun SguRemoteSyncService.uploadServiceRequestDocument(requestId: String, mediaFileId: String): ApiResult<Unit> =
     apiClient.uploadServiceRequestDocument(requestId, mediaFileId)
 
-suspend fun SguRemoteSyncService.createUser(
-    name: String,
-    nameAr: String?,
-    email: String,
-    password: String,
-    roleSlug: String?,
-    institutionId: Int?,
-    phone: String? = null,
-): ApiResult<User> {
-    return apiClient.createUser(
-        CreateUserRequest(
-            name = name,
-            name_ar = nameAr,
-            email = email,
-            password = password,
-            phone = phone,
-            institution_id = institutionId,
-            role_slug = roleSlug,
-        )
-    ).map { SguBackendMapper.mapDirectoryUser(it) }
-}
-
-suspend fun SguRemoteSyncService.assignUserRole(userId: String, roleSlug: String, institutionId: Int? = null): ApiResult<User> =
-    apiClient.assignUserRole(userId, AssignUserRoleRequest(roleSlug, institutionId))
-        .map { SguBackendMapper.mapDirectoryUser(it) }
-
-suspend fun SguRemoteSyncService.toggleUserActive(userId: String, active: Boolean): ApiResult<User> =
-    apiClient.updateUser(userId, UpdateUserRequest(status = if (active) "active" else "inactive"))
-        .map { SguBackendMapper.mapDirectoryUser(it) }
-
-suspend fun SguRemoteSyncService.deleteUser(userId: String): ApiResult<Unit> = apiClient.deleteUser(userId)
-
-suspend fun SguRemoteSyncService.createFaculty(institutionId: String, name: String, code: String): ApiResult<FacultyItem> =
-    apiClient.createFaculty(CreateFacultyRequest(institution_id = institutionId, name = name, code = code))
-        .map { SguBackendMapper.mapFaculty(it) }
-
-suspend fun SguRemoteSyncService.deleteFaculty(facultyId: String): ApiResult<Unit> = apiClient.deleteFaculty(facultyId)
-
-suspend fun SguRemoteSyncService.createDepartment(
-    institutionId: String,
-    facultyId: String,
-    name: String,
-    code: String,
-): ApiResult<DepartmentItem> = apiClient.createDepartment(
-    CreateDepartmentRequest(institution_id = institutionId, faculty_id = facultyId, name = name, code = code)
-).map { SguBackendMapper.mapDepartment(it) }
-
-suspend fun SguRemoteSyncService.deleteDepartment(departmentId: String): ApiResult<Unit> =
-    apiClient.deleteDepartment(departmentId)
-
-suspend fun SguRemoteSyncService.createCourse(
-    institutionId: String,
-    departmentId: String,
-    code: String,
-    title: String,
-    credits: Double,
-): ApiResult<Course> = apiClient.createCourse(
-    CreateCourseRequest(
-        institution_id = institutionId,
-        department_id = departmentId,
-        code = code,
-        title = title,
-        credits = credits,
-    )
-).map { SguBackendMapper.mapCourse(it) }
-
-suspend fun SguRemoteSyncService.deleteCourse(courseId: String): ApiResult<Unit> = apiClient.deleteCourse(courseId)
-
 suspend fun SguRemoteSyncService.search(query: String, type: String = "all", limit: Int = 20): ApiResult<SearchResponseData> =
     apiClient.search(query, type, limit)
-
-suspend fun SguRemoteSyncService.updateSystemSetting(key: String, value: JsonElement, isPublic: Boolean? = null): ApiResult<SystemSettingItem> =
-    apiClient.updateSystemSetting(key, UpdateSystemSettingRequest(value = value, is_public = isPublic))
-        .map { SguBackendMapper.mapSystemSetting(it) }
-
-suspend fun SguRemoteSyncService.createAuditLog(
-    action: String,
-    subjectType: String? = null,
-    subjectId: String? = null,
-    metadata: JsonObject? = null,
-): ApiResult<Unit> = apiClient.createAuditLog(CreateAuditLogRequest(action, subjectType, subjectId, metadata))
 
 suspend fun SguRemoteSyncService.registerDevice(
     deviceUuid: String,
@@ -186,27 +107,6 @@ suspend fun SguRemoteSyncService.registerDevice(
     )
 )
 
-
-suspend fun SguRemoteSyncService.updateServiceRequestStatus(
-    requestId: String,
-    status: String,
-    staffNote: String? = null,
-): ApiResult<ServiceRequestDto> =
-    apiClient.updateServiceRequestStatus(requestId, status, staffNote)
-
-suspend fun SguRemoteSyncService.updateComplaintStatus(
-    complaintId: String,
-    status: String,
-    resolutionNote: String? = null,
-): ApiResult<ComplaintDto> =
-    apiClient.updateComplaintStatus(complaintId, status, resolutionNote)
-
-suspend fun SguRemoteSyncService.updateSupportTicketStatus(
-    ticketId: String,
-    status: String,
-): ApiResult<SupportTicketDto> =
-    apiClient.updateSupportTicketStatus(ticketId, status)
-
 suspend fun SguRemoteSyncService.rateSupportTicket(
     ticketId: String,
     rating: Int,
@@ -219,13 +119,6 @@ suspend fun SguRemoteSyncService.voteFaqHelpful(
     isHelpful: Boolean = true,
 ): ApiResult<FaqHelpfulResponseDto> =
     apiClient.voteFaqHelpful(faqId, isHelpful)
-
-
-suspend fun SguRemoteSyncService.updateRolePermissions(
-    roleSlugOrId: String,
-    permissionIds: List<String>,
-): ApiResult<RoleMatrixDto> =
-    apiClient.updateRolePermissions(roleSlugOrId, permissionIds)
 
 
 suspend fun SguRemoteSyncService.getUsersPage(
@@ -257,15 +150,16 @@ suspend fun SguRemoteSyncService.registerPushDevice(
 // Route-Scoped Single-Screen Refresh Helpers (Zero Global Blast)
 // -----------------------------------------------------------------------
 
-suspend fun SguRemoteSyncService.fetchAdminDashboardSummary(): ApiResult<Pair<AnalyticsSummary?, List<FacultyItem>>> = coroutineScope {
+suspend fun SguRemoteSyncService.fetchAdminDashboardSummary(): ApiResult<Pair<AnalyticsSummary?, List<FacultyItem>?>> = coroutineScope {
     val anaD = async { apiClient.getAnalytics() }
     val facD = async { apiClient.getFaculties(perPage = 50) }
     val anaRes = anaD.await()
     val facRes = facD.await()
     when {
-        anaRes is ApiResult.Success -> {
-            val faculties = (facRes as? ApiResult.Success)?.data?.data?.map { SguBackendMapper.mapFaculty(it) }.orEmpty()
-            ApiResult.Success(SguBackendMapper.mapAnalytics(anaRes.data) to faculties)
+        anaRes is ApiResult.Success || facRes is ApiResult.Success -> {
+            val analytics = (anaRes as? ApiResult.Success)?.data?.let { SguBackendMapper.mapAnalytics(it) }
+            val faculties = (facRes as? ApiResult.Success)?.data?.data?.map { SguBackendMapper.mapFaculty(it) }
+            ApiResult.Success(analytics to faculties)
         }
         anaRes is ApiResult.HttpError -> anaRes
         anaRes is ApiResult.NetworkError -> anaRes
@@ -370,13 +264,22 @@ suspend fun SguRemoteSyncService.fetchServicesOnly(currentUser: User): ApiResult
     }
 }
 
-suspend fun SguRemoteSyncService.fetchSupportOnly(currentUser: User): ApiResult<Pair<List<SupportTicket>, List<ComplaintItem>>> = coroutineScope {
+suspend fun SguRemoteSyncService.fetchSupportOnly(currentUser: User): ApiResult<Pair<List<SupportTicket>?, List<ComplaintItem>?>> = coroutineScope {
     val tktD = async { apiClient.getSupportTickets(page = 1, perPage = 50) }
     val cmpD = async { apiClient.getComplaints(page = 1, perPage = 50) }
-    val complaints = (cmpD.await() as? ApiResult.Success)?.data?.data?.map { SguBackendMapper.mapComplaint(it) }.orEmpty()
-    tktD.await().map { tktPage ->
-        tktPage.data.map { SguBackendMapper.mapSupportTicket(it, currentUser) } to complaints
+    val tktRes = tktD.await()
+    val cmpRes = cmpD.await()
+    if (tktRes !is ApiResult.Success && cmpRes !is ApiResult.Success) {
+        return@coroutineScope when (tktRes) {
+            is ApiResult.HttpError -> tktRes
+            is ApiResult.NetworkError -> tktRes
+            else -> ApiResult.NetworkError(IllegalStateException("Unable to refresh support data"))
+        }
     }
+    val usersById = MapperUtils.buildIndexedMap(cachedLookups.users, { it.id })
+    val tickets = (tktRes as? ApiResult.Success)?.data?.data?.map { SguBackendMapper.mapSupportTicket(it, currentUser, usersById) }
+    val complaints = (cmpRes as? ApiResult.Success)?.data?.data?.map { SguBackendMapper.mapComplaint(it) }
+    ApiResult.Success(tickets to complaints)
 }
 
 suspend fun SguRemoteSyncService.fetchSessionsOnly(currentDeviceUuid: String?): ApiResult<List<ActiveSession>> = coroutineScope {

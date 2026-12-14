@@ -29,12 +29,14 @@ object SguBackendMapper {
             "university_admin", "campus_admin", "faculty_admin",
             "dean", "faculty_dean", "dean_of_faculty" -> UserRole.ADMIN
             "academic_affairs", "staff_academic_affairs", "registrar",
-            "academic_advisor", "finance_officer", "finance", "finance_staff" -> UserRole.STAFF_ACADEMIC_AFFAIRS
+            "academic_advisor", "advisor" -> UserRole.STAFF_ACADEMIC_AFFAIRS
             "student_affairs", "student_affairs_staff", "staff_student_affairs" -> UserRole.STAFF_STUDENT_AFFAIRS
             "dept_head", "department_head", "staff_dept_head", "head", "head_of_department" -> UserRole.STAFF_DEPT_HEAD
             "support_agent", "support", "staff_support", "helpdesk",
             "it_support", "technical_support", "it_staff" -> UserRole.STAFF_SUPPORT
-            else -> UserRole.STUDENT
+            "finance_officer", "finance", "finance_staff" -> UserRole.STAFF_FINANCE
+            "staff", "general_staff" -> UserRole.STAFF_GENERAL
+            else -> UserRole.STAFF_GENERAL
         }
     }
 
@@ -80,15 +82,23 @@ object SguBackendMapper {
         coursesById: Map<String, CourseDto> = emptyMap(),
         offeringsById: Map<String, CourseOfferingDto> = emptyMap(),
         currentUser: User? = null,
+        roomsById: Map<String, RoomDto> = emptyMap(),
+        termsById: Map<String, TermDto> = emptyMap(),
+        usersById: Map<String, User> = emptyMap(),
+        sectionToOfferingId: Map<String, String> = emptyMap(),
     ): SguDataSnapshot {
         val mergedEnrollments = upsertById(
             current.enrollmentRecords,
-            delta.enrollments.map { mapEnrollment(it, coursesById, offeringsById, currentUser) },
+            delta.enrollments.map {
+                mapEnrollment(it, coursesById, offeringsById, currentUser, termsById, usersById)
+            },
         ) { it.id }
 
         val mergedTimetable = upsertById(
             current.timetable,
-            delta.timetable_events.map { mapTimetableEntry(it, coursesById, offeringsById) },
+            delta.timetable_events.map {
+                mapTimetableEntry(it, coursesById, offeringsById, roomsById, sectionToOfferingId)
+            },
         ) { it.id }
 
         val mergedAssignments = upsertById(
@@ -98,7 +108,7 @@ object SguBackendMapper {
 
         val mergedAnnouncements = upsertById(
             current.announcements,
-            delta.announcements.map { mapAnnouncement(it) },
+            delta.announcements.map { mapAnnouncement(it, usersById) },
             prependNew = true,
         ) { it.id }
 
@@ -192,7 +202,7 @@ object SguBackendMapper {
                 "Study tips" to "نصائح الدراسة"
             lower.any { it.contains("project") || it.contains("cs") || it.contains("android") || it.contains("kotlin") } ->
                 "Projects" to "المشاريع"
-            lower.any { it.contains("campus") || it.contains("club") || it.contains("event") } ->
+            lower.any { it.contains("campus") || it.contains("event") } ->
                 "Campus life" to "الحياة الجامعية"
             else -> "" to ""
         }

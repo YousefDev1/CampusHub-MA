@@ -3,11 +3,13 @@ package com.sgu.app.core.data
 import com.sgu.app.core.data.mapper.MapperUtils
 import com.sgu.app.core.model.*
 import com.sgu.app.core.network.*
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -64,10 +66,15 @@ fun SguBackendMapper.mapFaq(dto: FaqDto): FaqItem {
         answerAr = dto.answer,
         categoryEn = formatStatusLabel(cat),
         categoryAr = formatStatusLabel(cat),
+        helpfulCount = dto.helpful_count.coerceAtLeast(0),
     )
 }
 
-fun SguBackendMapper.mapSupportTicket(dto: SupportTicketDto, currentUser: User? = null): SupportTicket {
+fun SguBackendMapper.mapSupportTicket(
+    dto: SupportTicketDto,
+    currentUser: User? = null,
+    usersById: Map<String, User> = emptyMap(),
+): SupportTicket {
     val cat = dto.category?.takeIf { it.isNotBlank() }.orEmpty()
     val desc = dto.description.orEmpty()
     val status = when (dto.status?.trim()?.lowercase()) {
@@ -84,6 +91,11 @@ fun SguBackendMapper.mapSupportTicket(dto: SupportTicketDto, currentUser: User? 
     }
     val ts = formatTimestamp(dto.created_at)
     val isStudentViewer = currentUser?.role == UserRole.STUDENT
+    val assigneeUser = dto.assigned_to?.let { usersById[it] }
+    val assignedEn = dto.assigned_to_name?.takeIf { it.isNotBlank() }
+        ?: assigneeUser?.nameEn
+        ?: dto.assigned_to?.takeIf { it.isNotBlank() }?.let { "Staff #$it" }.orEmpty()
+    val assignedAr = assigneeUser?.nameAr?.takeIf { it.isNotBlank() } ?: assignedEn
     return SupportTicket(
         id = dto.effectiveId,
         subjectEn = dto.subject,
@@ -96,10 +108,13 @@ fun SguBackendMapper.mapSupportTicket(dto: SupportTicketDto, currentUser: User? 
         priority = priority,
         createdAt = ts,
         updatedAt = formatTimestamp(dto.updated_at).ifBlank { ts },
-        assignedToEn = "",
-        assignedToAr = "",
+        assignedToEn = assignedEn,
+        assignedToAr = assignedAr,
         requesterNameEn = if (isStudentViewer) currentUser.nameEn else "",
         requesterNameAr = if (isStudentViewer) currentUser.nameAr else "",
+        rating = dto.rating,
+        ratingFeedbackEn = dto.feedback?.takeIf { it.isNotBlank() },
+        ratingFeedbackAr = dto.feedback?.takeIf { it.isNotBlank() },
     )
 }
 
@@ -143,9 +158,9 @@ fun SguBackendMapper.mapComplaint(dto: ComplaintDto): ComplaintItem {
     val desc = dto.description.orEmpty()
     val status = when (dto.status?.trim()?.lowercase()) {
         "in_review", "investigating" -> RequestStatus.IN_REVIEW
-        "approved", "resolved" -> RequestStatus.APPROVED
+        "approved" -> RequestStatus.APPROVED
         "rejected", "dismissed" -> RequestStatus.REJECTED
-        "completed", "closed" -> RequestStatus.COMPLETED
+        "resolved", "completed", "closed" -> RequestStatus.COMPLETED
         else -> RequestStatus.PENDING
     }
     val ts = formatTimestamp(dto.created_at)
@@ -222,6 +237,13 @@ fun SguBackendMapper.mapServiceRequest(
         ?: matchedUser?.nameAr
         ?: payloadRequesterName
         ?: if (isStudentViewer) currentUser.nameAr else ""
+    val mappedAttachments = dto.documents.mapNotNull { doc ->
+        when (doc) {
+            is JsonPrimitive -> doc.contentOrNull?.takeIf { it.isNotBlank() }
+            is JsonObject -> MapperUtils.extractJsonLabel(doc, "file_name", "name", "title", "media_file_id", "id")
+            else -> null
+        }
+    }
     return AdminRequest(
         id = dto.effectiveId,
         titleEn = title,
@@ -237,6 +259,9 @@ fun SguBackendMapper.mapServiceRequest(
         descriptionEn = description,
         descriptionAr = description,
         timeline = emptyList(),
+        attachments = mappedAttachments,
+        staffNoteEn = dto.staff_note?.takeIf { it.isNotBlank() },
+        staffNoteAr = dto.staff_note?.takeIf { it.isNotBlank() },
     )
 }
 
@@ -336,6 +361,62 @@ fun SguBackendMapper.mapSystemSetting(dto: SystemSettingDto): SystemSettingItem 
         valueJson = rawValue,
         isPublic = dto.is_public,
         updatedAt = formatTimestamp(dto.updated_at),
+    )
+}
+
+fun SguBackendMapper.mapDepartmentContact(dto: DepartmentDto): DepartmentContact {
+    return DepartmentContact(
+        id = dto.id,
+        departmentEn = dto.name,
+        departmentAr = dto.name,
+        facultyEn = "",
+        facultyAr = "",
+        headNameEn = dto.head_name.orEmpty(),
+        headNameAr = dto.head_name.orEmpty(),
+        email = dto.email.orEmpty(),
+        phone = dto.phone.orEmpty(),
+        officeLocationEn = dto.office_location.orEmpty(),
+        officeLocationAr = dto.office_location.orEmpty(),
+        officeHoursEn = "",
+        officeHoursAr = "",
+    )
+}
+
+fun SguBackendMapper.parsePlatformPolicy(settings: List<SystemSettingDto>): PlatformPolicyConfig {
+    if (settings.isEmpty()) return PlatformPolicyConfig()
+    val byKey = settings.associateBy { it.key.trim().lowercase() }
+    fun obj(key: String): JsonObject? = (byKey[key]?.value ?: byKey[key]?.value_json) as? JsonObject
+    fun arr(key: String): JsonArray? = (byKey[key]?.value ?: byKey[key]?.value_json) as? JsonArray
+
+    val maintenance = obj("maintenance_mode")
+    val minVersion = obj("mobile_min_version")
+    val library = obj("library_policy")
+    val registration = obj("academic_registration_open")
+    val chat = obj("chat_limits")
+    val realtime = obj("pusher") ?: obj("realtime")
+    val locales = arr("supported_locales")
+        ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.takeIf { s -> s.isNotBlank() } }
+        ?.takeIf { it.isNotEmpty() }
+        ?: listOf("en", "ar")
+
+    return PlatformPolicyConfig(
+        maintenanceEnabled = (maintenance?.get("enabled") as? JsonPrimitive)?.booleanOrNull ?: false,
+        maintenanceBanner = (maintenance?.get("message") as? JsonPrimitive)?.contentOrNull.orEmpty(),
+        minAndroidVersion = (minVersion?.get("android") as? JsonPrimitive)?.contentOrNull.orEmpty(),
+        forceUpdate = (minVersion?.get("force_update") as? JsonPrimitive)?.booleanOrNull ?: false,
+        libraryMaxActiveLoans = (library?.get("max_active_loans") as? JsonPrimitive)?.intOrNull?.coerceAtLeast(1) ?: 5,
+        libraryLoanDays = (library?.get("loan_days") as? JsonPrimitive)?.intOrNull?.coerceAtLeast(1) ?: 14,
+        libraryReservationDays = (library?.get("reservation_days") as? JsonPrimitive)?.intOrNull?.coerceAtLeast(1) ?: 3,
+        registrationOpen = (registration?.get("open") as? JsonPrimitive)?.booleanOrNull
+            ?: ((byKey["academic_registration_open"]?.value ?: byKey["academic_registration_open"]?.value_json) as? JsonPrimitive)?.booleanOrNull
+            ?: true,
+        registrationTermCode = (registration?.get("term_code") as? JsonPrimitive)?.contentOrNull.orEmpty(),
+        chatEditWindowMinutes = (chat?.get("edit_window_minutes") as? JsonPrimitive)?.intOrNull?.coerceAtLeast(1) ?: 15,
+        chatMaxMediaAttachments = (chat?.get("max_media_attachments") as? JsonPrimitive)?.intOrNull?.coerceAtLeast(1) ?: 10,
+        supportedLocales = locales,
+        pusherAppKey = (realtime?.get("key") as? JsonPrimitive)?.contentOrNull
+            ?: (realtime?.get("app_key") as? JsonPrimitive)?.contentOrNull,
+        pusherCluster = (realtime?.get("cluster") as? JsonPrimitive)?.contentOrNull,
     )
 }
 

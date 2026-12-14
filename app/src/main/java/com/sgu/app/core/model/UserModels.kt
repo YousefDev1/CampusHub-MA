@@ -12,7 +12,9 @@ enum class UserRole(
     STAFF_STUDENT_AFFAIRS("Student Affairs", "شؤون الطلاب"),
     STAFF_ACADEMIC_AFFAIRS("Academic Affairs", "الشؤون الأكاديمية"),
     STAFF_DEPT_HEAD("Department Head", "رئيس القسم"),
-    STAFF_SUPPORT("IT & Campus Support", "الدعم الفني");
+    STAFF_SUPPORT("IT & Campus Support", "الدعم الفني"),
+    STAFF_FINANCE("Finance Officer", "المسؤول المالي"),
+    STAFF_GENERAL("University Staff", "موظف جامعي");
 
     fun displayName(isArabic: Boolean): String = if (isArabic) displayNameAr else displayNameEn
 
@@ -20,22 +22,9 @@ enum class UserRole(
         get() = this == STAFF_STUDENT_AFFAIRS ||
             this == STAFF_ACADEMIC_AFFAIRS ||
             this == STAFF_DEPT_HEAD ||
-            this == STAFF_SUPPORT
-
-    val canManageGrades: Boolean
-        get() = this == TEACHING_ASSISTANT ||
-            this == STAFF_DEPT_HEAD ||
-            this == STAFF_ACADEMIC_AFFAIRS ||
-            this == ADMIN
-
-    val canApproveGrades: Boolean
-        get() = this == STAFF_DEPT_HEAD || this == STAFF_ACADEMIC_AFFAIRS || this == ADMIN
-
-    val canPublishGrades: Boolean
-        get() = this == STAFF_ACADEMIC_AFFAIRS || this == ADMIN
-
-    val canPostOfficialAnnouncements: Boolean
-        get() = this != STUDENT
+            this == STAFF_SUPPORT ||
+            this == STAFF_FINANCE ||
+            this == STAFF_GENERAL
 
     val backendSlug: String
         get() = when (this) {
@@ -45,6 +34,8 @@ enum class UserRole(
             STAFF_STUDENT_AFFAIRS -> "student_affairs_staff"
             STAFF_DEPT_HEAD -> "department_head"
             STAFF_SUPPORT -> "support_agent"
+            STAFF_FINANCE -> "finance_officer"
+            STAFF_GENERAL -> "staff"
             STUDENT -> "student"
         }
 }
@@ -96,7 +87,8 @@ data class User(
     val preferredLocale: String = "en",
     val timezone: String = "UTC",
     val institutionNumericId: String = "",
-    val studentNumericId: String = ""
+    val studentNumericId: String = "",
+    val standing: String? = null
 ) {
     fun displayName(isArabic: Boolean): String = if (isArabic) nameAr else nameEn
     fun displayFaculty(isArabic: Boolean): String = if (isArabic) facultyAr else facultyEn
@@ -131,7 +123,9 @@ data class ActiveSession(
     val lastActiveEn: String,
     val lastActiveAr: String,
     val ipAddress: String,
-    val isCurrent: Boolean = false
+    val isCurrent: Boolean = false,
+    val devicePublicId: String? = null,
+    val isPushDeviceOnly: Boolean = false
 )
 
 data class NotificationPreferences(
@@ -144,7 +138,9 @@ data class NotificationPreferences(
     val serviceRequests: Boolean = true,
     val socialActivity: Boolean = false,
     val emailDigest: Boolean = true,
-    val quietHoursEnabled: Boolean = false
+    val quietHoursEnabled: Boolean = false,
+    val quietHoursStart: String? = null,
+    val quietHoursEnd: String? = null
 )
 
 data class PrivacySettings(

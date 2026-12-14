@@ -22,17 +22,6 @@ suspend fun SguRemoteSyncService.registerEvent(eventPublicId: String): ApiResult
 suspend fun SguRemoteSyncService.unregisterEvent(eventPublicId: String): ApiResult<Unit> =
     apiClient.unregisterEvent(eventPublicId)
 
-suspend fun SguRemoteSyncService.checkInEvent(
-    eventPublicId: String,
-    registrationId: String? = null,
-    qrCode: String? = null,
-    userId: String? = null,
-    studentId: String? = null,
-): ApiResult<Unit> = apiClient.checkInEvent(
-    eventPublicId,
-    EventCheckInRequest(registrationId, qrCode, userId, studentId),
-)
-
 suspend fun SguRemoteSyncService.submitEventFeedback(eventPublicId: String, rating: Int, comment: String?): ApiResult<Unit> =
     apiClient.submitEventFeedback(eventPublicId, EventFeedbackRequest(rating, comment))
 
@@ -64,73 +53,7 @@ suspend fun SguRemoteSyncService.updateNotificationPreferences(
 }
 
 
-suspend fun SguRemoteSyncService.createAndPublishAnnouncement(
-    title: String,
-    body: String,
-    priority: String,
-    publishImmediately: Boolean = true,
-    titleAr: String? = null,
-    bodyAr: String? = null,
-    scope: String? = null,
-    courseOfferingId: String? = null,
-): ApiResult<Announcement> {
-    val created = apiClient.createAnnouncement(
-        CreateAnnouncementRequest(
-            title = title,
-            body = body,
-            priority = priority,
-            title_ar = titleAr,
-            body_ar = bodyAr,
-            scope = scope,
-            course_offering_id = courseOfferingId,
-        )
-    )
-    if (created !is ApiResult.Success) return created.map { SguBackendMapper.mapAnnouncement(it) }
-    val finalDto = if (publishImmediately) {
-        val id = created.data.effectiveId.orEmpty()
-        if (id.isNotBlank()) {
-            (apiClient.publishAnnouncement(id) as? ApiResult.Success)?.data ?: created.data
-        } else {
-            created.data
-        }
-    } else {
-        created.data
-    }
-    return ApiResult.Success(SguBackendMapper.mapAnnouncement(finalDto), created.statusCode, created.requestId)
-}
-
-suspend fun SguRemoteSyncService.editAnnouncement(
-    id: String,
-    title: String?,
-    body: String?,
-    priority: String?,
-    isPinned: Boolean? = null,
-    titleAr: String? = null,
-    bodyAr: String? = null,
-    scope: String? = null,
-    courseOfferingId: String? = null,
-): ApiResult<Announcement> {
-    return apiClient.editAnnouncement(
-        id,
-        UpdateAnnouncementRequest(
-            title = title,
-            body = body,
-            priority = priority,
-            is_pinned = isPinned,
-            title_ar = titleAr,
-            body_ar = bodyAr,
-            scope = scope,
-            course_offering_id = courseOfferingId,
-        ),
-    ).map { SguBackendMapper.mapAnnouncement(it) }
-}
-
-suspend fun SguRemoteSyncService.deleteAnnouncement(id: String): ApiResult<Unit> = apiClient.deleteAnnouncement(id)
-
 suspend fun SguRemoteSyncService.markAnnouncementRead(id: String): ApiResult<Unit> = apiClient.markAnnouncementRead(id)
-
-suspend fun SguRemoteSyncService.togglePinAnnouncement(id: String): ApiResult<TogglePinResponseDto> =
-    apiClient.togglePinAnnouncement(id)
 
 suspend fun SguRemoteSyncService.createCommunityPost(
     content: String,
@@ -278,8 +201,16 @@ suspend fun SguRemoteSyncService.getConversationMessages(
     conversationId: String,
     currentUser: User? = null,
     usersById: Map<String, User> = emptyMap(),
+    cursor: String? = null,
+    beforeId: String? = null,
+    limit: Int = 30,
 ): ApiResult<List<ChatMessage>> {
-    return apiClient.getConversationMessages(conversationId).map { page ->
+    return apiClient.getConversationMessages(
+        conversationId = conversationId,
+        cursor = cursor,
+        beforeId = beforeId,
+        limit = limit,
+    ).map { page ->
         page.data
             .asReversed()
             .map { dto ->
@@ -409,11 +340,21 @@ suspend fun SguRemoteSyncService.fetchEventsOnly(currentUser: User): ApiResult<L
 suspend fun SguRemoteSyncService.fetchLibraryBooksOnly(): ApiResult<List<LibraryBook>> = coroutineScope {
     val booksD = async { apiClient.getLibraryBooks(page = 1, perPage = 50) }
     val resD = async { apiClient.getLibraryReservations(page = 1, perPage = 50) }
+    val histD = async { apiClient.getLibraryHistory(page = 1, perPage = 50) }
     val reservationsByBook = (resD.await() as? ApiResult.Success)?.data?.data
+        ?.filter { it.status.equals("active", ignoreCase = true) || it.status.equals("reserved", ignoreCase = true) }
         ?.mapNotNull { r -> r.book_id?.let { it to r } }?.toMap().orEmpty()
+    val activeLoansByBook = (histD.await() as? ApiResult.Success)?.data?.data
+        ?.filter { !it.status.equals("returned", ignoreCase = true) }
+        ?.associateBy { it.book?.effectiveId ?: it.book_id.orEmpty() }
+        .orEmpty()
     booksD.await().map { page ->
         page.data.map { dto ->
-            SguBackendMapper.mapLibraryBook(dto, reservation = reservationsByBook[dto.effectiveId])
+            SguBackendMapper.mapLibraryBook(
+                dto = dto,
+                activeLoan = activeLoansByBook[dto.effectiveId] ?: activeLoansByBook[dto.id],
+                reservation = reservationsByBook[dto.effectiveId] ?: reservationsByBook[dto.id],
+            )
         }
     }
 }

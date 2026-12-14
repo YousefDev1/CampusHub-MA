@@ -3,6 +3,7 @@ package com.sgu.app.core.model
 data class PostComment(
     val id: String,
     val postId: String,
+    val authorId: String = "",
     val authorNameEn: String,
     val authorNameAr: String,
     val authorRole: UserRole,
@@ -30,9 +31,5 @@ data class SocialPost(
     val categoryEn: String = "",
     val categoryAr: String = "",
     val isSaved: Boolean = false,
-    val attachmentLabelEn: String? = null,
-    val attachmentLabelAr: String? = null,
     val comments: List<PostComment> = emptyList(),
-    val authorAvatarRes: Int? = null,
-    val imageRes: Int? = null
 )

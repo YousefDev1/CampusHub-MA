@@ -89,6 +89,7 @@ fun SguBackendMapper.mapCourse(
         scheduleSummaryEn = scheduleEn,
         scheduleSummaryAr = scheduleAr,
         offeringId = primaryOffering?.effectiveId.orEmpty(),
+        numericId = courseNumericId?.takeIf { it.isNotBlank() } ?: dto.id,
         institutionNumericId = dto.institution_id.orEmpty(),
         departmentNumericId = dto.department_id.orEmpty(),
     )
@@ -194,8 +195,13 @@ fun SguBackendMapper.mapGrade(
         ?: offeringId?.let { coursesById[it] }
 
     val score = dto.numeric_score ?: dto.total_score ?: 0.0
+    val resolvedMaxScore = dto.max_score?.takeIf { it > 0.0 } ?: 100.0
+    val resolvedWeight = (dto.weight_percentage ?: dto.weight)?.roundToInt()?.coerceIn(0, 100) ?: 0
+    val pct = if (resolvedMaxScore > 0.0) (score / resolvedMaxScore) * 100.0 else score
     val letter = dto.letter_grade?.takeIf { it.isNotBlank() }
-        ?: SguRepository.scoreToLetterGrade(score)
+        ?: SguRepository.scoreToLetterGrade(pct)
+    val assessmentLabel = dto.component_type?.takeIf { it.isNotBlank() }?.let { formatStatusLabel(it) }
+        ?: course?.title?.takeIf { it.isNotBlank() }.orEmpty()
     val termName = offering?.term_id?.let { termsById[it]?.name }.orEmpty()
     val resolvedStudent = resolveStudentIdentity(
         rawStudentId = dto.student_id?.takeIf { it.isNotBlank() } ?: enrollment?.student_id,
@@ -209,11 +215,11 @@ fun SguBackendMapper.mapGrade(
         courseCode = course?.code?.takeIf { it.isNotBlank() } ?: offeringId.orEmpty(),
         courseNameEn = course?.title?.takeIf { it.isNotBlank() }.orEmpty(),
         courseNameAr = course?.title?.takeIf { it.isNotBlank() }.orEmpty(),
-        assessmentNameEn = course?.title?.takeIf { it.isNotBlank() }.orEmpty(),
-        assessmentNameAr = course?.title?.takeIf { it.isNotBlank() }.orEmpty(),
+        assessmentNameEn = assessmentLabel,
+        assessmentNameAr = assessmentLabel,
         score = score,
-        maxScore = 100.0,
-        weightPercentage = 100,
+        maxScore = resolvedMaxScore,
+        weightPercentage = resolvedWeight,
         letterGrade = letter,
         status = mapGradeStatus(dto.status),
         semesterEn = termName,
@@ -330,6 +336,37 @@ fun SguBackendMapper.mapAttendance(
     )
 }
 
+fun SguBackendMapper.mapAttendanceExcuse(
+    dto: AttendanceExcuseDto,
+    usersById: Map<String, User> = emptyMap(),
+): AttendanceExcuse {
+    val student = dto.student_id?.let { usersById[it] }
+    val status = when (dto.status.trim().lowercase()) {
+        "approved" -> ExcuseStatus.APPROVED
+        "rejected" -> ExcuseStatus.REJECTED
+        else -> ExcuseStatus.PENDING
+    }
+    return AttendanceExcuse(
+        id = dto.effectiveId,
+        attendanceRecordId = dto.attendance_record_id.orEmpty(),
+        studentId = dto.student_id.orEmpty(),
+        studentNameEn = dto.student_name?.takeIf { it.isNotBlank() } ?: student?.nameEn.orEmpty(),
+        studentNameAr = dto.student_name_ar?.takeIf { it.isNotBlank() }
+            ?: student?.nameAr
+            ?: dto.student_name.orEmpty(),
+        courseCode = dto.course_code.orEmpty(),
+        courseNameEn = dto.course_title.orEmpty(),
+        courseNameAr = dto.course_title.orEmpty(),
+        sessionDate = extractDate(dto.session_date ?: dto.created_at),
+        reason = dto.reason,
+        status = status,
+        attachmentMediaId = dto.attachment_media_id?.takeIf { it.isNotBlank() },
+        reviewNote = dto.review_note?.takeIf { it.isNotBlank() },
+        submittedAt = formatTimestamp(dto.created_at),
+        reviewedAt = dto.reviewed_at?.takeIf { it.isNotBlank() }?.let { formatTimestamp(it) },
+    )
+}
+
 // -----------------------------------------------------------------------
 // Timetable & Exams
 // -----------------------------------------------------------------------
@@ -369,7 +406,8 @@ fun SguBackendMapper.mapTimetableEntry(
     return TimetableEntry(
         id = resolvedId,
         courseId = course?.effectiveId ?: resolvedOfferingKey.orEmpty(),
-        courseCode = course?.code?.takeIf { it.isNotBlank() }.orEmpty(),
+        courseCode = dto.course_code?.takeIf { it.isNotBlank() }
+            ?: course?.code?.takeIf { it.isNotBlank() }.orEmpty(),
         courseNameEn = title,
         courseNameAr = title,
         dayOfWeekEn = dayEn,
@@ -384,6 +422,7 @@ fun SguBackendMapper.mapTimetableEntry(
         instructorEn = instructorLabel,
         instructorAr = instructorLabel,
         dayIndex = dayIndex,
+        offeringId = offering?.effectiveId ?: resolvedOfferingKey.orEmpty(),
     )
 }
 

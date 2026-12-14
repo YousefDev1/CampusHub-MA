@@ -226,3 +226,30 @@ data class BlockedUserItem(
     val email: String = "",
     val blockedAt: String = ""
 )
+
+@Immutable
+data class PlatformPolicyConfig(
+    val maintenanceEnabled: Boolean = false,
+    val maintenanceBanner: String = "",
+    val minAndroidVersion: String = "",
+    val forceUpdate: Boolean = false,
+    val libraryMaxActiveLoans: Int = 5,
+    val libraryLoanDays: Int = 14,
+    val libraryReservationDays: Int = 3,
+    val registrationOpen: Boolean = true,
+    val registrationTermCode: String = "",
+    val chatEditWindowMinutes: Int = 15,
+    val chatMaxMediaAttachments: Int = 10,
+    val supportedLocales: List<String> = listOf("en", "ar"),
+    val pusherAppKey: String? = null,
+    val pusherCluster: String? = null,
+)
+
+@Immutable
+data class PaginatedListState(
+    val currentPage: Int = 1,
+    val lastPage: Int = 1,
+    val hasMore: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    val nextCursor: String? = null,
+)
