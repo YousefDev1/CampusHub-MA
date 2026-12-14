@@ -2,20 +2,19 @@ package com.sgu.app.features.events
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sgu.app.core.common.GuardedMutationExecutor
 import com.sgu.app.core.common.SguErrorFormatter
-import com.sgu.app.core.common.SguPermissionHelper
 import com.sgu.app.core.common.SguTimeFormatters
 import com.sgu.app.core.data.SguDataSnapshot
 import com.sgu.app.core.data.SguRemoteSyncService
 import com.sgu.app.core.data.SguSnapshotStore
 import com.sgu.app.core.data.UserSessionStore
-import com.sgu.app.core.data.checkInEvent
 import com.sgu.app.core.data.registerEvent
 import com.sgu.app.core.data.submitEventFeedback
 import com.sgu.app.core.data.unregisterEvent
 import com.sgu.app.core.model.EventFeedback
+import com.sgu.app.core.model.UserRole
 import com.sgu.app.core.network.ApiResult
-import com.sgu.app.navigation.SguPermission
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +30,7 @@ class EventsViewModel @Inject constructor(
     private val userSessionStore: UserSessionStore = UserSessionStore(),
 ) : ViewModel() {
 
+    private val executor = GuardedMutationExecutor()
     private val _uiState = MutableStateFlow(EventsUiState(isOffline = userSessionStore.state.value.isOffline))
     val uiState: StateFlow<EventsUiState> = _uiState.asStateFlow()
 
@@ -53,9 +53,20 @@ class EventsViewModel @Inject constructor(
         }
     }
 
+    private fun isOffline(): Boolean =
+        syncService == null || userSessionStore.state.value.isOffline || !syncService.isNetworkAvailable()
+
     private fun setBanner(en: String, ar: String, isError: Boolean = false) {
         _uiState.update { it.copy(bannerMessageEn = en, bannerMessageAr = ar, isBannerError = isError) }
         userSessionStore.postBanner(en, ar, isError)
+    }
+
+    private fun setOfflineBanner() {
+        setBanner(
+            en = if (syncService == null) "Backend service unavailable." else "No internet connection. Check your network and try again.",
+            ar = if (syncService == null) "خدمة الخادم غير متاحة." else "لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى.",
+            isError = true,
+        )
     }
 
     fun clearBanner() {
@@ -66,11 +77,6 @@ class EventsViewModel @Inject constructor(
         val (en, ar) = SguErrorFormatter.formatFailure(res) ?: return
         setBanner(en, ar, isError = true)
     }
-
-    private fun requirePermission(permission: SguPermission): Boolean =
-        SguPermissionHelper.checkPermission(userSessionStore.state.value.currentUser.role, permission) { en, ar ->
-            setBanner(en, ar, isError = true)
-        }
 
     private inline fun updateDataSnapshot(
         bannerEn: String? = null,
@@ -84,78 +90,68 @@ class EventsViewModel @Inject constructor(
     }
 
     fun toggleEventRsvp(eventId: String) {
-        val service = syncService ?: return
+        if (userSessionStore.state.value.currentUser.role != UserRole.STUDENT) return
         val event = snapshotStore.current().events.firstOrNull { it.id == eventId } ?: return
         val targetRegistered = !event.isRegistered
-        viewModelScope.launch {
-            if (targetRegistered) {
-                when (val res = service.registerEvent(eventId)) {
-                    is ApiResult.Success -> {
-                        val ticketId = res.data.id.orEmpty()
-                        updateDataSnapshot(
-                            bannerEn = "RSVP confirmed. Digital pass ready.",
-                            bannerAr = "تم تأكيد التسجيل والتذكرة الرقمية جاهزة.",
-                        ) { data ->
-                            data.copy(
-                                events = data.events.map { ev ->
-                                    if (ev.id == eventId) {
-                                        ev.copy(
-                                            isRegistered = true,
-                                            attendeesCount = ev.attendeesCount + 1,
-                                            ticketCode = ticketId.ifBlank { ev.ticketCode }
-                                        )
-                                    } else ev
-                                }
-                            )
-                        }
-                    }
-                    else -> handleBackendFailure(res)
-                }
-            } else {
-                when (val res = service.unregisterEvent(eventId)) {
-                    is ApiResult.Success -> {
-                        updateDataSnapshot(
-                            bannerEn = "Registration cancelled.",
-                            bannerAr = "تم إلغاء التسجيل.",
-                        ) { data ->
-                            data.copy(
-                                events = data.events.map { ev ->
-                                    if (ev.id == eventId) {
-                                        ev.copy(
-                                            isRegistered = false,
-                                            attendeesCount = (ev.attendeesCount - 1).coerceAtLeast(0),
-                                            ticketCode = ""
-                                        )
-                                    } else ev
-                                }
-                            )
-                        }
-                    }
-                    else -> handleBackendFailure(res)
-                }
-            }
-        }
-    }
-
-    fun checkInEvent(eventId: String, registrationOrQrCode: String? = null) {
-        if (!requirePermission(SguPermission.CHECK_IN_EVENTS)) return
-        val service = syncService ?: return
-        viewModelScope.launch {
-            val cleanCode = registrationOrQrCode?.trim()?.takeIf { it.isNotBlank() }
-            when (val res = service.checkInEvent(eventId, registrationId = cleanCode, qrCode = cleanCode)) {
-                is ApiResult.Success -> {
-                    updateDataSnapshot(
-                        bannerEn = "Checked in to event.",
-                        bannerAr = "تم تسجيل الحضور للفعالية.",
-                    ) { data ->
-                        data.copy(
-                            events = data.events.map {
-                                if (it.id == eventId) it.copy(isRegistered = true, isCheckedIn = true) else it
+        executor.launch(
+            scope = viewModelScope,
+            actionKey = "event_rsvp_$eventId",
+            isOffline = ::isOffline,
+            currentGeneration = userSessionStore::currentGeneration,
+            onOffline = ::setOfflineBanner,
+        ) { opGeneration ->
+            _uiState.update { it.copy(isMutating = true) }
+            try {
+                if (targetRegistered) {
+                    when (val res = syncService!!.registerEvent(eventId)) {
+                        is ApiResult.Success -> {
+                            if (userSessionStore.currentGeneration() != opGeneration) return@launch
+                            val ticketId = res.data.id.orEmpty()
+                            updateDataSnapshot(
+                                bannerEn = "RSVP confirmed. Digital pass ready.",
+                                bannerAr = "تم تأكيد التسجيل والتذكرة الرقمية جاهزة.",
+                            ) { data ->
+                                data.copy(
+                                    events = data.events.map { ev ->
+                                        if (ev.id == eventId) {
+                                            ev.copy(
+                                                isRegistered = true,
+                                                attendeesCount = ev.attendeesCount + 1,
+                                                ticketCode = ticketId.ifBlank { ev.ticketCode },
+                                            )
+                                        } else ev
+                                    }
+                                )
                             }
-                        )
+                        }
+                        else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                    }
+                } else {
+                    when (val res = syncService!!.unregisterEvent(eventId)) {
+                        is ApiResult.Success -> {
+                            if (userSessionStore.currentGeneration() != opGeneration) return@launch
+                            updateDataSnapshot(
+                                bannerEn = "Registration cancelled.",
+                                bannerAr = "تم إلغاء التسجيل.",
+                            ) { data ->
+                                data.copy(
+                                    events = data.events.map { ev ->
+                                        if (ev.id == eventId) {
+                                            ev.copy(
+                                                isRegistered = false,
+                                                attendeesCount = (ev.attendeesCount - 1).coerceAtLeast(0),
+                                                ticketCode = "",
+                                            )
+                                        } else ev
+                                    }
+                                )
+                            }
+                        }
+                        else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
                     }
                 }
-                else -> handleBackendFailure(res)
+            } finally {
+                _uiState.update { it.copy(isMutating = false) }
             }
         }
     }
@@ -167,37 +163,53 @@ class EventsViewModel @Inject constructor(
         commentAr: String,
         onComplete: (Boolean) -> Unit,
     ) {
-        val service = syncService ?: run {
+        if (userSessionStore.state.value.currentUser.role != UserRole.STUDENT) {
             onComplete(false)
             return
         }
         val user = userSessionStore.state.value.currentUser
         val body = commentEn.trim().ifBlank { commentAr.trim() }
-        viewModelScope.launch {
-            when (val res = service.submitEventFeedback(eventId, rating.coerceIn(1, 5), body.takeIf { it.isNotBlank() })) {
-                is ApiResult.Success -> {
-                    val feedback = EventFeedback(
-                        id = "$eventId-${System.currentTimeMillis()}",
-                        eventId = eventId,
-                        authorNameEn = user.nameEn,
-                        authorNameAr = user.nameAr,
-                        rating = rating.coerceIn(1, 5),
-                        commentEn = body,
-                        commentAr = body,
-                        timestamp = SguTimeFormatters.formatNowLocalTimestamp()
-                    )
-                    updateDataSnapshot(
-                        bannerEn = "Thank you for your event feedback.",
-                        bannerAr = "شكراً لمشاركة تقييمك للفعالية.",
-                    ) { data ->
-                        data.copy(eventFeedbacks = listOf(feedback) + data.eventFeedbacks)
+        executor.launch(
+            scope = viewModelScope,
+            actionKey = "event_feedback_$eventId",
+            isOffline = ::isOffline,
+            currentGeneration = userSessionStore::currentGeneration,
+            onOffline = { setOfflineBanner(); onComplete(false) },
+            onDuplicate = { onComplete(false) },
+        ) { opGeneration ->
+            _uiState.update { it.copy(isMutating = true) }
+            try {
+                when (val res = syncService!!.submitEventFeedback(eventId, rating.coerceIn(1, 5), body.takeIf { it.isNotBlank() })) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) {
+                            onComplete(false)
+                            return@launch
+                        }
+                        val feedback = EventFeedback(
+                            id = "$eventId-${System.currentTimeMillis()}",
+                            eventId = eventId,
+                            authorNameEn = user.nameEn,
+                            authorNameAr = user.nameAr,
+                            rating = rating.coerceIn(1, 5),
+                            commentEn = body,
+                            commentAr = body,
+                            timestamp = SguTimeFormatters.formatNowLocalTimestamp(),
+                        )
+                        updateDataSnapshot(
+                            bannerEn = "Thank you for your event feedback.",
+                            bannerAr = "شكراً لمشاركة تقييمك للفعالية.",
+                        ) { data ->
+                            data.copy(eventFeedbacks = listOf(feedback) + data.eventFeedbacks)
+                        }
+                        onComplete(true)
                     }
-                    onComplete(true)
+                    else -> {
+                        if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                        onComplete(false)
+                    }
                 }
-                else -> {
-                    handleBackendFailure(res)
-                    onComplete(false)
-                }
+            } finally {
+                _uiState.update { it.copy(isMutating = false) }
             }
         }
     }

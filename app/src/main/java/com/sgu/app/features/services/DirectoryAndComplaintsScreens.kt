@@ -392,13 +392,12 @@ fun ComplaintsListScreen(
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
-    val isStaffReviewer = uiState.currentUser.role.isStaff || uiState.currentUser.role == UserRole.ADMIN
+    val isStudent = uiState.currentUser.role == UserRole.STUDENT
     val complaints = uiState.data.complaints
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedStatusIdx by rememberSaveable { mutableIntStateOf(0) }
     var activeDetailId by rememberSaveable { mutableStateOf<String?>(null) }
-    var staffResolutionNote by rememberSaveable(activeDetailId) { mutableStateOf("") }
 
     val statusFilters: List<RequestStatus?> = listOf(
         null,
@@ -438,18 +437,20 @@ fun ComplaintsListScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { appState.navigateTo(SguRoute.SubmitComplaint) },
-                icon = { Icon(imageVector = Icons.Filled.Add, contentDescription = null) },
-                text = {
-                    Text(
-                        text = bi("New submission", "شكوى أو مقترح"),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
+            if (isStudent) {
+                ExtendedFloatingActionButton(
+                    onClick = { appState.navigateTo(SguRoute.SubmitComplaint) },
+                    icon = { Icon(imageVector = Icons.Filled.Add, contentDescription = null) },
+                    text = {
+                        Text(
+                            text = bi("New submission", "شكوى أو مقترح"),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            }
         }
     ) { innerPadding ->
         Column(
@@ -634,32 +635,6 @@ fun ComplaintsListScreen(
                 if (!activeDetail.resolutionNoteEn.isNullOrBlank()) {
                     SuccessBanner(
                         message = "${bi("Resolution:", "الرد والمعالجة:")} ${bi(activeDetail.resolutionNoteEn, activeDetail.resolutionNoteAr ?: activeDetail.resolutionNoteEn)}"
-                    )
-                }
-
-                if (isStaffReviewer && activeDetail.status != RequestStatus.COMPLETED) {
-                    SguTextField(
-                        value = staffResolutionNote,
-                        onValueChange = { staffResolutionNote = it },
-                        label = bi("Resolution note", "ملاحظة الحل"),
-                        placeholder = bi("Describe action taken...", "وضح الإجراء المتخذ..."),
-                        singleLine = false,
-                        maxLines = 3
-                    )
-                    SguPrimaryButton(
-                        text = bi("Mark resolved", "تحديد كمحلول"),
-                        onClick = {
-                            servicesViewModel.updateComplaintStatus(
-                                complaintId = activeDetail.id,
-                                status = RequestStatus.COMPLETED,
-                                note = staffResolutionNote.trim().ifBlank {
-                                    "Reviewed and addressed by campus office."
-                                }
-                            )
-                            staffResolutionNote = ""
-                            activeDetailId = null
-                        },
-                        modifier = Modifier.fillMaxWidth()
                     )
                 }
 

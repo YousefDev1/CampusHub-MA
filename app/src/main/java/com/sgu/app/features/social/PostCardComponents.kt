@@ -1,6 +1,5 @@
 package com.sgu.app.features.social
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,10 +14,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.HorizontalDivider
@@ -33,9 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -76,7 +74,6 @@ internal fun AcademicPostCard(
     val authorName = bi(post.authorNameEn, post.authorNameAr, isArabic)
     val content = bi(post.contentEn, post.contentAr, isArabic)
     val category = bi(post.categoryEn, post.categoryAr, isArabic)
-    val attachment = if (isArabic) post.attachmentLabelAr else post.attachmentLabelEn
 
     SguCard(
         modifier = modifier.fillMaxWidth(),
@@ -99,7 +96,6 @@ internal fun AcademicPostCard(
                 SguAvatar(
                     initials = post.authorAvatarInitials,
                     size = 42.dp,
-                    avatarRes = post.authorAvatarRes,
                     containerColor = if (post.authorRole != UserRole.STUDENT) {
                         MaterialTheme.colorScheme.secondaryContainer
                     } else {
@@ -180,48 +176,6 @@ internal fun AcademicPostCard(
             style = MaterialTheme.typography.bodyLarge,
             color = surfaceColors.textPrimary
         )
-
-        if (post.imageRes != null) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Image(
-                painter = painterResource(id = post.imageRes),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(188.dp)
-                    .clip(RectangleShape)
-            )
-        }
-
-        if (!attachment.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(10.dp))
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AttachFile,
-                        contentDescription = null,
-                        tint = surfaceColors.iconAccent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = attachment,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = surfaceColors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
 
         if (post.tags.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
@@ -326,6 +280,38 @@ internal fun AcademicPostCard(
                     color = surfaceColors.textSecondary
                 )
             }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            if (onToggleSave != null) {
+                IconButton(
+                    onClick = onToggleSave,
+                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                ) {
+                    Icon(
+                        imageVector = if (post.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                        contentDescription = if (post.isSaved) {
+                            bi("Remove bookmark", "إزالة من المحفوظات", isArabic)
+                        } else {
+                            bi("Save post", "حفظ المنشور", isArabic)
+                        },
+                        tint = if (post.isSaved) MaterialTheme.colorScheme.primary else surfaceColors.textSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            IconButton(
+                onClick = onShare,
+                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Share,
+                    contentDescription = bi("Share post", "مشاركة المنشور", isArabic),
+                    tint = surfaceColors.textSecondary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }
@@ -341,8 +327,8 @@ internal fun StudentProfileModalSheet(
     onDismiss: () -> Unit
 ) {
     val surfaceColors = SguSurfaceTheme.colors
-    val sharedCourses = remember(courses, user) {
-        courses.filter { it.isEnrolled }.take(3)
+    val sharedCourses = remember(courses, user, isSelf) {
+        if (isSelf) courses.filter { it.isEnrolled }.take(3) else emptyList()
     }
 
     SguModalBottomSheet(
@@ -357,7 +343,7 @@ internal fun StudentProfileModalSheet(
                 SguAvatar(
                     initials = user.avatarInitials,
                     size = 56.dp,
-                    isOnline = user.isActive
+                    isOnline = false
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

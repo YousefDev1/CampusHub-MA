@@ -103,8 +103,9 @@ fun RequestDetailScreen(
     servicesViewModel: ServicesViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
+    val servicesUiState by servicesViewModel.uiState.collectAsState()
     val isArabic = uiState.isArabic
-    val isStaffReviewer = uiState.currentUser.role.isStaff || uiState.currentUser.role == UserRole.ADMIN
+    val isStudent = uiState.currentUser.role == UserRole.STUDENT
     val request = uiState.data.adminRequests.firstOrNull { it.id == requestId }
 
     val bannerText = if (isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
@@ -238,8 +239,8 @@ fun RequestDetailScreen(
                     }
                 }
 
-                // Additional Information Request Response Card (when staff requests extra info)
-                if (request.status == RequestStatus.INFO_REQUESTED) {
+                // Additional Information Request Response Card (for students when staff requests extra info)
+                if (isStudent && request.status == RequestStatus.INFO_REQUESTED) {
                     val extended = SguTheme.extendedColors
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -284,7 +285,8 @@ fun RequestDetailScreen(
                             )
                             SguPrimaryButton(
                                 text = bi("Send response", "إرسال الاستكمال"),
-                                enabled = additionalResponse.trim().length >= 3,
+                                loading = servicesUiState.isMutating,
+                                enabled = !servicesUiState.isMutating && additionalResponse.trim().length >= 3,
                                 onClick = {
                                     servicesViewModel.updateServiceRequestInfo(
                                         requestId = request.id,
@@ -337,296 +339,7 @@ fun RequestDetailScreen(
                     }
                 }
 
-                // Staff Review Gate
-                if (isStaffReviewer) {
-                    SguPrimaryButton(
-                        text = bi("Open staff review actions", "فتح إجراءات مراجعة الموظف"),
-                        onClick = { appState.navigateTo(SguRoute.StaffRequestReview(request.id)) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Filled.RateReview,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
                 Spacer(modifier = Modifier.height(SguSpacing.lg))
-            }
-        }
-    }
-}
-
-@Composable
-fun StaffRequestReviewScreen(
-    requestId: String,
-    appState: SguAppState,
-    modifier: Modifier = Modifier,
-    servicesViewModel: ServicesViewModel = viewModel()
-) {
-    val uiState by appState.uiState.collectAsState()
-    val isArabic = uiState.isArabic
-    val isStaffReviewer = uiState.currentUser.role.isStaff || uiState.currentUser.role == UserRole.ADMIN
-
-    if (!isStaffReviewer) {
-        Scaffold(
-            modifier = modifier.fillMaxSize(),
-            containerColor = Color.Transparent,
-            topBar = {
-                SguTopBar(
-                    title = bi("Staff request review", "مراجعة الطلب"),
-                    onBack = { appState.navigateBack() },
-                    backContentDescription = bi("Navigate back", "العودة")
-                )
-            }
-        ) { innerPadding ->
-            PermissionDeniedView(
-                title = bi("Staff authorization required", "صلاحية الموظفين مطلوبة"),
-                description = bi(
-                    "Only university staff and administrators can approve, reject, or request additional information on service requests.",
-                    "يُسمح فقط لموظفي الجامعة ومديري النظام بالموافقة أو الرفض أو طلب بيانات إضافية للطلبات الإدارية."
-                ),
-                actionLabel = bi("Back to request", "العودة للطلب"),
-                onAction = { appState.navigateBack() },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            )
-        }
-        return
-    }
-
-    val request = uiState.data.adminRequests.firstOrNull { it.id == requestId }
-    var staffNote by rememberSaveable(requestId) { mutableStateOf("") }
-    var noteValidationError by rememberSaveable(requestId) { mutableStateOf<String?>(null) }
-    var showRejectDialog by rememberSaveable { mutableStateOf(false) }
-    var showApproveDialog by rememberSaveable { mutableStateOf(false) }
-
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = Color.Transparent,
-        topBar = {
-            SguTopBar(
-                title = bi("Staff request review", "مراجعة الطلب الإداري"),
-                subtitle = request?.id,
-                onBack = { appState.navigateBack() },
-                backContentDescription = bi("Navigate back", "العودة")
-            )
-        }
-    ) { innerPadding ->
-        if (request == null && uiState.isInitialOrRouteLoading) {
-            SguDetailSkeleton(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            )
-        } else if (request == null) {
-            EmptyStateView(
-                icon = Icons.AutoMirrored.Filled.Assignment,
-                title = bi("Request not found", "الطلب غير موجود"),
-                description = bi("Return to the queue to review another request.", "عد إلى القائمة لمراجعة طلب آخر."),
-                actionLabel = bi("Back", "رجوع"),
-                onAction = { appState.navigateBack() },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            )
-        } else {
-            val nextApproveStatus = if (request.status == RequestStatus.APPROVED) {
-                RequestStatus.COMPLETED
-            } else {
-                RequestStatus.APPROVED
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(SguSpacing.screenHorizontal),
-                verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
-            ) {
-                SguCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    tone = SguSurfaceTone.Hero
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        SguTagChip(text = request.id)
-                        RequestStatusPill(status = request.status)
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = bi(request.titleEn, request.titleAr),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = SguSurfaceTheme.colors.textPrimary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "${bi("Requester:", "مقدم الطلب:")} ${bi(request.requesterNameEn, request.requesterNameAr)} (${request.requesterId})",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = bi(request.descriptionEn, request.descriptionAr),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = SguSurfaceTheme.colors.textSecondary
-                    )
-                }
-
-                SguSectionContainer(
-                    title = bi("Reviewer decision & note", "قرار المراجع والملاحظات"),
-                    subtitle = bi(
-                        "A clear note is required when requesting more info or rejecting",
-                        "يلزم توضيح السبب عند طلب استكمال بيانات أو رفض الطلب"
-                    )
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SguTextField(
-                            value = staffNote,
-                            onValueChange = {
-                                staffNote = it
-                                noteValidationError = null
-                            },
-                            label = bi("Official note / reason", "ملاحظة المراجع / السبب"),
-                            placeholder = bi(
-                                "e.g. Verified tuition clearance; ready for pickup at Window 3",
-                                "مثال: تم التحقق من سداد المصروفات والوثيقة جاهزة للاستلام"
-                            ),
-                            singleLine = false,
-                            maxLines = 4,
-                            errorText = noteValidationError
-                        )
-
-                        SguPrimaryButton(
-                            text = if (nextApproveStatus == RequestStatus.COMPLETED) {
-                                bi("Mark request completed", "تحديد الطلب كمكتمل")
-                            } else {
-                                bi("Approve request", "الموافقة على الطلب")
-                            },
-                            onClick = { showApproveDialog = true },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.CheckCircle,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        SguSecondaryButton(
-                            text = bi("Request additional info", "طلب استكمال بيانات"),
-                            onClick = {
-                                if (staffNote.trim().length < 5) {
-                                    noteValidationError = if (isArabic) {
-                                        "يرجى كتابة البيانات المطلوبة من الطالب (٥ أحرف على الأقل)."
-                                    } else {
-                                        "Specify what extra information the student needs to provide."
-                                    }
-                                } else {
-                                    servicesViewModel.updateRequestStatus(
-                                        requestId = request.id,
-                                        newStatus = RequestStatus.INFO_REQUESTED,
-                                        note = staffNote.trim()
-                                    )
-                                    appState.navigateBack()
-                                }
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.Info,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        SguDestructiveButton(
-                            text = bi("Reject request", "رفض الطلب"),
-                            onClick = {
-                                if (staffNote.trim().length < 5) {
-                                    noteValidationError = if (isArabic) {
-                                        "يرجى كتابة سبب رفض الطلب (٥ أحرف على الأقل)."
-                                    } else {
-                                        "Enter a clear reason before rejecting this request."
-                                    }
-                                } else {
-                                    showRejectDialog = true
-                                }
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.Cancel,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(SguSpacing.lg))
-            }
-
-            if (showApproveDialog) {
-                SguConfirmationDialog(
-                    title = if (nextApproveStatus == RequestStatus.COMPLETED) {
-                        bi("Complete request ${request.id}?", "إكمال الطلب ${request.id}؟")
-                    } else {
-                        bi("Approve request ${request.id}?", "الموافقة على الطلب ${request.id}؟")
-                    },
-                    message = bi(
-                        "The student will be notified immediately and the timeline will record your decision.",
-                        "سيتم إشعار الطالب فوراً وتسجيل قرارك في المسار الزمني للطلب."
-                    ),
-                    confirmLabel = if (nextApproveStatus == RequestStatus.COMPLETED) {
-                        bi("Mark completed", "تحديد كمكتمل")
-                    } else {
-                        bi("Approve request", "اعتماد الطلب")
-                    },
-                    dismissLabel = bi("Cancel", "إلغاء"),
-                    onConfirm = {
-                        servicesViewModel.updateRequestStatus(
-                            requestId = request.id,
-                            newStatus = nextApproveStatus,
-                            note = staffNote.trim().ifBlank { null }
-                        )
-                        showApproveDialog = false
-                        appState.navigateBack()
-                    },
-                    onDismiss = { showApproveDialog = false }
-                )
-            }
-
-            if (showRejectDialog) {
-                SguConfirmationDialog(
-                    title = bi("Reject request ${request.id}?", "رفض الطلب ${request.id}؟"),
-                    message = bi(
-                        "This marks the request as Rejected and sends your reason to ${request.requesterNameEn}.",
-                        "سيتم تحديث حالة الطلب إلى مرفوض وإرسال السبب إلى ${request.requesterNameAr}."
-                    ),
-                    confirmLabel = bi("Reject request", "رفض الطلب"),
-                    dismissLabel = bi("Cancel", "إلغاء"),
-                    isDestructive = true,
-                    onConfirm = {
-                        servicesViewModel.updateRequestStatus(
-                            requestId = request.id,
-                            newStatus = RequestStatus.REJECTED,
-                            note = staffNote.trim()
-                        )
-                        showRejectDialog = false
-                        appState.navigateBack()
-                    },
-                    onDismiss = { showRejectDialog = false }
-                )
             }
         }
     }

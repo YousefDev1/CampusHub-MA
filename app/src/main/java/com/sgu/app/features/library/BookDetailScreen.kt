@@ -259,8 +259,9 @@ fun BookDetailScreen(
                                 modifier = Modifier.fillMaxWidth()
                             )
                         } else if (book.isAvailable) {
+                            val loanDays = uiState.data.platformPolicy.libraryLoanDays
                             SguPrimaryButton(
-                                text = bi("Borrow book (14 days)", "استعارة الكتاب (١٤ يوماً)"),
+                                text = bi("Borrow book ($loanDays days)", "استعارة الكتاب ($loanDays يوماً)"),
                                 onClick = { libraryViewModel.borrowBook(book.id) },
                                 leadingIcon = {
                                     Icon(

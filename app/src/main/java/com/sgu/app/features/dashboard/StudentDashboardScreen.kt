@@ -234,8 +234,46 @@ fun StudentDashboardScreen(
                                 totalRequiredCredits = user.totalRequiredCredits,
                                 semesterLabel = uiState.data.currentTermLabel,
                                 onGradesClick = { appState.navigateTo(SguRoute.GradesOverview) },
-                                onTranscriptClick = { appState.navigateTo(SguRoute.GradesOverview) }
+                                onTranscriptClick = { appState.navigateTo(SguRoute.TranscriptView) }
                             )
+                        }
+                    }
+
+                    val totalRemainingDue = uiState.data.financeAssessments.sumOf { it.remainingAmount }
+                    val financeCurrency = uiState.data.financeAssessments.firstOrNull()?.currency ?: "EGP"
+                    if (totalRemainingDue > 0.0) {
+                        item(key = "finance_balance_strip") {
+                            SguCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                tone = SguSurfaceTone.Regular,
+                                shape = SguSurfaceShapes.card,
+                                onClick = { appState.navigateTo(SguRoute.FinanceHub) },
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = bi("Tuition Balance Due", "الرصيد المستحق للمصروفات"),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Text(
+                                            text = String.format(java.util.Locale.US, "%.2f %s", totalRemainingDue, financeCurrency),
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
+                                    Text(
+                                        text = bi("Pay now", "ادفع الآن"),
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
                         }
                     }
 

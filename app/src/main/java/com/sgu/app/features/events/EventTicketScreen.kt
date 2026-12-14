@@ -62,8 +62,7 @@ import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.SguSurfaceTone
 import com.sgu.app.core.designsystem.theme.bi
-import com.sgu.app.navigation.SguPermission
-import com.sgu.app.navigation.SguRbac
+import com.sgu.app.core.model.UserRole
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.SguAppState
 
@@ -284,28 +283,15 @@ fun EventTicketScreen(
                     }
                 }
 
-                val canCheckInAttendees = SguRbac.canPerform(user.role, SguPermission.CHECK_IN_EVENTS)
+                val isStudent = user.role == UserRole.STUDENT
                 if (!event.isCheckedIn) {
-                    if (!event.isRegistered) {
+                    if (!event.isRegistered && isStudent) {
                         SguPrimaryButton(
                             text = bi("Register for event", "التسجيل في الفعالية"),
                             onClick = { eventsViewModel.toggleEventRsvp(event.id) },
                             modifier = Modifier.fillMaxWidth()
                         )
-                    } else if (canCheckInAttendees) {
-                        SguPrimaryButton(
-                            text = bi("Open organizer check-in desk", "فتح مكتب تسجيل الحضور"),
-                            onClick = { appState.navigateTo(SguRoute.EventCheckIn(event.id)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.QrCodeScanner,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else {
+                    } else if (event.isRegistered) {
                         SguSectionCard(
                             title = bi("Venue check-in", "تسجيل الحضور في القاعة"),
                             subtitle = bi(
@@ -320,18 +306,20 @@ fun EventTicketScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    SguSecondaryButton(
-                        text = bi("Rate event", "تقييم الفعالية"),
-                        onClick = { appState.navigateTo(SguRoute.EventFeedbackScreen(event.id)) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Filled.RateReview,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
+                    if (isStudent) {
+                        SguSecondaryButton(
+                            text = bi("Rate event", "تقييم الفعالية"),
+                            onClick = { appState.navigateTo(SguRoute.EventFeedbackScreen(event.id)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.RateReview,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     SguOutlinedButton(
                         text = bi("Done", "تم"),
                         onClick = { appState.navigateBack() },

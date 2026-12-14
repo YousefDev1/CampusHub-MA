@@ -190,12 +190,14 @@ fun AccountSettingsScreen(
                         title = bi("Edit profile details", "تعديل بيانات الملف الشخصي"),
                         onClick = { onNavigate(SguRoute.EditProfile) },
                     )
-                    HorizontalDivider(color = surfaceColors.borderSubtle)
-                    SguSettingsRow(
-                        icon = Icons.Default.School,
-                        title = bi("Academic record & standing", "السجل والوضع الأكاديمي"),
-                        onClick = { onNavigate(SguRoute.AcademicProfile) },
-                    )
+                    if (user.role == com.sgu.app.core.model.UserRole.STUDENT) {
+                        HorizontalDivider(color = surfaceColors.borderSubtle)
+                        SguSettingsRow(
+                            icon = Icons.Default.School,
+                            title = bi("Academic record & standing", "السجل والوضع الأكاديمي"),
+                            onClick = { onNavigate(SguRoute.AcademicProfile) },
+                        )
+                    }
                     HorizontalDivider(color = surfaceColors.borderSubtle)
                     SguSettingsRow(
                         icon = Icons.Default.Palette,
@@ -517,8 +519,8 @@ fun PrivacySettingsScreen(
                     SguSwitchRow(
                         title = bi("Display university email", "إظهار البريد الجامعي"),
                         subtitle = bi(
-                            "Show your university email address on your profile card and study groups.",
-                            "عرض بريدك الجامعي في بطاقة ملفك الشخصي ومجموعات المذاكرة.",
+                            "Show your university email address on your profile card and campus directory.",
+                            "عرض بريدك الجامعي في بطاقة ملفك الشخصي ودليل الجامعة.",
                         ),
                         icon = Icons.Default.Email,
                         checked = privacy.showEmail,
@@ -569,10 +571,10 @@ fun PrivacySettingsScreen(
                     )
                     HorizontalDivider(color = surfaceColors.borderSubtle)
                     SguSwitchRow(
-                        title = bi("Share club and academic badges", "مشاركة شارات الأندية والتميز الأكاديمي"),
+                        title = bi("Share academic honor badges", "مشاركة شارات التميز الأكاديمي"),
                         subtitle = bi(
-                            "Display your honor roll standing and club memberships on your profile.",
-                            "عرض شارات التفوق وعضويات الأندية الطلابية على ملفك.",
+                            "Display your honor roll standing and academic achievements on your profile.",
+                            "عرض شارات التفوق والإنجازات الأكاديمية على ملفك.",
                         ),
                         icon = Icons.Default.WorkspacePremium,
                         checked = privacy.shareAcademicBadges,

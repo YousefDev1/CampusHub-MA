@@ -74,6 +74,7 @@ fun EventDetailScreen(
     eventsViewModel: EventsViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
+    val eventsUiState by eventsViewModel.uiState.collectAsState()
     val isArabic = uiState.isArabic
     val surfaceColors = SguSurfaceTheme.colors
     val event = remember(uiState.data.events, eventId) {
@@ -82,10 +83,7 @@ fun EventDetailScreen(
     val feedbacks = remember(uiState.data.eventFeedbacks, eventId) {
         uiState.data.eventFeedbacks.filter { it.eventId == eventId }
     }
-    val role = uiState.currentUser.role
-    val isOrganizer = role == UserRole.STAFF_STUDENT_AFFAIRS ||
-        role == UserRole.TEACHING_ASSISTANT ||
-        role == UserRole.ADMIN
+    val isStudent = uiState.currentUser.role == UserRole.STUDENT
 
     var showCancelRsvpDialog by rememberSaveable { mutableStateOf(false) }
     val bannerText = if (isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
@@ -224,6 +222,7 @@ fun EventDetailScreen(
                     }
                 }
 
+                if (isStudent) {
                 SguSectionContainer(
                     title = bi("Registration & pass", "التسجيل والتذكرة الرقمية"),
                     subtitle = if (event.isRegistered) {
@@ -242,6 +241,8 @@ fun EventDetailScreen(
                     if (!event.isRegistered) {
                         SguPrimaryButton(
                             text = bi("Register for event", "تأكيد التسجيل في الفعالية"),
+                            loading = eventsUiState.isMutating,
+                            enabled = !eventsUiState.isMutating,
                             onClick = { eventsViewModel.toggleEventRsvp(event.id) },
                             leadingIcon = {
                                 Icon(
@@ -266,32 +267,15 @@ fun EventDetailScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                if (!event.isCheckedIn && !isOrganizer) {
-                                    SguSecondaryButton(
-                                        text = bi("Self check-in", "تسجيل الحضور"),
-                                        onClick = { eventsViewModel.checkInEvent(event.id) },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = Icons.Filled.QrCodeScanner,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                SguOutlinedButton(
-                                    text = bi("Cancel RSVP", "إلغاء التسجيل"),
-                                    onClick = { showCancelRsvpDialog = true },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
+                            SguOutlinedButton(
+                                text = bi("Cancel RSVP", "إلغاء التسجيل"),
+                                enabled = !eventsUiState.isMutating,
+                                onClick = { showCancelRsvpDialog = true },
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
+                }
                 }
 
                 SguSectionContainer(
@@ -344,23 +328,9 @@ fun EventDetailScreen(
                 }
 
                 SguSectionContainer(
-                    title = bi("Check-in & attendee feedback", "تسجيل الحضور وتقييم الفعالية")
+                    title = bi("Attendee feedback", "تقييم الفعالية")
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (isOrganizer) {
-                            SguSecondaryButton(
-                                text = bi("Open organizer check-in desk", "فتح مكتب تسجيل الحضور للمنظمين"),
-                                onClick = { appState.navigateTo(SguRoute.EventCheckIn(event.id)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Filled.QrCodeScanner,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
                         val avgRating = if (feedbacks.isNotEmpty()) {
                             String.format("%.1f", feedbacks.map { it.rating }.average())
                         } else null
@@ -393,18 +363,20 @@ fun EventDetailScreen(
                                 )
                             }
                         }
-                        SguOutlinedButton(
-                            text = bi("Write event feedback", "تقييم الفعالية"),
-                            onClick = { appState.navigateTo(SguRoute.EventFeedbackScreen(event.id)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.RateReview,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        if (isStudent) {
+                            SguOutlinedButton(
+                                text = bi("Write event feedback", "تقييم الفعالية"),
+                                onClick = { appState.navigateTo(SguRoute.EventFeedbackScreen(event.id)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Filled.RateReview,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
 

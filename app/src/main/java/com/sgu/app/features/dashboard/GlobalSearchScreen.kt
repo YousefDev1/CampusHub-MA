@@ -244,7 +244,9 @@ fun GlobalSearchScreen(
         SguStateScaffold(
             isLoading = uiState.isLoading || (uiState.isInitialOrRouteLoading && allSearchableItems.isEmpty()),
             isOffline = uiState.isOffline && allSearchableItems.isEmpty(),
-            errorMessage = if (allSearchableItems.isEmpty()) uiState.screenErrorEn else null,
+            errorMessage = if (allSearchableItems.isEmpty()) {
+                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            } else null,
             isEmpty = false,
             modifier = Modifier
                 .fillMaxSize()

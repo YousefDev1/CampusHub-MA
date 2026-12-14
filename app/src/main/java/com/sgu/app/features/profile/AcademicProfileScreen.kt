@@ -126,10 +126,21 @@ fun AcademicProfileScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RoleBadgePill(role = user.role)
-                        StatusBadge(
-                            status = SguStatus.Approved,
-                            label = bi("Good standing", "وضع أكاديمي ممتاز"),
-                        )
+                        val standingRaw = user.standing?.trim()?.lowercase().orEmpty()
+                        if (standingRaw.isNotBlank()) {
+                            val (standingStatus, standingEn, standingAr) = when (standingRaw) {
+                                "good_standing", "good" -> Triple(SguStatus.Approved, "Good standing", "وضع أكاديمي جيد")
+                                "honors", "deans_list", "dean_list" -> Triple(SguStatus.Approved, "Dean's List", "قائمة الشرف")
+                                "probation", "academic_probation" -> Triple(SguStatus.Pending, "Academic probation", "إنذار أكاديمي")
+                                "warning", "academic_warning" -> Triple(SguStatus.Pending, "Academic warning", "تحذير أكاديمي")
+                                "dismissed", "suspended" -> Triple(SguStatus.Rejected, "Suspended", "موقوف أكاديمياً")
+                                else -> Triple(SguStatus.Submitted, standingRaw.replace('_', ' ').replaceFirstChar { it.uppercase() }, standingRaw)
+                            }
+                            StatusBadge(
+                                status = standingStatus,
+                                label = bi(standingEn, standingAr),
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(

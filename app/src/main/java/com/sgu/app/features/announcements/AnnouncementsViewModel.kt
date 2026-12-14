@@ -9,13 +9,8 @@ import com.sgu.app.core.data.SguDataSnapshot
 import com.sgu.app.core.data.SguRemoteSyncService
 import com.sgu.app.core.data.SguSnapshotStore
 import com.sgu.app.core.data.UserSessionStore
-import com.sgu.app.core.data.createAndPublishAnnouncement
-import com.sgu.app.core.data.deleteAnnouncement
-import com.sgu.app.core.data.editAnnouncement
 import com.sgu.app.core.data.getAnnouncementsPage
 import com.sgu.app.core.data.markAnnouncementRead
-import com.sgu.app.core.data.togglePinAnnouncement
-import com.sgu.app.core.model.AnnouncementScope
 import com.sgu.app.core.network.ApiResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -144,131 +139,11 @@ class AnnouncementsViewModel @Inject constructor(
         }
     }
 
-    fun createAnnouncement(
-        titleEn: String,
-        titleAr: String,
-        bodyEn: String,
-        bodyAr: String,
-        scope: AnnouncementScope,
-        courseId: String?,
-        priority: String,
-        onComplete: (Boolean) -> Unit,
-    ) {
-        val actor = userSessionStore.state.value.currentUser
-        if (!actor.role.canPostOfficialAnnouncements) {
-            onComplete(false)
-            return
-        }
-        val service = syncService ?: run {
-            onComplete(false)
-            return
-        }
-        viewModelScope.launch {
-            when (
-                val res = service.createAndPublishAnnouncement(
-                    title = titleEn.trim().ifBlank { titleAr.trim() },
-                    body = bodyEn.trim().ifBlank { bodyAr.trim() },
-                    priority = priority,
-                    publishImmediately = true
-                )
-            ) {
-                is ApiResult.Success -> {
-                    val resolvedCourseCode = courseId?.takeIf { it.isNotBlank() }?.let { cid ->
-                        snapshotStore.current().courses.firstOrNull { it.id == cid }?.code?.ifBlank { cid } ?: cid
-                    }
-                    val created = res.data.copy(
-                        scope = scope,
-                        courseCode = resolvedCourseCode ?: res.data.courseCode,
-                        titleAr = titleAr.trim().ifBlank { res.data.titleAr },
-                        bodyAr = bodyAr.trim().ifBlank { res.data.bodyAr },
-                    )
-                    updateDataSnapshot(
-                        bannerEn = "Announcement published.",
-                        bannerAr = "تم نشر الإعلان.",
-                    ) { data ->
-                        data.copy(announcements = listOf(created) + data.announcements)
-                    }
-                    onComplete(true)
-                }
-                else -> {
-                    handleBackendFailure(res)
-                    onComplete(false)
-                }
-            }
-        }
-    }
-
-    fun editAnnouncement(
-        announcementId: String,
-        titleEn: String,
-        titleAr: String,
-        bodyEn: String,
-        bodyAr: String,
-        scope: AnnouncementScope,
-        onComplete: (Boolean) -> Unit,
-    ) {
-        if (!userSessionStore.state.value.currentUser.role.canPostOfficialAnnouncements) {
-            onComplete(false)
-            return
-        }
-        val service = syncService ?: run {
-            onComplete(false)
-            return
-        }
-        viewModelScope.launch {
-            when (
-                val res = service.editAnnouncement(
-                    id = announcementId,
-                    title = titleEn.trim().ifBlank { titleAr.trim() },
-                    body = bodyEn.trim().ifBlank { bodyAr.trim() },
-                    priority = null
-                )
-            ) {
-                is ApiResult.Success -> {
-                    val updated = res.data.copy(
-                        scope = scope,
-                        titleAr = titleAr.trim().ifBlank { res.data.titleAr },
-                        bodyAr = bodyAr.trim().ifBlank { res.data.bodyAr },
-                    )
-                    updateDataSnapshot(
-                        bannerEn = "Announcement updated.",
-                        bannerAr = "تم تحديث الإعلان.",
-                    ) { data ->
-                        data.copy(announcements = data.announcements.map { if (it.id == announcementId) updated else it })
-                    }
-                    onComplete(true)
-                }
-                else -> {
-                    handleBackendFailure(res)
-                    onComplete(false)
-                }
-            }
-        }
-    }
-
-    fun deleteAnnouncement(announcementId: String) {
-        if (!userSessionStore.state.value.currentUser.role.canPostOfficialAnnouncements) return
-        val service = syncService ?: return
-        viewModelScope.launch {
-            when (val res = service.deleteAnnouncement(announcementId)) {
-                is ApiResult.Success -> {
-                    updateDataSnapshot(
-                        bannerEn = "Announcement deleted.",
-                        bannerAr = "تم حذف الإعلان.",
-                    ) { data ->
-                        data.copy(announcements = data.announcements.filterNot { it.id == announcementId })
-                    }
-                }
-                else -> handleBackendFailure(res)
-            }
-        }
-    }
-
     fun markAnnouncementRead(announcementId: String) {
-        val service = syncService ?: return
-        viewModelScope.launch {
+        launchGuardedAction(actionKey = "read_ann_$announcementId", showLoading = false) { service, opGeneration ->
             when (val res = service.markAnnouncementRead(announcementId)) {
                 is ApiResult.Success -> {
+                    if (userSessionStore.currentGeneration() != opGeneration) return@launchGuardedAction
                     updateDataSnapshot { data ->
                         data.copy(
                             announcements = data.announcements.map {
@@ -277,30 +152,7 @@ class AnnouncementsViewModel @Inject constructor(
                         )
                     }
                 }
-                else -> handleBackendFailure(res)
-            }
-        }
-    }
-
-    fun togglePinAnnouncement(announcementId: String) {
-        if (!userSessionStore.state.value.currentUser.role.canPostOfficialAnnouncements) return
-        val service = syncService ?: return
-        viewModelScope.launch {
-            when (val res = service.togglePinAnnouncement(announcementId)) {
-                is ApiResult.Success -> {
-                    val pinned = res.data.is_pinned
-                    updateDataSnapshot(
-                        bannerEn = if (pinned) "Announcement pinned." else "Announcement unpinned.",
-                        bannerAr = if (pinned) "تم تثبيت الإعلان." else "تم إلغاء تثبيت الإعلان.",
-                    ) { data ->
-                        data.copy(
-                            announcements = data.announcements.map {
-                                if (it.id == announcementId) it.copy(isPinned = pinned) else it
-                            }
-                        )
-                    }
-                }
-                else -> handleBackendFailure(res)
+                else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
             }
         }
     }

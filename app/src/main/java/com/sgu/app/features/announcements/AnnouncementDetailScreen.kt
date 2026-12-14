@@ -16,8 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -65,11 +63,8 @@ fun AnnouncementDetailScreen(
     announcementsViewModel: AnnouncementsViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
-    val canManage = uiState.currentUser.role.canPostOfficialAnnouncements
     val announcement = uiState.data.announcements.firstOrNull { it.id == announcementId }
     val surfaceColors = SguSurfaceTheme.colors
-
-    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(announcementId, announcement?.isRead) {
         if (announcement != null && !announcement.isRead) {
@@ -84,22 +79,7 @@ fun AnnouncementDetailScreen(
             SguTopBar(
                 title = bi("Announcement details", "تفاصيل الإعلان"),
                 onBack = { appState.navigateBack() },
-                backContentDescription = bi("Navigate back", "العودة"),
-                actions = {
-                    if (announcement != null && canManage) {
-                        IconButton(
-                            onClick = {
-                                appState.navigateTo(SguRoute.CreateAnnouncement(announcement.id))
-                            },
-                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Edit,
-                                contentDescription = bi("Edit announcement", "تعديل الإعلان")
-                            )
-                        }
-                    }
-                }
+                backContentDescription = bi("Navigate back", "العودة")
             )
         }
     ) { innerPadding ->
@@ -302,66 +282,8 @@ fun AnnouncementDetailScreen(
                     }
                 }
 
-                if (canManage) {
-                    SguSectionContainer(
-                        title = bi("Announcement controls", "إدارة الإعلان"),
-                        subtitle = bi(
-                            "Visible to authorized faculty and staff roles",
-                            "متاحة فقط لأعضاء هيئة التدريس والموظفين المخولين"
-                        )
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SguSecondaryButton(
-                                text = bi("Edit notice", "تعديل"),
-                                onClick = {
-                                    appState.navigateTo(SguRoute.CreateAnnouncement(announcement.id))
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Filled.Edit,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            SguDestructiveButton(
-                                text = bi("Delete announcement", "حذف الإعلان"),
-                                onClick = { showDeleteDialog = true },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Filled.Delete,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-
                 Spacer(modifier = Modifier.height(SguSpacing.lg))
             }
         }
-    }
-
-    if (showDeleteDialog && announcement != null) {
-        SguConfirmationDialog(
-            title = bi("Delete announcement?", "حذف الإعلان؟"),
-            message = bi(
-                "\"${announcement.titleEn}\" will be permanently removed for all recipients.",
-                "سيتم حذف الإعلان \"${announcement.titleAr}\" نهائياً لجميع المستلمين."
-            ),
-            confirmLabel = bi("Delete announcement", "حذف الإعلان"),
-            dismissLabel = bi("Cancel", "إلغاء"),
-            isDestructive = true,
-            onConfirm = {
-                announcementsViewModel.deleteAnnouncement(announcement.id)
-                showDeleteDialog = false
-                appState.navigateBack()
-            },
-            onDismiss = { showDeleteDialog = false }
-        )
     }
 }

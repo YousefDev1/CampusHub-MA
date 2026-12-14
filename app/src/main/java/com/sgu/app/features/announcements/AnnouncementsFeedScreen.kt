@@ -23,17 +23,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Domain
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -93,13 +89,10 @@ fun AnnouncementsFeedScreen(
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
-    val canManage = uiState.currentUser.role.canPostOfficialAnnouncements
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedScopeIndex by rememberSaveable { mutableIntStateOf(0) }
     var selectedCategoryIndex by rememberSaveable { mutableIntStateOf(0) }
-    var pendingDelete by remember { mutableStateOf<Announcement?>(null) }
 
     val scopes: List<AnnouncementScope?> = listOf(
         null,
@@ -156,28 +149,6 @@ fun AnnouncementsFeedScreen(
                 } else null,
                 backContentDescription = bi("Navigate back", "العودة")
             )
-        },
-        floatingActionButton = {
-            if (canManage) {
-                ExtendedFloatingActionButton(
-                    onClick = { appState.navigateTo(SguRoute.CreateAnnouncement()) },
-                    modifier = Modifier.padding(bottom = LocalBottomBarHeight.current),
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Filled.Add,
-                            contentDescription = null
-                        )
-                    },
-                    text = {
-                        Text(
-                            text = bi("New announcement", "إعلان جديد"),
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
-            }
         }
     ) { innerPadding ->
         Column(
@@ -185,17 +156,6 @@ fun AnnouncementsFeedScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (canManage) {
-                SguTabBar(
-                    tabs = listOf(
-                        bi("All notices", "جميع الإعلانات"),
-                        bi("Manage", "إدارة الإعلانات")
-                    ),
-                    selectedIndex = selectedTab,
-                    onTabSelected = { selectedTab = it }
-                )
-            }
-
             if (!bannerText.isNullOrBlank()) {
                 AnnouncementFeedbackBanner(
                     message = bannerText,
@@ -262,14 +222,8 @@ fun AnnouncementsFeedScreen(
                             "Official updates from your university, faculty, and courses will appear here.",
                             "ستظهر هنا التحديثات الرسمية من الجامعة والكلية والمقررات الدراسية."
                         ),
-                        actionLabel = if (canManage) bi("Publish announcement", "نشر إعلان") else bi("Refresh feed", "تحديث القائمة"),
-                        onAction = {
-                            if (canManage) {
-                                appState.navigateTo(SguRoute.CreateAnnouncement())
-                            } else {
-                                appState.refreshCurrentScreen()
-                            }
-                        },
+                        actionLabel = bi("Refresh feed", "تحديث القائمة"),
+                        onAction = { appState.refreshCurrentScreen() },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -370,29 +324,6 @@ fun AnnouncementsFeedScreen(
                                 }
                             }
 
-                            if (canManage && selectedTab == 1) {
-                                item(key = "mgmt_summary") {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
-                                    ) {
-                                        SguMetricCard(
-                                            label = bi("Published", "منشورة"),
-                                            value = uiState.data.announcements.size.toString(),
-                                            supportingText = bi("Active notices", "إعلانات نشطة"),
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        SguMetricCard(
-                                            label = bi("Pinned", "مثبتة"),
-                                            value = uiState.data.announcements.count { it.isPinned }.toString(),
-                                            supportingText = bi("Highlighted", "في الأعلى"),
-                                            accentColor = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                }
-                            }
-
                             if (filteredAnnouncements.isEmpty()) {
                                 item(key = "no_results") {
                                     EmptyStateView(
@@ -418,15 +349,9 @@ fun AnnouncementsFeedScreen(
                                 items(filteredAnnouncements, key = { it.id }) { item ->
                                     AnnouncementFeedCard(
                                         announcement = item,
-                                        showManageControls = canManage && selectedTab == 1,
                                         onOpen = {
                                             appState.navigateTo(SguRoute.AnnouncementDetail(item.id))
-                                        },
-                                        onTogglePin = { announcementsViewModel.togglePinAnnouncement(item.id) },
-                                        onEdit = {
-                                            appState.navigateTo(SguRoute.CreateAnnouncement(item.id))
-                                        },
-                                        onRequestDelete = { pendingDelete = item }
+                                        }
                                     )
                                 }
                             }
@@ -436,35 +361,13 @@ fun AnnouncementsFeedScreen(
             }
         }
     }
-
-    pendingDelete?.let { target ->
-        SguConfirmationDialog(
-            title = bi("Delete announcement?", "حذف الإعلان؟"),
-            message = bi(
-                "\"${target.titleEn}\" will be removed permanently for all students and staff.",
-                "سيتم حذف الإعلان \"${target.titleAr}\" نهائياً من جميع الحسابات."
-            ),
-            confirmLabel = bi("Delete announcement", "حذف الإعلان"),
-            dismissLabel = bi("Cancel", "إلغاء"),
-            isDestructive = true,
-            onConfirm = {
-                announcementsViewModel.deleteAnnouncement(target.id)
-                pendingDelete = null
-            },
-            onDismiss = { pendingDelete = null }
-        )
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AnnouncementFeedCard(
     announcement: Announcement,
-    showManageControls: Boolean,
     onOpen: () -> Unit,
-    onEdit: () -> Unit,
-    onRequestDelete: () -> Unit,
-    onTogglePin: (() -> Unit)? = null
 ) {
     val cardContent: @Composable () -> Unit = {
         val extended = SguTheme.extendedColors
@@ -611,52 +514,6 @@ internal fun AnnouncementFeedCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-        }
-
-        if (showManageControls) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (onTogglePin != null) {
-                    IconButton(
-                        onClick = onTogglePin,
-                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.PushPin,
-                            contentDescription = if (announcement.isPinned) {
-                                bi("Unpin announcement", "إلغاء تثبيت الإعلان")
-                            } else {
-                                bi("Pin announcement", "تثبيت الإعلان")
-                            },
-                            tint = if (announcement.isPinned) MaterialTheme.colorScheme.primary else surfaceColors.textSecondary
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = onEdit,
-                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Edit,
-                        contentDescription = bi("Edit announcement", "تعديل الإعلان"),
-                        tint = surfaceColors.iconAccent
-                    )
-                }
-                IconButton(
-                    onClick = onRequestDelete,
-                    modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Delete,
-                        contentDescription = bi("Delete announcement", "حذف الإعلان"),
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                }
             }
         }
     }

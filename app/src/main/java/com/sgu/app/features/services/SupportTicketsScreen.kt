@@ -158,19 +158,21 @@ fun SupportTicketsScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { appState.navigateTo(SguRoute.CreateTicket) },
-                modifier = Modifier.padding(bottom = LocalBottomBarHeight.current),
-                icon = { Icon(imageVector = Icons.Filled.Add, contentDescription = null) },
-                text = {
-                    Text(
-                        text = bi("New ticket", "تذكرة جديدة"),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            )
+            if (uiState.currentUser.role == UserRole.STUDENT) {
+                ExtendedFloatingActionButton(
+                    onClick = { appState.navigateTo(SguRoute.CreateTicket) },
+                    modifier = Modifier.padding(bottom = LocalBottomBarHeight.current),
+                    icon = { Icon(imageVector = Icons.Filled.Add, contentDescription = null) },
+                    text = {
+                        Text(
+                            text = bi("New ticket", "تذكرة جديدة"),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            }
         }
     ) { innerPadding ->
         Column(
@@ -183,6 +185,7 @@ fun SupportTicketsScreen(
                     message = bannerText,
                     dismissDescription = bi("Dismiss message", "إغلاق الرسالة"),
                     onDismiss = { appState.clearBannerMessage() },
+                    isError = uiState.isBannerError,
                     modifier = Modifier.padding(
                         horizontal = SguSpacing.screenHorizontal,
                         vertical = SguSpacing.sm

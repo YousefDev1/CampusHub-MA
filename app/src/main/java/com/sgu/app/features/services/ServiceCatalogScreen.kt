@@ -99,7 +99,6 @@ fun ServiceCatalogScreen(
             Triple("Academic Records", "Enrollment & records", "القيد والسجلات"),
             Triple("Academic Petitions", "Petitions & appeals", "الالتماسات"),
             Triple("Campus Identity", "ID cards", "البطاقات الجامعية"),
-            Triple("Financial", "Financial", "المالية"),
             Triple("IT", "IT & access", "تكنولوجيا المعلومات"),
             Triple("Housing", "Housing", "الإسكان")
         )

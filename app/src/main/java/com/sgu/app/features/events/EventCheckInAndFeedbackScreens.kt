@@ -15,18 +15,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,364 +36,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sgu.app.core.data.getEventAttendees
 import com.sgu.app.core.designsystem.components.buttons.SguPrimaryButton
-import com.sgu.app.core.designsystem.components.buttons.SguSecondaryButton
-import com.sgu.app.core.designsystem.components.buttons.SguTextButton
 import com.sgu.app.core.designsystem.components.cards.SguCardVariant
-import com.sgu.app.core.designsystem.components.cards.SguMetricCard
-import com.sgu.app.core.designsystem.components.cards.SguSectionCard
 import com.sgu.app.core.designsystem.components.cards.SguSurfaceCard
 import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
 import com.sgu.app.core.designsystem.components.feedback.ErrorBanner
 import com.sgu.app.core.designsystem.components.feedback.SguDetailSkeleton
-import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
 import com.sgu.app.core.designsystem.components.feedback.SuccessBanner
 import com.sgu.app.core.designsystem.components.inputs.SguTextField
 import com.sgu.app.core.designsystem.components.navigation.SguTopBar
 import com.sgu.app.core.designsystem.components.surfaces.SguSectionContainer
 import com.sgu.app.core.designsystem.theme.SguSpacing
-import com.sgu.app.core.designsystem.theme.SguSurfaceTone
 import com.sgu.app.core.designsystem.theme.SguTheme
 import com.sgu.app.core.designsystem.theme.bi
-import com.sgu.app.core.network.ApiResult
-import com.sgu.app.core.network.EventAttendeeDto
-import com.sgu.app.navigation.SguPermission
-import com.sgu.app.navigation.SguRbac
-import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.SguAppState
-
-@Composable
-fun EventCheckInScreen(
-    eventId: String,
-    appState: SguAppState,
-    modifier: Modifier = Modifier,
-    eventsViewModel: EventsViewModel = viewModel()
-) {
-    val uiState by appState.uiState.collectAsState()
-    val event = remember(uiState.data.events, eventId) {
-        uiState.data.events.firstOrNull { it.id == eventId }
-    }
-    val role = uiState.currentUser.role
-    val isOrganizer = SguRbac.canPerform(role, SguPermission.CHECK_IN_EVENTS)
-
-    var passCodeInput by rememberSaveable { mutableStateOf("") }
-    var deskErrorMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    var attendees by remember(eventId) { mutableStateOf<List<EventAttendeeDto>>(emptyList()) }
-    var attendeesLoaded by remember(eventId) { mutableStateOf(false) }
-    var isLoadingAttendees by remember(eventId) { mutableStateOf(false) }
-    var attendeesError by remember(eventId) { mutableStateOf<String?>(null) }
-    var refreshNonce by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(eventId, isOrganizer, uiState.isOffline, refreshNonce) {
-        if (!isOrganizer || uiState.isOffline) return@LaunchedEffect
-        val service = appState.syncService ?: return@LaunchedEffect
-        isLoadingAttendees = true
-        attendeesError = null
-        when (val res = service.getEventAttendees(eventId)) {
-            is ApiResult.Success -> {
-                attendees = res.data
-                attendeesLoaded = true
-                attendeesError = null
-            }
-            is ApiResult.HttpError -> {
-                attendeesError = res.message.ifBlank {
-                    bi(
-                        "Unable to load event attendees.",
-                        "تعذر تحميل قائمة حضور الفعالية.",
-                        uiState.isArabic
-                    )
-                }
-            }
-            is ApiResult.NetworkError -> {
-                attendeesError = res.message.ifBlank {
-                    bi(
-                        "Network error loading attendees.",
-                        "خطأ في الشبكة أثناء تحميل قائمة الحضور.",
-                        uiState.isArabic
-                    )
-                }
-            }
-        }
-        isLoadingAttendees = false
-    }
-
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = Color.Transparent,
-        topBar = {
-            SguTopBar(
-                title = bi("Event check-in", "تسجيل حضور الفعالية"),
-                subtitle = event?.let { bi(it.titleEn, it.titleAr) },
-                onBack = { appState.navigateBack() },
-                backContentDescription = bi("Navigate back", "العودة")
-            )
-        }
-    ) { innerPadding ->
-        if (event == null && uiState.isInitialOrRouteLoading) {
-            SguDetailSkeleton(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            )
-        } else if (event == null) {
-            EmptyStateView(
-                icon = Icons.Filled.Event,
-                title = bi("Event not found", "الفعالية غير موجودة"),
-                description = bi("Select an active campus event to check in.", "اختر فعالية نشطة لتسجيل الحضور."),
-                actionLabel = bi("Back", "رجوع"),
-                onAction = { appState.navigateBack() },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            )
-        } else if (!isOrganizer) {
-            val bannerMsg = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(SguSpacing.screenHorizontal),
-                verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
-            ) {
-                if (!bannerMsg.isNullOrBlank()) {
-                    if (uiState.isBannerError) {
-                        ErrorBanner(message = bannerMsg)
-                    } else {
-                        SuccessBanner(message = bannerMsg)
-                    }
-                }
-                SguSectionContainer(
-                    title = bi("Event pass & attendance", "تذكرة الفعالية والحضور"),
-                    subtitle = bi(event.locationEn, event.locationAr),
-                    tone = SguSurfaceTone.Hero
-                ) {
-                    EventStatusPill(
-                        isRegistered = event.isRegistered,
-                        isCheckedIn = event.isCheckedIn
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = if (event.isCheckedIn) {
-                            bi(
-                                "You are checked in with pass ${event.ticketCode}.",
-                                "تم تسجيل حضورك بالتذكرة ${event.ticketCode}."
-                            )
-                        } else if (event.isRegistered) {
-                            bi(
-                                "Present your digital QR pass (${event.ticketCode}) to an organizer at ${event.locationEn} to check in.",
-                                "أبرز تذكرتك الرقمية (${event.ticketCode}) للمنظم عند مدخل ${event.locationAr} لتأكيد الحضور."
-                            )
-                        } else {
-                            bi(
-                                "Register for this event first to receive your digital check-in pass.",
-                                "سجل في الفعالية أولاً للحصول على بطاقة الدخول الرقمية."
-                            )
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    if (event.isCheckedIn || event.isRegistered) {
-                        SguPrimaryButton(
-                            text = bi("View event pass", "عرض التذكرة الرقمية"),
-                            onClick = { appState.navigateTo(SguRoute.EventTicket(event.id)) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.QrCodeScanner,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else {
-                        SguPrimaryButton(
-                            text = bi("Register for event", "التسجيل في الفعالية"),
-                            onClick = { eventsViewModel.toggleEventRsvp(event.id) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
-        } else {
-            val bannerMsg = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
-            val registeredTotal = if (attendeesLoaded) attendees.size else event.attendeesCount
-            val checkedInTotal = attendees.count { it.is_checked_in }
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(SguSpacing.screenHorizontal),
-                verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
-            ) {
-                val activeError = deskErrorMessage ?: if (uiState.isBannerError) bannerMsg else null
-                if (!activeError.isNullOrBlank()) {
-                    ErrorBanner(message = activeError)
-                } else if (!bannerMsg.isNullOrBlank()) {
-                    SuccessBanner(message = bannerMsg)
-                }
-
-                SguMetricCard(
-                    label = bi("Registered attendees", "المسجلون في الفعالية"),
-                    value = registeredTotal.toString(),
-                    supportingText = if (attendeesLoaded) {
-                        bi(
-                            "$checkedInTotal checked in · Cap ${event.capacity}",
-                            "حضر $checkedInTotal · السعة ${event.capacity}"
-                        )
-                    } else {
-                        bi("Cap ${event.capacity}", "السعة ${event.capacity}")
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                SguSectionContainer(
-                    title = bi("Verify pass code", "التحقق من رمز التذكرة"),
-                    subtitle = bi(
-                        "Enter an attendee ticket code or registration ID to confirm check-in.",
-                        "أدخل رمز التذكرة أو رقم التسجيل لتأكيد حضور المشارك."
-                    )
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SguTextField(
-                            value = passCodeInput,
-                            onValueChange = {
-                                passCodeInput = it
-                                deskErrorMessage = null
-                            },
-                            label = bi("Event pass or registration code", "رمز التذكرة أو رقم التسجيل"),
-                            placeholder = event.ticketCode
-                        )
-                        SguPrimaryButton(
-                            text = bi("Verify & check in", "تحقق وسجل الحضور"),
-                            onClick = {
-                                val trimmedCode = passCodeInput.trim()
-                                if (trimmedCode.isEmpty()) {
-                                    deskErrorMessage = bi(
-                                        "Enter a valid pass code or registration ID.",
-                                        "أدخل رمز التذكرة أو رقم التسجيل أولاً.",
-                                        uiState.isArabic
-                                    )
-                                } else {
-                                    deskErrorMessage = null
-                                    eventsViewModel.checkInEvent(event.id, trimmedCode)
-                                    passCodeInput = ""
-                                    refreshNonce++
-                                }
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.QrCodeScanner,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-
-                SguSectionCard(
-                    title = bi("Attendee roster", "قائمة الحضور"),
-                    subtitle = bi("Synced from event check-in endpoint", "تتم مزامنتها من الخادم")
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        SguTextButton(
-                            text = bi("Refresh roster", "تحديث القائمة"),
-                            onClick = { refreshNonce++ },
-                            enabled = !isLoadingAttendees && !uiState.isOffline
-                        )
-                    }
-                    when {
-                        isLoadingAttendees && attendees.isEmpty() -> {
-                            SkeletonCardList(count = 3)
-                        }
-                        !attendeesError.isNullOrBlank() && attendees.isEmpty() -> {
-                            ErrorBanner(message = attendeesError!!)
-                        }
-                        attendees.isEmpty() -> {
-                            EmptyStateView(
-                                icon = Icons.Filled.Event,
-                                title = bi("No attendees yet", "لا يوجد مسجلون بعد"),
-                                description = bi(
-                                    "Registered participants will appear here once they RSVP for this event.",
-                                    "سيظهر المشاركون المسجلون هنا فور تأكيد تسجيلهم في الفعالية."
-                                )
-                            )
-                        }
-                        else -> {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                attendees.forEachIndexed { index, attendee ->
-                                    if (index > 0) {
-                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                    }
-                                    val displayName = if (uiState.isArabic) {
-                                        attendee.name_ar?.takeIf { it.isNotBlank() }
-                                            ?: attendee.name?.takeIf { it.isNotBlank() }
-                                            ?: attendee.email.orEmpty()
-                                    } else {
-                                        attendee.name?.takeIf { it.isNotBlank() }
-                                            ?: attendee.name_ar?.takeIf { it.isNotBlank() }
-                                            ?: attendee.email.orEmpty()
-                                    }.ifBlank { bi("Attendee", "مشارك") }
-                                    val meta = attendee.student_number?.takeIf { it.isNotBlank() }
-                                        ?: attendee.user_code?.takeIf { it.isNotBlank() }
-                                        ?: attendee.email.orEmpty()
-                                    val regId = attendee.public_id?.takeIf { it.isNotBlank() }
-                                        ?: attendee.id?.takeIf { it.isNotBlank() }
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = displayName,
-                                                style = MaterialTheme.typography.titleSmall,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            if (meta.isNotBlank()) {
-                                                Text(
-                                                    text = meta,
-                                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                        if (attendee.is_checked_in) {
-                                            EventStatusPill(isRegistered = true, isCheckedIn = true)
-                                        } else {
-                                            SguSecondaryButton(
-                                                text = bi("Check in", "تسجيل"),
-                                                enabled = regId != null,
-                                                onClick = {
-                                                    if (regId != null) {
-                                                        eventsViewModel.checkInEvent(event.id, regId)
-                                                        refreshNonce++
-                                                    }
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(SguSpacing.lg))
-            }
-        }
-    }
-}
 
 @Composable
 fun EventFeedbackScreen(
@@ -407,6 +59,7 @@ fun EventFeedbackScreen(
     eventsViewModel: EventsViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
+    val eventsUiState by eventsViewModel.uiState.collectAsState()
     val event = remember(uiState.data.events, eventId) {
         uiState.data.events.firstOrNull { it.id == eventId }
     }
@@ -539,7 +192,8 @@ fun EventFeedbackScreen(
 
                         SguPrimaryButton(
                             text = bi("Submit feedback", "إرسال التقييم"),
-                            loading = uiState.isLoading,
+                            loading = eventsUiState.isMutating,
+                            enabled = !eventsUiState.isMutating,
                             onClick = {
                                 attemptedSubmit = true
                                 if (comment.trim().length >= 5) {

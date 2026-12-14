@@ -96,6 +96,7 @@ import com.sgu.app.core.designsystem.theme.SguSurfaceElevation
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.NavyPrimary
 import com.sgu.app.core.designsystem.theme.RoyalSecondary
+import com.sgu.app.core.designsystem.theme.bi
 import kotlin.math.max
 
 data class SguNavItem(
@@ -112,7 +113,7 @@ fun SguTopBar(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
-    backContentDescription: String = "Back",
+    backContentDescription: String = bi("Back", "رجوع"),
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val surface = SguSurfaceTheme.colors

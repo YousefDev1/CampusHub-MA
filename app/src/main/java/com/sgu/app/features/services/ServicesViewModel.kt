@@ -105,16 +105,25 @@ class ServicesViewModel @Inject constructor(
         setBanner(en, ar, isError = true)
     }
 
-    private fun requirePermission(permission: SguPermission): Boolean =
-        SguPermissionHelper.checkPermission(userSessionStore.state.value.currentUser.role, permission) { en, ar ->
-            setBanner(en, ar, isError = true)
-        }
+    private fun requireStudent(): Boolean {
+        if (userSessionStore.state.value.currentUser.role == UserRole.STUDENT) return true
+        setBanner(
+            en = "This action is only available for student accounts.",
+            ar = "هذا الإجراء متاح لحسابات الطلاب فقط.",
+            isError = true,
+        )
+        return false
+    }
 
     private fun formatIsoToLocalTimestamp(raw: String?): String = SguTimeFormatters.formatIsoToLocalTimestamp(raw)
 
     private fun formatNowLocalTimestamp(): String = SguTimeFormatters.formatNowLocalTimestamp()
 
     fun submitServiceRequest(serviceId: String, notes: String, onResult: (AdminRequest?) -> Unit = {}) {
+        if (!requireStudent()) {
+            onResult(null)
+            return
+        }
         val user = userSessionStore.state.value.currentUser
         executor.launch(
             scope = viewModelScope,
@@ -154,6 +163,10 @@ class ServicesViewModel @Inject constructor(
         mediaFileId: String? = null,
         onComplete: (Boolean) -> Unit = {},
     ) {
+        if (!requireStudent()) {
+            onComplete(false)
+            return
+        }
         val user = userSessionStore.state.value.currentUser
         executor.launch(
             scope = viewModelScope,
@@ -219,40 +232,6 @@ class ServicesViewModel @Inject constructor(
         }
     }
 
-    fun updateRequestStatus(requestId: String, newStatus: RequestStatus, note: String? = null) {
-        if (!requirePermission(SguPermission.MANAGE_STAFF_REQUESTS)) return
-        val statusSlug = when (newStatus) {
-            RequestStatus.PENDING -> "pending"
-            RequestStatus.IN_REVIEW -> "in_review"
-            RequestStatus.INFO_REQUESTED -> "info_requested"
-            RequestStatus.APPROVED -> "approved"
-            RequestStatus.REJECTED -> "rejected"
-            RequestStatus.COMPLETED -> "completed"
-        }
-        executor.launch(
-            scope = viewModelScope,
-            actionKey = "srv_status_$requestId",
-            isOffline = ::isOffline,
-            currentGeneration = userSessionStore::currentGeneration,
-            onOffline = ::setOfflineBanner,
-        ) { opGeneration ->
-            when (val res = syncService!!.updateServiceRequestStatus(requestId, statusSlug, note?.takeIf { it.isNotBlank() })) {
-                is ApiResult.Success -> {
-                    if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                    snapshotStore.update { snap ->
-                        snap.copy(
-                            adminRequests = snap.adminRequests.map { req ->
-                                if (req.id == requestId) req.copy(status = newStatus) else req
-                            },
-                        )
-                    }
-                    setBanner("Request status updated.", "تم تحديث حالة الطلب.")
-                }
-                else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
-            }
-        }
-    }
-
     fun submitComplaint(
         subject: String,
         category: String,
@@ -260,6 +239,10 @@ class ServicesViewModel @Inject constructor(
         isAnonymous: Boolean,
         onResult: (ComplaintItem?) -> Unit = {},
     ) {
+        if (!requireStudent()) {
+            onResult(null)
+            return
+        }
         executor.launch(
             scope = viewModelScope,
             actionKey = "submit_complaint_${subject.hashCode()}",
@@ -268,67 +251,33 @@ class ServicesViewModel @Inject constructor(
             onOffline = { setOfflineBanner(); onResult(null) },
             onDuplicate = { onResult(null) },
         ) { opGeneration ->
-            when (
-                val res = syncService!!.createComplaint(
-                    category = category.trim().lowercase().replace(' ', '_').ifBlank { "general" },
-                    subject = subject.trim(),
-                    description = description.trim(),
-                    isAnonymous = isAnonymous,
-                )
-            ) {
-                is ApiResult.Success -> {
-                    if (userSessionStore.currentGeneration() != opGeneration) {
+            _uiState.update { it.copy(isMutating = true) }
+            try {
+                when (
+                    val res = syncService!!.createComplaint(
+                        category = category.trim().lowercase().replace(' ', '_').ifBlank { "general" },
+                        subject = subject.trim(),
+                        description = description.trim(),
+                        isAnonymous = isAnonymous,
+                    )
+                ) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) {
+                            onResult(null)
+                            return@launch
+                        }
+                        val created = res.data
+                        snapshotStore.update { data -> data.copy(complaints = listOf(created) + data.complaints) }
+                        setBanner("Complaint ${created.id} recorded.", "تم تسجيل الشكوى رقم ${created.id}.")
+                        onResult(created)
+                    }
+                    else -> {
+                        if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
                         onResult(null)
-                        return@launch
                     }
-                    val created = res.data
-                    snapshotStore.update { data -> data.copy(complaints = listOf(created) + data.complaints) }
-                    setBanner("Complaint ${created.id} recorded.", "تم تسجيل الشكوى رقم ${created.id}.")
-                    onResult(created)
                 }
-                else -> {
-                    if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
-                    onResult(null)
-                }
-            }
-        }
-    }
-
-    fun updateComplaintStatus(complaintId: String, status: RequestStatus, note: String?) {
-        if (!requirePermission(SguPermission.MANAGE_COMPLAINTS)) return
-        val statusSlug = when (status) {
-            RequestStatus.PENDING -> "open"
-            RequestStatus.IN_REVIEW -> "under_review"
-            RequestStatus.INFO_REQUESTED -> "investigating"
-            RequestStatus.APPROVED, RequestStatus.COMPLETED -> "resolved"
-            RequestStatus.REJECTED -> "dismissed"
-        }
-        executor.launch(
-            scope = viewModelScope,
-            actionKey = "complaint_status_$complaintId",
-            isOffline = ::isOffline,
-            currentGeneration = userSessionStore::currentGeneration,
-            onOffline = ::setOfflineBanner,
-        ) { opGeneration ->
-            when (val res = syncService!!.updateComplaintStatus(complaintId, statusSlug, note?.takeIf { it.isNotBlank() })) {
-                is ApiResult.Success -> {
-                    if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                    snapshotStore.update { snap ->
-                        snap.copy(
-                            complaints = snap.complaints.map { item ->
-                                if (item.id == complaintId) {
-                                    item.copy(
-                                        status = status,
-                                        resolutionNoteEn = note?.takeIf { it.isNotBlank() } ?: item.resolutionNoteEn,
-                                        resolutionNoteAr = note?.takeIf { it.isNotBlank() } ?: item.resolutionNoteAr,
-                                    )
-                                } else item
-                            },
-                        )
-                    }
-                    setBanner("Complaint status updated.", "تم تحديث حالة الشكوى.")
-                }
-                else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+            } finally {
+                _uiState.update { it.copy(isMutating = false) }
             }
         }
     }
@@ -363,6 +312,10 @@ class ServicesViewModel @Inject constructor(
         priority: TicketPriority,
         onResult: (SupportTicket?) -> Unit = {},
     ) {
+        if (!requireStudent()) {
+            onResult(null)
+            return
+        }
         val user = userSessionStore.state.value.currentUser
         val normalizedPriority = when (priority) {
             TicketPriority.LOW -> "low"
@@ -378,34 +331,40 @@ class ServicesViewModel @Inject constructor(
             onOffline = { setOfflineBanner(); onResult(null) },
             onDuplicate = { onResult(null) },
         ) { opGeneration ->
-            when (
-                val res = syncService!!.createSupportTicket(
-                    category = category.trim().lowercase().replace(' ', '_').ifBlank { "it" },
-                    subject = subject.trim(),
-                    description = description.trim(),
-                    priority = normalizedPriority,
-                    currentUser = user,
-                )
-            ) {
-                is ApiResult.Success -> {
-                    if (userSessionStore.currentGeneration() != opGeneration) {
-                        onResult(null)
-                        return@launch
+            _uiState.update { it.copy(isMutating = true) }
+            try {
+                when (
+                    val res = syncService!!.createSupportTicket(
+                        category = category.trim().lowercase().replace(' ', '_').ifBlank { "it" },
+                        subject = subject.trim(),
+                        description = description.trim(),
+                        priority = normalizedPriority,
+                        currentUser = user,
+                    )
+                ) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) {
+                            onResult(null)
+                            return@launch
+                        }
+                        val created = res.data
+                        snapshotStore.update { data -> data.copy(supportTickets = listOf(created) + data.supportTickets) }
+                        setBanner("Support ticket ${created.id} opened.", "تم فتح تذكرة الدعم رقم ${created.id}.")
+                        onResult(created)
                     }
-                    val created = res.data
-                    snapshotStore.update { data -> data.copy(supportTickets = listOf(created) + data.supportTickets) }
-                    setBanner("Support ticket ${created.id} opened.", "تم فتح تذكرة الدعم رقم ${created.id}.")
-                    onResult(created)
+                    else -> {
+                        if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                        onResult(null)
+                    }
                 }
-                else -> {
-                    if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
-                    onResult(null)
-                }
+            } finally {
+                _uiState.update { it.copy(isMutating = false) }
             }
         }
     }
 
     fun replyToSupportTicket(ticketId: String, messageText: String) {
+        if (!requireStudent()) return
         val trimmed = messageText.trim()
         if (trimmed.isEmpty()) return
         val user = userSessionStore.state.value.currentUser
@@ -416,75 +375,48 @@ class ServicesViewModel @Inject constructor(
             currentGeneration = userSessionStore::currentGeneration,
             onOffline = ::setOfflineBanner,
         ) { opGeneration ->
-            when (val res = syncService!!.replySupportTicket(ticketId, trimmed)) {
-                is ApiResult.Success -> {
-                    if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                    val msg = SupportMessage(
-                        id = res.data.id,
-                        ticketId = ticketId,
-                        senderNameEn = user.nameEn,
-                        senderNameAr = user.nameAr,
-                        isStaff = user.role == UserRole.STAFF_SUPPORT || user.role == UserRole.ADMIN,
-                        bodyEn = res.data.body.ifBlank { trimmed },
-                        bodyAr = res.data.body.ifBlank { trimmed },
-                        timestamp = formatIsoToLocalTimestamp(res.data.created_at).ifBlank { formatNowLocalTimestamp() },
-                    )
-                    snapshotStore.update { data ->
-                        data.copy(
-                            supportTickets = data.supportTickets.map { tkt ->
-                                if (tkt.id == ticketId) {
-                                    tkt.copy(
-                                        status = if (tkt.status == TicketStatus.OPEN && msg.isStaff) TicketStatus.IN_PROGRESS else tkt.status,
-                                        updatedAt = msg.timestamp,
-                                        messages = tkt.messages + msg,
-                                    )
-                                } else tkt
-                            },
+            _uiState.update { it.copy(isMutating = true) }
+            try {
+                when (val res = syncService!!.replySupportTicket(ticketId, trimmed)) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
+                        val msg = SupportMessage(
+                            id = res.data.id,
+                            ticketId = ticketId,
+                            senderNameEn = user.nameEn,
+                            senderNameAr = user.nameAr,
+                            isStaff = false,
+                            bodyEn = res.data.body.ifBlank { trimmed },
+                            bodyAr = res.data.body.ifBlank { trimmed },
+                            timestamp = formatIsoToLocalTimestamp(res.data.created_at).ifBlank { formatNowLocalTimestamp() },
+                        )
+                        snapshotStore.update { data ->
+                            data.copy(
+                                supportTickets = data.supportTickets.map { tkt ->
+                                    if (tkt.id == ticketId) {
+                                        tkt.copy(
+                                            updatedAt = msg.timestamp,
+                                            messages = tkt.messages + msg,
+                                        )
+                                    } else tkt
+                                },
+                            )
+                        }
+                        setBanner(
+                            en = "Reply sent on ticket $ticketId.",
+                            ar = "تم إرسال الرد على التذكرة $ticketId.",
                         )
                     }
-                    setBanner(
-                        en = "Reply sent on ticket $ticketId.",
-                        ar = "تم إرسال الرد على التذكرة $ticketId.",
-                    )
+                    else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
                 }
-                else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
-            }
-        }
-    }
-
-    fun updateTicketStatus(ticketId: String, status: TicketStatus) {
-        if (!requirePermission(SguPermission.MANAGE_SUPPORT_TICKETS)) return
-        val statusSlug = when (status) {
-            TicketStatus.OPEN -> "open"
-            TicketStatus.IN_PROGRESS -> "in_progress"
-            TicketStatus.RESOLVED -> "resolved"
-            TicketStatus.CLOSED -> "closed"
-        }
-        executor.launch(
-            scope = viewModelScope,
-            actionKey = "ticket_status_$ticketId",
-            isOffline = ::isOffline,
-            currentGeneration = userSessionStore::currentGeneration,
-            onOffline = ::setOfflineBanner,
-        ) { opGeneration ->
-            when (val res = syncService!!.updateSupportTicketStatus(ticketId, statusSlug)) {
-                is ApiResult.Success -> {
-                    if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                    snapshotStore.update { snap ->
-                        snap.copy(
-                            supportTickets = snap.supportTickets.map { t ->
-                                if (t.id == ticketId) t.copy(status = status) else t
-                            },
-                        )
-                    }
-                    setBanner("Ticket status updated.", "تم تحديث حالة التذكرة.")
-                }
-                else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+            } finally {
+                _uiState.update { it.copy(isMutating = false) }
             }
         }
     }
 
     fun rateSupportTicket(ticketId: String, rating: Int, feedback: String) {
+        if (!requireStudent()) return
         val clamped = rating.coerceIn(1, 5)
         executor.launch(
             scope = viewModelScope,
@@ -493,26 +425,31 @@ class ServicesViewModel @Inject constructor(
             currentGeneration = userSessionStore::currentGeneration,
             onOffline = ::setOfflineBanner,
         ) { opGeneration ->
-            when (val res = syncService!!.rateSupportTicket(ticketId, clamped, feedback.trim().takeIf { it.isNotBlank() })) {
-                is ApiResult.Success -> {
-                    if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                    val trimmedFeedback = feedback.trim().takeIf { it.isNotBlank() }
-                    snapshotStore.update { snap ->
-                        snap.copy(
-                            supportTickets = snap.supportTickets.map { t ->
-                                if (t.id == ticketId) {
-                                    t.copy(
-                                        rating = clamped,
-                                        ratingFeedbackEn = trimmedFeedback,
-                                        ratingFeedbackAr = trimmedFeedback,
-                                    )
-                                } else t
-                            },
-                        )
+            _uiState.update { it.copy(isMutating = true) }
+            try {
+                when (val res = syncService!!.rateSupportTicket(ticketId, clamped, feedback.trim().takeIf { it.isNotBlank() })) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
+                        val trimmedFeedback = feedback.trim().takeIf { it.isNotBlank() }
+                        snapshotStore.update { snap ->
+                            snap.copy(
+                                supportTickets = snap.supportTickets.map { t ->
+                                    if (t.id == ticketId) {
+                                        t.copy(
+                                            rating = clamped,
+                                            ratingFeedbackEn = trimmedFeedback,
+                                            ratingFeedbackAr = trimmedFeedback,
+                                        )
+                                    } else t
+                                },
+                            )
+                        }
+                        setBanner("Thank you for rating support.", "شكراً لتقييمك خدمة الدعم.")
                     }
-                    setBanner("Thank you for rating support.", "شكراً لتقييمك خدمة الدعم.")
+                    else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
                 }
-                else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+            } finally {
+                _uiState.update { it.copy(isMutating = false) }
             }
         }
     }

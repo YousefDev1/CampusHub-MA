@@ -121,7 +121,7 @@ fun ChatBubble(
                             Box(modifier = Modifier.size(width = 18.dp, height = 14.dp)) {
                                 Icon(
                                     imageVector = Icons.Default.Check,
-                                    contentDescription = "Read",
+                                    contentDescription = com.sgu.app.core.designsystem.theme.bi("Read", "مقروءة"),
                                     tint = contentColor,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -137,7 +137,7 @@ fun ChatBubble(
                         } else {
                             Icon(
                                 imageVector = Icons.Default.Check,
-                                contentDescription = "Sent",
+                                contentDescription = com.sgu.app.core.designsystem.theme.bi("Sent", "تم الإرسال"),
                                 tint = contentColor.copy(alpha = 0.75f),
                                 modifier = Modifier.size(14.dp)
                             )

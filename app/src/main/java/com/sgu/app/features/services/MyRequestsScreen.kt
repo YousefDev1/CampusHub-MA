@@ -327,7 +327,7 @@ fun MyRequestsScreen(
                                         request = req,
                                         isStaffReviewer = isStaffReviewer,
                                         onOpenDetail = { appState.navigateTo(SguRoute.RequestDetail(req.id)) },
-                                        onOpenStaffReview = { appState.navigateTo(SguRoute.StaffRequestReview(req.id)) }
+                                        onOpenStaffReview = { appState.navigateTo(SguRoute.RequestDetail(req.id)) }
                                     )
                                 }
                             }

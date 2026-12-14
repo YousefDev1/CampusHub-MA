@@ -373,7 +373,7 @@ class AuthViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val opGeneration = userSessionStore.incrementGeneration()
-                val instInt = universityId?.trim()?.toIntOrNull()
+                val instInt = snapshotStore.current().institutionNumericId.toIntOrNull()
                 when (
                     val res = service.register(
                         name = name.trim(),

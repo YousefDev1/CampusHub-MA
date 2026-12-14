@@ -384,10 +384,10 @@ fun ProfileScreen(
                         SguRoute.RoleManage,
                     )
                     UserRole.TEACHING_ASSISTANT -> RoleShortcutSpec(
-                        Icons.Outlined.Grading,
-                        bi("Gradebook", "إدارة الدرجات"),
-                        bi("Courses", "المقررات"),
-                        SguRoute.RoleManage,
+                        Icons.Outlined.FactCheck,
+                        bi("Attendance & Excuses", "الحضور والأعذار"),
+                        bi("Instructor", "هيئة التدريس"),
+                        SguRoute.InstructorAttendance,
                     )
                     UserRole.STAFF_DEPT_HEAD -> RoleShortcutSpec(
                         Icons.Outlined.FactCheck,
@@ -413,6 +413,18 @@ fun ProfileScreen(
                         bi("IT Desk", "الدعم الفني"),
                         SguRoute.SupportTickets,
                     )
+                    UserRole.STAFF_FINANCE -> RoleShortcutSpec(
+                        Icons.Outlined.FactCheck,
+                        bi("Tuition & Finance", "الرسوم والمالية"),
+                        bi("Finance", "المالية"),
+                        SguRoute.FinanceHub,
+                    )
+                    UserRole.STAFF_GENERAL -> RoleShortcutSpec(
+                        Icons.Outlined.Settings,
+                        bi("Campus Directory", "دليل الأقسام"),
+                        bi("Staff", "الموظفين"),
+                        SguRoute.DepartmentDirectory,
+                    )
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -426,6 +438,11 @@ fun ProfileScreen(
                         title = roleTitle,
                         trailingText = roleSubtitle,
                         onClick = { onNavigate(roleRoute) },
+                    )
+                    ProfileOptionCard(
+                        icon = Icons.Outlined.Settings,
+                        title = bi("Account settings", "إعـــــدادات الـحــســـاب"),
+                        onClick = { onNavigate(SguRoute.AccountSettings) },
                     )
                     ProfileOptionCard(
                         icon = Icons.Outlined.Security,

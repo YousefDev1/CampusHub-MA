@@ -131,11 +131,12 @@ fun LibraryCatalogScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
+            val maxLoans = uiState.data.platformPolicy.libraryMaxActiveLoans
             SguTopBar(
                 title = bi("Central library", "المكتبة المركزية"),
                 subtitle = bi(
-                    "${books.count { it.isAvailable }} titles available · ${borrowedBooks.size}/4 borrowed",
-                    "${books.count { it.isAvailable }} عناوين متاحة · ${borrowedBooks.size}/٤ مستعارة"
+                    "${books.count { it.isAvailable }} titles available · ${borrowedBooks.size}/$maxLoans borrowed",
+                    "${books.count { it.isAvailable }} عناوين متاحة · ${borrowedBooks.size}/$maxLoans مستعارة"
                 ),
                 onBack = if (uiState.backStack.size > 1) {
                     { appState.navigateBack() }

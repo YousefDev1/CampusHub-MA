@@ -152,7 +152,7 @@ fun CreatePostScreen(
                     SguAvatar(
                         initials = currentUser.avatarInitials,
                         size = 44.dp,
-                        isOnline = true,
+                        isOnline = false,
                         avatarRes = currentUser.avatarRes,
                         avatarPath = currentUser.avatarLocalPath,
                         avatarUrl = currentUser.avatarUrl

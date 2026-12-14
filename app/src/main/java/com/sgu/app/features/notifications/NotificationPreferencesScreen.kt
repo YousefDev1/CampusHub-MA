@@ -182,7 +182,8 @@ fun NotificationPreferencesScreen(
                                         announcements = true,
                                         chatMessages = true,
                                         universityEvents = true,
-                                        serviceRequests = true
+                                        serviceRequests = true,
+                                        socialActivity = true
                                     )
                                 } else {
                                     it.copy(

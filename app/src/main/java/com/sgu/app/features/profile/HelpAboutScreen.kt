@@ -243,20 +243,22 @@ fun HelpAboutScreen(
                             }
                             HorizontalDivider(color = surfaceColors.borderSubtle)
                         }
-                        SguActionButton(
-                            text = bi("Open campus IT support", "فتح مركز الدعم الفني"),
-                            onClick = onOpenSupport,
-                            prominent = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.SupportAgent,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            },
-                        )
+                        if (uiState.currentUser.role == com.sgu.app.core.model.UserRole.STUDENT) {
+                            SguActionButton(
+                                text = bi("Open campus IT support", "فتح مركز الدعم الفني"),
+                                onClick = onOpenSupport,
+                                prominent = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.SupportAgent,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
 

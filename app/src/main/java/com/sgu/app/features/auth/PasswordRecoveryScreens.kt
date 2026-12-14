@@ -816,6 +816,8 @@ fun RoleSelectionScreen(
         UserRole.STAFF_STUDENT_AFFAIRS,
         UserRole.STAFF_ACADEMIC_AFFAIRS,
         UserRole.STAFF_SUPPORT,
+        UserRole.STAFF_FINANCE,
+        UserRole.STAFF_GENERAL,
     )
 
     SguScreenBackdrop(

@@ -177,6 +177,8 @@ internal fun roleIcon(role: UserRole): ImageVector = when (role) {
     UserRole.STAFF_ACADEMIC_AFFAIRS -> Icons.Default.Badge
     UserRole.STAFF_DEPT_HEAD -> Icons.Default.SupervisorAccount
     UserRole.STAFF_SUPPORT -> Icons.Default.SupportAgent
+    UserRole.STAFF_FINANCE -> Icons.Default.Badge
+    UserRole.STAFF_GENERAL -> Icons.Default.Groups
 }
 
 internal fun roleSummary(role: UserRole, isArabic: Boolean): String = when (role) {
@@ -211,8 +213,18 @@ internal fun roleSummary(role: UserRole, isArabic: Boolean): String = when (role
         isArabic,
     )
     UserRole.STAFF_SUPPORT -> bi(
-        "Resolve campus IT tickets, Wi-Fi & classroom AV incidents",
-        "حل تذاكر الدعم الفني ومشكلات الشبكة وتجهيزات القاعات",
+        "View campus IT tickets, Wi-Fi & classroom AV incidents",
+        "عرض تذاكر الدعم الفني ومشكلات الشبكة وتجهيزات القاعات",
+        isArabic,
+    )
+    UserRole.STAFF_FINANCE -> bi(
+        "View student fee assessments, billing balances & payment transactions",
+        "عرض الرسوم الدراسية والأرصدة ومعاملات الدفع",
+        isArabic,
+    )
+    UserRole.STAFF_GENERAL -> bi(
+        "View campus announcements, events, directory & university communications",
+        "عرض الإعلانات والفعاليات ودليل الأقسام والتواصل الجامعي",
         isArabic,
     )
 }
@@ -234,7 +246,9 @@ internal fun RoleBadgePill(
         UserRole.STAFF_STUDENT_AFFAIRS,
         UserRole.STAFF_ACADEMIC_AFFAIRS,
         UserRole.STAFF_DEPT_HEAD -> extended.infoContainer to extended.onInfoContainer
-        UserRole.STAFF_SUPPORT -> extended.successContainer to extended.onSuccessContainer
+        UserRole.STAFF_SUPPORT,
+        UserRole.STAFF_FINANCE,
+        UserRole.STAFF_GENERAL -> extended.successContainer to extended.onSuccessContainer
     }
 
     Surface(

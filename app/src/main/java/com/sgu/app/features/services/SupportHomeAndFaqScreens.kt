@@ -674,14 +674,14 @@ internal fun SupportInlineBanner(
     dismissDescription: String,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    servicesViewModel: ServicesViewModel = viewModel()
+    isError: Boolean = false,
 ) {
     val extended = SguTheme.extendedColors
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = extended.successContainer,
-        contentColor = extended.onSuccessContainer
+        color = if (isError) MaterialTheme.colorScheme.errorContainer else extended.successContainer,
+        contentColor = if (isError) MaterialTheme.colorScheme.onErrorContainer else extended.onSuccessContainer
     ) {
         Row(
             modifier = Modifier

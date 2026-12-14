@@ -106,7 +106,7 @@ fun TicketDetailScreen(
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
-    val isSupportStaff = uiState.currentUser.role == UserRole.STAFF_SUPPORT || uiState.currentUser.role == UserRole.ADMIN
+    val isStudent = uiState.currentUser.role == UserRole.STUDENT
     val ticket = uiState.data.supportTickets.firstOrNull { it.id == ticketId }
 
     var replyInput by rememberSaveable(ticketId) { mutableStateOf("") }
@@ -134,7 +134,7 @@ fun TicketDetailScreen(
             )
         },
         bottomBar = {
-            if (ticket != null) {
+            if (ticket != null && isStudent) {
                 SguSurface(
                     modifier = Modifier.fillMaxWidth(),
                     tone = SguSurfaceTone.Thick,
@@ -252,7 +252,8 @@ fun TicketDetailScreen(
                         SupportInlineBanner(
                             message = bannerText,
                             dismissDescription = bi("Dismiss message", "إغلاق الرسالة"),
-                            onDismiss = { appState.clearBannerMessage() }
+                            onDismiss = { appState.clearBannerMessage() },
+                            isError = uiState.isBannerError
                         )
                     }
                 }
@@ -303,44 +304,8 @@ fun TicketDetailScreen(
                     }
                 }
 
-                // Staff Status Controls (Strictly gated for Support Agent & Admin)
-                if (isSupportStaff) {
-                    item(key = "staff_status_controls") {
-                        SguSectionContainer(
-                            title = bi("Update ticket status", "تحديث حالة التذكرة"),
-                            subtitle = bi("Staff support desk workflow controls", "أدوات إدارة حالة التذكرة للدعم الفني")
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                TicketStatus.entries.forEach { st ->
-                                    FilterChip(
-                                        selected = ticket.status == st,
-                                        onClick = { servicesViewModel.updateTicketStatus(ticket.id, st) },
-                                        border = null,
-                                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            containerColor = SguSurfaceTheme.colors.fillUltraThin,
-                                            labelColor = SguSurfaceTheme.colors.textPrimary
-                                        ),
-                                        label = {
-                                            Text(
-                                                text = bi(st.labelEn, st.labelAr),
-                                                style = MaterialTheme.typography.labelMedium
-                                            )
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Rate Support Experience (when resolved or closed)
-                if (ticket.status == TicketStatus.RESOLVED || ticket.status == TicketStatus.CLOSED) {
+                // Rate Support Experience (Student only, when resolved or closed)
+                if (isStudent && (ticket.status == TicketStatus.RESOLVED || ticket.status == TicketStatus.CLOSED)) {
                     item(key = "rate_support") {
                         SguSectionContainer(
                             title = bi("Rate support experience", "قيّم تجربة الدعم الفني"),
@@ -468,7 +433,7 @@ fun TicketDetailScreen(
                     }
                 } else {
                     items(ticket.messages, key = { it.id }) { msg ->
-                        val isMine = if (isSupportStaff) msg.isStaff else !msg.isStaff
+                        val isMine = if (!isStudent) msg.isStaff else !msg.isStaff
                         ChatBubble(
                             message = bi(msg.bodyEn, msg.bodyAr),
                             timestamp = msg.timestamp,

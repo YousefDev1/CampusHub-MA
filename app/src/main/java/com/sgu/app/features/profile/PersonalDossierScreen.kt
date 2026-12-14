@@ -46,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -141,7 +142,6 @@ fun PersonalDossierScreen(
         previousSchool = ""; graduationYear = ""; highSchoolScore = ""; scholarshipType = ""
         militaryStatus = ""; militaryEduStatus = ""; militaryBatch = ""
         militaryGrade = ""; militaryCertNumber = ""; militaryCompletedAt = ""
-        profileViewModel.loadStudentDocuments()
         profileViewModel.loadPersonalDetails { res ->
             isLoadingDossier = false
             if (res is ApiResult.Success) {
@@ -379,78 +379,29 @@ fun PersonalDossierScreen(
                 }
 
                 item {
-                    DossierSectionCard(
-                        title = bi("Official & Uploaded Documents", "المستندات الرسمية والمرفوعة", isArabic),
-                        cardBg = cardBg,
-                    ) {
-                        if (profileUiState.isLoadingDocuments) {
-                            SkeletonCardList(count = 2)
-                        } else if (profileUiState.studentDocuments.isEmpty()) {
-                            Text(
-                                text = bi(
-                                    "No official or uploaded documents on record.",
-                                    "لا توجد مستندات رسمية أو مرفوعة مسجلة حالياً.",
-                                    isArabic,
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        } else {
-                            profileUiState.studentDocuments.forEach { doc ->
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RectangleShape,
-                                    color = if (isDark) Color(0xFF1A253D) else Color(0xFFEFF3F8),
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(10.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Description,
-                                            contentDescription = null,
-                                            tint = SguSurfaceTheme.colors.iconAccent,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            Text(
-                                                text = doc.title.ifBlank {
-                                                    doc.document_type.ifBlank { bi("Document", "مستند", isArabic) }
-                                                },
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                            )
-                                            if (doc.document_type.isNotBlank()) {
-                                                SguTagChip(text = doc.document_type)
-                                            }
-                                        }
-                                        val docStatus = when (doc.status.lowercase()) {
-                                            "verified", "approved" -> SguStatus.Approved
-                                            "rejected" -> SguStatus.Rejected
-                                            "submitted" -> SguStatus.Submitted
-                                            else -> SguStatus.Pending
-                                        }
-                                        StatusBadge(
-                                            status = docStatus,
-                                            label = doc.status.ifBlank { bi("Recorded", "مسجل", isArabic) },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                item {
                     Button(
                         onClick = {
                             if (isSaving) return@Button
+                            val trimmedYear = graduationYear.trim()
+                            val parsedYear = if (trimmedYear.isEmpty()) null else trimmedYear.toIntOrNull()
+                            if (trimmedYear.isNotEmpty() && (parsedYear == null || parsedYear !in 1950..2035)) {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        bi("Enter a valid graduation year (1950–2035).", "أدخل سنة تخرج صحيحة (1950–2035).", isArabic)
+                                    )
+                                }
+                                return@Button
+                            }
+                            val trimmedScore = highSchoolScore.trim()
+                            val parsedScore = if (trimmedScore.isEmpty()) null else trimmedScore.toDoubleOrNull()
+                            if (trimmedScore.isNotEmpty() && (parsedScore == null || parsedScore !in 0.0..100.0)) {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        bi("Enter a valid high school score (0–100).", "أدخل مجموع ثانوية عامة صحيح (0–100).", isArabic)
+                                    )
+                                }
+                                return@Button
+                            }
                             isSaving = true
                             fun opt(s: String): String? = s.trim().takeIf { it.isNotEmpty() }
                             val req = UpsertStudentPersonalDetailsRequest(
@@ -470,8 +421,8 @@ fun PersonalDossierScreen(
                                 medical_notes = opt(medicalNotes),
                                 accessibility_needs = opt(accessibilityNeeds),
                                 previous_school = opt(previousSchool),
-                                graduation_year = graduationYear.trim().toIntOrNull(),
-                                high_school_score = highSchoolScore.trim().toDoubleOrNull(),
+                                graduation_year = parsedYear,
+                                high_school_score = parsedScore,
                                 scholarship_type = opt(scholarshipType),
                                 military_status = opt(militaryStatus),
                                 military_education_status = opt(militaryEduStatus),
@@ -532,7 +483,7 @@ private fun DossierSectionCard(
     initiallyExpanded: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(initiallyExpanded) }
+    var expanded by rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RectangleShape,

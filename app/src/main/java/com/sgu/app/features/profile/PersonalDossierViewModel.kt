@@ -14,7 +14,6 @@ import com.sgu.app.core.network.ApiResult
 import com.sgu.app.core.network.AppPreferencesStorage
 import com.sgu.app.core.network.StudentPersonalDetailsDto
 import com.sgu.app.core.network.UpsertStudentPersonalDetailsRequest
-import com.sgu.app.core.network.getStudentDocuments
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -201,29 +200,6 @@ class PersonalDossierViewModel @Inject constructor(
             } finally {
                 inFlightActionKeys.remove("save_personal_details")
                 _uiState.update { it.copy(isSavingPersonalDetails = false) }
-            }
-        }
-    }
-
-    fun loadStudentDocuments() {
-        val user = userSessionStore.state.value.currentUser
-        val studentId = user.studentNumericId.ifBlank { user.id }.takeIf { it.isNotBlank() } ?: return
-        if (!inFlightActionKeys.add("load_student_docs")) return
-        val opGeneration = userSessionStore.currentGeneration()
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingDocuments = true) }
-            try {
-                when (val res = syncService.apiClient.getStudentDocuments(studentId)) {
-                    is ApiResult.Success -> {
-                        if (userSessionStore.currentGeneration() == opGeneration) {
-                            _uiState.update { it.copy(studentDocuments = res.data, isLoadingDocuments = false) }
-                        }
-                    }
-                    else -> _uiState.update { it.copy(isLoadingDocuments = false) }
-                }
-            } finally {
-                inFlightActionKeys.remove("load_student_docs")
-                _uiState.update { it.copy(isLoadingDocuments = false) }
             }
         }
     }

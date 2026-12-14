@@ -201,6 +201,18 @@ fun RoleDashboardScreen(
             ) { appState.navigateTo(SguRoute.RoleManage) },
             RoleKpiMetric("Announcements", "الإعلانات", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) }
         )
+        UserRole.STAFF_FINANCE -> listOf(
+            RoleKpiMetric("Assessments", "الرسوم", data.financeAssessments.size.toString(), Icons.Filled.AccountBalance, primary) { appState.navigateTo(SguRoute.FinanceHub) },
+            RoleKpiMetric("Transactions", "المعاملات", data.paymentTransactions.size.toString(), Icons.AutoMirrored.Filled.FactCheck, semantic.success) { appState.navigateTo(SguRoute.FinanceTransactions) },
+            RoleKpiMetric("Announcements", "الإعلانات", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) },
+            RoleKpiMetric("Unread Chats", "رسائل غير مقروءة", data.conversations.sumOf { it.unreadCount }.toString(), Icons.Filled.ChatBubble, semantic.warning) { appState.navigateTo(SguRoute.ChatList) },
+        )
+        UserRole.STAFF_GENERAL -> listOf(
+            RoleKpiMetric("Announcements", "الإعلانات", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) },
+            RoleKpiMetric("Departments", "الأقسام", data.departments.size.toString(), Icons.Filled.AccountBalance, primary) { appState.navigateTo(SguRoute.DepartmentDirectory) },
+            RoleKpiMetric("Events", "الفعاليات", data.events.size.toString(), Icons.AutoMirrored.Filled.Assignment, semantic.success) { appState.navigateTo(SguRoute.EventsList) },
+            RoleKpiMetric("Unread Chats", "رسائل غير مقروءة", data.conversations.sumOf { it.unreadCount }.toString(), Icons.Filled.ChatBubble, semantic.warning) { appState.navigateTo(SguRoute.ChatList) },
+        )
         UserRole.STUDENT -> emptyList()
     }
 
@@ -330,17 +342,31 @@ fun RoleDashboardScreen(
                     Text(
                         text = bi(
                             "Pull down anywhere to refresh data manually from the server.",
-                            "اسحب الشاشة لتحت في أي وقت لتحديث البيانات يدوياً من الخادم."
+                            "اسحب الشاشة للأسفل في أي وقت لتحديث البيانات يدوياً من الخادم."
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     SguPrimaryButton(
-                        text = bi("Open Management & CRUD", "فتح الإدارة والعمليات"),
+                        text = bi("Open Overview", "فتح النظرة العامة"),
                         onClick = { appState.navigateTo(SguRoute.RoleManage) },
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (role == UserRole.TEACHING_ASSISTANT) {
+                        SguOutlinedButton(
+                            text = bi("Attendance & Excuses", "الحضور والأعذار"),
+                            onClick = { appState.navigateTo(SguRoute.InstructorAttendance) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (role == UserRole.STAFF_FINANCE || role == UserRole.ADMIN) {
+                        SguOutlinedButton(
+                            text = bi("Finance Ledger", "السجل المالي"),
+                            onClick = { appState.navigateTo(SguRoute.FinanceHub) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     if (role == UserRole.ADMIN || role == UserRole.STAFF_SUPPORT) {
                         SguOutlinedButton(
                             text = bi("Support Tickets Desk", "مكتب تذاكر الدعم"),
@@ -352,13 +378,6 @@ fun RoleDashboardScreen(
                         SguOutlinedButton(
                             text = bi("Service Requests", "الطلبات الإدارية"),
                             onClick = { appState.navigateTo(SguRoute.MyRequests) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    if (role.canPostOfficialAnnouncements) {
-                        SguOutlinedButton(
-                            text = bi("Publish New Announcement", "نشر إعلان جديد"),
-                            onClick = { appState.navigateTo(SguRoute.CreateAnnouncement()) },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }

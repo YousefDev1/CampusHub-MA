@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.ReportProblem
@@ -76,7 +77,13 @@ fun ServicesHubScreen(
         it.status == TicketStatus.OPEN || it.status == TicketStatus.IN_PROGRESS
     }
 
+    val unpaidAssessmentsCount = uiState.data.financeAssessments.count { it.isPayable }
+
     val adminGroup = listOf(
+        HubServiceDestination(
+            "Tuition & Finance", "الرسوم والمالية",
+            Icons.Default.AccountBalanceWallet, SguRoute.FinanceHub, unpaidAssessmentsCount
+        ),
         HubServiceDestination(
             "University services", "الخدمات الجامعية",
             Icons.Default.RoomService, SguRoute.ServiceCatalog

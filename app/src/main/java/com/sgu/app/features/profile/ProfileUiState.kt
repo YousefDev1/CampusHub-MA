@@ -5,7 +5,6 @@ import com.sgu.app.core.model.ActiveSession
 import com.sgu.app.core.model.NotificationPreferences
 import com.sgu.app.core.model.PrivacySettings
 import com.sgu.app.core.model.User
-import com.sgu.app.core.network.StudentDocumentDto
 import com.sgu.app.core.network.StudentPersonalDetailsDto
 import com.sgu.app.core.network.TwoFactorSetupDto
 
@@ -22,8 +21,6 @@ data class ProfileUiState(
     val activeSessions: List<ActiveSession> = emptyList(),
     val pendingTwoFactorSetup: TwoFactorSetupDto? = null,
     val personalDetails: StudentPersonalDetailsDto? = null,
-    val studentDocuments: List<StudentDocumentDto> = emptyList(),
-    val isLoadingDocuments: Boolean = false,
     val isLoadingPersonalDetails: Boolean = false,
     val isSavingPersonalDetails: Boolean = false,
     val personalDetailsErrorEn: String? = null,

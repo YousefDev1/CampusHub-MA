@@ -548,11 +548,17 @@ class SecurityViewModel @Inject constructor(
         _uiState.update { it.copy(isMutatingSecurityOrAccount = true) }
         viewModelScope.launch {
             try {
-                val primary = syncService.revokeDevice(sessionId)
-                val res = if (primary is ApiResult.HttpError && primary.statusCode in setOf(400, 404, 405, 422)) {
-                    syncService.revokeSession(sessionId)
+                val target = _uiState.value.activeSessions.firstOrNull { it.id == sessionId }
+                val res = if (target?.isPushDeviceOnly == true) {
+                    syncService.revokeDevice(target.devicePublicId ?: sessionId)
                 } else {
-                    primary
+                    val primary = syncService.revokeSession(sessionId)
+                    val fallbackDeviceId = target?.devicePublicId
+                    if (primary is ApiResult.HttpError && primary.statusCode in setOf(400, 404, 405, 422) && !fallbackDeviceId.isNullOrBlank()) {
+                        syncService.revokeDevice(fallbackDeviceId)
+                    } else {
+                        primary
+                    }
                 }
                 if (userSessionStore.currentGeneration() != opGeneration) return@launch
                 when (res) {
@@ -603,11 +609,15 @@ class SecurityViewModel @Inject constructor(
                 val revokedIds = mutableSetOf<String>()
                 var lastError: ApiResult<Unit>? = null
                 for (session in otherSessions) {
-                    val primary = syncService.revokeDevice(session.id)
-                    val res = if (primary is ApiResult.HttpError && primary.statusCode in setOf(400, 404, 405, 422)) {
-                        syncService.revokeSession(session.id)
+                    val res = if (session.isPushDeviceOnly) {
+                        syncService.revokeDevice(session.devicePublicId ?: session.id)
                     } else {
-                        primary
+                        val primary = syncService.revokeSession(session.id)
+                        if (primary is ApiResult.HttpError && primary.statusCode in setOf(400, 404, 405, 422) && !session.devicePublicId.isNullOrBlank()) {
+                            syncService.revokeDevice(session.devicePublicId)
+                        } else {
+                            primary
+                        }
                     }
                     if (res is ApiResult.Success) {
                         revokedIds.add(session.id)
