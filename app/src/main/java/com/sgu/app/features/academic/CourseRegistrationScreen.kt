@@ -82,6 +82,7 @@ fun CourseRegistrationScreen(
     val enrolledCredits = remember(uiState.data.courses) {
         uiState.data.courses.filter { it.isEnrolled }.sumOf { it.credits }
     }
+    val registrationOpen = uiState.data.platformPolicy.registrationOpen
     val maxCredits = 18
     val creditRatio = (enrolledCredits.toFloat() / maxCredits).coerceIn(0f, 1f)
 
@@ -290,6 +291,7 @@ fun CourseRegistrationScreen(
                                     course = course,
                                     isArabic = isArabic,
                                     canAffordCredits = enrolledCredits + course.credits <= maxCredits,
+                                    registrationOpen = registrationOpen,
                                     onOpenDetails = { appState.navigateTo(SguRoute.CourseDetail(course.id)) },
                                     onRequestEnroll = { pendingEnrollCourse = course },
                                     onRequestDrop = { pendingDropCourse = course }
@@ -360,6 +362,7 @@ private fun RegistrationCourseCard(
     course: Course,
     isArabic: Boolean,
     canAffordCredits: Boolean,
+    registrationOpen: Boolean,
     onOpenDetails: () -> Unit,
     onRequestEnroll: () -> Unit,
     onRequestDrop: () -> Unit
@@ -422,15 +425,16 @@ private fun RegistrationCourseCard(
         Spacer(modifier = Modifier.height(SguSpacing.md))
         if (course.isEnrolled) {
             SguDestructiveButton(
-                text = bi("Drop course", "حذف المقرر"),
+                text = if (registrationOpen) bi("Drop course", "حذف المقرر") else bi("Registration closed", "التسجيل مغلق"),
                 onClick = onRequestDrop,
+                enabled = registrationOpen,
                 modifier = Modifier.fillMaxWidth()
             )
         } else {
             SguPrimaryButton(
-                text = bi("Enroll in course", "تسجيل في المقرر"),
+                text = if (registrationOpen) bi("Enroll in course", "تسجيل في المقرر") else bi("Registration closed", "التسجيل مغلق"),
                 onClick = onRequestEnroll,
-                enabled = hasOffering && seatsRemaining > 0 && canAffordCredits,
+                enabled = registrationOpen && hasOffering && seatsRemaining > 0 && canAffordCredits,
                 modifier = Modifier.fillMaxWidth()
             )
         }

@@ -135,7 +135,7 @@ fun CourseDetailScreen(
                 onBack = { appState.navigateBack() },
                 backContentDescription = bi("Back", "رجوع"),
                 actions = {
-                    if (course != null) {
+                    if (course != null && uiState.currentUser.role == com.sgu.app.core.model.UserRole.STUDENT) {
                         SguIconButton(
                             onClick = { appState.navigateTo(SguRoute.CourseGradesDetail(course.id)) },
                             icon = Icons.Default.Grade,
@@ -657,8 +657,13 @@ private fun CourseInstructorTab(
                 u.nameAr.equals(course.instructorAr, ignoreCase = true)
         }
     }
-    val taUser = remember(uiState.data.users) {
-        uiState.data.users.firstOrNull { it.role == UserRole.TEACHING_ASSISTANT }
+    val taUser = remember(uiState.data.users, course.departmentEn, course.departmentAr, instructorUser?.id) {
+        uiState.data.users.firstOrNull { u ->
+            u.role == UserRole.TEACHING_ASSISTANT &&
+                u.id != instructorUser?.id &&
+                ((course.departmentEn.isNotBlank() && u.departmentEn.equals(course.departmentEn, ignoreCase = true)) ||
+                    (course.departmentAr.isNotBlank() && u.departmentAr.equals(course.departmentAr, ignoreCase = true)))
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)) {

@@ -89,7 +89,17 @@ fun CourseGradesDetailScreen(
     val totalScore = courseGrades.sumOf { it.score }
     val totalMax = courseGrades.sumOf { it.maxScore }.coerceAtLeast(1.0)
     val totalWeight = courseGrades.sumOf { it.weightPercentage }
-    val avgPercent = if (courseGrades.isEmpty()) 0 else ((totalScore / totalMax) * 100.0).roundToInt()
+    val avgPercent = when {
+        courseGrades.isEmpty() -> 0
+        totalWeight > 0 -> {
+            val weightedSum = courseGrades.sumOf { g ->
+                val pct = (g.score / g.maxScore.coerceAtLeast(1.0)) * 100.0
+                pct * g.weightPercentage
+            }
+            (weightedSum / totalWeight).roundToInt()
+        }
+        else -> ((totalScore / totalMax) * 100.0).roundToInt()
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -175,10 +185,17 @@ fun CourseGradesDetailScreen(
                             }
                             Spacer(modifier = Modifier.height(SguSpacing.sm))
                             Text(
-                                text = bi(
-                                    "Evaluated weight: $totalWeight% of total course grade · ${String.format(Locale.US, "%.1f", totalScore)} / ${String.format(Locale.US, "%.0f", totalMax)} pts",
-                                    "الوزن المُقيّم: $totalWeight% من إجمالي المقرر · ${String.format(Locale.US, "%.1f", totalScore)} / ${String.format(Locale.US, "%.0f", totalMax)} درجة"
-                                ),
+                                text = if (totalWeight > 0) {
+                                    bi(
+                                        "Evaluated weight: $totalWeight% of total course grade · ${String.format(Locale.US, "%.1f", totalScore)} / ${String.format(Locale.US, "%.0f", totalMax)} pts",
+                                        "الوزن المُقيّم: $totalWeight% من إجمالي المقرر · ${String.format(Locale.US, "%.1f", totalScore)} / ${String.format(Locale.US, "%.0f", totalMax)} درجة"
+                                    )
+                                } else {
+                                    bi(
+                                        "Total score: ${String.format(Locale.US, "%.1f", totalScore)} / ${String.format(Locale.US, "%.0f", totalMax)} pts",
+                                        "إجمالي الدرجات: ${String.format(Locale.US, "%.1f", totalScore)} / ${String.format(Locale.US, "%.0f", totalMax)} درجة"
+                                    )
+                                },
                                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                 color = surfaceColors.textSecondary
                             )

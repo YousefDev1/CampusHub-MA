@@ -12,15 +12,12 @@ import com.sgu.app.core.common.SguPermissionHelper
 import com.sgu.app.core.common.SguTimeFormatters
 import com.sgu.app.core.model.AttendanceStatus
 import com.sgu.app.core.model.AssignmentStatus
-import com.sgu.app.core.domain.academic.AcademicGradingRules
 import com.sgu.app.core.model.CourseStudent
-import com.sgu.app.core.model.GradeStatus
+import com.sgu.app.core.model.ExcuseStatus
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlin.math.roundToInt
-import com.sgu.app.core.model.StudentGradeRow
 import com.sgu.app.navigation.SguPermission
-import com.sgu.app.navigation.SguRbac
 import com.sgu.app.core.network.ApiResult
 import com.sgu.app.core.network.AttendanceSessionRecordInput
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -417,6 +414,49 @@ class AcademicViewModel @Inject constructor(
         }
     }
 
+    fun loadSessionRoster(offeringId: String) {
+        if (offeringId.isBlank() || isOffline()) return
+        executor.launch(
+            scope = viewModelScope,
+            actionKey = "load_roster_$offeringId",
+            isOffline = ::isOffline,
+            currentGeneration = userSessionStore::currentGeneration,
+            onOffline = ::setOfflineBanner,
+        ) { opGeneration ->
+            _uiState.update { it.copy(isLoadingRoster = true) }
+            try {
+                when (val res = syncService!!.getOfferingRoster(offeringId)) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
+                        val students = res.data.map { entry ->
+                            val sid = entry.student_id.orEmpty().ifBlank { entry.university_id.orEmpty() }
+                            val nameEn = entry.name.ifBlank { sid }
+                            val nameAr = entry.name_ar?.takeIf { it.isNotBlank() } ?: nameEn
+                            CourseStudent(
+                                id = sid.ifBlank { entry.enrollment_id.orEmpty() },
+                                universityId = entry.university_id?.takeIf { it.isNotBlank() }
+                                    ?: entry.student_number?.takeIf { it.isNotBlank() }
+                                    ?: sid,
+                                nameEn = nameEn,
+                                nameAr = nameAr,
+                                email = entry.email.orEmpty(),
+                                avatarInitials = SguBackendMapper.initialsFromName(nameEn),
+                                attendanceRate = (entry.attendance_summary?.attendance_rate ?: 0.0).roundToInt(),
+                                currentScore = 0.0,
+                                attendanceStatus = AttendanceStatus.PRESENT,
+                                courseId = offeringId,
+                            )
+                        }
+                        _uiState.update { it.copy(activeRoster = students) }
+                    }
+                    else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                }
+            } finally {
+                _uiState.update { it.copy(isLoadingRoster = false) }
+            }
+        }
+    }
+
     fun approveAttendanceExcuse(excuseId: String) {
         if (!requirePermission(SguPermission.MANAGE_ATTENDANCE)) return
         executor.launch(
@@ -426,9 +466,24 @@ class AcademicViewModel @Inject constructor(
             currentGeneration = userSessionStore::currentGeneration,
             onOffline = ::setOfflineBanner,
         ) { opGeneration ->
-            when (val res = syncService!!.approveAttendanceExcuse(excuseId)) {
-                is ApiResult.Success -> if (userSessionStore.currentGeneration() == opGeneration) setBanner("Attendance excuse approved.", "تمت الموافقة على عذر الغياب.")
-                else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+            _uiState.update { it.copy(isMutating = true) }
+            try {
+                when (val res = syncService!!.approveAttendanceExcuse(excuseId)) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
+                        snapshotStore.update { data ->
+                            data.copy(
+                                attendanceExcuses = data.attendanceExcuses.map {
+                                    if (it.id == excuseId) it.copy(status = ExcuseStatus.APPROVED) else it
+                                }
+                            )
+                        }
+                        setBanner("Attendance excuse approved.", "تمت الموافقة على عذر الغياب.")
+                    }
+                    else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                }
+            } finally {
+                _uiState.update { it.copy(isMutating = false) }
             }
         }
     }
@@ -442,9 +497,24 @@ class AcademicViewModel @Inject constructor(
             currentGeneration = userSessionStore::currentGeneration,
             onOffline = ::setOfflineBanner,
         ) { opGeneration ->
-            when (val res = syncService!!.rejectAttendanceExcuse(excuseId)) {
-                is ApiResult.Success -> if (userSessionStore.currentGeneration() == opGeneration) setBanner("Attendance excuse rejected.", "تم رفض عذر الغياب.")
-                else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+            _uiState.update { it.copy(isMutating = true) }
+            try {
+                when (val res = syncService!!.rejectAttendanceExcuse(excuseId)) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
+                        snapshotStore.update { data ->
+                            data.copy(
+                                attendanceExcuses = data.attendanceExcuses.map {
+                                    if (it.id == excuseId) it.copy(status = ExcuseStatus.REJECTED) else it
+                                }
+                            )
+                        }
+                        setBanner("Attendance excuse rejected.", "تم رفض عذر الغياب.")
+                    }
+                    else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                }
+            } finally {
+                _uiState.update { it.copy(isMutating = false) }
             }
         }
     }
@@ -475,6 +545,18 @@ class AcademicViewModel @Inject constructor(
                 when (val res = syncService!!.saveAttendanceSession(classSessionId, payload)) {
                     is ApiResult.Success -> {
                         if (userSessionStore.currentGeneration() == opGeneration) {
+                            val mapped = res.data.records.map { SguBackendMapper.mapAttendance(it) }
+                            if (mapped.isNotEmpty()) {
+                                snapshotStore.update { data ->
+                                    data.copy(
+                                        attendanceRecords = SguBackendMapper.upsertById(
+                                            data.attendanceRecords,
+                                            mapped,
+                                            prependNew = true,
+                                        ) { it.id }
+                                    )
+                                }
+                            }
                             setBanner("Saved ${res.data.saved_count} attendance records.", "تم حفظ ${res.data.saved_count} سجل حضور.")
                             onComplete(true)
                         } else {
@@ -491,398 +573,4 @@ class AcademicViewModel @Inject constructor(
             }
         }
     }
-
-    fun createGrade(courseId: String, studentId: String, numericScore: Double, onComplete: (Boolean) -> Unit = {}) {
-        val actor = userSessionStore.state.value.currentUser
-        if (!actor.role.canManageGrades) {
-            setBanner("Permission denied.", "غير مصرح لك بهذا الإجراء.", isError = true)
-            onComplete(false)
-            return
-        }
-        val data = snapshotStore.current()
-        val course = data.courses.firstOrNull { it.id == courseId }
-        val offeringId = course?.offeringId?.ifBlank { course.id } ?: courseId
-        val cachedEnrollmentId = data.enrollmentRecords
-            .firstOrNull { (it.courseId == courseId || it.courseId == offeringId) && it.studentId == studentId }
-            ?.id?.takeIf { it.isNotBlank() }
-        val letter = SguRepository.scoreToLetterGrade(numericScore.coerceIn(0.0, 100.0))
-
-        executor.launch(
-            scope = viewModelScope,
-            actionKey = "create_grade_${courseId}_$studentId",
-            isOffline = ::isOffline,
-            currentGeneration = userSessionStore::currentGeneration,
-            onOffline = { setOfflineBanner(); onComplete(false) },
-            onDuplicate = { onComplete(false) },
-        ) { opGeneration ->
-            _uiState.update { it.copy(isMutating = true) }
-            try {
-                val enrollmentId = cachedEnrollmentId ?: run {
-                    when (val rosterRes = syncService!!.getOfferingRoster(offeringId)) {
-                        is ApiResult.Success -> rosterRes.data
-                            .firstOrNull { it.student_id == studentId || it.university_id == studentId }
-                            ?.enrollment_id?.takeIf { it.isNotBlank() }
-                        else -> null
-                    }
-                }
-                if (enrollmentId.isNullOrBlank()) {
-                    if (userSessionStore.currentGeneration() == opGeneration) {
-                        setBanner(
-                            en = "Cannot record grade: student enrollment record not found for this course.",
-                            ar = "تعذر رصد الدرجة: لم يتم العثور على سجل تسجيل الطالب في هذا المقرر.",
-                            isError = true,
-                        )
-                    }
-                    onComplete(false)
-                    return@launch
-                }
-                when (val res = syncService!!.createGrade(enrollmentId, offeringId, studentId, numericScore, letter)) {
-                    is ApiResult.Success -> {
-                        if (userSessionStore.currentGeneration() != opGeneration) {
-                            onComplete(false)
-                            return@launch
-                        }
-                        val created = res.data
-                        val actor = userSessionStore.state.value.currentUser
-                        snapshotStore.update { snapData ->
-                            val resolvedCourse = snapData.courses.firstOrNull {
-                                it.id == courseId || it.offeringId == offeringId
-                            }
-                            val resolvedEnrollment = snapData.enrollmentRecords.firstOrNull {
-                                (it.courseId == courseId || it.courseCode == resolvedCourse?.code) &&
-                                    (it.studentId == studentId || it.studentId == created.studentId)
-                            }
-                            val resolvedStudentUser = snapData.users.firstOrNull {
-                                it.id == studentId ||
-                                    it.studentNumericId == studentId ||
-                                    it.universityId == studentId
-                            }
-                            val resolvedStudentNameEn =
-                                (resolvedStudentUser?.nameEn ?: resolvedEnrollment?.studentNameEn)
-                                    ?.takeIf { it.isNotBlank() }
-                                    ?: created.studentNameEn.ifBlank { studentId }
-                            val resolvedStudentNameAr =
-                                (resolvedStudentUser?.nameAr ?: resolvedEnrollment?.studentNameAr)
-                                    ?.takeIf { it.isNotBlank() }
-                                    ?: created.studentNameAr.ifBlank { resolvedStudentNameEn }
-                            val normalizedCreated = created.copy(
-                                courseId = resolvedCourse?.id?.takeIf { it.isNotBlank() } ?: created.courseId.ifBlank { courseId },
-                                courseCode = resolvedCourse?.code?.takeIf { it.isNotBlank() } ?: created.courseCode,
-                                courseNameEn = resolvedCourse?.nameEn?.takeIf { it.isNotBlank() } ?: created.courseNameEn,
-                                courseNameAr = resolvedCourse?.nameAr?.takeIf { it.isNotBlank() } ?: created.courseNameAr,
-                                studentId = created.studentId.ifBlank { studentId },
-                                studentNameEn = resolvedStudentNameEn,
-                                studentNameAr = resolvedStudentNameAr,
-                            )
-                            val newRow = StudentGradeRow(
-                                id = normalizedCreated.id,
-                                courseId = normalizedCreated.courseId,
-                                courseCode = normalizedCreated.courseCode,
-                                studentId = normalizedCreated.studentId,
-                                studentNameEn = normalizedCreated.studentNameEn,
-                                studentNameAr = normalizedCreated.studentNameAr,
-                                assessmentNameEn = normalizedCreated.assessmentNameEn.ifBlank { "Coursework & Final" },
-                                assessmentNameAr = normalizedCreated.assessmentNameAr.ifBlank { "أعمال السنة والنهائي" },
-                                midtermScore = 0.0,
-                                courseworkScore = 0.0,
-                                finalScore = normalizedCreated.score,
-                                totalScore = normalizedCreated.score,
-                                maxScore = normalizedCreated.maxScore,
-                                letterGrade = normalizedCreated.letterGrade,
-                                status = normalizedCreated.status,
-                                lastModifiedByEn = actor.nameEn,
-                                lastModifiedByAr = actor.nameAr,
-                                updatedAt = normalizedCreated.updatedAt,
-                            )
-                            snapData.copy(
-                                grades = listOf(normalizedCreated) + snapData.grades.filterNot { it.id == normalizedCreated.id },
-                                studentGradeRows = listOf(newRow) + snapData.studentGradeRows.filterNot { it.id == newRow.id },
-                            )
-                        }
-                        setBanner("Grade recorded ($letter).", "تم رصد الدرجة ($letter).")
-                        onComplete(true)
-                    }
-                    else -> {
-                        if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
-                        onComplete(false)
-                    }
-                }
-            } finally {
-                _uiState.update { it.copy(isMutating = false) }
-            }
-        }
-    }
-
-    fun submitGradeForApproval(gradeId: String) {
-        if (!userSessionStore.state.value.currentUser.role.canManageGrades) return
-        executor.launch(
-            scope = viewModelScope,
-            actionKey = "submit_grade_$gradeId",
-            isOffline = ::isOffline,
-            currentGeneration = userSessionStore::currentGeneration,
-            onOffline = ::setOfflineBanner,
-        ) { opGeneration ->
-            when (val res = syncService!!.updateGrade(gradeId = gradeId, status = "submitted")) {
-                is ApiResult.Success -> {
-                    if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                    snapshotStore.update { data ->
-                        data.copy(
-                            grades = data.grades.map { if (it.id == gradeId) it.copy(status = GradeStatus.SUBMITTED) else it },
-                            studentGradeRows = data.studentGradeRows.map { if (it.id == gradeId) it.copy(status = GradeStatus.SUBMITTED) else it },
-                        )
-                    }
-                    setBanner("Grade submitted for Department Head approval.", "تم إرسال الدرجة لاعتماد رئيس القسم.")
-                }
-                else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
-            }
-        }
-    }
-
-    fun approveGrade(gradeId: String) {
-        if (!userSessionStore.state.value.currentUser.role.canApproveGrades) return
-        executor.launch(
-            scope = viewModelScope,
-            actionKey = "approve_grade_$gradeId",
-            isOffline = ::isOffline,
-            currentGeneration = userSessionStore::currentGeneration,
-            onOffline = ::setOfflineBanner,
-        ) { opGeneration ->
-            when (val res = syncService!!.updateGrade(gradeId = gradeId, status = "approved")) {
-                is ApiResult.Success -> {
-                    if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                    snapshotStore.update { data ->
-                        data.copy(
-                            grades = data.grades.map { if (it.id == gradeId) it.copy(status = GradeStatus.APPROVED) else it },
-                            studentGradeRows = data.studentGradeRows.map { if (it.id == gradeId) it.copy(status = GradeStatus.APPROVED) else it },
-                        )
-                    }
-                    setBanner("Grade approved and queued for publishing.", "تم اعتماد الدرجة وجاهزة للنشر.")
-                }
-                else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
-            }
-        }
-    }
-
-    fun rejectGradeToDraft(gradeId: String, reason: String) {
-        if (!userSessionStore.state.value.currentUser.role.canApproveGrades) return
-        val cleanReason = reason.trim()
-        executor.launch(
-            scope = viewModelScope,
-            actionKey = "reject_grade_$gradeId",
-            isOffline = ::isOffline,
-            currentGeneration = userSessionStore::currentGeneration,
-            onOffline = ::setOfflineBanner,
-        ) { opGeneration ->
-            when (
-                val res = syncService!!.updateGrade(
-                    gradeId = gradeId,
-                    status = "draft",
-                    reason = cleanReason.takeIf { it.isNotBlank() },
-                )
-            ) {
-                is ApiResult.Success -> {
-                    if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                    snapshotStore.update { data ->
-                        data.copy(
-                            grades = data.grades.map {
-                                if (it.id == gradeId) it.copy(status = GradeStatus.DRAFT, feedbackEn = cleanReason, feedbackAr = cleanReason) else it
-                            },
-                            studentGradeRows = data.studentGradeRows.map {
-                                if (it.id == gradeId) it.copy(status = GradeStatus.DRAFT) else it
-                            },
-                        )
-                    }
-                    setBanner("Grade returned to Draft.", "تمت إعادة الدرجة إلى مسودة.")
-                }
-                else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
-            }
-        }
-    }
-
-    fun publishGrade(gradeId: String) {
-        if (!userSessionStore.state.value.currentUser.role.canPublishGrades) return
-        executor.launch(
-            scope = viewModelScope,
-            actionKey = "publish_grade_$gradeId",
-            isOffline = ::isOffline,
-            currentGeneration = userSessionStore::currentGeneration,
-            onOffline = ::setOfflineBanner,
-        ) { opGeneration ->
-            when (val res = syncService!!.publishGrade(gradeId)) {
-                is ApiResult.Success -> {
-                    if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                    snapshotStore.update { data ->
-                        data.copy(
-                            grades = data.grades.map { if (it.id == gradeId) it.copy(status = GradeStatus.PUBLISHED) else it },
-                            studentGradeRows = data.studentGradeRows.map { if (it.id == gradeId) it.copy(status = GradeStatus.PUBLISHED) else it },
-                        )
-                    }
-                    setBanner("Grade published to student record.", "تم نشر الدرجة في سجل الطالب.")
-                }
-                else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
-            }
-        }
-    }
-
-    fun instructorUpdateGrade(
-        gradeId: String,
-        numericScore: Double,
-        onComplete: (Boolean) -> Unit = {},
-    ) {
-        val actor = userSessionStore.state.value.currentUser
-        if (!actor.role.canManageGrades) {
-            setBanner(
-                en = "Your role does not have permission to edit grades.",
-                ar = "دورك الوظيفي لا يملك صلاحية تعديل الدرجات.",
-                isError = true,
-            )
-            onComplete(false)
-            return
-        }
-        if (numericScore !in 0.0..100.0) {
-            setBanner(
-                en = "Score must be between 0 and 100.",
-                ar = "يجب أن تكون الدرجة بين 0 و 100.",
-                isError = true,
-            )
-            onComplete(false)
-            return
-        }
-        val letter = AcademicGradingRules.scoreToLetterGrade(numericScore)
-        executor.launch(
-            scope = viewModelScope,
-            actionKey = "update_grade_$gradeId",
-            isOffline = ::isOffline,
-            currentGeneration = userSessionStore::currentGeneration,
-            onOffline = { setOfflineBanner(); onComplete(false) },
-            onDuplicate = { onComplete(false) },
-        ) { opGeneration ->
-            _uiState.update { it.copy(isMutating = true) }
-            try {
-                when (
-                    val res = syncService!!.updateGrade(
-                        gradeId = gradeId,
-                        numericScore = numericScore,
-                        letterGrade = letter,
-                    )
-                ) {
-                    is ApiResult.Success -> {
-                        if (userSessionStore.currentGeneration() != opGeneration) {
-                            onComplete(false)
-                            return@launch
-                        }
-                        val updated = res.data
-                        val nowLabel = formatNowLocalTimestamp()
-                        snapshotStore.update { data ->
-                            data.copy(
-                                grades = data.grades.map {
-                                    if (it.id == gradeId) it.copy(score = updated.score, letterGrade = letter, updatedAt = updated.updatedAt.ifBlank { nowLabel })
-                                    else it
-                                },
-                                studentGradeRows = data.studentGradeRows.map {
-                                    if (it.id == gradeId) it.copy(
-                                        finalScore = updated.score,
-                                        totalScore = updated.score,
-                                        letterGrade = letter,
-                                        lastModifiedByEn = actor.nameEn,
-                                        lastModifiedByAr = actor.nameAr,
-                                        updatedAt = updated.updatedAt.ifBlank { nowLabel },
-                                    ) else it
-                                },
-                            )
-                        }
-                        setBanner("Grade updated ($letter).", "تم تعديل الدرجة ($letter).")
-                        onComplete(true)
-                    }
-                    else -> {
-                        if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
-                        onComplete(false)
-                    }
-                }
-            } finally {
-                _uiState.update { it.copy(isMutating = false) }
-            }
-        }
-    }
-
-    fun batchUpdateGrades(courseId: String, targetStatus: GradeStatus) {
-        val role = userSessionStore.state.value.currentUser.role
-        val hasPermission = when (targetStatus) {
-            GradeStatus.APPROVED -> role.canApproveGrades
-            GradeStatus.PUBLISHED -> role.canPublishGrades
-            GradeStatus.DRAFT -> role.canApproveGrades
-            GradeStatus.SUBMITTED -> role.canManageGrades
-        }
-        if (!hasPermission) {
-            setBanner(
-                en = "Your role does not have permission for this batch grade action.",
-                ar = "دورك الوظيفي لا يملك صلاحية تنفيذ هذا الإجراء الجماعي على الدرجات.",
-                isError = true,
-            )
-            return
-        }
-        val expectedSourceStatus = when (targetStatus) {
-            GradeStatus.SUBMITTED -> GradeStatus.DRAFT
-            GradeStatus.APPROVED -> GradeStatus.SUBMITTED
-            GradeStatus.PUBLISHED -> GradeStatus.APPROVED
-            GradeStatus.DRAFT -> GradeStatus.SUBMITTED
-        }
-        val snap = snapshotStore.current()
-        val course = snap.courses.firstOrNull { it.id == courseId }
-        val offeringId = course?.offeringId?.ifBlank { courseId } ?: courseId
-        val hasAnyLocalCourseGrade = snap.grades.any { it.courseId == courseId } ||
-            snap.studentGradeRows.any { it.courseId == courseId }
-        val eligibleIds = buildSet {
-            snap.grades
-                .filter { it.courseId == courseId && it.status == expectedSourceStatus }
-                .forEach { add(it.id) }
-            snap.studentGradeRows
-                .filter { it.courseId == courseId && it.status == expectedSourceStatus }
-                .forEach { add(it.id) }
-        }
-        if (hasAnyLocalCourseGrade && eligibleIds.isEmpty()) {
-            setBanner(
-                en = "No grades in ${expectedSourceStatus.labelEn} status for this action.",
-                ar = "لا توجد درجات في حالة ${expectedSourceStatus.labelAr} لتنفيذ هذا الإجراء.",
-                isError = true,
-            )
-            return
-        }
-        executor.launch(
-            scope = viewModelScope,
-            actionKey = "batch_grade_${courseId}_${targetStatus.name}",
-            isOffline = ::isOffline,
-            currentGeneration = userSessionStore::currentGeneration,
-            onOffline = ::setOfflineBanner,
-        ) { opGeneration ->
-            when (
-                val res = syncService!!.batchUpdateGrades(
-                    courseOfferingId = offeringId,
-                    gradeIds = eligibleIds.takeIf { it.isNotEmpty() }?.toList(),
-                    status = targetStatus.name.lowercase(),
-                )
-            ) {
-                is ApiResult.Success -> {
-                    if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                    snapshotStore.update { data ->
-                        data.copy(
-                            grades = data.grades.map {
-                                if (it.id in eligibleIds || (it.courseId == courseId && it.status == expectedSourceStatus)) {
-                                    it.copy(status = targetStatus)
-                                } else it
-                            },
-                            studentGradeRows = data.studentGradeRows.map {
-                                if (it.id in eligibleIds || (it.courseId == courseId && it.status == expectedSourceStatus)) {
-                                    it.copy(status = targetStatus)
-                                } else it
-                            },
-                        )
-                    }
-                    setBanner("${res.data.updated_count} grades updated to ${targetStatus.labelEn}.", "تم تحديث ${res.data.updated_count} درجة إلى ${targetStatus.labelAr}.")
-                }
-                else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
-            }
-        }
-    }
-
 }

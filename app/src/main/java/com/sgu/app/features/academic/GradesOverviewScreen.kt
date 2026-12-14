@@ -187,7 +187,7 @@ internal fun buildUnifiedGradesView(
                     labelEn = "Midterm",
                     labelAr = "ميدتيرم",
                     score = row.midtermScore,
-                    maxScore = 30.0
+                    maxScore = row.maxScore.coerceAtLeast(row.midtermScore).coerceAtLeast(1.0)
                 )
             }
         }
@@ -203,7 +203,7 @@ internal fun buildUnifiedGradesView(
                     labelEn = "Practical & coursework",
                     labelAr = "العملي وأعمال السنة",
                     score = row.courseworkScore,
-                    maxScore = 20.0
+                    maxScore = row.maxScore.coerceAtLeast(row.courseworkScore).coerceAtLeast(1.0)
                 )
             }
         }
