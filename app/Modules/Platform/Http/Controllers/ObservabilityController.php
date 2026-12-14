@@ -23,10 +23,15 @@ class ObservabilityController extends BaseApiController
 {
     public function metrics(Request $request): Response
     {
-        $usersTotal = $this->safeCount('users');
+        $user = $request->user();
+        $scopeWhere = ($user && ! $user->hasRole('super_admin') && $user->institution_id !== null)
+            ? ['institution_id' => $user->institution_id]
+            : [];
+
+        $usersTotal = $this->safeCount('users', $scopeWhere);
         $outboxPending = $this->safeOutboxCount(pending: true);
         $outboxFailed = $this->safeOutboxCount(pending: false);
-        $incidentsTotal = $this->safeCount('security_incidents');
+        $incidentsTotal = $this->safeCount('security_incidents', $scopeWhere);
 
         $lines = [
             '# HELP campus_hub_users_total Total registered users',
@@ -55,7 +60,7 @@ class ObservabilityController extends BaseApiController
             return $this->error('Institution context required.', 403, 'FORBIDDEN');
         }
 
-        $perPage = min((int) $request->query('per_page', 25), 100);
+        $perPage = max(1, min((int) $request->query('per_page', 25), 100));
         $paginator = AuditLog::query()
             ->when($user?->institution_id !== null, fn ($q) => $q->where('institution_id', $user->institution_id))
             ->latest('id')
@@ -66,7 +71,11 @@ class ObservabilityController extends BaseApiController
 
     public function deadLetterOutbox(Request $request): JsonResponse
     {
-        $perPage = min((int) $request->query('per_page', 25), 100);
+        if (! $request->user()?->hasRole('super_admin')) {
+            return $this->error('Only super administrators can access dead-letter outbox events.', 403, 'PERMISSION_DENIED');
+        }
+
+        $perPage = max(1, min((int) $request->query('per_page', 25), 100));
         $paginator = OutboxEvent::query()
             ->whereNotNull('failed_at')
             ->latest('id')
@@ -77,6 +86,10 @@ class ObservabilityController extends BaseApiController
 
     public function replayOutbox(Request $request, string $eventId): JsonResponse
     {
+        if (! $request->user()?->hasRole('super_admin')) {
+            return $this->error('Only super administrators can replay outbox events.', 403, 'PERMISSION_DENIED');
+        }
+
         $event = OutboxEvent::query()
             ->where(fn ($q) => $q->where('event_id', $eventId)->orWhere('id', is_numeric($eventId) ? (int) $eventId : 0))
             ->firstOrFail();
@@ -98,7 +111,7 @@ class ObservabilityController extends BaseApiController
             return $this->error('Institution context required.', 403, 'FORBIDDEN');
         }
 
-        $perPage = min((int) $request->query('per_page', 25), 100);
+        $perPage = max(1, min((int) $request->query('per_page', 25), 100));
         $paginator = SecurityIncident::query()
             ->when($user?->institution_id !== null, fn ($q) => $q->where('institution_id', $user->institution_id))
             ->latest('id')

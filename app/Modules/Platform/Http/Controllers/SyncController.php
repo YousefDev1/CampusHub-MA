@@ -27,14 +27,19 @@ class SyncController extends BaseApiController
         $sinceParam = $request->query('since');
         $since = $sinceParam ? Carbon::parse((string) $sinceParam) : now()->subDay();
 
+        $isStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'student_affairs_staff');
+        $announcementFilters = $isStaff
+            ? ['institution_id' => $institutionId]
+            : ['institution_id' => $institutionId, 'status' => 'published'];
+
         $payload = [
             'since' => $since->toIso8601String(),
             'server_time' => now()->toIso8601String(),
             'entities' => [
-                'enrollments' => $studentId ? $this->fetchUpdated('enrollments', $since, ['student_id' => $studentId]) : [],
+                'enrollments' => $studentId ? $this->fetchUpdated('enrollments', $since, ['student_id' => $studentId], 'updated_at', true) : [],
                 'timetable_events' => $this->fetchUpdated('class_sessions', $since, ['institution_id' => $institutionId]),
-                'assignments' => $this->fetchUpdated('assignments', $since, ['institution_id' => $institutionId]),
-                'announcements' => $this->fetchUpdated('announcements', $since, ['institution_id' => $institutionId]),
+                'assignments' => $this->fetchUpdated('assignments', $since, ['institution_id' => $institutionId], 'updated_at', true),
+                'announcements' => $this->fetchUpdated('announcements', $since, $announcementFilters),
                 'notifications' => $this->fetchUpdated('notifications', $since, ['user_id' => $userId], 'created_at'),
             ],
         ];
@@ -53,10 +58,13 @@ class SyncController extends BaseApiController
      * @param  array<string, mixed>  $filters
      * @return list<array<string, mixed>>
      */
-    private function fetchUpdated(string $table, Carbon $since, array $filters = [], string $timestampCol = 'updated_at'): array
+    private function fetchUpdated(string $table, Carbon $since, array $filters = [], string $timestampCol = 'updated_at', bool $hasSoftDeletes = false): array
     {
         try {
             $query = DB::table($table)->where($timestampCol, '>=', $since);
+            if ($hasSoftDeletes) {
+                $query->whereNull('deleted_at');
+            }
             foreach ($filters as $column => $value) {
                 $query->where($column, $value);
             }

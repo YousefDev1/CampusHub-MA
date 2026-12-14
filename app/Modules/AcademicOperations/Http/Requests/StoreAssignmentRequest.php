@@ -28,7 +28,7 @@ class StoreAssignmentRequest extends BaseFormRequest
             'title' => ['required', 'string', 'max:200'],
             'description' => ['nullable', 'string'],
             'max_score' => ['required', 'numeric', 'min:0.01'],
-            'weight' => ['required', 'numeric', 'min:0', 'max:100'],
+            'weight' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
             'due_at' => ['nullable', 'date'],
             'is_published' => ['sometimes', 'boolean'],
         ];

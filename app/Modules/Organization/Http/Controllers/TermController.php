@@ -11,12 +11,14 @@ use App\Modules\Organization\Http\Resources\TermResource;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 final class TermController extends BaseApiController
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $terms = Term::query()->paginate();
+        $perPage = max(1, min($request->integer('per_page', 15), 100));
+        $terms = Term::query()->paginate($perPage);
 
         return $this->paginated($terms, TermResource::class);
     }

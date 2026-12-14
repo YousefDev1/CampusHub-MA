@@ -11,12 +11,14 @@ use App\Modules\Organization\Http\Resources\RoomResource;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 final class RoomController extends BaseApiController
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $rooms = Room::query()->paginate();
+        $perPage = max(1, min($request->integer('per_page', 15), 100));
+        $rooms = Room::query()->paginate($perPage);
 
         return $this->paginated($rooms, RoomResource::class);
     }

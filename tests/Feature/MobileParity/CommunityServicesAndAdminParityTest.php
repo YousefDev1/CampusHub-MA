@@ -127,8 +127,19 @@ class CommunityServicesAndAdminParityTest extends TestCase
             'status' => 'submitted',
         ]);
 
+        $media = \App\Shared\Infrastructure\Models\MediaFile::query()->create([
+            'institution_id' => $this->institution->id,
+            'uploaded_by' => $this->user->id,
+            'disk' => 'local',
+            'object_key' => 'uploads/test-doc.pdf',
+            'original_name' => 'test-doc.pdf',
+            'mime_type' => 'application/pdf',
+            'size_bytes' => 1024,
+            'status' => 'confirmed',
+        ]);
+
         $docResp = $this->withHeaders($this->authHeaders())->postJson("/api/v1/service-requests/{$serviceReq->public_id}/documents", [
-            'media_file_id' => 101,
+            'media_file_id' => $media->public_id,
         ]);
         $docResp->assertStatus(201);
 

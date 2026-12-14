@@ -224,12 +224,13 @@ final class AuthController extends BaseApiController
     public function forgotPassword(ForgotPasswordRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        $email = strtolower(trim((string) $validated['email']));
 
-        $user = User::withoutGlobalScopes()->where('email', $validated['email'])->first();
+        $user = User::withoutGlobalScopes()->whereRaw('LOWER(email) = ?', [$email])->first();
         if ($user) {
             $otp = (string) random_int(100000, 999999);
-            Cache::put('pwd_otp_'.$validated['email'], $otp, now()->addMinutes(10));
-            Cache::forget('pwd_otp_attempts_'.$validated['email']);
+            Cache::put('pwd_otp_'.$email, $otp, now()->addMinutes(10));
+            Cache::forget('pwd_otp_attempts_'.$email);
 
             try {
                 $targetEmail = $user->routableNotificationEmail() ?? $user->email;
@@ -251,18 +252,19 @@ final class AuthController extends BaseApiController
     public function verifyOtp(VerifyOtpRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        $email = strtolower(trim((string) $validated['email']));
 
-        $attemptsKey = 'pwd_otp_attempts_'.$validated['email'];
+        $attemptsKey = 'pwd_otp_attempts_'.$email;
         $attempts = (int) Cache::get($attemptsKey, 0);
         if ($attempts >= 5) {
-            Cache::forget('pwd_otp_'.$validated['email']);
+            Cache::forget('pwd_otp_'.$email);
             Cache::forget($attemptsKey);
             throw ValidationException::withMessages([
                 'otp' => ['Too many invalid attempts. Please request a new verification code.'],
             ]);
         }
 
-        $cachedOtp = Cache::get('pwd_otp_'.$validated['email']);
+        $cachedOtp = Cache::get('pwd_otp_'.$email);
         if (! $cachedOtp || ! hash_equals((string) $cachedOtp, (string) $validated['otp'])) {
             Cache::put($attemptsKey, $attempts + 1, now()->addMinutes(10));
             throw ValidationException::withMessages([
@@ -270,10 +272,10 @@ final class AuthController extends BaseApiController
             ]);
         }
 
-        Cache::forget('pwd_otp_'.$validated['email']);
+        Cache::forget('pwd_otp_'.$email);
         Cache::forget($attemptsKey);
         $resetToken = Str::random(48);
-        Cache::put('pwd_reset_token_'.$resetToken, $validated['email'], now()->addMinutes(15));
+        Cache::put('pwd_reset_token_'.$resetToken, $email, now()->addMinutes(15));
 
         return $this->success([
             'reset_token' => $resetToken,
@@ -348,7 +350,8 @@ final class AuthController extends BaseApiController
             $secret .= $alphabet[random_int(0, 31)];
         }
 
-        $user->forceFill(['two_factor_secret' => $secret])->save();
+        // Store pending secret in cache until verified so an active 2FA secret is never overwritten prematurely.
+        Cache::put("auth:2fa_pending:{$user->id}", $secret, now()->addMinutes(15));
 
         $issuer = rawurlencode((string) config('app.name', 'CampusHub'));
         $label = rawurlencode((string) $user->email);
@@ -365,21 +368,29 @@ final class AuthController extends BaseApiController
         $validated = $request->validated();
         $user = $request->user();
 
-        if (empty($user->two_factor_secret)) {
+        $pendingSecret = Cache::get("auth:2fa_pending:{$user->id}");
+        $secretToVerify = is_string($pendingSecret) && $pendingSecret !== ''
+            ? $pendingSecret
+            : (string) ($user->two_factor_secret ?? '');
+
+        if ($secretToVerify === '') {
             throw ValidationException::withMessages([
                 'code' => ['Two-factor authentication has not been initialized.'],
             ]);
         }
 
-        if (! $this->verifyTotpCode((string) $user->two_factor_secret, (string) $validated['code'])) {
+        if (! $this->verifyTotpCode($secretToVerify, (string) $validated['code'])) {
             throw ValidationException::withMessages([
                 'code' => ['The provided two-factor authentication code is invalid.'],
             ]);
         }
 
         $user->forceFill([
+            'two_factor_secret' => $secretToVerify,
             'two_factor_enabled' => true,
         ])->save();
+
+        Cache::forget("auth:2fa_pending:{$user->id}");
 
         return $this->success([
             'two_factor_enabled' => true,
@@ -412,7 +423,7 @@ final class AuthController extends BaseApiController
     public function updatePrivacy(UpdatePrivacyRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $settings = $validated['privacy_settings'] ?? $request->all();
+        $settings = $validated['privacy_settings'] ?? \Illuminate\Support\Arr::except($validated, ['privacy_settings']);
 
         $user = $request->user();
         $profile = Profile::updateOrCreate(
@@ -502,6 +513,9 @@ final class AuthController extends BaseApiController
                 'revoked_at' => now(),
                 'revoked_reason' => 'session_revoked',
             ]);
+
+        // Immediately block any active access tokens belonging to this revoked session family until TTL expiry.
+        Cache::put("auth:revoked_family:{$sessionId}", true, now()->addMinutes(16));
 
         return $this->noContent();
     }

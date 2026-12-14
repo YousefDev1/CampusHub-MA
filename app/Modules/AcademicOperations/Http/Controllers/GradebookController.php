@@ -205,6 +205,9 @@ class GradebookController extends BaseApiController
             $payload['grade_points'] = $validated['grade_points'];
         }
         if (array_key_exists('status', $validated)) {
+            if ($validated['status'] === 'published' && $user && ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor')) {
+                return $this->error('Teaching assistants cannot publish grades.', 403, 'PERMISSION_DENIED');
+            }
             $payload['status'] = $validated['status'];
             if ($validated['status'] === 'published') {
                 $payload['published_at'] = now();
@@ -231,6 +234,15 @@ class GradebookController extends BaseApiController
         $user = $request->user();
         $validated = $request->validated();
         $status = $validated['status'] ?? 'published';
+
+        if ($status === 'published' && $user && ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor')) {
+            return $this->error('Teaching assistants cannot publish grades.', 403, 'PERMISSION_DENIED');
+        }
+
+        if (empty($validated['course_offering_id']) && empty($validated['grade_ids'])) {
+            return $this->error('Either course_offering_id or grade_ids is required for batch grade updates.', 422, 'VALIDATION_ERROR');
+        }
+
         $query = StudentCourseGrade::query()
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id));
 

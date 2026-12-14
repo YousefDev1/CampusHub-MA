@@ -32,11 +32,19 @@ final class UserService
         return $this->listUsers(null, $perPage);
     }
 
-    public function createUser(array $data, ?int $institutionId = null): User
+    public function createUser(array $data, ?int $institutionId = null, ?User $actor = null): User
     {
-        return DB::transaction(function () use ($data, $institutionId): User {
+        if ($actor !== null && ! empty($data['role_slug'])) {
+            $this->assertCanAssignRole($actor, (string) $data['role_slug']);
+        }
+
+        return DB::transaction(function () use ($data, $institutionId, $actor): User {
+            $resolvedInstitutionId = ($actor !== null && ! $actor->hasRole('super_admin'))
+                ? $actor->institution_id
+                : ($institutionId ?? $data['institution_id'] ?? null);
+
             $user = User::create([
-                'institution_id' => $institutionId ?? $data['institution_id'] ?? null,
+                'institution_id' => $resolvedInstitutionId,
                 'name' => $data['name'],
                 'name_ar' => $data['name_ar'] ?? null,
                 'email' => strtolower(trim($data['email'])),
@@ -74,15 +82,22 @@ final class UserService
         return $this->createUser($data, $data['institution_id'] ?? null);
     }
 
-    public function assignRole(User $user, array $data): User
+    public function assignRole(User $user, array $data, ?User $actor = null): User
     {
+        if ($actor !== null) {
+            $this->assertCanAssignRole($actor, (string) $data['role_slug']);
+        }
+
         $role = Role::query()->where('slug', $data['role_slug'])->firstOrFail();
+        $resolvedInstitutionId = ($actor !== null && ! $actor->hasRole('super_admin'))
+            ? $actor->institution_id
+            : ($data['institution_id'] ?? $user->institution_id);
 
         UserRoleAssignment::updateOrCreate(
             [
                 'user_id' => $user->id,
                 'role_id' => $role->id,
-                'institution_id' => $data['institution_id'] ?? $user->institution_id,
+                'institution_id' => $resolvedInstitutionId,
                 'scope_type' => isset($data['campus_id']) ? 'campus' : ($data['scope_type'] ?? 'institution'),
                 'scope_id' => $data['campus_id'] ?? $data['scope_id'] ?? $user->institution_id,
             ],
@@ -90,6 +105,21 @@ final class UserService
         );
 
         return $user->fresh(['institution', 'roles', 'profile']);
+    }
+
+    private function assertCanAssignRole(User $actor, string $roleSlug): void
+    {
+        if ($actor->hasRole('super_admin')) {
+            return;
+        }
+
+        if (in_array($roleSlug, ['super_admin', 'university_admin'], true)) {
+            abort(403, 'Only super administrators can assign this role.');
+        }
+
+        if (! $actor->hasRole('university_admin') && in_array($roleSlug, ['campus_admin', 'faculty_admin', 'registrar'], true)) {
+            abort(403, 'Insufficient permissions to assign this administrative role.');
+        }
     }
 }
 

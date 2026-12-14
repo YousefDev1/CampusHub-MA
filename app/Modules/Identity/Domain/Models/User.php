@@ -63,6 +63,29 @@ class User extends Authenticatable
         ];
     }
 
+    protected function twoFactorSecret(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::make(
+            get: static function (?string $value): ?string {
+                if ($value === null || $value === '') {
+                    return $value;
+                }
+                try {
+                    return \Illuminate\Support\Facades\Crypt::decryptString($value);
+                } catch (\Illuminate\Contracts\Encryption\DecryptException) {
+                    return $value;
+                }
+            },
+            set: static function (?string $value): ?string {
+                if ($value === null || $value === '') {
+                    return $value;
+                }
+
+                return \Illuminate\Support\Facades\Crypt::encryptString($value);
+            },
+        );
+    }
+
     public function institution(): BelongsTo
     {
         return $this->belongsTo(Institution::class);
@@ -92,6 +115,7 @@ class User extends Authenticatable
     {
         return $this->belongsToMany(Role::class, 'user_role_assignments')
             ->withPivot(['institution_id', 'scope_type', 'scope_id', 'is_active'])
+            ->wherePivot('is_active', true)
             ->withTimestamps();
     }
 

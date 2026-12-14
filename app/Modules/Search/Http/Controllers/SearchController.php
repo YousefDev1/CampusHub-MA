@@ -17,7 +17,9 @@ class SearchController extends BaseApiController
         $query = trim((string) $validated['q']);
         $type = (string) ($validated['type'] ?? 'all');
         $limit = min(max((int) ($validated['limit'] ?? 20), 1), 50);
-        $institutionId = $request->user()?->institution_id;
+        $user = $request->user();
+        $institutionId = $user?->institution_id;
+        $isStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'student_affairs_staff');
 
         $results = [];
         $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $query) . '%';
@@ -30,7 +32,8 @@ class SearchController extends BaseApiController
                 $like,
                 ['title', 'code'],
                 'title',
-                $limit
+                $limit,
+                hasSoftDeletes: true,
             ));
         }
 
@@ -42,7 +45,8 @@ class SearchController extends BaseApiController
                 $like,
                 ['title', 'body'],
                 'title',
-                $limit
+                $limit,
+                extraWhere: $isStaff ? [] : ['status' => 'published'],
             ));
         }
 
@@ -54,7 +58,7 @@ class SearchController extends BaseApiController
                 $like,
                 ['title', 'location'],
                 'title',
-                $limit
+                $limit,
             ));
         }
 
@@ -66,7 +70,8 @@ class SearchController extends BaseApiController
                 $like,
                 ['title', 'isbn'],
                 'title',
-                $limit
+                $limit,
+                hasSoftDeletes: true,
             ));
         }
 
@@ -85,6 +90,7 @@ class SearchController extends BaseApiController
 
     /**
      * @param  list<string>  $columns
+     * @param  array<string, mixed>  $extraWhere
      * @return list<array<string, mixed>>
      */
     private function searchTable(
@@ -95,11 +101,19 @@ class SearchController extends BaseApiController
         array $columns,
         string $titleCol,
         int $limit,
+        array $extraWhere = [],
+        bool $hasSoftDeletes = false,
     ): array {
         try {
             $q = DB::table($table);
             if ($institutionId !== null) {
                 $q->where('institution_id', $institutionId);
+            }
+            if ($hasSoftDeletes) {
+                $q->whereNull('deleted_at');
+            }
+            foreach ($extraWhere as $col => $val) {
+                $q->where($col, $val);
             }
             $q->where(function ($sub) use ($columns, $like): void {
                 foreach ($columns as $idx => $col) {

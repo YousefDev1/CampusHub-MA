@@ -117,10 +117,10 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::apiResource('institutions', InstitutionController::class)->only(['index', 'show']);
     Route::post('/institutions', [InstitutionController::class, 'store'])->middleware('role:super_admin');
     Route::apiResource('users', UserController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
-    Route::post('/users/{user}/roles', [UserController::class, 'assignRole']);
+    Route::post('/users/{user}/roles', [UserController::class, 'assignRole'])->middleware('role:super_admin,university_admin');
     Route::get('/roles', [RoleController::class, 'index']);
     Route::get('/roles/matrix', [RoleController::class, 'matrix']);
-    Route::put('/roles/{role}/permissions', [RoleController::class, 'updatePermissions'])->middleware('role:super_admin,university_admin');
+    Route::put('/roles/{role}/permissions', [RoleController::class, 'updatePermissions'])->middleware('role:super_admin');
     Route::get('/permissions', [RoleController::class, 'permissions']);
     Route::apiResource('devices', DeviceController::class)->only(['index', 'store', 'destroy']);
 

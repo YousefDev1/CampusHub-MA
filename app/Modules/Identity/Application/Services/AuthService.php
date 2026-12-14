@@ -112,9 +112,18 @@ final class AuthService
      */
     public function verifyLogin2Fa(string $challengeToken, string $code, ?string $deviceId = null): array
     {
-        $payload = Cache::get("auth:2fa_challenge:{$challengeToken}");
+        $cacheKey = "auth:2fa_challenge:{$challengeToken}";
+        $attemptsKey = "auth:2fa_challenge_attempts:{$challengeToken}";
+        $payload = Cache::get($cacheKey);
         if (! is_array($payload) || empty($payload['user_id'])) {
             throw new AuthenticationException('Two-factor login challenge is invalid or has expired.');
+        }
+
+        $attempts = (int) Cache::get($attemptsKey, 0);
+        if ($attempts >= 5) {
+            Cache::forget($cacheKey);
+            Cache::forget($attemptsKey);
+            throw new AuthenticationException('Too many invalid two-factor attempts. Please log in again.');
         }
 
         /** @var User|null $user */
@@ -124,10 +133,18 @@ final class AuthService
         }
 
         if (empty($user->two_factor_secret) || ! $this->verifyTotpCode((string) $user->two_factor_secret, $code)) {
+            $nextAttempts = $attempts + 1;
+            if ($nextAttempts >= 5) {
+                Cache::forget($cacheKey);
+                Cache::forget($attemptsKey);
+            } else {
+                Cache::put($attemptsKey, $nextAttempts, now()->addMinutes(10));
+            }
             throw new AuthenticationException('Invalid two-factor authentication code.');
         }
 
-        Cache::forget("auth:2fa_challenge:{$challengeToken}");
+        Cache::forget($cacheKey);
+        Cache::forget($attemptsKey);
 
         return $this->completeLogin($user, $deviceId ?? ($payload['device_id'] ?? null));
     }

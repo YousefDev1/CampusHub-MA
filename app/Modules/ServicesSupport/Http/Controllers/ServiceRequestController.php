@@ -96,8 +96,19 @@ class ServiceRequestController extends BaseApiController
 
         $validated = $request->validated();
         $incomingPayload = $validated['payload_json'] ?? $validated['payload'] ?? null;
+        $merged = $model->payload_json ?? [];
+        $changed = false;
+
         if (is_array($incomingPayload)) {
-            $merged = array_merge($model->payload_json ?? [], $incomingPayload);
+            $merged = array_merge($merged, $incomingPayload);
+            $changed = true;
+        }
+        if (array_key_exists('notes', $validated)) {
+            $merged['notes'] = $validated['notes'];
+            $changed = true;
+        }
+
+        if ($changed) {
             $model->forceFill(['payload_json' => $merged])->save();
         }
 
@@ -221,9 +232,12 @@ class ServiceRequestController extends BaseApiController
 
         $validated = $request->validated();
         $rawMedia = $validated['media_file_id'];
-        $mediaId = is_numeric($rawMedia)
-            ? (int) $rawMedia
-            : MediaFile::withoutGlobalScope('institution')->where('public_id', (string) $rawMedia)->value('id');
+        $isStaff = $user->hasRole('super_admin', 'university_admin', 'student_affairs_staff', 'registrar');
+        $mediaId = MediaFile::query()
+            ->where('institution_id', $user->institution_id)
+            ->when(! $isStaff, fn ($q) => $q->where('uploaded_by', $user->id))
+            ->where(fn ($q) => is_numeric($rawMedia) ? $q->where('id', (int) $rawMedia) : $q->where('public_id', (string) $rawMedia))
+            ->value('id');
 
         if (! $mediaId) {
             return $this->error('Media file not found.', 404, 'MEDIA_NOT_FOUND');

@@ -19,11 +19,13 @@ class NotificationController extends Controller
     {
         $user = $request->user();
 
+        $perPage = max(1, min($request->integer('per_page', 20), 100));
+
         $notifications = Notification::query()
             ->where('institution_id', $user->institution_id)
             ->where('user_id', $user->id)
             ->latest('id')
-            ->paginate(20);
+            ->paginate($perPage);
 
         return NotificationResource::collection($notifications);
     }
@@ -93,6 +95,23 @@ class NotificationController extends Controller
                 'quiet_hours_end' => $data['quiet_hours_end'] ?? null,
             ],
         );
+
+        foreach (['email' => 'email_enabled', 'sms' => 'sms_enabled'] as $extraChannel => $flagKey) {
+            if (array_key_exists($flagKey, $data)) {
+                NotificationPreference::query()->updateOrCreate(
+                    [
+                        'user_id' => $user->id,
+                        'channel' => $extraChannel,
+                        'category' => $category,
+                    ],
+                    [
+                        'is_enabled' => (bool) $data[$flagKey],
+                        'quiet_hours_start' => $data['quiet_hours_start'] ?? null,
+                        'quiet_hours_end' => $data['quiet_hours_end'] ?? null,
+                    ],
+                );
+            }
+        }
 
         return response()->json(['data' => $preferences]);
     }

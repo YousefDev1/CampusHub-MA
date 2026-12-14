@@ -16,6 +16,7 @@ use App\Modules\AcademicOperations\Http\Resources\AssignmentResource;
 use App\Modules\AcademicOperations\Http\Resources\SubmissionResource;
 use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
+use App\Shared\Infrastructure\Models\MediaFile;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -118,7 +119,7 @@ class AssignmentController extends BaseApiController
             ->firstOrFail();
 
         $paginator = Submission::query()
-            ->with('assignment')
+            ->with(['assignment', 'student.user'])
             ->where('assignment_id', $assignmentModel->id)
             ->latest('id')
             ->paginate(max(1, min($request->integer('per_page', 20), 100)));
@@ -157,13 +158,24 @@ class AssignmentController extends BaseApiController
         );
 
         if (! empty($validated['attachment_media_id'])) {
+            $rawMedia = $validated['attachment_media_id'];
+            $media = MediaFile::query()
+                ->where('institution_id', $assignmentModel->institution_id)
+                ->when(! $isStaff, fn ($q) => $q->where('uploaded_by', $user->id))
+                ->where(fn ($q) => is_numeric($rawMedia) ? $q->where('id', (int) $rawMedia) : $q->where('public_id', (string) $rawMedia))
+                ->first();
+
+            if (! $media) {
+                return $this->error('Attachment media file not found or access denied.', 403, 'FORBIDDEN');
+            }
+
             SubmissionAttachment::query()->firstOrCreate([
                 'submission_id' => $submission->id,
-                'media_file_id' => (int) $validated['attachment_media_id'],
+                'media_file_id' => $media->id,
             ]);
         }
 
-        return $this->created(new SubmissionResource($submission->fresh(['assignment'])));
+        return $this->created(new SubmissionResource($submission->fresh(['assignment', 'student.user'])));
     }
 
     public function gradeSubmission(GradeSubmissionRequest $request, string $assignment, string $submission): JsonResponse
@@ -189,6 +201,6 @@ class AssignmentController extends BaseApiController
             'graded_at' => now(),
         ])->save();
 
-        return $this->success(new SubmissionResource($submissionModel->fresh(['assignment'])));
+        return $this->success(new SubmissionResource($submissionModel->fresh(['assignment', 'student.user'])));
     }
 }

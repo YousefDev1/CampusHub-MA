@@ -65,16 +65,20 @@ final class CourseController extends BaseApiController
         $user = $request->user();
         $offeringIds = $this->resolveOfferingIds($course);
 
+        $isAcademicStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'teaching_assistant');
+
         $materials = DB::table('course_materials')
             ->where('institution_id', $user->institution_id)
             ->whereIn('course_offering_id', $offeringIds)
+            ->when(! $isAcademicStaff, fn ($q) => $q->where('is_published', true))
             ->latest('id')
             ->get();
 
         $mediaMap = collect();
         $mediaIds = $materials->pluck('media_file_id')->filter()->unique()->values()->all();
         if ($mediaIds !== []) {
-            $mediaMap = MediaFile::withoutGlobalScope('institution')
+            $mediaMap = MediaFile::query()
+                ->where('institution_id', $user->institution_id)
                 ->whereIn('id', $mediaIds)
                 ->get()
                 ->keyBy('id');
@@ -139,12 +143,13 @@ final class CourseController extends BaseApiController
         $mediaFileId = null;
         if (! empty($validated['media_file_id'])) {
             $rawMedia = $validated['media_file_id'];
-            if (is_numeric($rawMedia)) {
-                $mediaFileId = (int) $rawMedia;
-            } else {
-                $mediaFileId = MediaFile::withoutGlobalScope('institution')
-                    ->where('public_id', (string) $rawMedia)
-                    ->value('id');
+            $mediaFileId = MediaFile::query()
+                ->where('institution_id', $user->institution_id)
+                ->where(fn ($q) => is_numeric($rawMedia) ? $q->where('id', (int) $rawMedia) : $q->where('public_id', (string) $rawMedia))
+                ->value('id');
+
+            if (! $mediaFileId) {
+                return $this->error('Media file not found in your institution.', 404, 'MEDIA_NOT_FOUND');
             }
         }
 
@@ -175,8 +180,11 @@ final class CourseController extends BaseApiController
     public function downloadMaterial(Request $request, string $course, string $material): JsonResponse
     {
         $user = $request->user();
+        $isAcademicStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'teaching_assistant');
+
         $row = DB::table('course_materials')
             ->where('institution_id', $user->institution_id)
+            ->when(! $isAcademicStaff, fn ($q) => $q->where('is_published', true))
             ->where(fn ($q) => $q->where('public_id', $material)->orWhere('id', is_numeric($material) ? (int) $material : 0))
             ->first();
 
@@ -186,7 +194,9 @@ final class CourseController extends BaseApiController
 
         $downloadUrl = null;
         if ($row->media_file_id) {
-            $media = MediaFile::withoutGlobalScope('institution')->find($row->media_file_id);
+            $media = MediaFile::query()
+                ->where('institution_id', $user->institution_id)
+                ->find($row->media_file_id);
             if ($media) {
                 $storage = Storage::disk($media->disk);
                 $downloadUrl = in_array($media->disk, ['s3', 'r2'], true) && method_exists($storage, 'temporaryUrl')

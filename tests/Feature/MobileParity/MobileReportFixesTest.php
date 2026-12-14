@@ -357,9 +357,20 @@ final class MobileReportFixesTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('data.is_liked', true);
 
-        // 7. Roles permissions update
+        // 7. Roles permissions update (super_admin only; university_admin must be forbidden)
         $studentRole = Role::where('slug', 'student')->firstOrFail();
         $perm = Permission::firstOrFail();
+        $this->withHeader('Authorization', "Bearer {$this->adminToken}")
+            ->putJson("/api/v1/roles/{$studentRole->id}/permissions", [
+                'permission_ids' => [$perm->id],
+            ])
+            ->assertStatus(403);
+
+        $superAdminRole = Role::query()->firstOrCreate(['slug' => 'super_admin'], ['name' => 'Super Admin', 'scope_level' => 'global']);
+        \App\Modules\Identity\Domain\Models\UserRoleAssignment::query()->firstOrCreate(
+            ['user_id' => $this->adminUser->id, 'role_id' => $superAdminRole->id],
+            ['institution_id' => $this->inst->id, 'scope_type' => 'global', 'scope_id' => null, 'is_active' => true]
+        );
         $this->withHeader('Authorization', "Bearer {$this->adminToken}")
             ->putJson("/api/v1/roles/{$studentRole->id}/permissions", [
                 'permission_ids' => [$perm->id],

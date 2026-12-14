@@ -218,6 +218,57 @@ class MediaController extends BaseApiController
             return null;
         }
 
+        if (! $ownerOnly && ! $isOwner && ! $isSuperAdmin && ! $user->hasRole('university_admin', 'campus_admin', 'student_affairs_staff', 'registrar')) {
+            if (! $this->userCanReadMedia($media, $user)) {
+                return null;
+            }
+        }
+
         return $media;
+    }
+
+    private function userCanReadMedia(MediaFile $media, User $user): bool
+    {
+        $mediaId = $media->id;
+
+        // Public profile avatar within the institution
+        if (\Illuminate\Support\Facades\DB::table('users')->where('avatar_media_id', $mediaId)->exists()) {
+            return true;
+        }
+
+        // Published course material or assignment/announcement attachment
+        if (\Illuminate\Support\Facades\DB::table('course_materials')->where('media_file_id', $mediaId)->where('is_published', true)->exists()) {
+            return true;
+        }
+        if (\Illuminate\Support\Facades\DB::table('assignment_attachments')->where('media_file_id', $mediaId)->exists()) {
+            return true;
+        }
+        if (\Illuminate\Support\Facades\DB::table('announcement_attachments')->where('media_file_id', $mediaId)->exists()) {
+            return true;
+        }
+
+        // Chat message attachment: only members of that conversation
+        $convIds = \Illuminate\Support\Facades\DB::table('message_attachments')
+            ->join('messages', 'messages.id', '=', 'message_attachments.message_id')
+            ->where('message_attachments.media_file_id', $mediaId)
+            ->pluck('messages.conversation_id');
+        if ($convIds->isNotEmpty()) {
+            return \Illuminate\Support\Facades\DB::table('conversation_members')
+                ->whereIn('conversation_id', $convIds)
+                ->where('user_id', $user->id)
+                ->exists();
+        }
+
+        // Assignment submission attachment: academic staff only (student uploader is already covered by $isOwner)
+        if ($user->hasRole('instructor', 'teaching_assistant', 'department_head', 'faculty_admin')) {
+            if (\Illuminate\Support\Facades\DB::table('submission_attachments')->where('media_file_id', $mediaId)->exists()) {
+                return true;
+            }
+            if (\Illuminate\Support\Facades\DB::table('course_materials')->where('media_file_id', $mediaId)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

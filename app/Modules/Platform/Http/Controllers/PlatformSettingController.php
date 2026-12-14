@@ -21,8 +21,13 @@ class PlatformSettingController extends BaseApiController
 
         if ($user === null) {
             $query->where('is_public', true);
-        } elseif ($user->institution_id !== null) {
-            $query->where(fn ($q) => $q->where('institution_id', $user->institution_id)->orWhereNull('institution_id'));
+        } else {
+            if ($user->institution_id !== null) {
+                $query->where(fn ($q) => $q->where('institution_id', $user->institution_id)->orWhereNull('institution_id'));
+            }
+            if (! $user->hasRole('super_admin', 'university_admin')) {
+                $query->where('is_public', true);
+            }
         }
 
         return $this->success(PlatformSettingResource::collection($query->get()));

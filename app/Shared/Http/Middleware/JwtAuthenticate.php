@@ -98,6 +98,11 @@ final class JwtAuthenticate
             return $this->unauthorized($request, 'Missing required token claims.');
         }
 
+        $fam = (string) $claims->get('fam', '');
+        if ($fam !== '' && \Illuminate\Support\Facades\Cache::has("auth:revoked_family:{$fam}")) {
+            return $this->unauthorized($request, 'Session has been revoked.');
+        }
+
         if ($this->blacklist->isBlacklisted($jti)) {
             return $this->unauthorized($request, 'Token has been revoked.');
         }
