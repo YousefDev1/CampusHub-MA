@@ -124,6 +124,51 @@ class User extends Authenticatable
         return $this->roles->contains(fn ($role) => in_array($role->slug, $roleSlugs, true));
     }
 
+    /**
+     * Resolve a user by user_code, public_id (ULID), email, or numeric id.
+     */
+    public static function resolveByIdentifier(string $identifier, ?int $institutionId = null): ?self
+    {
+        $trimmed = trim($identifier);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $baseQuery = static::query()->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId));
+
+        // 1. Prefer user_code (e.g. "260001") and public_id (ULID) first
+        $found = (clone $baseQuery)
+            ->where(fn ($q) => $q->where('user_code', $trimmed)->orWhere('public_id', $trimmed))
+            ->first();
+
+        if ($found !== null) {
+            return $found;
+        }
+
+        // 2. Email lookup if it looks like an email
+        if (str_contains($trimmed, '@')) {
+            return (clone $baseQuery)
+                ->whereRaw('LOWER(email) = ?', [strtolower($trimmed)])
+                ->first();
+        }
+
+        // 3. Fallback to numeric primary key
+        if (ctype_digit($trimmed)) {
+            return (clone $baseQuery)->whereKey((int) $trimmed)->first();
+        }
+
+        return null;
+    }
+
+    public function resolveRouteBinding($value, $field = null): ?self
+    {
+        if ($field !== null) {
+            return parent::resolveRouteBinding($value, $field);
+        }
+
+        return static::resolveByIdentifier((string) $value);
+    }
+
     public function refreshTokens(): HasMany
     {
         return $this->hasMany(RefreshToken::class);

@@ -749,4 +749,72 @@ final class WebManagementEndpointsTest extends TestCase
             ->assertJsonPath('data.0.fee_type_name', 'Lab Fee')
             ->assertJsonStructure(['data' => [['fee_type_name', 'fee_type_name_ar']]]);
     }
+
+    public function test_user_code_identifiers_work_for_conversations_blocking_and_users(): void
+    {
+        $peer1 = User::query()->create([
+            'institution_id' => $this->institution->id,
+            'name' => 'Peer One',
+            'email' => 'peer1.'.Str::random(5).'@sgu.edu.eg',
+            'user_code' => '260701',
+            'password' => bcrypt('Secret123!'),
+            'status' => 'active',
+        ]);
+        $peer2 = User::query()->create([
+            'institution_id' => $this->institution->id,
+            'name' => 'Peer Two',
+            'email' => 'peer2.'.Str::random(5).'@sgu.edu.eg',
+            'user_code' => '260702',
+            'password' => bcrypt('Secret123!'),
+            'status' => 'active',
+        ]);
+
+        // Direct conversation using user_code
+        $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->studentUser)
+            ->postJson('/api/v1/conversations', [
+                'type' => 'direct',
+                'recipient_id' => '260701',
+            ])
+            ->assertCreated();
+
+        // Group conversation using member user_codes
+        $groupRes = $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->studentUser)
+            ->postJson('/api/v1/conversations', [
+                'type' => 'group',
+                'title' => 'Project Group',
+                'member_ids' => ['260701'],
+            ])
+            ->assertCreated();
+        $convId = $groupRes->json('data.id');
+
+        // Add & remove group member using user_code
+        $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->studentUser)
+            ->postJson("/api/v1/conversations/{$convId}/members", [
+                'user_code' => '260702',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.added', true);
+
+        $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->studentUser)
+            ->deleteJson("/api/v1/conversations/{$convId}/members/260702")
+            ->assertOk()
+            ->assertJsonPath('data.removed', true);
+
+        // Block & unblock user using user_code
+        $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->studentUser)
+            ->postJson('/api/v1/users/260701/block')
+            ->assertOk()
+            ->assertJsonPath('data.blocked', true);
+
+        $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->studentUser)
+            ->deleteJson('/api/v1/users/260701/block')
+            ->assertOk()
+            ->assertJsonPath('data.unblocked', true);
+
+        // Route model binding on /users/{user} using user_code
+        $this->withoutMiddleware(JwtAuthenticate::class)->actingAs($this->admin)
+            ->getJson('/api/v1/users/260701')
+            ->assertOk()
+            ->assertJsonPath('data.id', $peer1->public_id);
+    }
 }

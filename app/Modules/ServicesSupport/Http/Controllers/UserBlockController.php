@@ -30,12 +30,10 @@ class UserBlockController extends BaseApiController
     {
         $actor = $request->user();
 
-        $target = User::query()
-            ->where('institution_id', $actor->institution_id)
-            ->where(function ($q) use ($user): void {
-                $q->where('public_id', $user)->orWhere('id', $user);
-            })
-            ->firstOrFail();
+        $target = User::resolveByIdentifier($user, $actor->institution_id);
+        if (! $target) {
+            abort(404, 'User not found.');
+        }
 
         $this->userBlockService->block($actor, $target);
 
@@ -46,12 +44,10 @@ class UserBlockController extends BaseApiController
     {
         $actor = $request->user();
 
-        $target = User::query()
-            ->where('institution_id', $actor->institution_id)
-            ->where(function ($q) use ($user): void {
-                $q->where('public_id', $user)->orWhere('id', $user);
-            })
-            ->firstOrFail();
+        $target = User::resolveByIdentifier($user, $actor->institution_id);
+        if (! $target) {
+            abort(404, 'User not found.');
+        }
 
         $this->userBlockService->unblock($actor, $target);
 

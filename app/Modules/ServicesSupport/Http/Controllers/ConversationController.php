@@ -38,10 +38,10 @@ class ConversationController extends BaseApiController
         $type = $request->input('type');
 
         if ($type === 'direct') {
-            $recipient = User::query()
-                ->where('institution_id', $user->institution_id)
-                ->where('public_id', $request->input('recipient_id'))
-                ->firstOrFail();
+            $recipient = User::resolveByIdentifier((string) $request->input('recipient_id'), $user->institution_id);
+            if (! $recipient) {
+                abort(404, 'Recipient user not found.');
+            }
 
             $conversation = $this->conversationService->createOrGetDirect($user, $recipient);
 
@@ -49,12 +49,16 @@ class ConversationController extends BaseApiController
         }
 
         if ($type === 'group') {
-            $memberIds = $request->input('member_ids', []);
-            $memberUsers = User::query()
-                ->where('institution_id', $user->institution_id)
-                ->whereIn('public_id', $memberIds)
-                ->get()
-                ->all();
+            $memberIdentifiers = $request->input('member_ids', []);
+            $memberUsers = [];
+            $seenIds = [];
+            foreach ($memberIdentifiers as $identifier) {
+                $found = User::resolveByIdentifier((string) $identifier, $user->institution_id);
+                if ($found && ! isset($seenIds[$found->id])) {
+                    $seenIds[$found->id] = true;
+                    $memberUsers[] = $found;
+                }
+            }
 
             $conversation = $this->conversationService->createGroup(
                 $user,
@@ -100,10 +104,10 @@ class ConversationController extends BaseApiController
     {
         $conv = $this->findAuthorizedConversation($request->user(), $conversation);
 
-        $target = User::query()
-            ->where('institution_id', $request->user()->institution_id)
-            ->where('public_id', $request->input('user_id'))
-            ->firstOrFail();
+        $target = User::resolveByIdentifier((string) $request->input('user_id'), $request->user()->institution_id);
+        if (! $target) {
+            abort(404, 'User not found.');
+        }
 
         $this->conversationService->addMember($request->user(), $conv, $target);
 
@@ -114,12 +118,10 @@ class ConversationController extends BaseApiController
     {
         $conv = $this->findAuthorizedConversation($request->user(), $conversation);
 
-        $target = User::query()
-            ->where('institution_id', $request->user()->institution_id)
-            ->where(function ($q) use ($user): void {
-                $q->where('public_id', $user)->orWhere('id', $user);
-            })
-            ->firstOrFail();
+        $target = User::resolveByIdentifier($user, $request->user()->institution_id);
+        if (! $target) {
+            abort(404, 'User not found.');
+        }
 
         $this->conversationService->removeMember($request->user(), $conv, $target);
 

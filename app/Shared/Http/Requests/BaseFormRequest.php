@@ -43,9 +43,44 @@ abstract class BaseFormRequest extends FormRequest
             }
 
             $value = $this->input($field);
-            if (is_string($value)) {
-                $trimmed = trim($value);
-                if ($trimmed !== '' && ! ctype_digit($trimmed)) {
+            if (is_string($value) || is_int($value)) {
+                $trimmed = trim((string) $value);
+                if ($trimmed === '') {
+                    continue;
+                }
+
+                $institutionId = $this->user()?->institution_id;
+
+                if ($table === 'users') {
+                    $numericId = DB::table('users')
+                        ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId))
+                        ->where(fn ($q) => $q->where('user_code', $trimmed)->orWhere('public_id', $trimmed))
+                        ->value('id');
+                    if ($numericId === null && str_contains($trimmed, '@')) {
+                        $numericId = DB::table('users')
+                            ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId))
+                            ->whereRaw('LOWER(email) = ?', [strtolower($trimmed)])
+                            ->value('id');
+                    }
+                    if ($numericId !== null) {
+                        $resolved[$field] = (int) $numericId;
+                    }
+                } elseif ($table === 'students') {
+                    $numericId = DB::table('students')
+                        ->when($institutionId !== null, fn ($q) => $q->where('institution_id', $institutionId))
+                        ->where(fn ($q) => $q->where('student_number', $trimmed)->orWhere('public_id', $trimmed))
+                        ->value('id');
+                    if ($numericId === null) {
+                        $numericId = DB::table('students')
+                            ->join('users', 'users.id', '=', 'students.user_id')
+                            ->when($institutionId !== null, fn ($q) => $q->where('students.institution_id', $institutionId))
+                            ->where('users.user_code', $trimmed)
+                            ->value('students.id');
+                    }
+                    if ($numericId !== null) {
+                        $resolved[$field] = (int) $numericId;
+                    }
+                } elseif (! ctype_digit($trimmed)) {
                     $numericId = DB::table($table)->where('public_id', $trimmed)->value('id');
                     if ($numericId !== null) {
                         $resolved[$field] = (int) $numericId;
