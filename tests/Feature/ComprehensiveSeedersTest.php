@@ -211,11 +211,20 @@ class ComprehensiveSeedersTest extends TestCase
             '/api/v1/roles/matrix',
             '/api/v1/users',
             '/api/v1/audit-logs',
-            '/api/v1/outbox-events/dead-letter',
             '/api/v1/security/incidents',
         ] as $adminEndpoint) {
             $this->getJson($adminEndpoint, $adminHeaders)->assertOk();
         }
+
+        // Dead-letter outbox is restricted to super_admin only
+        $this->getJson('/api/v1/outbox-events/dead-letter', $adminHeaders)->assertForbidden();
+
+        $superAdminLogin = $this->postJson('/api/v1/auth/login', [
+            'user_code' => '269001',
+            'password' => 'Secret123!',
+        ])->assertOk();
+        $superAdminHeaders = ['Authorization' => 'Bearer '.$superAdminLogin->json('data.access_token')];
+        $this->getJson('/api/v1/outbox-events/dead-letter', $superAdminHeaders)->assertOk();
 
         // Verify every single one of the 13 roles has at least 1 active assignment
         $rolesWithoutUsers = Role::query()
