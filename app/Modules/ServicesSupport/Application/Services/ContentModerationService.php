@@ -28,8 +28,12 @@ class ContentModerationService
 
         if ($targetType === 'message') {
             $message = Message::query()
-                ->where('public_id', $targetId)
-                ->orWhere('id', $targetId)
+                ->where(function ($q) use ($targetId): void {
+                    $q->where('public_id', $targetId);
+                    if (ctype_digit($targetId)) {
+                        $q->orWhere('id', (int) $targetId);
+                    }
+                })
                 ->with(['sender', 'conversation', 'attachments.mediaFile'])
                 ->first();
 

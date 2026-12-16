@@ -6,6 +6,7 @@ namespace App\Modules\Communications\Domain\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
+use App\Modules\Academic\Domain\Models\CourseOffering;
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Modules\Identity\Domain\Models\User;
 use App\Shared\Domain\Traits\HasPublicId;
@@ -25,8 +26,12 @@ class Announcement extends Model
         'institution_id',
         'author_id',
         'title',
+        'title_ar',
         'body',
+        'body_ar',
         'priority',
+        'scope',
+        'course_offering_id',
         'status',
         'is_pinned',
         'published_at',
@@ -45,6 +50,11 @@ class Announcement extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'author_id');
+    }
+
+    public function courseOffering(): BelongsTo
+    {
+        return $this->belongsTo(CourseOffering::class, 'course_offering_id');
     }
 
     public function audiences(): HasMany

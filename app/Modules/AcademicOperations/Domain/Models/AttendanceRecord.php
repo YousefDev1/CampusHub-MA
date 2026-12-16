@@ -30,6 +30,7 @@ class AttendanceRecord extends Model
         'class_session_id',
         'student_id',
         'status',
+        'remarks',
         'recorded_at',
     ];
 

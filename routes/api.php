@@ -70,6 +70,11 @@ Route::middleware('throttle:otp')->group(function (): void {
 // Phase 8: Public HMAC-signed payment webhooks
 Route::post('/webhooks/payments/{provider}', [PaymentWebhookController::class, 'handle']);
 
+// Signed local media download stream
+Route::get('/media/{mediaId}/file', [MediaController::class, 'streamSigned'])
+    ->middleware('signed')
+    ->name('media.signed-download');
+
 // Protected Routes (RS256 JWT Required)
 Route::middleware(['jwt.auth'])->group(function (): void {
     // Global search (tenant-scoped, authenticated)
@@ -222,7 +227,7 @@ Route::middleware(['jwt.auth'])->group(function (): void {
         Route::post('/attendance', [AttendanceController::class, 'record']);
         Route::post('/attendance/sessions', [AttendanceController::class, 'saveSession']);
     });
-    Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor')->group(function (): void {
+    Route::middleware('role:super_admin,university_admin,campus_admin,faculty_admin,department_head,registrar,instructor,teaching_assistant')->group(function (): void {
         Route::post('/attendance/excuses/{excuse}/approve', [AttendanceController::class, 'approveExcuse']);
         Route::post('/attendance/excuses/{excuse}/reject', [AttendanceController::class, 'rejectExcuse']);
     });
@@ -401,7 +406,8 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::get('/finance/assessments', [FinanceController::class, 'assessments']);
     Route::get('/finance/transactions', [FinanceController::class, 'transactions']);
     Route::post('/finance/payment-intents', [FinanceController::class, 'createIntent'])->middleware('idempotency');
-    Route::post('/finance/refunds', [FinanceController::class, 'requestRefund']);
+    Route::get('/finance/refunds', [FinanceController::class, 'refunds']);
+    Route::post('/finance/refunds', [FinanceController::class, 'requestRefund'])->middleware('idempotency');
     Route::middleware('role:super_admin,university_admin,finance_officer')->group(function (): void {
         Route::post('/finance/assessments', [FinanceController::class, 'storeAssessment']);
         Route::patch('/finance/refunds/{refund}/status', [FinanceController::class, 'updateRefundStatus']);

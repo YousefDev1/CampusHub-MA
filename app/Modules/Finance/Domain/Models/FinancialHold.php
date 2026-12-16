@@ -7,7 +7,7 @@ namespace App\Modules\Finance\Domain\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 use App\Modules\Identity\Domain\Models\Institution;
-use App\Modules\Identity\Domain\Models\User;
+use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Domain\Traits\HasPublicId;
 use App\Shared\Domain\Traits\ScopedToInstitution;
 use Illuminate\Database\Eloquent\Model;
@@ -38,7 +38,7 @@ class FinancialHold extends Model
 
     public function student(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'student_id');
+        return $this->belongsTo(Student::class, 'student_id');
     }
 
     protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory

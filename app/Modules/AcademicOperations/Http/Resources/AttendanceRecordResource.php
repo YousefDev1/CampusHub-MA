@@ -23,12 +23,13 @@ class AttendanceRecordResource extends BaseResource
 
         return [
             'id' => $this->public_id,
-            'class_session_id' => $this->class_session_id,
-            'student_id' => $this->student_id,
+            'class_session_id' => $session?->public_id ?? $this->class_session_id,
+            'student_id' => $student?->public_id ?? $this->student_id,
             'student_name' => $studentUser?->name,
             'course_code' => $course?->code,
             'section_code' => $section?->section_code,
             'status' => $this->status,
+            'remarks' => $this->remarks,
             'recorded_at' => $this->formatTimestamp($this->recorded_at),
             'created_at' => $this->formatTimestamp($this->created_at),
             'updated_at' => $this->formatTimestamp($this->updated_at),

@@ -116,6 +116,8 @@ class CommunityController extends BaseApiController
             'author_id' => $user->id,
             'social_group_id' => $groupId,
             'body' => $data['content'],
+            'media_ids' => ! empty($data['media_ids']) ? array_values($data['media_ids']) : null,
+            'visibility' => $data['visibility'] ?? ($groupId !== null ? 'group' : 'public'),
             'status' => 'published',
         ]);
 
@@ -504,6 +506,8 @@ class CommunityController extends BaseApiController
             'author_id' => $user->id,
             'social_group_id' => $model->id,
             'body' => $body,
+            'media_ids' => ! empty($validated['media_ids']) ? array_values($validated['media_ids']) : null,
+            'visibility' => $validated['visibility'] ?? ($model->is_private ? 'group' : 'public'),
             'status' => 'published',
         ]);
 
@@ -633,7 +637,8 @@ class CommunityController extends BaseApiController
 
         $this->applySavedFlag($query, (int) $user->id);
 
-        $paginator = $query->latest('id')->paginate(20);
+        $perPage = min(max((int) $request->integer('per_page', 20), 1), 100);
+        $paginator = $query->latest('id')->paginate($perPage);
 
         return $this->paginated($paginator, SocialPostResource::class);
     }
@@ -652,11 +657,12 @@ class CommunityController extends BaseApiController
             return $this->error('You must be a member of this private group.', 403, 'NOT_A_MEMBER');
         }
 
+        $perPage = min(max((int) $request->integer('per_page', 20), 1), 100);
         $comments = SocialComment::query()
-            ->with('author.roles')
+            ->with(['author.roles', 'post'])
             ->where('social_post_id', $model->id)
             ->latest('id')
-            ->paginate(20);
+            ->paginate($perPage);
 
         return $this->paginated($comments, SocialCommentResource::class);
     }
@@ -683,7 +689,7 @@ class CommunityController extends BaseApiController
             'body' => $validated['body'],
         ]);
 
-        $comment->load('author.roles');
+        $comment->load(['author.roles', 'post']);
 
         return $this->created(array_merge(
             (new SocialCommentResource($comment))->resolve($request),

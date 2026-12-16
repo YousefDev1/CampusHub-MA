@@ -7,14 +7,17 @@ namespace App\Modules\Academic\Http\Controllers;
 use App\Modules\Academic\Application\Services\InstructorScopeService;
 use App\Modules\Academic\Domain\Models\Course;
 use App\Modules\Academic\Domain\Models\CourseOffering;
+use App\Modules\Academic\Domain\Models\Enrollment;
 use App\Modules\Academic\Http\Requests\StoreCourseMaterialRequest;
 use App\Modules\Academic\Http\Requests\StoreCourseRequest;
 use App\Modules\Academic\Http\Requests\UpdateCourseRequest;
 use App\Modules\Academic\Http\Resources\CourseResource;
+use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
 use App\Shared\Infrastructure\Models\MediaFile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -81,6 +84,14 @@ final class CourseController extends BaseApiController
 
         $isAcademicStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'teaching_assistant');
 
+        if (! $isAcademicStaff) {
+            $enrolledOfferingIds = $this->enrolledOfferingIdsForStudent($user, $offeringIds);
+            if ($enrolledOfferingIds === []) {
+                return $this->error('You are not enrolled in this course offering.', 403, 'PERMISSION_DENIED');
+            }
+            $offeringIds = $enrolledOfferingIds;
+        }
+
         $materials = DB::table('course_materials')
             ->where('institution_id', $user->institution_id)
             ->whereIn('course_offering_id', $offeringIds)
@@ -126,7 +137,7 @@ final class CourseController extends BaseApiController
                 'is_published' => (bool) $m->is_published,
                 'download_url' => $directUrl ?? $fallbackUrl,
                 'download_endpoint' => $fallbackUrl,
-                'created_at' => $m->created_at,
+                'created_at' => $this->formatIso8601Zulu($m->created_at),
             ];
         });
 
@@ -191,7 +202,7 @@ final class CourseController extends BaseApiController
             'title' => $material->title,
             'is_published' => (bool) $material->is_published,
             'download_url' => url("/api/v1/courses/{$course}/materials/{$material->public_id}/download"),
-            'created_at' => $material->created_at,
+            'created_at' => $this->formatIso8601Zulu($material->created_at),
         ]);
     }
 
@@ -200,6 +211,14 @@ final class CourseController extends BaseApiController
         $user = $request->user();
         $offeringIds = $this->resolveOfferingIds($course);
         $isAcademicStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'teaching_assistant');
+
+        if (! $isAcademicStaff) {
+            $enrolledOfferingIds = $this->enrolledOfferingIdsForStudent($user, $offeringIds);
+            if ($enrolledOfferingIds === []) {
+                return $this->error('You are not enrolled in this course offering.', 403, 'PERMISSION_DENIED');
+            }
+            $offeringIds = $enrolledOfferingIds;
+        }
 
         $row = DB::table('course_materials')
             ->where('institution_id', $user->institution_id)
@@ -307,5 +326,46 @@ final class CourseController extends BaseApiController
             ->where('course_id', $course->id)
             ->latest('id')
             ->first();
+    }
+
+    /**
+     * @param  list<int>  $offeringIds
+     * @return list<int>
+     */
+    private function enrolledOfferingIdsForStudent(mixed $user, array $offeringIds): array
+    {
+        if (! $user || $offeringIds === []) {
+            return [];
+        }
+
+        $studentId = Student::query()
+            ->where('user_id', $user->id)
+            ->value('id');
+
+        if (! $studentId) {
+            return [];
+        }
+
+        return Enrollment::query()
+            ->where('student_id', $studentId)
+            ->whereIn('course_offering_id', $offeringIds)
+            ->whereIn('status', ['enrolled', 'completed'])
+            ->pluck('course_offering_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    private function formatIso8601Zulu(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($value)->utc()->toIso8601ZuluString();
+        } catch (\Throwable) {
+            return (string) $value;
+        }
     }
 }

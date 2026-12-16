@@ -6,6 +6,7 @@ namespace App\Modules\ServicesSupport\Events;
 
 use App\Modules\ServicesSupport\Domain\Models\Conversation;
 use App\Modules\ServicesSupport\Domain\Models\Message;
+use App\Modules\ServicesSupport\Http\Resources\MessageAttachmentResource;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
@@ -51,6 +52,7 @@ class MessageSent implements ShouldBroadcastNow
             'sender_avatar' => $sender?->avatar_media_id,
             'body' => $this->message->body,
             'message_type' => $this->message->message_type,
+            'attachments' => MessageAttachmentResource::collection($this->message->attachments)->resolve(),
             'created_at' => $this->message->created_at?->toIso8601String(),
         ];
     }

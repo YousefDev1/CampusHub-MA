@@ -15,9 +15,12 @@ class ConversationResource extends BaseResource
     public function toArray(Request $request): array
     {
         $title = $this->title;
-        if (! $title && $this->type === 'direct' && $this->relationLoaded('members')) {
+        $otherMember = null;
+        if ($this->type === 'direct' && $this->relationLoaded('members')) {
             $otherMember = $this->members->firstWhere('user_id', '!=', $request->user()?->id);
-            $title = $otherMember?->user?->name;
+            if (! $title) {
+                $title = $otherMember?->user?->name;
+            }
         }
 
         return [
@@ -25,6 +28,8 @@ class ConversationResource extends BaseResource
             'type' => $this->type,
             'title' => $title,
             'subject' => $title,
+            'participant_id' => $otherMember?->user?->public_id,
+            'participant_role' => $otherMember?->user?->roles?->first()?->slug ?? $otherMember?->role,
             'unread_count' => (int) ($this->unread_count ?? 0),
             'last_message' => $this->lastMessage ? new MessageResource($this->lastMessage) : null,
             'members' => ConversationMemberResource::collection($this->whenLoaded('members')),

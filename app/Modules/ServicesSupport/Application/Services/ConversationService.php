@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\ServicesSupport\Application\Services;
 
 use App\Modules\Identity\Domain\Models\User;
+use App\Modules\Organization\Domain\Models\Department;
 use App\Modules\ServicesSupport\Domain\Models\Conversation;
 use App\Modules\ServicesSupport\Domain\Models\ConversationMember;
 use App\Modules\ServicesSupport\Domain\Models\Message;
@@ -83,7 +84,7 @@ class ConversationService
                 ['left_at' => null, 'role' => 'member', 'joined_at' => now()]
             );
 
-            return $conversation->load(['members.user', 'lastMessage.sender', 'lastMessage.replyTo.sender']);
+            return $conversation->load(['members.user.roles', 'lastMessage.sender', 'lastMessage.replyTo.sender']);
         });
     }
 
@@ -128,7 +129,43 @@ class ConversationService
                 }
             }
 
-            return $conversation->load(['members.user']);
+            return $conversation->load(['members.user.roles']);
+        });
+    }
+
+    /**
+     * @param  array<int, User>  $staffUsers
+     */
+    public function createDepartmentSupport(User $actor, Department $department, array $staffUsers, ?string $title = null): Conversation
+    {
+        return DB::transaction(function () use ($actor, $department, $staffUsers, $title): Conversation {
+            $conversation = Conversation::query()->create([
+                'institution_id' => $actor->institution_id,
+                'type' => 'department_support',
+                'title' => $title ?: ($department->name.' Support'),
+                'department_id' => $department->id,
+                'created_by' => $actor->id,
+            ]);
+
+            ConversationMember::query()->create([
+                'conversation_id' => $conversation->id,
+                'user_id' => $actor->id,
+                'role' => 'member',
+                'joined_at' => now(),
+            ]);
+
+            foreach ($staffUsers as $staff) {
+                if ((int) $staff->id !== (int) $actor->id) {
+                    ConversationMember::query()->create([
+                        'conversation_id' => $conversation->id,
+                        'user_id' => $staff->id,
+                        'role' => 'admin',
+                        'joined_at' => now(),
+                    ]);
+                }
+            }
+
+            return $conversation->load(['members.user.roles', 'department']);
         });
     }
 
@@ -148,7 +185,7 @@ class ConversationService
                 'lastMessage.sender',
                 'lastMessage.replyTo.sender',
                 'members' => function ($q): void {
-                    $q->whereNull('left_at')->with('user');
+                    $q->whereNull('left_at')->with('user.roles');
                 },
                 'department',
             ])

@@ -39,11 +39,21 @@ final class EnrollmentController extends BaseApiController
                 $query->whereRaw('1=0');
             }
         } elseif (app(InstructorScopeService::class)->isRestrictedInstructor($user)) {
-            $offeringIds = app(InstructorScopeService::class)->assignedOfferingIds($user);
-            if ($offeringIds !== []) {
-                $query->whereIn('course_offering_id', $offeringIds);
+            $scopeService = app(InstructorScopeService::class);
+            if ($user->hasRole('teaching_assistant') && ! $user->hasRole('instructor')) {
+                $sectionIds = $scopeService->assignedSectionIds($user);
+                if ($sectionIds !== []) {
+                    $query->whereIn('course_section_id', $sectionIds);
+                } else {
+                    $query->whereRaw('1=0');
+                }
             } else {
-                $query->whereRaw('1=0');
+                $offeringIds = $scopeService->assignedOfferingIds($user);
+                if ($offeringIds !== []) {
+                    $query->whereIn('course_offering_id', $offeringIds);
+                } else {
+                    $query->whereRaw('1=0');
+                }
             }
         }
 

@@ -18,7 +18,7 @@ final class RegisterDeviceRequest extends BaseFormRequest
             'device_uuid' => ['required_without:device_token', 'string', 'max:128'],
             'push_token' => ['sometimes', 'nullable', 'string', 'max:512'],
             'platform' => ['required', 'string', 'in:ios,android,web'],
-            'device_name' => ['nullable', 'string', 'max:128'],
+            'device_name' => ['nullable', 'string', 'max:120'],
         ];
     }
 }

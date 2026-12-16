@@ -59,8 +59,8 @@ class StudentPersonalDetail extends Model
             'passport_number' => 'encrypted',
             'emergency_contact_phone' => 'encrypted',
             'medical_notes' => 'encrypted',
-            'date_of_birth' => 'date',
-            'military_education_completed_at' => 'date',
+            'date_of_birth' => 'date:Y-m-d',
+            'military_education_completed_at' => 'date:Y-m-d',
             'graduation_year' => 'integer',
             'high_school_score' => 'decimal:2',
         ];

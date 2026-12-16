@@ -14,9 +14,11 @@ class AssignmentResource extends BaseResource
      */
     public function toArray(Request $request): array
     {
-        return [
+        $offering = $this->resource->relationLoaded('courseOffering') ? $this->courseOffering : null;
+
+        $data = [
             'id' => $this->public_id,
-            'course_offering_id' => $this->course_offering_id,
+            'course_offering_id' => $offering?->public_id ?? $this->course_offering_id,
             'title' => $this->title,
             'description' => $this->description,
             'max_score' => $this->max_score !== null ? (float) $this->max_score : null,
@@ -26,5 +28,20 @@ class AssignmentResource extends BaseResource
             'created_at' => $this->formatTimestamp($this->created_at),
             'updated_at' => $this->formatTimestamp($this->updated_at),
         ];
+
+        if ($this->resource->relationLoaded('submissions')) {
+            $latestSubmission = $this->submissions->first();
+            if ($latestSubmission) {
+                $data['status'] = ($latestSubmission->status === 'graded' || $latestSubmission->graded_at !== null || $latestSubmission->score !== null)
+                    ? 'graded'
+                    : 'submitted';
+            } elseif ($this->due_at !== null && $this->due_at->isPast()) {
+                $data['status'] = 'overdue';
+            } else {
+                $data['status'] = 'pending';
+            }
+        }
+
+        return $data;
     }
 }

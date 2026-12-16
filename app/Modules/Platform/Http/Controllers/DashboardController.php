@@ -29,13 +29,15 @@ class DashboardController extends BaseApiController
     public function me(Request $request): JsonResponse|Response
     {
         $user = $request->user();
+        $user?->loadMissing('roles');
         $institutionId = (int) ($user?->institution_id ?? 0);
         $userId = (int) ($user?->id ?? 0);
         $studentId = Student::query()->where('user_id', $userId)->value('id') ?? 0;
+        $primaryRole = $user?->roles->first()?->slug ?? 'student';
 
         $cacheKey = sprintf('dashboard:%s:me:%d:%d', self::CACHE_VERSION, $institutionId, $userId);
 
-        $payload = Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($institutionId, $userId, $studentId): array {
+        $payload = Cache::remember($cacheKey, self::CACHE_TTL_SECONDS, function () use ($institutionId, $userId, $studentId, $primaryRole): array {
             $pendingAssignments = 0;
             if ($studentId) {
                 try {
@@ -60,7 +62,7 @@ class DashboardController extends BaseApiController
             }
 
             return [
-                'role' => 'student',
+                'role' => $primaryRole,
                 'user_id' => $userId,
                 'institution_id' => $institutionId,
                 'enrollments_count' => $studentId ? $this->safeCount('enrollments', ['student_id' => $studentId, 'status' => 'enrolled']) : 0,
@@ -170,11 +172,21 @@ class DashboardController extends BaseApiController
                 $deadLetter = 0;
             }
 
+            $securityIncidents24h = 0;
+            try {
+                $securityIncidents24h = (int) DB::table('security_incidents')
+                    ->where('institution_id', $institutionId)
+                    ->where('created_at', '>=', now()->subDay())
+                    ->count();
+            } catch (\Throwable) {
+                $securityIncidents24h = 0;
+            }
+
             return [
                 'role' => 'admin',
                 'institution_id' => $institutionId,
                 'users_count' => $this->safeCount('users', ['institution_id' => $institutionId]),
-                'security_incidents_24h' => $this->safeCount('security_incidents', ['institution_id' => $institutionId]),
+                'security_incidents_24h' => $securityIncidents24h,
                 'dead_letter_outbox' => $deadLetter,
                 'generated_at' => now()->toIso8601String(),
             ];

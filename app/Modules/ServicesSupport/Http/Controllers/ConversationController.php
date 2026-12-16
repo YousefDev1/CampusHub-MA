@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\ServicesSupport\Http\Controllers;
 
 use App\Modules\Identity\Domain\Models\User;
+use App\Modules\Organization\Domain\Models\Department;
 use App\Modules\ServicesSupport\Application\Services\ConversationService;
 use App\Modules\ServicesSupport\Domain\Models\Conversation;
 use App\Modules\ServicesSupport\Domain\Models\ConversationMember;
@@ -25,7 +26,8 @@ class ConversationController extends BaseApiController
 
     public function index(Request $request): JsonResponse
     {
-        $conversations = $this->conversationService->listUserConversations($request->user());
+        $perPage = min(max((int) $request->integer('per_page', 50), 1), 100);
+        $conversations = $this->conversationService->listUserConversations($request->user(), $perPage);
 
         return $this->success(
             ConversationResource::collection($conversations)->resolve($request),
@@ -60,10 +62,53 @@ class ConversationController extends BaseApiController
                 }
             }
 
+            if ($memberUsers === []) {
+                return $this->error('No valid members found for group conversation.', 422, 'INVALID_MEMBERS');
+            }
+
             $conversation = $this->conversationService->createGroup(
                 $user,
                 (string) $request->input('title'),
                 $memberUsers,
+            );
+
+            return $this->created(new ConversationResource($conversation));
+        }
+
+        if ($type === 'department_support') {
+            $deptIdentifier = (string) $request->input('department_id');
+            $department = Department::query()
+                ->where('institution_id', $user->institution_id)
+                ->where(function ($q) use ($deptIdentifier): void {
+                    $q->where('public_id', $deptIdentifier);
+                    if (ctype_digit($deptIdentifier)) {
+                        $q->orWhere('id', (int) $deptIdentifier);
+                    }
+                })
+                ->first();
+
+            if (! $department) {
+                return $this->error('Department not found.', 404, 'DEPARTMENT_NOT_FOUND');
+            }
+
+            $staffUsers = User::query()
+                ->where('institution_id', $user->institution_id)
+                ->where('id', '!=', $user->id)
+                ->whereHas('roles', function ($q): void {
+                    $q->whereIn('slug', ['department_head', 'student_affairs_staff', 'support_agent', 'university_admin']);
+                })
+                ->limit(10)
+                ->get();
+
+            if ($staffUsers->isEmpty()) {
+                return $this->error('No support staff available for this department.', 422, 'NO_DEPARTMENT_STAFF');
+            }
+
+            $conversation = $this->conversationService->createDepartmentSupport(
+                $user,
+                $department,
+                $staffUsers->all(),
+                $request->input('title') ? (string) $request->input('title') : null,
             );
 
             return $this->created(new ConversationResource($conversation));
@@ -80,7 +125,7 @@ class ConversationController extends BaseApiController
             'lastMessage.sender',
             'lastMessage.replyTo.sender',
             'members' => function ($q): void {
-                $q->whereNull('left_at')->with('user');
+                $q->whereNull('left_at')->with('user.roles');
             },
         ]);
 

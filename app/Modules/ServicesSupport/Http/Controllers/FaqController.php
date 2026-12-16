@@ -11,6 +11,7 @@ use App\Modules\ServicesSupport\Http\Requests\UpdateFaqRequest;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class FaqController extends BaseApiController
 {
@@ -93,10 +94,33 @@ class FaqController extends BaseApiController
         $validated = $request->validated();
         $isHelpful = array_key_exists('is_helpful', $validated) ? (bool) $validated['is_helpful'] : true;
 
-        if ($isHelpful) {
+        if ($user !== null) {
+            $cacheKey = "faq_vote:{$model->id}:{$user->id}";
+            $previousVote = Cache::get($cacheKey);
+
+            if ($isHelpful) {
+                if ($previousVote !== 'helpful') {
+                    $model->increment('helpful_count');
+                    if ($previousVote === 'not_helpful' && (int) $model->not_helpful_count > 0) {
+                        $model->decrement('not_helpful_count');
+                    }
+                    Cache::forever($cacheKey, 'helpful');
+                }
+            } else {
+                if ($previousVote === 'helpful') {
+                    if ((int) $model->helpful_count > 0) {
+                        $model->decrement('helpful_count');
+                    }
+                    Cache::forget($cacheKey);
+                } elseif ($previousVote !== 'not_helpful') {
+                    $model->increment('not_helpful_count');
+                    Cache::forever($cacheKey, 'not_helpful');
+                }
+            }
+        } elseif ($isHelpful) {
             $model->increment('helpful_count');
-        } else {
-            $model->increment('not_helpful_count');
+        } elseif ((int) $model->helpful_count > 0) {
+            $model->decrement('helpful_count');
         }
 
         $model->refresh();

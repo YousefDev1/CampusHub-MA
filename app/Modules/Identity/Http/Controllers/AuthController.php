@@ -10,6 +10,7 @@ use App\Modules\Identity\Application\Services\StudentAcademicProfileService;
 use App\Modules\Identity\Domain\Models\Profile;
 use App\Modules\Identity\Domain\Models\RefreshToken;
 use App\Modules\Identity\Domain\Models\Role;
+use App\Modules\Identity\Domain\Models\Student;
 use App\Modules\Identity\Domain\Models\User;
 use App\Modules\Identity\Domain\Models\UserRoleAssignment;
 use App\Modules\Identity\Http\Requests\ChangePasswordRequest;
@@ -125,13 +126,30 @@ final class AuthController extends BaseApiController
             ]);
         }
 
+        if ($institutionId) {
+            Student::create([
+                'institution_id' => $institutionId,
+                'user_id' => $user->id,
+                'student_number' => 'STU-'.now()->format('Y').'-'.str_pad((string) $user->id, 6, '0', STR_PAD_LEFT),
+                'status' => 'active',
+            ]);
+        }
+
         $tokens = $this->jwtTokenService->issueTokenPair(
             $user,
             null,
             $request->ip() ?? '127.0.0.1',
             $request->userAgent(),
         );
-        $user->loadMissing(['institution', 'roles', 'profile']);
+        $user->loadMissing([
+            'institution',
+            'roles',
+            'profile',
+            'student.department.faculty',
+            'student.program',
+            'student.advisor.user',
+            'student.academicStandings',
+        ]);
 
         return $this->created([
             'user' => UserResource::make($user),
@@ -223,7 +241,15 @@ final class AuthController extends BaseApiController
             );
         }
 
-        return $this->success(UserResource::make($user->fresh(['institution', 'roles', 'profile'])));
+        return $this->success(UserResource::make($user->fresh([
+            'institution',
+            'roles',
+            'profile',
+            'student.department.faculty',
+            'student.program',
+            'student.advisor.user',
+            'student.academicStandings',
+        ])));
     }
 
     public function forgotPassword(ForgotPasswordRequest $request): JsonResponse
@@ -489,7 +515,10 @@ final class AuthController extends BaseApiController
     public function sessions(Request $request): JsonResponse
     {
         $user = $request->user();
+        $currentFamilyId = $request->attributes->get('jwt_fam');
+
         $sessions = RefreshToken::query()
+            ->with('device')
             ->where('user_id', $user->id)
             ->whereNull('revoked_at')
             ->where('expires_at', '>', now())
@@ -497,10 +526,14 @@ final class AuthController extends BaseApiController
             ->get()
             ->unique('family_id')
             ->values()
-            ->map(fn ($token) => [
+            ->map(fn (RefreshToken $token): array => [
                 'session_id' => $token->family_id,
-                'device_id' => $token->device_id,
+                'device_id' => $token->device?->public_id,
+                'device_public_id' => $token->device?->public_id,
+                'device_uuid' => $token->device?->device_uuid,
+                'device_name' => $token->device?->device_name ?? $token->device?->platform,
                 'ip_address' => $token->ip_address,
+                'is_current' => is_string($currentFamilyId) && $currentFamilyId !== '' && $token->family_id === $currentFamilyId,
                 'last_active_at' => ($token->last_used_at ?? $token->created_at)?->toIso8601ZuluString(),
                 'expires_at' => $token->expires_at?->toIso8601ZuluString(),
             ]);

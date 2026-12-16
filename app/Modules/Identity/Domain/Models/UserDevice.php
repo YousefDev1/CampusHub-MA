@@ -22,6 +22,7 @@ class UserDevice extends Model
         'user_id',
         'device_uuid',
         'platform',
+        'device_name',
         'push_token',
         'is_active',
         'last_seen_at',

@@ -14,6 +14,7 @@ final class SubmitAttendanceExcuseRequest extends BaseFormRequest
             'attendance_record_id' => ['required'],
             'student_id' => ['sometimes'],
             'reason' => ['required', 'string', 'max:1000'],
+            'attachment_media_id' => ['sometimes', 'nullable'],
         ];
     }
 }

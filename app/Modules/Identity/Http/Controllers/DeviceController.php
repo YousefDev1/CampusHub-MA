@@ -28,7 +28,12 @@ final class DeviceController extends BaseApiController
 
     public function store(RegisterDeviceRequest $request): JsonResponse
     {
-        $device = $this->deviceService->register($request->user(), $request->validated());
+        $familyId = $request->attributes->get('jwt_fam');
+        $device = $this->deviceService->register(
+            $request->user(),
+            $request->validated(),
+            is_string($familyId) ? $familyId : null,
+        );
 
         return $this->created(DeviceResource::make($device));
     }

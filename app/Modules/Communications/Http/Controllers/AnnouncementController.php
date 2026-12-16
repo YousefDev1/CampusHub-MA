@@ -26,10 +26,24 @@ class AnnouncementController extends BaseApiController
         $perPage = min(100, max(1, $request->integer('per_page', 20)));
         $isStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'student_affairs_staff', 'instructor');
 
-        $announcements = Announcement::query()
+        $query = Announcement::query()
+            ->select('announcements.*')
+            ->with(['author', 'courseOffering.course', 'audiences'])
             ->where('institution_id', $user->institution_id)
             ->when(! $isStaff, fn ($q) => $q->where('status', 'published'))
-            ->when($request->filled('priority'), fn ($q) => $q->where('priority', $request->string('priority')->toString()))
+            ->when($request->filled('priority'), fn ($q) => $q->where('priority', $request->string('priority')->toString()));
+
+        if ($user !== null) {
+            $query->selectSub(
+                DB::table('announcement_reads')
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('announcement_reads.announcement_id', 'announcements.id')
+                    ->where('announcement_reads.user_id', $user->id),
+                'is_read'
+            );
+        }
+
+        $announcements = $query
             ->orderByDesc('is_pinned')
             ->latest('id')
             ->paginate($perPage);
@@ -42,11 +56,24 @@ class AnnouncementController extends BaseApiController
         $user = $request->user();
         $isStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'student_affairs_staff', 'instructor');
 
-        $model = Announcement::query()
+        $query = Announcement::query()
+            ->select('announcements.*')
+            ->with(['author', 'courseOffering.course', 'audiences'])
             ->where('institution_id', $user->institution_id)
             ->when(! $isStaff, fn ($q) => $q->where('status', 'published'))
-            ->where('public_id', $announcement)
-            ->firstOrFail();
+            ->where('public_id', $announcement);
+
+        if ($user !== null) {
+            $query->selectSub(
+                DB::table('announcement_reads')
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('announcement_reads.announcement_id', 'announcements.id')
+                    ->where('announcement_reads.user_id', $user->id),
+                'is_read'
+            );
+        }
+
+        $model = $query->firstOrFail();
 
         return $this->success(new AnnouncementResource($model));
     }
@@ -170,6 +197,7 @@ class AnnouncementController extends BaseApiController
             'campus_admin',
             'faculty_admin',
             'department_head',
+            'registrar',
             'student_affairs_staff',
         );
     }

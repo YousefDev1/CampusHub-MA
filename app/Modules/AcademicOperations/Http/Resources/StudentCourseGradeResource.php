@@ -23,9 +23,9 @@ class StudentCourseGradeResource extends BaseResource
 
         return [
             'id' => $this->public_id,
-            'enrollment_id' => $this->enrollment_id,
-            'course_offering_id' => $enrollment?->course_offering_id,
-            'student_id' => $enrollment?->student_id,
+            'enrollment_id' => $enrollment?->public_id ?? $this->enrollment_id,
+            'course_offering_id' => $offering?->public_id ?? $enrollment?->course_offering_id,
+            'student_id' => $student?->public_id ?? $enrollment?->student_id,
             'course_code' => $course?->code,
             'course_name' => $course?->title,
             'student_name' => $studentUser?->name,

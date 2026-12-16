@@ -41,6 +41,11 @@ class RefreshToken extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function device(): BelongsTo
+    {
+        return $this->belongsTo(UserDevice::class, 'device_id');
+    }
+
     protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
     {
         return \Database\Factories\RefreshTokenFactory::new();

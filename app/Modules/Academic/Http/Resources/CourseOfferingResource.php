@@ -20,10 +20,10 @@ final class CourseOfferingResource extends BaseResource
         return [
             'id' => $this->public_id,
             'institution_id' => $this->institution_id,
-            'course_id' => $this->course_id,
+            'course_id' => $course?->public_id ?? $this->course_id,
             'course_code' => $course?->code,
             'course_name' => $course?->title,
-            'term_id' => $this->term_id,
+            'term_id' => $term?->public_id ?? $this->term_id,
             'term_name' => $term?->name,
             'capacity' => $this->capacity,
             'enrolled_count' => $this->enrolled_count,

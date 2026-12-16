@@ -17,6 +17,9 @@ final class StoreGroupPostRequest extends BaseFormRequest
         return [
             'content' => ['sometimes', 'nullable', 'string', 'max:10000'],
             'body' => ['sometimes', 'nullable', 'string', 'max:10000'],
+            'visibility' => ['sometimes', 'nullable', 'string', 'in:public,group,followers'],
+            'media_ids' => ['sometimes', 'nullable', 'array', 'max:10'],
+            'media_ids.*' => ['string', 'max:64'],
         ];
     }
 

@@ -6,6 +6,7 @@ namespace App\Modules\Identity\Application\Services;
 
 use App\Modules\Identity\Domain\Models\RefreshToken;
 use App\Modules\Identity\Domain\Models\User;
+use App\Modules\Identity\Domain\Models\UserDevice;
 use App\Shared\Auth\DatabaseTokenBlacklist;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\Cache;
@@ -51,10 +52,18 @@ final class JwtTokenService
             if (ctype_digit($deviceId)) {
                 $numericDeviceId = (int) $deviceId;
             } else {
-                $numericDeviceId = \App\Modules\Identity\Domain\Models\UserDevice::query()
-                    ->where('user_id', $user->id)
-                    ->where('device_uuid', $deviceId)
-                    ->value('id');
+                $device = UserDevice::query()->firstOrCreate(
+                    [
+                        'user_id' => $user->id,
+                        'device_uuid' => substr($deviceId, 0, 128),
+                    ],
+                    [
+                        'platform' => 'android',
+                        'is_active' => true,
+                        'last_seen_at' => now(),
+                    ]
+                );
+                $numericDeviceId = (int) $device->id;
             }
         }
 
@@ -150,7 +159,7 @@ final class JwtTokenService
 
             return $this->issueTokenPair(
                 user: $user,
-                deviceId: $token->device_id,
+                deviceId: $token->device_id !== null ? (string) $token->device_id : null,
                 ip: $ip,
                 userAgent: $userAgent,
                 familyId: $token->family_id,

@@ -62,12 +62,27 @@ class GradebookController extends BaseApiController
                     }
                 });
             })
+            ->when($request->filled('term_id'), function ($q) use ($request): void {
+                $val = (string) $request->query('term_id');
+                $q->whereHas('enrollment.courseOffering', function ($oq) use ($val): void {
+                    if (is_numeric($val)) {
+                        $oq->where('term_id', (int) $val);
+                    } else {
+                        $oq->whereHas('term', fn ($tq) => $tq->where('public_id', $val));
+                    }
+                });
+            })
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()));
 
         $scope = app(InstructorScopeService::class);
         if ($user && $scope->isRestrictedInstructor($user)) {
-            $offeringIds = $scope->assignedOfferingIds($user);
-            $query->whereHas('enrollment', fn ($eq) => $eq->whereIn('course_offering_id', $offeringIds !== [] ? $offeringIds : [0]));
+            if ($user->hasRole('teaching_assistant') && ! $user->hasRole('instructor')) {
+                $sectionIds = $scope->assignedSectionIds($user);
+                $query->whereHas('enrollment', fn ($eq) => $eq->whereIn('course_section_id', $sectionIds !== [] ? $sectionIds : [0]));
+            } else {
+                $offeringIds = $scope->assignedOfferingIds($user);
+                $query->whereHas('enrollment', fn ($eq) => $eq->whereIn('course_offering_id', $offeringIds !== [] ? $offeringIds : [0]));
+            }
         } elseif ($user && ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
             $studentId = Student::query()->where('user_id', $user->id)->value('id');
             $query->where('status', 'published')

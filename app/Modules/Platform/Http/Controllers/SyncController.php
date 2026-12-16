@@ -4,13 +4,22 @@ declare(strict_types=1);
 
 namespace App\Modules\Platform\Http\Controllers;
 
+use App\Modules\Academic\Domain\Models\ClassSession;
+use App\Modules\Academic\Domain\Models\Enrollment;
+use App\Modules\Academic\Http\Resources\ClassSessionResource;
+use App\Modules\Academic\Http\Resources\EnrollmentResource;
+use App\Modules\AcademicOperations\Domain\Models\Assignment;
+use App\Modules\AcademicOperations\Http\Resources\AssignmentResource;
+use App\Modules\Communications\Domain\Models\Announcement;
+use App\Modules\Communications\Domain\Models\Notification;
+use App\Modules\Communications\Http\Resources\AnnouncementResource;
+use App\Modules\Communications\Http\Resources\NotificationResource;
 use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Delta synchronization endpoint for mobile offline Room DB.
@@ -35,55 +44,94 @@ class SyncController extends BaseApiController
             $since = now()->subDay();
         }
 
-        $isStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'teaching_assistant', 'student_affairs_staff');
-        $announcementFilters = $isStaff
-            ? ['institution_id' => $institutionId]
-            : ['institution_id' => $institutionId, 'status' => 'published'];
-        $assignmentFilters = $isStaff
-            ? ['institution_id' => $institutionId]
-            : ['institution_id' => $institutionId, 'is_published' => true];
+        $isStaff = $user && $user->hasRole(
+            'super_admin',
+            'university_admin',
+            'campus_admin',
+            'faculty_admin',
+            'department_head',
+            'registrar',
+            'instructor',
+            'teaching_assistant',
+            'student_affairs_staff',
+        );
 
-        $payload = [
-            'since' => $since->toIso8601String(),
-            'server_time' => now()->toIso8601String(),
-            'entities' => [
-                'enrollments' => $studentId ? $this->fetchUpdated('enrollments', $since, ['student_id' => $studentId], 'updated_at', true) : [],
-                'timetable_events' => $this->fetchUpdated('class_sessions', $since, ['institution_id' => $institutionId]),
-                'assignments' => $this->fetchUpdated('assignments', $since, $assignmentFilters, 'updated_at', true),
-                'announcements' => $this->fetchUpdated('announcements', $since, $announcementFilters),
-                'notifications' => $this->fetchUpdated('notifications', $since, ['user_id' => $userId], 'created_at'),
-            ],
+        $entities = [
+            'enrollments' => $studentId
+                ? $this->safeCollect(fn (): array => EnrollmentResource::collection(
+                    Enrollment::query()
+                        ->with(['student.user', 'courseOffering.course', 'courseSection'])
+                        ->where('student_id', $studentId)
+                        ->where('updated_at', '>=', $since)
+                        ->limit(200)
+                        ->get()
+                )->resolve($request))
+                : [],
+            'timetable_events' => $this->safeCollect(fn (): array => ClassSessionResource::collection(
+                ClassSession::query()
+                    ->with(['courseSection.courseOffering.course', 'room', 'instructor.user'])
+                    ->where('institution_id', $institutionId)
+                    ->where('updated_at', '>=', $since)
+                    ->limit(200)
+                    ->get()
+            )->resolve($request)),
+            'assignments' => $this->safeCollect(fn (): array => AssignmentResource::collection(
+                Assignment::query()
+                    ->with(['courseOffering'])
+                    ->where('institution_id', $institutionId)
+                    ->when(! $isStaff, fn ($q) => $q->where('is_published', true))
+                    ->where('updated_at', '>=', $since)
+                    ->limit(200)
+                    ->get()
+            )->resolve($request)),
+            'announcements' => $this->safeCollect(fn (): array => AnnouncementResource::collection(
+                Announcement::query()
+                    ->with(['author', 'courseOffering.course'])
+                    ->where('institution_id', $institutionId)
+                    ->when(! $isStaff, fn ($q) => $q->where('status', 'published'))
+                    ->where('updated_at', '>=', $since)
+                    ->limit(200)
+                    ->get()
+            )->resolve($request)),
+            'notifications' => $this->safeCollect(fn (): array => NotificationResource::collection(
+                Notification::query()
+                    ->where('user_id', $userId)
+                    ->where('created_at', '>=', $since)
+                    ->limit(200)
+                    ->get()
+            )->resolve($request)),
         ];
 
-        $etag = '"'.sha1((string) json_encode($payload)).'"';
+        $sinceIso = $since->toIso8601ZuluString();
+        $etagSource = [
+            'since' => $sinceIso,
+            'entities' => $entities,
+        ];
+
+        $etag = '"'.sha1((string) json_encode($etagSource)).'"';
         $ifNoneMatch = $request->header('If-None-Match');
 
         if ($ifNoneMatch !== null && trim($ifNoneMatch) === $etag) {
             return response('', 304)->header('ETag', $etag);
         }
 
+        $payload = [
+            'since' => $sinceIso,
+            'server_time' => now()->toIso8601ZuluString(),
+            'entities' => $entities,
+        ];
+
         return $this->success($payload)->header('ETag', $etag);
     }
 
     /**
-     * @param  array<string, mixed>  $filters
-     * @return list<array<string, mixed>>
+     * @param  callable(): array<int, mixed>  $resolver
+     * @return array<int, mixed>
      */
-    private function fetchUpdated(string $table, Carbon $since, array $filters = [], string $timestampCol = 'updated_at', bool $hasSoftDeletes = false): array
+    private function safeCollect(callable $resolver): array
     {
         try {
-            $query = DB::table($table)->where($timestampCol, '>=', $since);
-            if ($hasSoftDeletes) {
-                $query->whereNull('deleted_at');
-            }
-            foreach ($filters as $column => $value) {
-                $query->where($column, $value);
-            }
-
-            return $query->limit(200)
-                ->get()
-                ->map(static fn (object $row): array => (array) $row)
-                ->all();
+            return $resolver();
         } catch (\Throwable) {
             return [];
         }

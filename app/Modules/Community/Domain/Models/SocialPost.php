@@ -26,7 +26,13 @@ class SocialPost extends Model
         'social_group_id',
         'author_id',
         'body',
+        'media_ids',
         'status',
+        'visibility',
+    ];
+
+    protected $casts = [
+        'media_ids' => 'array',
     ];
 
     public function institution(): BelongsTo

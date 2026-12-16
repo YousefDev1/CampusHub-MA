@@ -17,10 +17,12 @@ class SocialCommentResource extends BaseResource
         $author = $this->resource->relationLoaded('author')
             ? $this->author
             : $this->author()->with('roles')->first();
+        $post = $this->resource->relationLoaded('post') ? $this->post : null;
 
         return [
             'id' => $this->public_id,
-            'author_id' => $this->author_id,
+            'post_id' => $post?->public_id ?? $this->social_post_id,
+            'author_id' => $author?->public_id ?? $this->author_id,
             'author' => $author ? [
                 'id' => $author->public_id,
                 'name' => $author->name,

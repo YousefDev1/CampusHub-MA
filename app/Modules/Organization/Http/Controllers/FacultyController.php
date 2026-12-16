@@ -10,12 +10,14 @@ use App\Modules\Organization\Http\Requests\UpdateFacultyRequest;
 use App\Modules\Organization\Http\Resources\FacultyResource;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 final class FacultyController extends BaseApiController
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $faculties = Faculty::query()->paginate();
+        $perPage = min(max((int) $request->integer('per_page', 20), 1), 100);
+        $faculties = Faculty::query()->paginate($perPage);
 
         return $this->paginated($faculties, FacultyResource::class);
     }

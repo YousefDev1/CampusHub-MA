@@ -34,7 +34,7 @@ class MessagingController extends BaseApiController
         $result = $this->messagingService->listMessages(
             conversation: $model,
             cursor: $cursor !== null ? (string) $cursor : null,
-            beforeId: $beforeId !== null ? (int) $beforeId : null,
+            beforeId: $beforeId !== null ? (string) $beforeId : null,
             limit: $limit,
         );
 

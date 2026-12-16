@@ -15,6 +15,8 @@ use App\Modules\AcademicOperations\Http\Resources\AttendanceExcuseResource;
 use App\Modules\AcademicOperations\Http\Resources\AttendanceRecordResource;
 use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
+use App\Shared\Infrastructure\Models\MediaFile;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -123,8 +125,13 @@ class AttendanceController extends BaseApiController
         }
         $record->institution_id = $institutionId;
         $record->status = $data['status'];
+        if (array_key_exists('remarks', $data)) {
+            $record->remarks = $data['remarks'];
+        }
         $record->recorded_at = now();
         $record->save();
+
+        $record->load(['classSession.courseSection.courseOffering.course', 'student.user']);
 
         return $this->created(new AttendanceRecordResource($record));
     }
@@ -191,7 +198,7 @@ class AttendanceController extends BaseApiController
         }
 
         $created = DB::transaction(function () use ($validated, $studentLookup, $sessionId, $institutionId): array {
-            $saved = [];
+            $savedModels = [];
             $now = now();
             foreach ($validated['records'] as $item) {
                 $rawStudent = (string) $item['student_id'];
@@ -210,13 +217,24 @@ class AttendanceController extends BaseApiController
                 }
                 $record->institution_id = $institutionId;
                 $record->status = $item['status'];
+                $record->remarks = $item['remarks'] ?? null;
                 $record->recorded_at = $now;
                 $record->save();
 
-                $saved[] = new AttendanceRecordResource($record);
+                $savedModels[] = $record;
             }
 
-            return $saved;
+            if ($savedModels !== []) {
+                EloquentCollection::make($savedModels)->load([
+                    'classSession.courseSection.courseOffering.course',
+                    'student.user',
+                ]);
+            }
+
+            return array_map(
+                static fn (AttendanceRecord $record): AttendanceRecordResource => new AttendanceRecordResource($record),
+                $savedModels,
+            );
         });
 
         return $this->success([
@@ -232,14 +250,15 @@ class AttendanceController extends BaseApiController
 
         $scope = app(InstructorScopeService::class);
         $query = AttendanceExcuseRequest::query()
-            ->with(['student.user', 'attendanceRecord.classSession.courseSection.courseOffering.course'])
+            ->with(['student.user', 'attendanceRecord.classSession.courseSection.courseOffering.course', 'attachmentMedia'])
             ->when($user?->institution_id, fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
             ->when($user && $scope->isRestrictedInstructor($user), function ($q) use ($scope, $user): void {
                 $sectionIds = $scope->assignedSectionIds($user);
                 $q->whereHas('attendanceRecord.classSession', fn ($sq) => $sq->whereIn('course_section_id', $sectionIds !== [] ? $sectionIds : [0]));
             })
             ->when(
-                ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor'),
+                ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'teaching_assistant'),
                 fn ($q) => $q->where('student_id', $studentId ?? 0)
             )
             ->latest('id')
@@ -284,6 +303,24 @@ class AttendanceController extends BaseApiController
             $studentId = (int) $resolvedStu;
         }
 
+        $attachmentMediaId = null;
+        $attachmentMediaPublicId = null;
+        if (! empty($validated['attachment_media_id'])) {
+            $rawMedia = $validated['attachment_media_id'];
+            $media = MediaFile::query()
+                ->where('institution_id', $institutionId)
+                ->when(! $isStaff, fn ($q) => $q->where('uploaded_by', $user->id))
+                ->where(fn ($q) => is_numeric($rawMedia) ? $q->where('id', (int) $rawMedia) : $q->where('public_id', (string) $rawMedia))
+                ->first();
+
+            if (! $media) {
+                return $this->error('Attachment media file not found or access denied.', 404, 'MEDIA_NOT_FOUND');
+            }
+
+            $attachmentMediaId = $media->id;
+            $attachmentMediaPublicId = $media->public_id;
+        }
+
         $publicId = (string) Str::ulid();
         DB::table('attendance_excuse_requests')->insert([
             'public_id' => $publicId,
@@ -291,6 +328,7 @@ class AttendanceController extends BaseApiController
             'attendance_record_id' => $record->id,
             'student_id' => $studentId,
             'reason' => $validated['reason'],
+            'attachment_media_id' => $attachmentMediaId,
             'status' => 'pending',
             'created_at' => now(),
             'updated_at' => now(),
@@ -299,6 +337,7 @@ class AttendanceController extends BaseApiController
         return $this->created([
             'id' => $publicId,
             'attendance_record_id' => $record->public_id,
+            'attachment_media_id' => $attachmentMediaPublicId,
             'status' => 'pending',
             'message' => 'Attendance excuse submitted successfully.',
         ]);
@@ -322,9 +361,12 @@ class AttendanceController extends BaseApiController
             return $this->error('Attendance excuse request has already been reviewed.', 409, 'INVALID_EXCUSE_STATE');
         }
 
+        $reviewNote = $request->input('review_note') ?? $request->input('note');
         $model->forceFill([
             'status' => 'approved',
             'reviewed_by' => $user?->id,
+            'review_note' => is_string($reviewNote) ? trim($reviewNote) : null,
+            'reviewed_at' => now(),
         ])->save();
 
         AttendanceRecord::query()
@@ -355,9 +397,12 @@ class AttendanceController extends BaseApiController
             return $this->error('Attendance excuse request has already been reviewed.', 409, 'INVALID_EXCUSE_STATE');
         }
 
+        $reviewNote = $request->input('review_note') ?? $request->input('note');
         $model->forceFill([
             'status' => 'rejected',
             'reviewed_by' => $user?->id,
+            'review_note' => is_string($reviewNote) ? trim($reviewNote) : null,
+            'reviewed_at' => now(),
         ])->save();
 
         return $this->success([

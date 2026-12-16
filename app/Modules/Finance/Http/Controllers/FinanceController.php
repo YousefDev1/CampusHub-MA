@@ -16,6 +16,7 @@ use App\Modules\Finance\Http\Requests\StoreFeeAssessmentRequest;
 use App\Modules\Finance\Http\Requests\UpdateRefundStatusRequest;
 use App\Modules\Finance\Http\Resources\PaymentIntentResource;
 use App\Modules\Finance\Http\Resources\PaymentTransactionResource;
+use App\Modules\Finance\Http\Resources\RefundResource;
 use App\Modules\Finance\Http\Resources\StudentFeeAssessmentResource;
 use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
@@ -58,7 +59,8 @@ class FinanceController extends BaseApiController
             ->selectRaw('COALESCE(SUM(CASE WHEN total_amount > paid_amount THEN total_amount - paid_amount ELSE 0 END), 0) as total_outstanding')
             ->value('total_outstanding') ?? 0);
 
-        $paginator = $query->latest('id')->paginate(20);
+        $perPage = min(max((int) $request->integer('per_page', 20), 1), 100);
+        $paginator = $query->latest('id')->paginate($perPage);
 
         return $this->paginated($paginator, StudentFeeAssessmentResource::class, [
             'summary' => [
@@ -101,14 +103,36 @@ class FinanceController extends BaseApiController
     {
         $user = $request->user();
         $isFinanceStaff = $user->hasRole('super_admin', 'university_admin', 'finance_officer');
+        $perPage = min(max((int) $request->integer('per_page', 20), 1), 100);
 
         $paginator = PaymentTransaction::query()
+            ->with('paymentIntent.assessment')
             ->when($user->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->when(! $isFinanceStaff, fn ($q) => $q->whereHas('paymentIntent', fn ($iq) => $iq->where('user_id', $user->id)))
             ->latest('id')
-            ->paginate(20);
+            ->paginate($perPage);
 
         return $this->paginated($paginator, PaymentTransactionResource::class);
+    }
+
+    public function refunds(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $isFinanceStaff = $user->hasRole('super_admin', 'university_admin', 'finance_officer');
+        $perPage = min(max((int) $request->integer('per_page', 20), 1), 100);
+
+        $paginator = Refund::query()
+            ->with(['paymentTransaction.paymentIntent.assessment', 'requester'])
+            ->when($user->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->when(! $isFinanceStaff, fn ($q) => $q->where(function ($sub) use ($user): void {
+                $sub->where('requested_by', $user->id)
+                    ->orWhereHas('paymentTransaction.paymentIntent', fn ($iq) => $iq->where('user_id', $user->id));
+            }))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', (string) $request->query('status')))
+            ->latest('id')
+            ->paginate($perPage);
+
+        return $this->paginated($paginator, RefundResource::class);
     }
 
     public function createIntent(CreatePaymentIntentRequest $request): JsonResponse
@@ -119,7 +143,7 @@ class FinanceController extends BaseApiController
 
         $rawAssessment = $data['assessment_id'];
         $assessment = StudentFeeAssessment::query()
-            ->where('institution_id', $user->institution_id)
+            ->when($user->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', (string) $rawAssessment)->orWhere('id', is_numeric($rawAssessment) ? (int) $rawAssessment : 0))
             ->firstOrFail();
 
@@ -130,15 +154,20 @@ class FinanceController extends BaseApiController
             }
         }
 
+        $requestedAmount = isset($data['amount'])
+            ? (float) $data['amount']
+            : (isset($data['amount_cents']) ? round(((int) $data['amount_cents']) / 100, 2) : null);
+
         $intent = app(PaymentService::class)->createPaymentIntent(
-            institutionId: (int) $user->institution_id,
+            institutionId: (int) $assessment->institution_id,
             userId: (int) $user->id,
             assessmentId: (int) $assessment->id,
             provider: (string) ($data['provider'] ?? 'stripe'),
             idempotencyKey: (string) ($request->header('Idempotency-Key') ?: $request->header('X-Idempotency-Key') ?: Str::ulid()),
+            requestedAmount: $requestedAmount,
         );
 
-        return $this->created(new PaymentIntentResource($intent));
+        return $this->created(new PaymentIntentResource($intent->load(['assessment.student', 'user'])));
     }
 
     public function requestRefund(RequestRefundRequest $request): JsonResponse
@@ -152,7 +181,7 @@ class FinanceController extends BaseApiController
             $rawTx = $data['payment_transaction_id'];
             $transaction = PaymentTransaction::query()
                 ->with('paymentIntent')
-                ->where('institution_id', $user->institution_id)
+                ->when($user->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
                 ->where(fn ($q) => $q->where('public_id', (string) $rawTx)->orWhere('id', is_numeric($rawTx) ? (int) $rawTx : 0))
                 ->first();
         }
@@ -160,7 +189,7 @@ class FinanceController extends BaseApiController
         if (! $transaction && ! empty($data['payment_intent_id'])) {
             $rawPi = $data['payment_intent_id'];
             $intent = PaymentIntent::query()
-                ->where('institution_id', $user->institution_id)
+                ->when($user->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
                 ->where(fn ($q) => $q->where('public_id', (string) $rawPi)->orWhere('id', is_numeric($rawPi) ? (int) $rawPi : 0))
                 ->first();
 
@@ -185,7 +214,7 @@ class FinanceController extends BaseApiController
             ?? (isset($data['amount_cents']) ? number_format(((int) $data['amount_cents']) / 100, 2, '.', '') : $transaction->amount));
 
         $refund = app(PaymentService::class)->requestRefund(
-            institutionId: (int) $user->institution_id,
+            institutionId: (int) $transaction->institution_id,
             userId: (int) $user->id,
             transactionId: (int) $transaction->id,
             amount: $amount,

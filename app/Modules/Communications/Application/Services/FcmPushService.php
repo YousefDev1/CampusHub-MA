@@ -278,27 +278,112 @@ final class FcmPushService
 
     public function isChannelEnabled(int $userId, string $channel, string $category): bool
     {
-        $specific = NotificationPreference::query()
+        $mappedCategory = $this->resolvePreferenceCategory($category);
+
+        $preferences = NotificationPreference::query()
             ->where('user_id', $userId)
             ->where('channel', $channel)
-            ->where('category', $category)
-            ->first();
+            ->get()
+            ->keyBy('category');
 
-        if ($specific !== null) {
-            return (bool) $specific->is_enabled;
+        $matched = $preferences->get($category)
+            ?? ($mappedCategory !== $category ? $preferences->get($mappedCategory) : null)
+            ?? $preferences->get('general');
+
+        if ($matched !== null && ! (bool) $matched->is_enabled) {
+            return false;
         }
 
-        $general = NotificationPreference::query()
-            ->where('user_id', $userId)
-            ->where('channel', $channel)
-            ->where('category', 'general')
-            ->first();
+        $quietStart = $matched?->quiet_hours_start;
+        $quietEnd = $matched?->quiet_hours_end;
 
-        if ($general !== null) {
-            return (bool) $general->is_enabled;
+        if (($quietStart === null || $quietEnd === null) && $channel === 'push') {
+            $withQuiet = $preferences->first(
+                fn (NotificationPreference $pref): bool => (bool) $pref->is_enabled
+                    && ! empty($pref->quiet_hours_start)
+                    && ! empty($pref->quiet_hours_end)
+            );
+            if ($withQuiet !== null) {
+                $quietStart = $withQuiet->quiet_hours_start;
+                $quietEnd = $withQuiet->quiet_hours_end;
+            }
+        }
+
+        if (! empty($quietStart) && ! empty($quietEnd) && $this->isWithinQuietHours($userId, (string) $quietStart, (string) $quietEnd)) {
+            return false;
         }
 
         return true;
+    }
+
+    private function resolvePreferenceCategory(string $type): string
+    {
+        $normalized = strtolower(trim($type));
+
+        if (str_starts_with($normalized, 'service_request')
+            || str_starts_with($normalized, 'support_ticket')
+            || str_starts_with($normalized, 'complaint')) {
+            return 'services';
+        }
+
+        if ($normalized === 'chat_message' || str_starts_with($normalized, 'message')) {
+            return 'messages';
+        }
+
+        if (str_starts_with($normalized, 'grade')) {
+            return 'grades';
+        }
+
+        if (str_starts_with($normalized, 'attendance')) {
+            return 'attendance';
+        }
+
+        if (str_starts_with($normalized, 'announcement')) {
+            return 'announcements';
+        }
+
+        if (str_starts_with($normalized, 'event')) {
+            return 'events';
+        }
+
+        if (str_starts_with($normalized, 'post') || str_starts_with($normalized, 'comment')) {
+            return 'social';
+        }
+
+        return $normalized;
+    }
+
+    private function isWithinQuietHours(int $userId, string $start, string $end): bool
+    {
+        $timezone = User::withoutGlobalScopes()
+            ->with('profile:id,user_id,timezone')
+            ->find($userId)
+            ?->profile?->timezone;
+
+        if (! is_string($timezone) || trim($timezone) === '') {
+            $timezone = (string) config('app.timezone', 'Africa/Cairo');
+        }
+
+        try {
+            $nowTime = now($timezone)->format('H:i:s');
+        } catch (Throwable) {
+            $nowTime = now('UTC')->format('H:i:s');
+        }
+
+        $startTime = strlen($start) === 5 ? $start.':00' : $start;
+        $endTime = strlen($end) === 5 ? $end.':00' : $end;
+
+        if ($startTime === $endTime) {
+            return false;
+        }
+
+        // Same-day window (e.g. 13:00:00 -> 15:00:00)
+        if ($startTime < $endTime) {
+            return $nowTime >= $startTime && $nowTime < $endTime;
+        }
+
+        // Overnight wrap window (e.g. 22:00:00 -> 07:00:00)
+        return $nowTime >= $startTime || $nowTime < $endTime;
     }
 
     /**

@@ -39,7 +39,8 @@ class LibraryController extends BaseApiController
             $query->where(fn ($q) => $q->where('title', 'like', $term)->orWhere('isbn', 'like', $term));
         }
 
-        $paginator = $query->latest('id')->paginate(20);
+        $perPage = min(max((int) $request->integer('per_page', 20), 1), 100);
+        $paginator = $query->latest('id')->paginate($perPage);
 
         return $this->paginated($paginator, BookResource::class);
     }
@@ -225,6 +226,7 @@ class LibraryController extends BaseApiController
             institutionId: (int) $user->institution_id,
             bookId: (int) $book->id,
             userId: (int) $user->id,
+            dueAt: isset($data['due_at']) ? (string) $data['due_at'] : null,
         );
 
         return $this->created(new BookLoanResource($loan->load('bookCopy.book')));
@@ -264,10 +266,14 @@ class LibraryController extends BaseApiController
                 $copy = BookCopy::withoutGlobalScopes()->whereKey($loan->book_copy_id)->lockForUpdate()->first();
                 if ($copy) {
                     $copy->update(['status' => 'available']);
-                    Book::query()
+                    $book = Book::query()
                         ->where('institution_id', $loan->institution_id)
                         ->whereKey($copy->book_id)
-                        ->increment('available_copies');
+                        ->lockForUpdate()
+                        ->first();
+                    if ($book !== null && (int) $book->available_copies < (int) $book->total_copies) {
+                        $book->increment('available_copies');
+                    }
                 }
             }
 
@@ -284,12 +290,14 @@ class LibraryController extends BaseApiController
     {
         $user = $request->user();
 
+        $perPage = min(max((int) $request->integer('per_page', 20), 1), 100);
+
         $paginator = BookReservation::query()
             ->with('book')
             ->where('institution_id', $user->institution_id)
             ->where('user_id', $user->id)
             ->latest('id')
-            ->paginate(20);
+            ->paginate($perPage);
 
         $items = collect($paginator->items())->map(fn (BookReservation $r) => [
             'id' => $r->public_id,
@@ -319,6 +327,20 @@ class LibraryController extends BaseApiController
             ->where('institution_id', $user->institution_id)
             ->where('public_id', $validated['book_id'])
             ->firstOrFail();
+
+        $existingActive = BookReservation::query()
+            ->where('institution_id', $user->institution_id)
+            ->where('book_id', $book->id)
+            ->where('user_id', $user->id)
+            ->where('status', 'reserved')
+            ->where(function ($q): void {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })
+            ->exists();
+
+        if ($existingActive) {
+            return $this->error('You already have an active reservation for this book.', 409, 'ALREADY_RESERVED');
+        }
 
         $reservation = BookReservation::query()->create([
             'institution_id' => $user->institution_id,
@@ -358,12 +380,14 @@ class LibraryController extends BaseApiController
     {
         $user = $request->user();
 
+        $perPage = min(max((int) $request->integer('per_page', 20), 1), 100);
+
         $loans = BookLoan::query()
             ->with('bookCopy.book')
             ->where('institution_id', $user->institution_id)
             ->where('user_id', $user->id)
             ->latest('id')
-            ->paginate(20);
+            ->paginate($perPage);
 
         return $this->paginated($loans, BookLoanResource::class);
     }

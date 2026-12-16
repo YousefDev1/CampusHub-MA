@@ -6,6 +6,7 @@ namespace App\Modules\AcademicOperations\Http\Controllers;
 
 use App\Modules\Academic\Application\Services\InstructorScopeService;
 use App\Modules\Academic\Domain\Models\CourseOffering;
+use App\Modules\Academic\Domain\Models\Enrollment;
 use App\Modules\AcademicOperations\Domain\Models\Assignment;
 use App\Modules\AcademicOperations\Domain\Models\Submission;
 use App\Modules\AcademicOperations\Domain\Models\SubmissionAttachment;
@@ -32,9 +33,30 @@ class AssignmentController extends BaseApiController
         $isAcademicStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'teaching_assistant');
 
         $scope = app(InstructorScopeService::class);
+        $studentId = (! $isAcademicStaff && $user)
+            ? Student::query()->where('user_id', $user->id)->value('id')
+            : null;
+
         $query = Assignment::query()
+            ->with(['courseOffering'])
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
-            ->when(! $isAcademicStaff, fn ($q) => $q->where('is_published', true))
+            ->when(! $isAcademicStaff, function ($q) use ($studentId): void {
+                $q->where('is_published', true);
+                if (! $studentId) {
+                    $q->whereRaw('1 = 0');
+
+                    return;
+                }
+
+                $enrolledOfferingIds = Enrollment::query()
+                    ->where('student_id', $studentId)
+                    ->whereIn('status', ['enrolled', 'completed'])
+                    ->pluck('course_offering_id')
+                    ->all();
+
+                $q->whereIn('course_offering_id', $enrolledOfferingIds !== [] ? $enrolledOfferingIds : [0]);
+                $q->with(['submissions' => fn ($sq) => $sq->where('student_id', $studentId)->latest('id')]);
+            })
             ->when($user && $scope->isRestrictedInstructor($user), function ($q) use ($scope, $user): void {
                 $offeringIds = $scope->assignedOfferingIds($user);
                 $q->whereIn('course_offering_id', $offeringIds !== [] ? $offeringIds : [0]);
@@ -61,11 +83,30 @@ class AssignmentController extends BaseApiController
         $user = $request->user();
         $isAcademicStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'teaching_assistant');
 
+        $studentId = (! $isAcademicStaff && $user)
+            ? Student::query()->where('user_id', $user->id)->value('id')
+            : null;
+
         $model = Assignment::query()
+            ->with(['courseOffering'])
             ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
             ->when(! $isAcademicStaff, fn ($q) => $q->where('is_published', true))
             ->where(fn ($q) => $q->where('public_id', $assignment)->orWhere('id', is_numeric($assignment) ? (int) $assignment : 0))
             ->firstOrFail();
+
+        if (! $isAcademicStaff) {
+            $isEnrolled = $studentId && Enrollment::query()
+                ->where('student_id', $studentId)
+                ->where('course_offering_id', $model->course_offering_id)
+                ->whereIn('status', ['enrolled', 'completed'])
+                ->exists();
+
+            if (! $isEnrolled) {
+                return $this->error('You are not enrolled in this course offering.', 403, 'PERMISSION_DENIED');
+            }
+
+            $model->load(['submissions' => fn ($sq) => $sq->where('student_id', $studentId)->latest('id')]);
+        }
 
         return $this->success(new AssignmentResource($model));
     }
@@ -87,6 +128,7 @@ class AssignmentController extends BaseApiController
         $data['public_id'] = (string) Str::ulid();
 
         $assignment = Assignment::query()->create($data);
+        $assignment->load('courseOffering');
 
         return $this->created(new AssignmentResource($assignment));
     }
@@ -113,7 +155,7 @@ class AssignmentController extends BaseApiController
         $data = Arr::only($validated, ['course_offering_id', 'title', 'description', 'max_score', 'weight', 'due_at', 'is_published']);
         $model->fill($data)->save();
 
-        return $this->success(new AssignmentResource($model->fresh()));
+        return $this->success(new AssignmentResource($model->fresh(['courseOffering'])));
     }
 
     public function destroy(Request $request, string $assignment): JsonResponse
@@ -174,6 +216,24 @@ class AssignmentController extends BaseApiController
             $ownStudentId = Student::query()->where('user_id', $user->id)->value('id');
             if (! $ownStudentId || (int) $validated['student_id'] !== (int) $ownStudentId) {
                 return $this->error('Students can only submit assignments for themselves.', 403, 'FORBIDDEN');
+            }
+
+            if (! $assignmentModel->is_published) {
+                return $this->error('This assignment is not published.', 403, 'ASSIGNMENT_NOT_PUBLISHED');
+            }
+
+            $isEnrolled = Enrollment::query()
+                ->where('student_id', $ownStudentId)
+                ->where('course_offering_id', $assignmentModel->course_offering_id)
+                ->whereIn('status', ['enrolled', 'completed'])
+                ->exists();
+
+            if (! $isEnrolled) {
+                return $this->error('You are not enrolled in this course offering.', 403, 'PERMISSION_DENIED');
+            }
+
+            if ($assignmentModel->due_at !== null && $assignmentModel->due_at->isPast()) {
+                return $this->error('The submission deadline for this assignment has passed.', 422, 'ASSIGNMENT_PAST_DUE');
             }
         }
 

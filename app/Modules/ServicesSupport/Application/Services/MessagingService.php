@@ -65,15 +65,20 @@ class MessagingService
                 ->first();
 
             if ($existing) {
-                return $existing->load(['sender', 'attachments.mediaFile', 'reactions', 'replyTo']);
+                return $existing->load(['sender', 'attachments.mediaFile', 'reactions', 'replyTo.sender']);
             }
         }
 
         $replyToMessageId = null;
         if (! empty($data['reply_to_message_id'])) {
+            $replyVal = (string) $data['reply_to_message_id'];
             $targetReply = Message::query()
-                ->where('public_id', $data['reply_to_message_id'])
-                ->orWhere('id', $data['reply_to_message_id'])
+                ->where(function ($q) use ($replyVal): void {
+                    $q->where('public_id', $replyVal);
+                    if (ctype_digit($replyVal)) {
+                        $q->orWhere('id', (int) $replyVal);
+                    }
+                })
                 ->first();
 
             if (! $targetReply || (int) $targetReply->conversation_id !== (int) $conversation->id) {
@@ -96,7 +101,10 @@ class MessagingService
         }
 
         return DB::transaction(function () use ($conversation, $senderUser, $senderId, $data, $replyToMessageId, $mediaFiles): Message {
-            $messageType = ! empty($mediaFiles) ? 'media' : ($data['message_type'] ?? 'text');
+            $hasMedia = $mediaFiles instanceof \Illuminate\Support\Collection
+                ? $mediaFiles->isNotEmpty()
+                : ! empty($mediaFiles);
+            $messageType = $hasMedia ? 'media' : ($data['message_type'] ?? 'text');
 
             $message = Message::query()->create([
                 'institution_id' => $conversation->institution_id,
@@ -141,13 +149,15 @@ class MessagingService
                 ],
             );
 
-            $message->load(['sender', 'attachments.mediaFile', 'reactions', 'replyTo']);
+            $message->load(['sender', 'attachments.mediaFile', 'reactions', 'replyTo.sender']);
 
-            try {
-                event(new MessageSent($message, $conversation));
-            } catch (\Throwable) {
-                // Event dispatch failure should not roll back transaction
-            }
+            DB::afterCommit(function () use ($message, $conversation): void {
+                try {
+                    event(new MessageSent($message, $conversation));
+                } catch (\Throwable) {
+                    // Event dispatch failure should not affect message delivery
+                }
+            });
 
             try {
                 $recipientIds = ConversationMember::query()
@@ -163,6 +173,10 @@ class MessagingService
                 DB::afterCommit(function () use ($recipientIds, $senderUser, $preview, $conversation, $message): void {
                     try {
                         foreach ($recipientIds as $recipientId) {
+                            if (! $this->fcmPushService->isChannelEnabled((int) $recipientId, 'push', 'messages')) {
+                                continue;
+                            }
+
                             $this->fcmPushService->sendToUserDevices(
                                 userId: (int) $recipientId,
                                 title: $senderUser->name,
@@ -194,15 +208,29 @@ class MessagingService
     public function listMessages(
         Conversation $conversation,
         string|int|null $cursor = null,
-        ?int $beforeId = null,
+        string|int|null $beforeId = null,
         int $limit = 30
     ): array {
         $limit = max(1, min($limit, 100));
 
-        $targetBeforeId = $beforeId;
+        $targetBeforeId = null;
+        if ($beforeId !== null) {
+            if (ctype_digit((string) $beforeId)) {
+                $targetBeforeId = (int) $beforeId;
+            } else {
+                $resolvedBeforeId = Message::query()
+                    ->where('conversation_id', $conversation->id)
+                    ->where('public_id', (string) $beforeId)
+                    ->value('id');
+
+                if ($resolvedBeforeId !== null) {
+                    $targetBeforeId = (int) $resolvedBeforeId;
+                }
+            }
+        }
 
         if ($cursor !== null) {
-            if (is_numeric($cursor)) {
+            if (ctype_digit((string) $cursor)) {
                 $targetBeforeId = (int) $cursor;
             } else {
                 $resolvedId = Message::query()
@@ -279,7 +307,7 @@ class MessagingService
             ],
         );
 
-        return $message->fresh(['sender', 'attachments.mediaFile', 'reactions', 'replyTo']);
+        return $message->fresh(['sender', 'attachments.mediaFile', 'reactions', 'replyTo.sender']);
     }
 
     public function deleteMessage(User $actor, Message $message): Message
@@ -314,7 +342,7 @@ class MessagingService
             ],
         );
 
-        return $message->fresh(['sender', 'attachments.mediaFile', 'reactions', 'replyTo']);
+        return $message->fresh(['sender', 'attachments.mediaFile', 'reactions', 'replyTo.sender']);
     }
 
     public function react(User $actor, Message $message, string $emoji): MessageReaction

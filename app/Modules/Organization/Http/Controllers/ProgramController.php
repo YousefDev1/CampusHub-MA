@@ -11,12 +11,14 @@ use App\Modules\Organization\Http\Resources\ProgramResource;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 final class ProgramController extends BaseApiController
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $programs = Program::query()->paginate();
+        $perPage = min(max((int) $request->integer('per_page', 20), 1), 100);
+        $programs = Program::query()->paginate($perPage);
 
         return $this->paginated($programs, ProgramResource::class);
     }

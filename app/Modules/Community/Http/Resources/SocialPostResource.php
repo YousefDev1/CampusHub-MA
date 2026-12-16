@@ -48,8 +48,8 @@ class SocialPostResource extends BaseResource
         return [
             'id' => $this->public_id,
             'group_id' => $group?->public_id ?? $this->social_group_id,
-            'social_group_id' => $this->social_group_id,
-            'author_id' => $this->author_id,
+            'social_group_id' => $group?->public_id ?? $this->social_group_id,
+            'author_id' => $author?->public_id ?? $this->author_id,
             'author' => $author ? [
                 'id' => $author->public_id,
                 'name' => $author->name,
@@ -59,8 +59,9 @@ class SocialPostResource extends BaseResource
             ] : null,
             'content' => $this->body,
             'body' => $this->body,
+            'media_ids' => is_array($this->media_ids) ? array_values($this->media_ids) : [],
             'status' => $this->status,
-            'visibility' => $group?->is_private ? 'group' : 'public',
+            'visibility' => $this->visibility ?? ($group?->is_private ? 'group' : 'public'),
             'likes_count' => (int) ($this->reactions_count ?? $this->likes_count ?? 0),
             'comments_count' => (int) ($this->comments_count ?? 0),
             'is_liked' => $isLiked,

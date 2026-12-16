@@ -154,7 +154,7 @@ class EventController extends BaseApiController
                 return false;
             }
 
-            $wasRegistered = $registration->status === 'registered';
+            $wasRegistered = in_array($registration->status, ['confirmed', 'registered'], true);
             $registration->delete();
 
             if ($wasRegistered && $model->registered_count > 0) {
@@ -189,9 +189,16 @@ class EventController extends BaseApiController
             || ! empty($validated['student_id']);
 
         if (! empty($validated['registration_id']) || ! empty($validated['qr_code'])) {
-            $rawToken = (string) ($validated['registration_id'] ?? $validated['qr_code']);
-            $parts = explode(':', $rawToken);
-            $candidate = count($parts) >= 3 ? end($parts) : $rawToken;
+            $rawToken = trim((string) ($validated['registration_id'] ?? $validated['qr_code']));
+            if (str_contains($rawToken, ':')) {
+                $parts = explode(':', $rawToken);
+                $candidate = count($parts) >= 3 ? (string) end($parts) : $rawToken;
+            } elseif (str_contains($rawToken, '-')) {
+                $parts = explode('-', $rawToken);
+                $candidate = (string) $parts[0];
+            } else {
+                $candidate = $rawToken;
+            }
 
             $registration = EventRegistration::query()
                 ->where('event_id', $model->id)
@@ -282,17 +289,29 @@ class EventController extends BaseApiController
                 return $this->error('Only authorized staff can check in another attendee.', 403, 'FORBIDDEN');
             }
 
-            $registration = EventRegistration::query()->updateOrCreate(
-                [
-                    'event_id' => $model->id,
-                    'user_id' => $targetUserId,
-                ],
-                [
-                    'institution_id' => $user->institution_id,
-                    'status' => 'attended',
-                    'checked_in_at' => $now,
-                ]
-            );
+            if ($model->capacity !== null && (int) $model->registered_count >= (int) $model->capacity) {
+                return $this->error('Event has reached maximum capacity.', 422, 'EVENT_FULL');
+            }
+
+            $registration = DB::transaction(function () use ($model, $targetUserId, $user, $now): EventRegistration {
+                $reg = EventRegistration::query()->updateOrCreate(
+                    [
+                        'event_id' => $model->id,
+                        'user_id' => $targetUserId,
+                    ],
+                    [
+                        'institution_id' => $user->institution_id,
+                        'status' => 'attended',
+                        'checked_in_at' => $now,
+                    ]
+                );
+
+                if ($reg->wasRecentlyCreated) {
+                    $model->increment('registered_count');
+                }
+
+                return $reg;
+            });
         }
 
         $registration?->loadMissing('user');

@@ -12,6 +12,7 @@ use App\Modules\Finance\Infrastructure\Gateways\GatewayFactory;
 use App\Shared\Outbox\OutboxPublisher;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -28,8 +29,9 @@ class PaymentService
         int $assessmentId,
         string $provider,
         string $idempotencyKey,
+        ?float $requestedAmount = null,
     ): PaymentIntent {
-        return DB::transaction(function () use ($institutionId, $userId, $assessmentId, $provider, $idempotencyKey): PaymentIntent {
+        return DB::transaction(function () use ($institutionId, $userId, $assessmentId, $provider, $idempotencyKey, $requestedAmount): PaymentIntent {
             $existing = PaymentIntent::query()
                 ->where('institution_id', $institutionId)
                 ->where('idempotency_key', $idempotencyKey)
@@ -50,9 +52,20 @@ class PaymentService
                 throw new InvalidArgumentException('Assessment is already fully paid.');
             }
 
-            $currency = (string) ($assessment->currency ?? 'USD');
+            if ($requestedAmount !== null) {
+                $chargeAmount = number_format($requestedAmount, 2, '.', '');
+                if (bccomp($chargeAmount, '0.01', 2) < 0 || bccomp($chargeAmount, $remainingAmount, 2) > 0) {
+                    throw ValidationException::withMessages([
+                        'amount' => ['Payment amount must be between 0.01 and the remaining balance.'],
+                    ]);
+                }
+            } else {
+                $chargeAmount = $remainingAmount;
+            }
+
+            $currency = (string) ($assessment->currency ?? 'EGP');
             $gateway = $this->gatewayFactory->resolve($provider);
-            $gatewayResponse = $gateway->createIntent($remainingAmount, $currency, [
+            $gatewayResponse = $gateway->createIntent($chargeAmount, $currency, [
                 'institution_id' => $institutionId,
                 'user_id' => $userId,
                 'assessment_id' => $assessmentId,
@@ -65,7 +78,7 @@ class PaymentService
                 'provider' => $provider,
                 'provider_intent_id' => $gatewayResponse['provider_intent_id'],
                 'client_secret' => $gatewayResponse['client_secret'] ?? null,
-                'amount' => $remainingAmount,
+                'amount' => $chargeAmount,
                 'currency' => $currency,
                 'status' => $gatewayResponse['status'] ?? 'requires_payment_method',
                 'idempotency_key' => $idempotencyKey,
@@ -113,6 +126,40 @@ class PaymentService
             $data = is_array($payload['data'] ?? null) ? $payload['data'] : $payload;
             $providerIntentId = (string) ($data['provider_intent_id'] ?? $data['intent_id'] ?? '');
             $providerTransactionId = (string) ($data['provider_transaction_id'] ?? $data['transaction_id'] ?? $providerEventId);
+            $eventType = strtolower(trim((string) ($payload['type'] ?? $payload['event_type'] ?? '')));
+
+            $isSucceeded = $eventType === ''
+                || in_array($eventType, ['payment_intent.succeeded', 'charge.succeeded', 'payment.succeeded'], true);
+            $isFailed = in_array($eventType, ['payment_intent.payment_failed', 'payment_intent.failed', 'charge.failed', 'payment.failed'], true);
+            $isCanceled = in_array($eventType, ['payment_intent.canceled', 'payment_intent.cancelled', 'payment.canceled', 'payment.cancelled'], true);
+
+            if (! $isSucceeded) {
+                if (($isFailed || $isCanceled) && $providerIntentId !== '') {
+                    $intent = PaymentIntent::query()
+                        ->where('provider', $provider)
+                        ->where('provider_intent_id', $providerIntentId)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($intent !== null) {
+                        $intent->update(['status' => $isFailed ? 'failed' : 'canceled']);
+                    }
+
+                    return [
+                        'status' => 'processed',
+                        'event_type' => $eventType,
+                        'provider' => $provider,
+                        'provider_event_id' => $providerEventId,
+                    ];
+                }
+
+                return [
+                    'status' => 'ignored',
+                    'event_type' => $eventType,
+                    'provider' => $provider,
+                    'provider_event_id' => $providerEventId,
+                ];
+            }
 
             $intent = PaymentIntent::query()
                 ->where('provider', $provider)
@@ -143,7 +190,7 @@ class PaymentService
             $newPaidAmount = bcadd((string) $assessment->paid_amount, $amount, 2);
             $newStatus = bccomp($newPaidAmount, (string) $assessment->total_amount, 2) >= 0
                 ? 'paid'
-                : 'partially_paid';
+                : 'partial';
 
             $assessment->update([
                 'paid_amount' => $newPaidAmount,
@@ -253,6 +300,24 @@ class PaymentService
             (string) $refund->amount,
             (string) $refund->reason,
         );
+
+        $previouslyRefunded = (string) Refund::query()
+            ->where('payment_transaction_id', $transaction->id)
+            ->where('id', '!=', $refund->id)
+            ->whereIn('status', ['approved', 'completed', 'processed'])
+            ->sum('amount');
+
+        $totalRefunded = bcadd(
+            number_format((float) $previouslyRefunded, 2, '.', ''),
+            number_format((float) $refund->amount, 2, '.', ''),
+            2,
+        );
+
+        $transactionStatus = bccomp($totalRefunded, (string) $transaction->amount, 2) >= 0
+            ? 'refunded'
+            : 'partially_refunded';
+
+        $transaction->update(['status' => $transactionStatus]);
 
         $assessmentId = $transaction->paymentIntent?->assessment_id;
         if ($assessmentId !== null) {

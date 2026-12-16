@@ -21,11 +21,11 @@ final class ExamSessionResource extends BaseResource
         return [
             'id' => $this->public_id,
             'institution_id' => $this->institution_id,
-            'course_offering_id' => $this->course_offering_id,
+            'course_offering_id' => $offering?->public_id ?? $this->course_offering_id,
             'course_offering_public_id' => $offering?->public_id,
             'course_code' => $course?->code,
             'course_title' => $course?->title,
-            'room_id' => $this->room_id,
+            'room_id' => $room?->public_id ?? $this->room_id,
             'room' => $room ? trim(($room->building ? "{$room->building} - " : '').$room->code) : null,
             'room_code' => $room?->code,
             'building' => $room?->building,

@@ -63,7 +63,7 @@ final class OfferingController extends BaseApiController
     public function sectionRoster(Request $request, string $courseSection): JsonResponse
     {
         $user = $request->user();
-        if (! $user->hasRole('super_admin', 'university_admin', 'instructor', 'teaching_assistant', 'department_head', 'registrar')) {
+        if (! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'instructor', 'teaching_assistant', 'department_head', 'registrar')) {
             return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
         }
 
@@ -84,7 +84,7 @@ final class OfferingController extends BaseApiController
     public function roster(Request $request, string $offering): JsonResponse
     {
         $user = $request->user();
-        if (! $user->hasRole('super_admin', 'university_admin', 'instructor', 'teaching_assistant', 'department_head', 'registrar')) {
+        if (! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'instructor', 'teaching_assistant', 'department_head', 'registrar')) {
             return $this->error('Forbidden.', 403, 'PERMISSION_DENIED');
         }
 
@@ -117,12 +117,30 @@ final class OfferingController extends BaseApiController
             $filteredSectionId = $sectionModel->id;
         }
 
-        $sectionIds = $filteredSectionId !== null
-            ? [$filteredSectionId]
-            : CourseSection::query()
+        $isRestrictedTa = $scopeService->isRestrictedInstructor($user)
+            && $user->hasRole('teaching_assistant')
+            && ! $user->hasRole('instructor');
+
+        $restrictedSectionIds = null;
+        if ($filteredSectionId !== null) {
+            $sectionIds = [$filteredSectionId];
+            $restrictedSectionIds = [$filteredSectionId];
+        } elseif ($isRestrictedTa) {
+            $assignedSectionIds = $scopeService->assignedSectionIds($user);
+            $sectionIds = $assignedSectionIds !== []
+                ? CourseSection::query()
+                    ->where('course_offering_id', $offeringModel->id)
+                    ->whereIn('id', $assignedSectionIds)
+                    ->pluck('id')
+                    ->all()
+                : [];
+            $restrictedSectionIds = $sectionIds;
+        } else {
+            $sectionIds = CourseSection::query()
                 ->where('course_offering_id', $offeringModel->id)
                 ->pluck('id')
                 ->all();
+        }
 
         $sessionIds = $sectionIds !== []
             ? ClassSession::query()->whereIn('course_section_id', $sectionIds)->pluck('id')->all()
@@ -149,7 +167,7 @@ final class OfferingController extends BaseApiController
         $roster = $offeringModel
             ->enrollments()
             ->with(['student.user', 'courseSection'])
-            ->when($filteredSectionId !== null, fn ($q) => $q->where('course_section_id', $filteredSectionId))
+            ->when($restrictedSectionIds !== null, fn ($q) => $restrictedSectionIds !== [] ? $q->whereIn('course_section_id', $restrictedSectionIds) : $q->whereRaw('1 = 0'))
             ->whereIn('status', ['enrolled', 'completed', 'waitlisted'])
             ->get()
             ->map(function ($enrollment) use ($attendanceByStudent): array {

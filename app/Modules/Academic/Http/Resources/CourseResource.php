@@ -14,11 +14,13 @@ final class CourseResource extends BaseResource
      */
     public function toArray(Request $request): array
     {
+        $department = $this->relationLoaded('department') ? $this->department : null;
+
         return [
             'id' => $this->public_id,
             'institution_id' => $this->institution_id,
-            'department_id' => $this->department_id,
-            'department_name' => $this->relationLoaded('department') ? $this->department?->name : null,
+            'department_id' => $department?->public_id ?? $this->department_id,
+            'department_name' => $department?->name,
             'code' => $this->code,
             'title' => $this->title,
             'credits' => $this->credits,

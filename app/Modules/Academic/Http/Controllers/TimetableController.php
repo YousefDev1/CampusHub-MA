@@ -44,7 +44,17 @@ final class TimetableController extends BaseApiController
                     $q->where('public_id', $oid);
                 }
             });
-        } elseif ($user && ! $request->boolean('all') && $user->hasRole('student') && ! $user->hasRole('super_admin', 'university_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
+        }
+
+        $scopeService = app(InstructorScopeService::class);
+        if ($scopeService->isRestrictedInstructor($user)) {
+            $sectionIds = $scopeService->assignedSectionIds($user);
+            if ($sectionIds !== []) {
+                $query->whereIn('course_section_id', $sectionIds);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
+        } elseif (! $request->filled('course_offering_id') && $user && ! $request->boolean('all') && $user->hasRole('student') && ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
             $studentId = Student::query()->where('user_id', $user->id)->value('id');
             if ($studentId) {
                 $enrollments = Enrollment::query()

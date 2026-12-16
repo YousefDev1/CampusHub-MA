@@ -24,7 +24,7 @@ final class ClassSessionResource extends BaseResource
         return [
             'id' => $this->public_id,
             'institution_id' => $this->institution_id,
-            'course_section_id' => $this->course_section_id,
+            'course_section_id' => $section?->public_id ?? $this->course_section_id,
             'section_public_id' => $section?->public_id,
             'section_code' => $section?->section_code,
             'course_offering_id' => $offering?->public_id,
@@ -32,7 +32,7 @@ final class ClassSessionResource extends BaseResource
             'course_code' => $course?->code,
             'course_title' => $course?->title,
             'course_name' => $course?->title,
-            'room_id' => $this->room_id,
+            'room_id' => $room?->public_id ?? $this->room_id,
             'room' => $room ? trim(($room->building ? "{$room->building} - " : '').$room->code) : null,
             'room_code' => $room?->code,
             'building' => $room?->building,

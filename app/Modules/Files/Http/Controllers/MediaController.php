@@ -14,8 +14,11 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * All media routes require JWT authentication. Write operations are limited
@@ -149,14 +152,44 @@ class MediaController extends BaseApiController
         }
 
         $storage = Storage::disk($media->disk);
-        $url = in_array($media->disk, ['s3', 'r2'], true) && method_exists($storage, 'temporaryUrl')
-            ? $storage->temporaryUrl($media->object_key, now()->addSeconds(120))
-            : $storage->url($media->object_key);
+        if (in_array($media->disk, ['s3', 'r2'], true) && method_exists($storage, 'temporaryUrl')) {
+            $url = $storage->temporaryUrl($media->object_key, now()->addSeconds(120));
+        } elseif ($media->disk === 'local') {
+            $url = URL::temporarySignedRoute(
+                'media.signed-download',
+                now()->addSeconds(120),
+                ['mediaId' => $media->public_id]
+            );
+        } else {
+            $url = $storage->url($media->object_key);
+        }
 
         return $this->success([
             'download_url' => $url,
             'expires_at' => now()->addSeconds(120)->toIso8601ZuluString(),
         ]);
+    }
+
+    public function streamSigned(Request $request, string $mediaId): JsonResponse|StreamedResponse
+    {
+        $media = MediaFile::withoutGlobalScope('institution')
+            ->where('public_id', $mediaId)
+            ->first();
+
+        if (! $media) {
+            return $this->error('Media file not found.', 404, 'MEDIA_NOT_FOUND');
+        }
+
+        if ($media->scan_status !== 'clean') {
+            return $this->error('Media file is not cleared for download.', 409, 'MEDIA_SCAN_PENDING');
+        }
+
+        $storage = Storage::disk($media->disk);
+        if (! $storage->exists($media->object_key)) {
+            return $this->error('Media file not found.', 404, 'MEDIA_NOT_FOUND');
+        }
+
+        return $storage->response($media->object_key, $media->original_name);
     }
 
     public function destroy(Request $request, string $mediaId): JsonResponse|Response
@@ -259,15 +292,52 @@ class MediaController extends BaseApiController
             return true;
         }
 
-        // Chat message attachment: only members of that conversation
-        $convIds = \Illuminate\Support\Facades\DB::table('message_attachments')
+        // Published community post media within the institution (checking group membership for private groups)
+        $postRows = DB::table('social_posts')
+            ->leftJoin('social_groups', 'social_groups.id', '=', 'social_posts.social_group_id')
+            ->where('social_posts.status', 'published')
+            ->when($user->institution_id !== null, fn ($q) => $q->where('social_posts.institution_id', $user->institution_id))
+            ->whereJsonContains('social_posts.media_ids', $media->public_id)
+            ->get(['social_posts.social_group_id', 'social_groups.is_private']);
+
+        foreach ($postRows as $postRow) {
+            if ($postRow->social_group_id === null || ! (bool) $postRow->is_private) {
+                return true;
+            }
+
+            if (DB::table('social_group_members')
+                ->where('social_group_id', $postRow->social_group_id)
+                ->where('user_id', $user->id)
+                ->exists()) {
+                return true;
+            }
+        }
+
+        // Service request documents: requester or authorized staff/admin
+        $serviceRequestIds = DB::table('service_request_documents')
+            ->where('media_file_id', $mediaId)
+            ->pluck('service_request_id');
+        if ($serviceRequestIds->isNotEmpty()) {
+            if ($user->hasRole('student_affairs_staff', 'registrar', 'support_agent', 'university_admin', 'super_admin')) {
+                return true;
+            }
+
+            return DB::table('service_requests')
+                ->whereIn('id', $serviceRequestIds)
+                ->where('requester_user_id', $user->id)
+                ->exists();
+        }
+
+        // Chat message attachment: only active members of that conversation
+        $convIds = DB::table('message_attachments')
             ->join('messages', 'messages.id', '=', 'message_attachments.message_id')
             ->where('message_attachments.media_file_id', $mediaId)
             ->pluck('messages.conversation_id');
         if ($convIds->isNotEmpty()) {
-            return \Illuminate\Support\Facades\DB::table('conversation_members')
+            return DB::table('conversation_members')
                 ->whereIn('conversation_id', $convIds)
                 ->where('user_id', $user->id)
+                ->whereNull('left_at')
                 ->exists();
         }
 

@@ -24,6 +24,7 @@ class SupportTicket extends Model
         'public_id',
         'institution_id',
         'user_id',
+        'assigned_to',
         'category',
         'subject',
         'description',
@@ -45,6 +46,11 @@ class SupportTicket extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
     }
 
     public function messages(): HasMany

@@ -14,6 +14,10 @@ class SupportTicketResource extends BaseResource
      */
     public function toArray(Request $request): array
     {
+        $assignee = $this->resource->relationLoaded('assignee')
+            ? $this->assignee
+            : ($this->assigned_to ? $this->assignee()->first() : null);
+
         return [
             'id' => $this->public_id,
             'category' => $this->category,
@@ -21,6 +25,8 @@ class SupportTicketResource extends BaseResource
             'description' => $this->description,
             'priority' => $this->priority,
             'status' => $this->status,
+            'assigned_to' => $assignee?->public_id,
+            'assigned_to_name' => $assignee?->name,
             'rating' => $this->rating !== null ? (int) $this->rating : null,
             'feedback' => $this->feedback,
             'created_at' => $this->formatTimestamp($this->created_at),

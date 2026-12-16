@@ -29,6 +29,7 @@ class SupportTicketController extends BaseApiController
         $perPage = min(100, max(1, $request->integer('per_page', 20)));
 
         $query = SupportTicket::query()
+            ->with('assignee')
             ->where('institution_id', $user->institution_id);
 
         if (! $user->hasRole('super_admin', 'university_admin', 'support_agent')) {
@@ -48,7 +49,7 @@ class SupportTicketController extends BaseApiController
     {
         $user = $request->user();
         $model = SupportTicket::query()
-            ->with('messages.user')
+            ->with(['messages.user.roles', 'assignee'])
             ->where('institution_id', $user->institution_id)
             ->where('public_id', $ticket)
             ->firstOrFail();
@@ -64,6 +65,7 @@ class SupportTicketController extends BaseApiController
                 'user_id' => $m->user?->public_id ?? (string) $m->user_id,
                 'user_public_id' => $m->user?->public_id,
                 'user_name' => $m->user?->name,
+                'is_staff' => $m->user?->hasRole('super_admin', 'university_admin', 'campus_admin', 'support_agent', 'student_affairs_staff') ?? false,
                 'body' => $m->body,
                 'created_at' => $m->created_at?->toIso8601String(),
             ]),
@@ -133,12 +135,15 @@ class SupportTicketController extends BaseApiController
             );
         }
 
+        $user->loadMissing('roles');
+
         return $this->created([
             'id' => $message->id,
             'ticket_id' => $model->public_id,
             'user_id' => $user->public_id,
             'user_public_id' => $user->public_id,
             'user_name' => $user->name,
+            'is_staff' => $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'support_agent', 'student_affairs_staff'),
             'body' => $message->body,
             'created_at' => $message->created_at?->toIso8601String(),
         ]);

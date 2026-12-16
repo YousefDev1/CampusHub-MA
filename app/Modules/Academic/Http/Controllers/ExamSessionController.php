@@ -30,7 +30,15 @@ final class ExamSessionController extends BaseApiController
             $query->where('institution_id', $user->institution_id);
         }
 
-        if ($user && $user->hasRole('student') && ! $user->hasRole('super_admin', 'university_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
+        $scopeService = app(InstructorScopeService::class);
+        if ($scopeService->isRestrictedInstructor($user)) {
+            $offeringIds = $scopeService->assignedOfferingIds($user);
+            if ($offeringIds !== []) {
+                $query->whereIn('course_offering_id', $offeringIds);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
+        } elseif ($user && $user->hasRole('student') && ! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
             $studentId = Student::query()->where('user_id', $user->id)->value('id');
             if ($studentId) {
                 $offeringIds = Enrollment::query()

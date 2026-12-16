@@ -20,8 +20,12 @@ final class TermResource extends BaseResource
             'academic_year_id' => $this->academic_year_id,
             'name' => $this->name,
             'code' => $this->code,
-            'starts_on' => $this->starts_on,
-            'ends_on' => $this->ends_on,
+            'starts_on' => $this->starts_on instanceof \DateTimeInterface
+                ? $this->starts_on->format('Y-m-d')
+                : ($this->starts_on !== null ? substr((string) $this->starts_on, 0, 10) : null),
+            'ends_on' => $this->ends_on instanceof \DateTimeInterface
+                ? $this->ends_on->format('Y-m-d')
+                : ($this->ends_on !== null ? substr((string) $this->ends_on, 0, 10) : null),
             'registration_starts_at' => $this->formatTimestamp($this->registration_starts_at),
             'registration_ends_at' => $this->formatTimestamp($this->registration_ends_at),
             'add_drop_ends_at' => $this->formatTimestamp($this->add_drop_ends_at),

@@ -132,6 +132,7 @@ final class JwtAuthenticate
 
         $request->attributes->set('jwt_jti', $jti);
         $request->attributes->set('jwt_exp', $exp->getTimestamp());
+        $request->attributes->set('jwt_fam', $fam !== '' ? $fam : null);
 
         return $next($request);
     }

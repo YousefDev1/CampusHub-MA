@@ -16,6 +16,7 @@ class ConversationMemberResource extends BaseResource
     {
         return [
             'id' => $this->user?->public_id,
+            'user_id' => $this->user?->public_id,
             'user_code' => $this->user?->user_code,
             'name' => $this->user?->name,
             'email' => $this->user?->email,
