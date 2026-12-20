@@ -81,19 +81,9 @@ import com.sgu.app.features.academic.CoursesListScreen
 import com.sgu.app.features.academic.GradesOverviewScreen
 import com.sgu.app.features.announcements.AnnouncementDetailScreen
 import com.sgu.app.features.announcements.AnnouncementsFeedScreen
-import com.sgu.app.features.auth.AccountPendingScreen
-import com.sgu.app.features.profile.AccountSettingsScreen
-import com.sgu.app.features.profile.ActiveSessionsScreen
 import com.sgu.app.features.profile.EditProfileScreen
-import com.sgu.app.features.auth.ForgotPasswordScreen
-import com.sgu.app.features.profile.LanguageAppearanceScreen
-import com.sgu.app.features.auth.OtpVerificationScreen
-import com.sgu.app.features.profile.PrivacySettingsScreen
 import com.sgu.app.features.profile.ProfileScreen
 import com.sgu.app.features.auth.RegisterScreen
-import com.sgu.app.features.auth.ResetPasswordScreen
-import com.sgu.app.features.auth.RoleSelectionScreen
-import com.sgu.app.features.profile.SecuritySettingsScreen
 import com.sgu.app.features.auth.SplashScreen
 import com.sgu.app.features.auth.WelcomeLoginScreen
 import com.sgu.app.features.events.EventDetailScreen
@@ -225,11 +215,7 @@ fun SguApp(
                 activeRoute == SguRoute.Login ||
                 activeRoute == SguRoute.UniversityIdLogin ||
                 activeRoute == SguRoute.Register ||
-                activeRoute == SguRoute.EditProfile ||
-                activeRoute == SguRoute.SecuritySettings ||
-                activeRoute == SguRoute.AccountSettings ||
-                activeRoute == SguRoute.PrivacySettings ||
-                activeRoute == SguRoute.ActiveSessions
+                activeRoute == SguRoute.EditProfile
             if (!bannerMessage.isNullOrBlank() && !isInlineHandledRoute) {
                 snackbarHostState.showSnackbar(
                     message = bannerMessage,
@@ -262,12 +248,7 @@ fun SguApp(
         val backdropVariant = when {
             SguRbac.isAuthRoute(activeRoute) -> SguBackdropVariant.Auth
             activeRoute == SguRoute.Profile ||
-                activeRoute == SguRoute.EditProfile ||
-                activeRoute == SguRoute.AccountSettings ||
-                activeRoute == SguRoute.SecuritySettings ||
-                activeRoute == SguRoute.LanguageAppearance ||
-                activeRoute == SguRoute.PrivacySettings ||
-                activeRoute == SguRoute.ActiveSessions -> SguBackdropVariant.Profile
+                activeRoute == SguRoute.EditProfile -> SguBackdropVariant.Profile
             activeRoute == SguRoute.StudentHome ||
                 activeRoute == SguRoute.InstructorHome ||
                 activeRoute == SguRoute.AdminHome ||
@@ -608,25 +589,14 @@ private fun SguRouteContent(
         SguRoute.Login -> WelcomeLoginScreen(
             appState = appState,
             initialUseUniversityId = false,
-            onNavigateToRegister = { appState.navigateTo(SguRoute.Register) },
-            onNavigateToForgotPassword = { appState.navigateTo(SguRoute.ForgotPassword) },
-            onNavigateToRoleSelection = { appState.navigateTo(SguRoute.RoleSelection) },
-            onNavigateToAccountPending = { appState.navigateTo(SguRoute.AccountPending) }
+            onNavigateToRegister = { appState.navigateTo(SguRoute.Register) }
         )
         SguRoute.UniversityIdLogin -> WelcomeLoginScreen(
             appState = appState,
             initialUseUniversityId = true,
-            onNavigateToRegister = { appState.navigateTo(SguRoute.Register) },
-            onNavigateToForgotPassword = { appState.navigateTo(SguRoute.ForgotPassword) },
-            onNavigateToRoleSelection = { appState.navigateTo(SguRoute.RoleSelection) },
-            onNavigateToAccountPending = { appState.navigateTo(SguRoute.AccountPending) }
+            onNavigateToRegister = { appState.navigateTo(SguRoute.Register) }
         )
         SguRoute.Register -> RegisterScreen(appState = appState)
-        SguRoute.ForgotPassword -> ForgotPasswordScreen(appState = appState)
-        SguRoute.OtpVerification -> OtpVerificationScreen(appState = appState)
-        SguRoute.ResetPassword -> ResetPasswordScreen(appState = appState)
-        SguRoute.RoleSelection -> RoleSelectionScreen(appState = appState)
-        SguRoute.AccountPending -> AccountPendingScreen(appState = appState)
 
         // --------------------------------------------------------------------
         // Module B – Role Home Dashboards & Global Entry Points
@@ -647,11 +617,6 @@ private fun SguRouteContent(
         // --------------------------------------------------------------------
         SguRoute.Profile -> ProfileScreen(appState = appState)
         SguRoute.EditProfile -> EditProfileScreen(appState = appState)
-        SguRoute.AccountSettings -> AccountSettingsScreen(appState = appState)
-        SguRoute.PrivacySettings -> PrivacySettingsScreen(appState = appState)
-        SguRoute.SecuritySettings -> SecuritySettingsScreen(appState = appState)
-        SguRoute.ActiveSessions -> ActiveSessionsScreen(appState = appState)
-        SguRoute.LanguageAppearance -> LanguageAppearanceScreen(appState = appState)
 
         // --------------------------------------------------------------------
         // Module D – Courses & Materials

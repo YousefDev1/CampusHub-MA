@@ -424,23 +424,6 @@ fun ProfileScreen(
                         trailingText = roleSubtitle,
                         onClick = { onNavigate(roleRoute) },
                     )
-                    ProfileOptionCard(
-                        icon = Icons.Outlined.Settings,
-                        title = bi("Account settings", "إعـــــدادات الـحــســـاب"),
-                        onClick = { onNavigate(SguRoute.AccountSettings) },
-                    )
-                    ProfileOptionCard(
-                        icon = Icons.Outlined.Security,
-                        title = bi("App security", "أمـــــــان الــتــطــبـــيـــق"),
-                        trailingText = if (user.twoFactorEnabled) bi("2FA On", "التحقق مفعّل") else null,
-                        onClick = { onNavigate(SguRoute.SecuritySettings) },
-                    )
-                    ProfileOptionCard(
-                        icon = Icons.Outlined.Devices,
-                        title = bi("Active devices", "ادارة الأجـــــــــهــــــزة"),
-                        trailingText = bi("${profileUiState.activeSessions.size} active", "${profileUiState.activeSessions.size} نشط"),
-                        onClick = { onNavigate(SguRoute.ActiveSessions) },
-                    )
                 }
 
                 Spacer(modifier = Modifier.height(22.dp))

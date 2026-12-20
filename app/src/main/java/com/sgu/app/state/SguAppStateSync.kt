@@ -317,12 +317,6 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                     reduce = { data, events -> data.copy(events = events) }
                 )
             }
-            SguRoute.ActiveSessions -> {
-                executeScopedRefresh(silent = silent, 
-                    call = { service.fetchSessionsOnly(sessionDeviceId) },
-                    reduce = { data, sessions -> data.copy(activeSessions = sessions) }
-                )
-            }
             else -> refreshFromBackend()
         }
     }

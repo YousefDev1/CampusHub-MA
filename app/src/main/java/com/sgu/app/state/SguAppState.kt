@@ -727,7 +727,6 @@ class SguAppState @JvmOverloads constructor(
         SguRoute.Timetable -> "timetable"
         SguRoute.EventsList,
         is SguRoute.EventDetail -> "events"
-        SguRoute.ActiveSessions -> "sessions"
         SguRoute.AdminDashboard,
         SguRoute.AdminHome -> "admin_home"
         SguRoute.InstructorHome -> "instructor_home"
@@ -750,7 +749,6 @@ class SguAppState @JvmOverloads constructor(
         SguRoute.Timetable -> data.timetable.isEmpty()
         SguRoute.EventsList,
         is SguRoute.EventDetail -> data.events.isEmpty()
-        SguRoute.ActiveSessions -> data.activeSessions.isEmpty()
         SguRoute.AdminDashboard,
         SguRoute.AdminHome -> data.analyticsSummary == null && data.faculties.isEmpty()
         SguRoute.InstructorHome -> data.courses.isEmpty() && data.studentGradeRows.isEmpty()

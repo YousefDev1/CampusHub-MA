@@ -118,9 +118,7 @@ fun CourseDetailScreen(
     val tabs = listOf(
         bi("Overview", "نظرة عامة"),
         bi("Instructor", "المحاضر"),
-        bi("Students", "الطلاب"),
-        bi("Materials", "المحتوى"),
-        bi("Assignments", "الواجبات")
+        bi("Materials", "المحتوى")
     )
 
     Scaffold(
@@ -233,47 +231,6 @@ fun CourseDetailScreen(
                                 }
                             }
                             2 -> {
-                                item(key = "roster_search") {
-                                    Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
-                                        SguSearchBar(
-                                            query = rosterQuery,
-                                            onQueryChange = { rosterQuery = it },
-                                            placeholder = bi("Search students by name or ID...", "ابحث بالاسم أو الرقم الجامعي...")
-                                        )
-
-                                    }
-                                }
-                                val courseScopedRoster = uiState.data.courseStudents.filter {
-                                    it.courseId == course.id || it.courseId.isBlank()
-                                }
-                                val filteredRoster = courseScopedRoster.filter { student ->
-                                    val q = rosterQuery.trim().lowercase()
-                                    q.isEmpty() ||
-                                        student.nameEn.lowercase().contains(q) ||
-                                        student.nameAr.contains(rosterQuery.trim()) ||
-                                        student.universityId.contains(q)
-                                }
-                                if (courseScopedRoster.isEmpty() && isCourseDetailLoading) {
-                                    item(key = "roster_loading") { SkeletonCardList(count = 3) }
-                                } else if (filteredRoster.isEmpty()) {
-                                    item(key = "roster_empty") {
-                                        EmptyStateView(
-                                            title = bi("No matching students", "لا يوجد طلاب مطابقون"),
-                                            description = bi("Try searching with another name or university ID.", "جرّب البحث باسم أو رقم جامعي آخر."),
-                                            actionLabel = if (rosterQuery.isNotBlank()) bi("Clear search", "مسح البحث") else null,
-                                            onAction = if (rosterQuery.isNotBlank()) { { rosterQuery = "" } } else null
-                                        )
-                                    }
-                                } else {
-                                    items(filteredRoster, key = { it.id }) { student ->
-                                        CourseStudentRosterCard(
-                                            student = student,
-                                            isArabic = isArabic
-                                        )
-                                    }
-                                }
-                            }
-                            3 -> {
                                 if (materials.isEmpty() && isCourseDetailLoading) {
                                     item(key = "materials_loading") { SkeletonCardList(count = 3) }
                                 } else if (materials.isEmpty()) {
@@ -303,30 +260,6 @@ fun CourseDetailScreen(
                                             material = mat,
                                             isArabic = isArabic,
                                             onOpenDetails = { selectedMaterial = mat }
-                                        )
-                                    }
-                                }
-                            }
-                            4 -> {
-                                if (assignments.isEmpty() && isCourseDetailLoading) {
-                                    item(key = "assignments_loading") { SkeletonCardList(count = 3) }
-                                } else if (assignments.isEmpty()) {
-                                    item(key = "no_assignments") {
-                                        EmptyStateView(
-                                            title = bi("No assignments posted yet", "لا توجد واجبات حالياً"),
-                                            description = bi(
-                                                "New coursework and submission deadlines for ${course.code} will appear here.",
-                                                "ستظهر الواجبات والمواعيد النهائية لمقرر ${course.code} هنا."
-                                            ),
-                                            icon = Icons.AutoMirrored.Filled.Assignment
-                                        )
-                                    }
-                                } else {
-                                    items(assignments, key = { it.id }) { assignment ->
-                                        CourseAssignmentRowCard(
-                                            assignment = assignment,
-                                            isArabic = isArabic,
-                                            onClick = {}
                                         )
                                     }
                                 }
@@ -407,7 +340,7 @@ fun CourseMaterialsScreen(
     uiState: SguUiState,
     appState: SguAppState,
     modifier: Modifier = Modifier
-) = CourseDetailScreen(courseId = courseId, uiState = uiState, appState = appState, initialTab = 3, modifier = modifier)
+) = CourseDetailScreen(courseId = courseId, uiState = uiState, appState = appState, initialTab = 2, modifier = modifier)
 
 @Composable
 private fun CourseOverviewTab(

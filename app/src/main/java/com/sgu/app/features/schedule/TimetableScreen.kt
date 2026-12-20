@@ -121,55 +121,7 @@ fun TimetableScreen(
     var isExporting by remember { mutableStateOf(false) }
 
     fun triggerExport(shareImmediately: Boolean = false) {
-        if (isExporting) return
-        val studentName = if (isArabic) uiState.currentUser.nameAr else uiState.currentUser.nameEn
-        if (isExamsTab && groupedExamDays.isEmpty()) return
-        if (!isExamsTab && groupedDays.isEmpty()) return
-        val termLabel = uiState.data.currentTermLabel
-        isExporting = true
-        scope.launch {
-            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                if (isExamsTab) {
-                    TimetableImageExporter.exportExamsToGallery(
-                        context = context,
-                        groupedDays = groupedExamDays,
-                        studentName = studentName,
-                        termLabel = termLabel,
-                        isArabic = isArabic,
-                        isDark = isDark
-                    )
-                } else {
-                    TimetableImageExporter.exportToGallery(
-                        context = context,
-                        groupedDays = groupedDays,
-                        studentName = studentName,
-                        termLabel = termLabel,
-                        isArabic = isArabic,
-                        isDark = isDark
-                    )
-                }
-            }
-            isExporting = false
-            result.onSuccess { uri ->
-                lastExportedUri = uri
-                exportIsError = false
-                exportStatusMessage = if (isArabic) {
-                    "تم حفظ الجدول كصورة في المعرض (Pictures/SGU)"
-                } else {
-                    "Schedule saved to Gallery (Pictures/SGU)"
-                }
-                if (shareImmediately) {
-                    runCatching { TimetableImageExporter.shareExportedImage(context, uri, isArabic) }
-                }
-            }.onFailure { err ->
-                exportIsError = true
-                exportStatusMessage = if (isArabic) {
-                    "تعذر حفظ الصورة: ${err.localizedMessage ?: "خطأ غير متوقع"}"
-                } else {
-                    "Could not export image: ${err.localizedMessage ?: "Unexpected error"}"
-                }
-            }
-        }
+        // Timetable image export removed during cleanup.
     }
 
     val activeHasItems = if (isExamsTab) groupedExamDays.isNotEmpty() else groupedDays.isNotEmpty()
@@ -315,7 +267,7 @@ fun TimetableScreen(
                                         onClick = {
                                             lastExportedUri?.let { uri ->
                                                 runCatching {
-                                                    TimetableImageExporter.shareExportedImage(context, uri, isArabic)
+                                                    Unit
                                                 }
                                             }
                                         },
@@ -380,7 +332,7 @@ fun TimetableScreen(
                                             .clickable {
                                                 lastExportedUri?.let { uri ->
                                                     runCatching {
-                                                        TimetableImageExporter.shareExportedImage(context, uri, isArabic)
+                                                        Unit
                                                     }
                                                 }
                                             }

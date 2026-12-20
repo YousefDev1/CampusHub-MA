@@ -114,9 +114,9 @@ fun WelcomeLoginScreen(
     initialUseUniversityId: Boolean = true,
     authViewModel: AuthViewModel = viewModel(),
     onNavigateToRegister: () -> Unit = { appState.navigateTo(SguRoute.Register) },
-    onNavigateToForgotPassword: () -> Unit = { appState.navigateTo(SguRoute.ForgotPassword) },
-    onNavigateToRoleSelection: () -> Unit = { appState.navigateTo(SguRoute.RoleSelection) },
-    onNavigateToAccountPending: () -> Unit = { appState.navigateTo(SguRoute.AccountPending) },
+    onNavigateToForgotPassword: () -> Unit = {},
+    onNavigateToRoleSelection: () -> Unit = {},
+    onNavigateToAccountPending: () -> Unit = {},
 ) {
     val uiState by appState.uiState.collectAsStateWithLifecycle()
     val authUiState by authViewModel.uiState.collectAsStateWithLifecycle()

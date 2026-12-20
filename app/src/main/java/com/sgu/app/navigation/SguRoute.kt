@@ -30,11 +30,6 @@ sealed interface SguRoute {
     data object Login : SguRoute
     data object UniversityIdLogin : SguRoute
     data object Register : SguRoute
-    data object ForgotPassword : SguRoute
-    data object OtpVerification : SguRoute
-    data object ResetPassword : SguRoute
-    data object RoleSelection : SguRoute
-    data object AccountPending : SguRoute
 
     // ------------------------------------------------------------------------
     // Module B – Role Home Dashboards & Global Entry Points
@@ -51,11 +46,6 @@ sealed interface SguRoute {
     // ------------------------------------------------------------------------
     data object Profile : SguRoute
     data object EditProfile : SguRoute
-    data object AccountSettings : SguRoute
-    data object PrivacySettings : SguRoute
-    data object SecuritySettings : SguRoute
-    data object ActiveSessions : SguRoute
-    data object LanguageAppearance : SguRoute
 
     // ------------------------------------------------------------------------
     // Module D – Student Courses & Materials
@@ -156,21 +146,11 @@ object SguRbac {
         SguRoute.Welcome,
         SguRoute.Login,
         SguRoute.UniversityIdLogin,
-        SguRoute.Register,
-        SguRoute.ForgotPassword,
-        SguRoute.OtpVerification,
-        SguRoute.ResetPassword,
-        SguRoute.RoleSelection,
-        SguRoute.AccountPending -> true
+        SguRoute.Register -> true
 
         // Personal account & campus read-only info (all roles)
         SguRoute.Profile,
         SguRoute.EditProfile,
-        SguRoute.AccountSettings,
-        SguRoute.PrivacySettings,
-        SguRoute.SecuritySettings,
-        SguRoute.ActiveSessions,
-        SguRoute.LanguageAppearance,
         SguRoute.NotificationsCenter,
         SguRoute.AnnouncementsFeed,
         is SguRoute.AnnouncementDetail,
@@ -211,12 +191,7 @@ object SguRbac {
         SguRoute.Welcome,
         SguRoute.Login,
         SguRoute.UniversityIdLogin,
-        SguRoute.Register,
-        SguRoute.ForgotPassword,
-        SguRoute.OtpVerification,
-        SguRoute.ResetPassword,
-        SguRoute.RoleSelection,
-        SguRoute.AccountPending -> true
+        SguRoute.Register -> true
         else -> false
     }
 }
