@@ -92,7 +92,6 @@ import com.sgu.app.features.notifications.NotificationsCenterScreen
 import com.sgu.app.features.dashboard.StudentDashboardScreen
 import com.sgu.app.features.admin.RoleCrudWorkspaceScreen
 import com.sgu.app.features.admin.RoleDashboardScreen
-import com.sgu.app.features.schedule.ScheduleTab
 import com.sgu.app.features.schedule.TimetableScreen
 import com.sgu.app.core.designsystem.theme.SguTheme
 import com.sgu.app.core.designsystem.theme.SguBackdropVariant
@@ -252,8 +251,7 @@ fun SguApp(
             activeRoute == SguRoute.StudentHome ||
                 activeRoute == SguRoute.InstructorHome ||
                 activeRoute == SguRoute.AdminHome ||
-                activeRoute == SguRoute.AdminDashboard ||
-                activeRoute == SguRoute.StaffHome -> SguBackdropVariant.Dashboard
+                activeRoute == SguRoute.AdminDashboard -> SguBackdropVariant.Dashboard
             else -> SguBackdropVariant.Default
         }
         val bottomBarHeight = if (showBottomBar) 96.dp else 0.dp
@@ -604,8 +602,7 @@ private fun SguRouteContent(
         SguRoute.StudentHome -> StudentDashboardScreen(uiState = uiState, appState = appState)
         SguRoute.InstructorHome,
         SguRoute.AdminHome,
-        SguRoute.AdminDashboard,
-        SguRoute.StaffHome -> if (role == UserRole.STUDENT) {
+        SguRoute.AdminDashboard -> if (role == UserRole.STUDENT) {
             StudentDashboardScreen(uiState = uiState, appState = appState)
         } else {
             RoleDashboardScreen(appState = appState, uiState = uiState)
@@ -648,8 +645,7 @@ private fun SguRouteContent(
         // --------------------------------------------------------------------
         SguRoute.Timetable -> TimetableScreen(
             uiState = uiState,
-            appState = appState,
-            initialTab = ScheduleTab.TIMETABLE
+            appState = appState
         )
 
         // --------------------------------------------------------------------

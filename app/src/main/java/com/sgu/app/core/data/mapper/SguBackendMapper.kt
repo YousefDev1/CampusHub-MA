@@ -28,15 +28,7 @@ object SguBackendMapper {
             "admin", "super_admin", "administrator", "system_admin",
             "university_admin", "campus_admin", "faculty_admin",
             "dean", "faculty_dean", "dean_of_faculty" -> UserRole.ADMIN
-            "academic_affairs", "staff_academic_affairs", "registrar",
-            "academic_advisor", "advisor" -> UserRole.STAFF_ACADEMIC_AFFAIRS
-            "student_affairs", "student_affairs_staff", "staff_student_affairs" -> UserRole.STAFF_STUDENT_AFFAIRS
-            "dept_head", "department_head", "staff_dept_head", "head", "head_of_department" -> UserRole.STAFF_DEPT_HEAD
-            "support_agent", "support", "staff_support", "helpdesk",
-            "it_support", "technical_support", "it_staff" -> UserRole.STAFF_SUPPORT
-            "finance_officer", "finance", "finance_staff" -> UserRole.STAFF_FINANCE
-            "staff", "general_staff" -> UserRole.STAFF_GENERAL
-            else -> UserRole.STAFF_GENERAL
+            else -> UserRole.STUDENT
         }
     }
 

@@ -14,7 +14,6 @@ import com.sgu.app.core.network.ApiResult
 import com.sgu.app.core.network.AppPreferencesStorage
 import com.sgu.app.core.network.InMemoryAppPreferences
 import com.sgu.app.core.notifications.SguServerUpdateBus
-import com.sgu.app.navigation.SguPermission
 import com.sgu.app.navigation.SguRbac
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.navigation.homeRouteForRole
@@ -641,20 +640,6 @@ class SguAppState @JvmOverloads constructor(
         }
     }
 
-
-    internal fun requirePermission(permission: SguPermission): Boolean {
-        val role = _uiState.value.currentUser.role
-        if (!SguRbac.canPerform(role, permission)) {
-            setBanner(
-                en = "Permission denied: your role (${role.displayNameEn}) cannot perform this action.",
-                ar = "صلاحية مرفوضة: دورك الحالي (${role.displayNameAr}) لا يملك صلاحية تنفيذ هذا الإجراء.",
-                isError = true
-            )
-            return false
-        }
-        return true
-    }
-
     internal fun requireBackendService(): SguRemoteSyncService? {
         val service = syncService
         if (service == null) {
@@ -730,7 +715,6 @@ class SguAppState @JvmOverloads constructor(
         SguRoute.AdminDashboard,
         SguRoute.AdminHome -> "admin_home"
         SguRoute.InstructorHome -> "instructor_home"
-        SguRoute.StaffHome -> "staff_home"
         SguRoute.RoleManage -> "role_manage"
         else -> null
     }
@@ -752,16 +736,9 @@ class SguAppState @JvmOverloads constructor(
         SguRoute.AdminDashboard,
         SguRoute.AdminHome -> data.analyticsSummary == null && data.faculties.isEmpty()
         SguRoute.InstructorHome -> data.courses.isEmpty() && data.studentGradeRows.isEmpty()
-        SguRoute.StaffHome,
         SguRoute.RoleManage -> when (role) {
             UserRole.ADMIN -> data.users.isEmpty() && data.faculties.isEmpty() && data.announcements.isEmpty()
-            UserRole.TEACHING_ASSISTANT,
-            UserRole.STAFF_DEPT_HEAD,
-            UserRole.STAFF_ACADEMIC_AFFAIRS -> data.courses.isEmpty() && data.studentGradeRows.isEmpty()
-            UserRole.STAFF_STUDENT_AFFAIRS -> data.adminRequests.isEmpty()
-            UserRole.STAFF_SUPPORT -> false
-            UserRole.STAFF_FINANCE -> false
-            UserRole.STAFF_GENERAL -> data.announcements.isEmpty() && data.departments.isEmpty()
+            UserRole.TEACHING_ASSISTANT -> data.courses.isEmpty() && data.studentGradeRows.isEmpty()
             UserRole.STUDENT -> false
         }
         else -> false

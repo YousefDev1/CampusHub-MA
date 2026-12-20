@@ -389,27 +389,6 @@ fun ProfileScreen(
                         bi("Instructor", "هيئة التدريس"),
                         SguRoute.RoleManage,
                     )
-                    UserRole.STAFF_DEPT_HEAD -> RoleShortcutSpec(
-                        Icons.Outlined.FactCheck,
-                        bi("Approvals", "اعتماد الدرجات"),
-                        user.displayDepartment(uiState.isArabic),
-                        SguRoute.RoleManage,
-                    )
-                    UserRole.STAFF_ACADEMIC_AFFAIRS -> RoleShortcutSpec(
-                        Icons.Outlined.Publish,
-                        bi("Grade Publishing", "نشر النتائج"),
-                        bi("Registrar", "التسجيل"),
-                        SguRoute.RoleManage,
-                    )
-                    UserRole.STAFF_STUDENT_AFFAIRS,
-                    UserRole.STAFF_SUPPORT,
-                    UserRole.STAFF_FINANCE,
-                    UserRole.STAFF_GENERAL -> RoleShortcutSpec(
-                        Icons.Outlined.Settings,
-                        bi("Workspace", "الإدارة"),
-                        bi("Staff", "الموظفين"),
-                        SguRoute.RoleManage,
-                    )
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

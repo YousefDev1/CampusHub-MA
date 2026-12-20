@@ -1,6 +1,5 @@
 package com.sgu.app.features.schedule
 
-import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,22 +16,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.EventSeat
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -40,19 +30,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -60,101 +47,57 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.sgu.app.core.model.ExamItem
-import com.sgu.app.core.model.TimetableEntry
-import com.sgu.app.navigation.SguRoute
-import com.sgu.app.state.*
-import com.sgu.app.state.SguUiState
-import com.sgu.app.core.designsystem.components.buttons.SguOutlinedButton
 import com.sgu.app.core.designsystem.components.buttons.SguPrimaryButton
-import com.sgu.app.core.designsystem.components.feedback.SguStateScaffold
-import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
-import com.sgu.app.core.designsystem.components.feedback.SguTagChip
 import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
-import com.sgu.app.core.designsystem.components.surfaces.SguBottomSheet
-import com.sgu.app.core.designsystem.components.surfaces.SguIconButton
-import com.sgu.app.core.designsystem.components.inputs.SguSegmentedControl
+import com.sgu.app.core.designsystem.components.feedback.SguStateScaffold
+import com.sgu.app.core.designsystem.components.feedback.SguTagChip
+import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
 import com.sgu.app.core.designsystem.components.navigation.SguTopBar
+import com.sgu.app.core.designsystem.components.surfaces.SguBottomSheet
 import com.sgu.app.core.designsystem.theme.SguSpacing
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.bi
-
-enum class ScheduleTab {
-    TIMETABLE,
-    EXAMS
-}
+import com.sgu.app.core.model.TimetableEntry
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.SguAppState
+import com.sgu.app.state.SguUiState
 
 /**
- * Unified SGU Schedules Screen combining Weekly Timetable and Final/Midterm Exams
- * using a clean top switcher and matching color-coded horizontal day capsules.
+ * Weekly Timetable Screen using color-coded horizontal day capsules and cached offline rooms.
  */
 @Composable
 fun TimetableScreen(
     uiState: SguUiState,
     appState: SguAppState,
     modifier: Modifier = Modifier,
-    initialTab: ScheduleTab = ScheduleTab.TIMETABLE
 ) {
     val isArabic = uiState.isArabic
     val isDark = uiState.isDarkTheme || MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val context = LocalContext.current
-
-    var activeTabIndex by rememberSaveable(initialTab) {
-        mutableIntStateOf(if (initialTab == ScheduleTab.EXAMS) 1 else 0)
-    }
-    val isExamsTab = activeTabIndex == 1
 
     val groupedDays = remember(uiState.data.timetable) {
         groupTimetableByDay(uiState.data.timetable)
     }
-    val groupedExamDays = remember(uiState.data.exams) {
-        groupExamsByDate(uiState.data.exams)
-    }
-    val unreadExamAlerts = uiState.data.examNotifications.count { !it.isRead }
 
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var selectedLecture by remember { mutableStateOf<TimetableEntry?>(null) }
-    var selectedExam by remember { mutableStateOf<ExamItem?>(null) }
-    var lastExportedUri by remember { mutableStateOf<Uri?>(null) }
-    var exportStatusMessage by remember { mutableStateOf<String?>(null) }
-    var exportIsError by remember { mutableStateOf(false) }
-    var isExporting by remember { mutableStateOf(false) }
-
-    fun triggerExport(shareImmediately: Boolean = false) {
-        // Timetable image export removed during cleanup.
-    }
-
-    val activeHasItems = if (isExamsTab) groupedExamDays.isNotEmpty() else groupedDays.isNotEmpty()
-    val hasAnyScheduleData = groupedDays.isNotEmpty() || groupedExamDays.isNotEmpty()
+    val hasScheduleData = groupedDays.isNotEmpty()
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
             SguTopBar(
-                title = bi("Schedules", "الجداول"),
+                title = bi("Timetable", "الجدول الدراسي"),
                 subtitle = uiState.data.currentTermLabel.takeIf { it.isNotBlank() }
-                    ?: bi("Timetable & exams", "الجدول الدراسي والامتحانات"),
+                    ?: bi("Weekly class schedule", "الجدول الأسبوعي للمحاضرات"),
                 onBack = { appState.navigateBack() },
                 backContentDescription = bi("Back", "رجوع"),
-                actions = {
-                    if (activeHasItems) {
-                        IconButton(onClick = { triggerExport(shareImmediately = false) }) {
-                            Icon(
-                                imageVector = Icons.Default.Download,
-                                contentDescription = bi("Save schedule as image", "حفظ الجدول كصورة"),
-                                tint = SguSurfaceTheme.colors.iconAccent
-                            )
-                        }
-                    }
-                }
             )
         }
     ) { innerPadding ->
         SguStateScaffold(
-            isLoading = uiState.isInitialOrRouteLoading && !hasAnyScheduleData,
-            isOffline = uiState.isOffline && !hasAnyScheduleData,
-            errorMessage = if (!hasAnyScheduleData) {
+            isLoading = uiState.isInitialOrRouteLoading && !hasScheduleData,
+            isOffline = uiState.isOffline && !hasScheduleData,
+            errorMessage = if (!hasScheduleData) {
                 if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
             } else null,
             isEmpty = false,
@@ -163,8 +106,8 @@ fun TimetableScreen(
                 .padding(innerPadding),
             emptyTitle = bi("No schedule available", "لا توجد جداول متاحة"),
             emptyDescription = bi(
-                "Your class timetable and exam schedule will appear here.",
-                "سيظهر جدولك الدراسي وجدول الامتحانات هنا."
+                "Your class timetable will appear here.",
+                "سيظهر جدولك الدراسي هنا."
             ),
             onRetry = { appState.refreshCurrentScreen() }
         ) {
@@ -178,223 +121,47 @@ fun TimetableScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Clear, simple borderless schedule type selector
-                item(key = "schedule_tab_switcher") {
-                    SguSegmentedControl(
-                        options = listOf(
-                            bi("Timetable", "الجدول الدراسي"),
-                            bi("Exams", "جدول الامتحانات")
-                        ),
-                        selectedIndex = activeTabIndex,
-                        onOptionSelected = { next ->
-                            if (next != activeTabIndex) {
-                                activeTabIndex = next
-                                exportStatusMessage = null
-                                lastExportedUri = null
-                            }
-                        },
-                        leadingIcons = listOf(
-                            Icons.Default.CalendarMonth,
-                            Icons.Default.Quiz
-                        ),
-                        badgeCounts = listOf(0, unreadExamAlerts)
-                    )
-                }
-
-                if (activeHasItems) {
-                    // Compact summary + Export Image action bar
-                    item(key = "schedule_export_bar") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            val summaryText = if (isExamsTab) {
-                                val totalExams = uiState.data.exams.size
-                                bi(
-                                    "${groupedExamDays.size} days · $totalExams exams",
-                                    "${groupedExamDays.size} أيام · $totalExams امتحانات"
-                                )
-                            } else {
-                                val totalClasses = uiState.data.timetable.size
-                                bi(
-                                    "${groupedDays.size} days · $totalClasses classes",
-                                    "${groupedDays.size} أيام · $totalClasses محاضرات"
-                                )
-                            }
-                            Text(
-                                text = summaryText,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Surface(
-                                    onClick = { triggerExport(shareImmediately = false) },
-                                    shape = RectangleShape,
-                                    color = if (isDark) Color(0xFF1E293B) else Color(0xFFE8EEF8)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Download,
-                                            contentDescription = null,
-                                            tint = if (isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Text(
-                                            text = bi("Save PNG", "حفظ كصورة"),
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontWeight = FontWeight.SemiBold
-                                            ),
-                                            color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E3A8A)
-                                        )
-                                    }
-                                }
-                                if (lastExportedUri != null) {
-                                    Surface(
-                                        onClick = {
-                                            lastExportedUri?.let { uri ->
-                                                runCatching {
-                                                    Unit
-                                                }
-                                            }
-                                        },
-                                        shape = RectangleShape,
-                                        color = if (isDark) Color(0xFF1E293B) else Color(0xFFE8EEF8)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Share,
-                                            contentDescription = bi("Share image", "مشاركة الصورة"),
-                                            tint = if (isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
-                                            modifier = Modifier
-                                                .padding(7.dp)
-                                                .size(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                if (hasScheduleData) {
+                    item(key = "schedule_summary_bar") {
+                        val totalClasses = uiState.data.timetable.size
+                        Text(
+                            text = bi(
+                                "${groupedDays.size} days · $totalClasses classes",
+                                "${groupedDays.size} أيام · $totalClasses محاضرات"
+                            ),
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                        )
                     }
                 }
 
-                // Inline export feedback banner
-                exportStatusMessage?.let { msg ->
-                    item(key = "export_feedback") {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RectangleShape,
-                            color = if (exportIsError) {
-                                MaterialTheme.colorScheme.errorContainer
-                            } else if (isDark) {
-                                Color(0xFF0F2D24)
-                            } else {
-                                Color(0xFFECFDF5)
-                            }
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = msg,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                    color = if (exportIsError) {
-                                        MaterialTheme.colorScheme.onErrorContainer
-                                    } else if (isDark) {
-                                        Color(0xFFA7F3D0)
-                                    } else {
-                                        Color(0xFF065F46)
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                if (!exportIsError && lastExportedUri != null) {
-                                    Text(
-                                        text = bi("Share", "مشاركة"),
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isDark) Color(0xFF6EE7B7) else Color(0xFF047857),
-                                        modifier = Modifier
-                                            .clip(RectangleShape)
-                                            .clickable {
-                                                lastExportedUri?.let { uri ->
-                                                    runCatching {
-                                                        Unit
-                                                    }
-                                                }
-                                            }
-                                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
+                if (groupedDays.isEmpty() && uiState.isInitialOrRouteLoading) {
+                    item(key = "timetable_loading") {
+                        SkeletonCardList(count = 3)
                     }
-                }
-
-                if (!isExamsTab) {
-                    if (groupedDays.isEmpty() && uiState.isInitialOrRouteLoading) {
-                        item(key = "timetable_loading") {
-                            SkeletonCardList(count = 3)
-                        }
-                    } else if (groupedDays.isEmpty()) {
-                        item(key = "timetable_empty") {
-                            EmptyStateView(
-                                title = bi("No scheduled classes", "لا توجد محاضرات مجدولة"),
-                                description = bi(
-                                    "Enroll in courses to populate your weekly timetable.",
-                                    "سجّل في المقررات لعرض جدولك الأسبوعي."
-                                ),
-                                icon = Icons.Default.CalendarMonth
-                            )
-                        }
-                    } else {
-                        items(items = groupedDays, key = { "tt_${it.dayOrder}" }) { day ->
-                            DayScheduleCapsule(
-                                day = day,
-                                isArabic = isArabic,
-                                isDark = isDark,
-                                onSelectLecture = { selectedLecture = it }
-                            )
-                        }
+                } else if (groupedDays.isEmpty()) {
+                    item(key = "timetable_empty") {
+                        EmptyStateView(
+                            title = bi("No scheduled classes", "لا توجد محاضرات مجدولة"),
+                            description = bi(
+                                "Enroll in courses to populate your weekly timetable.",
+                                "سجّل في المقررات لعرض جدولك الأسبوعي."
+                            ),
+                            icon = Icons.Default.CalendarMonth
+                        )
                     }
                 } else {
-                    if (groupedExamDays.isEmpty() && uiState.isInitialOrRouteLoading) {
-                        item(key = "exams_loading") {
-                            SkeletonCardList(count = 3)
-                        }
-                    } else if (groupedExamDays.isEmpty()) {
-                        item(key = "exams_empty") {
-                            EmptyStateView(
-                                title = bi("No exams scheduled", "لا توجد امتحانات مجدولة"),
-                                description = bi(
-                                    "Exam dates, halls, and seat numbers will appear here once finalized.",
-                                    "ستظهر مواعيد الامتحانات والقاعات وأرقام المقاعد هنا بعد اعتمادها."
-                                ),
-                                icon = Icons.Default.Quiz
-                            )
-                        }
-                    } else {
-                        items(items = groupedExamDays, key = { "ex_${it.dateKey}_${it.dayOrder}" }) { examDay ->
-                            ExamDayCapsule(
-                                day = examDay,
-                                isArabic = isArabic,
-                                isDark = isDark,
-                                onSelectExam = { selectedExam = it }
-                            )
-                        }
+                    items(items = groupedDays, key = { "tt_${it.dayOrder}" }) { day ->
+                        DayScheduleCapsule(
+                            day = day,
+                            isArabic = isArabic,
+                            isDark = isDark,
+                            onSelectLecture = { selectedLecture = it }
+                        )
                     }
                 }
 
@@ -405,7 +172,6 @@ fun TimetableScreen(
         }
     }
 
-    // Lecture Details Bottom Sheet
     selectedLecture?.let { entry ->
         SguBottomSheet(
             onDismissRequest = { selectedLecture = null },
@@ -468,72 +234,6 @@ fun TimetableScreen(
                     onClick = {
                         selectedLecture = null
                         appState.navigateTo(SguRoute.CourseDetail(entry.courseId))
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-
-    // Exam Details Bottom Sheet
-    selectedExam?.let { exam ->
-        SguBottomSheet(
-            onDismissRequest = { selectedExam = null },
-            title = bi("Exam details", "تفاصيل الامتحان")
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (exam.courseCode.isNotBlank()) {
-                    SguTagChip(text = exam.courseCode)
-                }
-                val typeLabel = (if (isArabic) exam.examTypeAr else exam.examTypeEn).trim()
-                if (typeLabel.isNotBlank()) {
-                    SguTagChip(
-                        text = typeLabel,
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(SguSpacing.sm))
-            Text(
-                text = (if (isArabic) exam.courseNameAr else exam.courseNameEn).ifBlank { exam.courseCode },
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = SguSurfaceTheme.colors.textPrimary
-            )
-            Spacer(modifier = Modifier.height(SguSpacing.md))
-            val timeRange = formatExamTimeRange(exam.time, exam.durationMinutes)
-            val dateTimeLabel = listOf(exam.date.trim(), timeRange).filter { it.isNotBlank() }.joinToString(" · ")
-            if (dateTimeLabel.isNotBlank()) {
-                TimetableMetaRow(icon = Icons.Default.Schedule, label = dateTimeLabel)
-            }
-            val hallBldg = listOf(
-                exam.hall.trim(),
-                (if (isArabic) exam.buildingAr else exam.buildingEn).trim()
-            ).filter { it.isNotBlank() }.distinct().joinToString(" · ")
-            if (hallBldg.isNotBlank()) {
-                Spacer(modifier = Modifier.height(SguSpacing.sm))
-                TimetableMetaRow(icon = Icons.Default.LocationOn, label = hallBldg)
-            }
-            if (exam.seatNumber.isNotBlank()) {
-                Spacer(modifier = Modifier.height(SguSpacing.sm))
-                TimetableMetaRow(
-                    icon = Icons.Default.EventSeat,
-                    label = bi("Seat ${exam.seatNumber}", "رقم المقعد: ${exam.seatNumber}")
-                )
-            }
-            Spacer(modifier = Modifier.height(SguSpacing.lg))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
-            ) {
-                SguPrimaryButton(
-                    text = bi("Open course", "فتح المقرر"),
-                    onClick = {
-                        selectedExam = null
-                        appState.navigateTo(SguRoute.CourseDetail(exam.courseId))
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -643,163 +343,6 @@ private fun DayScheduleCapsule(
                         if (roomLabel.isNotBlank()) {
                             Text(
                                 text = roomLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 11.5.sp
-                                ),
-                                color = secondaryColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExamDayCapsule(
-    day: GroupedExamDaySchedule,
-    isArabic: Boolean,
-    isDark: Boolean,
-    onSelectExam: (ExamItem) -> Unit
-) {
-    val palette = remember(day.dayOrder, isDark) { dayBandPaletteFor(day.dayOrder, isDark) }
-    val bgColor = Color(palette.backgroundArgb)
-    val dayLabelColor = Color(palette.dayLabelArgb)
-    val primaryColor = Color(palette.primaryTextArgb)
-    val secondaryColor = Color(palette.secondaryTextArgb)
-    val dividerColor = Color(palette.dividerArgb)
-
-    val capsuleShape = RectangleShape
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = capsuleShape,
-        color = bgColor
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(
-                modifier = Modifier.width(68.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = if (isArabic) day.dayShortAr else day.dayShortEn,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = if (isArabic) 15.sp else 18.sp
-                    ),
-                    color = dayLabelColor,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center
-                )
-                val dateLabel = if (isArabic) day.dateShortAr else day.dateShortEn
-                if (dateLabel.isNotBlank()) {
-                    Text(
-                        text = dateLabel,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFeatureSettings = "tnum",
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 11.sp
-                        ),
-                        color = secondaryColor,
-                        maxLines = 1,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                day.entries.forEachIndexed { idx, exam ->
-                    if (idx > 0) {
-                        HorizontalDivider(
-                            color = dividerColor,
-                            thickness = 0.8.dp,
-                            modifier = Modifier.padding(vertical = 2.dp)
-                        )
-                    }
-                    val typeStr = (if (isArabic) exam.examTypeAr else exam.examTypeEn).trim()
-                    val courseCodeOrName = exam.courseCode.ifBlank {
-                        if (isArabic) exam.courseNameAr else exam.courseNameEn
-                    }
-                    val headerLabel = buildString {
-                        append(courseCodeOrName)
-                        if (typeStr.isNotBlank()) append(" · $typeStr")
-                    }
-                    val courseFullName = (if (isArabic) exam.courseNameAr else exam.courseNameEn).trim()
-                    val timeRange = formatExamTimeRange(exam.time, exam.durationMinutes)
-                    val hallSeatLabel = listOfNotNull(
-                        exam.hall.trim().takeIf { it.isNotBlank() },
-                        exam.seatNumber.trim().takeIf { it.isNotBlank() }?.let {
-                            bi("Seat $it", "مقعد $it")
-                        }
-                    ).joinToString(" · ")
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RectangleShape)
-                            .clickable { onSelectExam(exam) }
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = headerLabel,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
-                                ),
-                                color = primaryColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (timeRange.isNotBlank()) {
-                                Spacer(modifier = Modifier.width(8.dp))
-                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                    Text(
-                                        text = timeRange,
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontFeatureSettings = "tnum",
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 12.sp
-                                        ),
-                                        color = secondaryColor,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
-                        if (courseFullName.isNotBlank() && !courseFullName.equals(courseCodeOrName, ignoreCase = true)) {
-                            Text(
-                                text = courseFullName,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 12.sp
-                                ),
-                                color = primaryColor.copy(alpha = 0.9f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (hallSeatLabel.isNotBlank()) {
-                            Text(
-                                text = hallSeatLabel,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 11.5.sp

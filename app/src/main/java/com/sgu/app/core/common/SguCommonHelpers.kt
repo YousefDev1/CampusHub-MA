@@ -1,9 +1,6 @@
 package com.sgu.app.core.common
 
 import com.sgu.app.core.data.*
-import com.sgu.app.core.model.UserRole
-import com.sgu.app.navigation.SguPermission
-import com.sgu.app.navigation.SguRbac
 import com.sgu.app.core.network.ApiResult
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -66,22 +63,5 @@ object SguErrorFormatter {
             ApiResult.sanitizeUserMessage(res.message, "Unable to connect. Please check your internet connection.") to
                 "تعذر الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى."
         is ApiResult.Success -> null
-    }
-}
-
-object SguPermissionHelper {
-    fun checkPermission(
-        role: UserRole,
-        permission: SguPermission,
-        onDenied: (en: String, ar: String) -> Unit,
-    ): Boolean {
-        if (!SguRbac.canPerform(role, permission)) {
-            onDenied(
-                "Permission denied for ${role.displayNameEn}.",
-                "غير مصرح لدور ${role.displayNameAr}.",
-            )
-            return false
-        }
-        return true
     }
 }

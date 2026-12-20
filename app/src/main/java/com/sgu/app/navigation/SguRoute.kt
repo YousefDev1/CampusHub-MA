@@ -38,7 +38,6 @@ sealed interface SguRoute {
     data object InstructorHome : SguRoute
     data object AdminHome : SguRoute
     data object AdminDashboard : SguRoute
-    data object StaffHome : SguRoute
     data object RoleManage : SguRoute
 
     // ------------------------------------------------------------------------
@@ -104,12 +103,6 @@ fun homeRouteForRole(role: UserRole): SguRoute = when (role) {
     UserRole.STUDENT -> SguRoute.StudentHome
     UserRole.TEACHING_ASSISTANT -> SguRoute.InstructorHome
     UserRole.ADMIN -> SguRoute.AdminDashboard
-    UserRole.STAFF_STUDENT_AFFAIRS,
-    UserRole.STAFF_ACADEMIC_AFFAIRS,
-    UserRole.STAFF_DEPT_HEAD,
-    UserRole.STAFF_SUPPORT,
-    UserRole.STAFF_FINANCE,
-    UserRole.STAFF_GENERAL -> SguRoute.StaffHome
 }
 
 /**
@@ -127,14 +120,6 @@ fun bottomNavTabsForRole(role: UserRole): List<SguNavTab> = when (role) {
         SguNavTab(homeRouteForRole(role), "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
         SguNavTab(SguRoute.Profile, "Profile", "حسابي", Icons.Filled.Person, Icons.Outlined.Person)
     )
-}
-
-/**
- * Fine-grained action-level RBAC permissions enforced before privileged mutations.
- */
-enum class SguPermission {
-    MANAGE_ATTENDANCE,
-    MANAGE_PERSONAL_FINANCE,
 }
 
 object SguRbac {
@@ -163,26 +148,15 @@ object SguRbac {
         SguRoute.GradesOverview,
         is SguRoute.CourseGradesDetail -> role == UserRole.STUDENT
 
-        // Academic courses & timetable (Student + Academic roles)
+        // Academic courses & timetable (Student, Instructor, Admin)
         SguRoute.CoursesList,
         is SguRoute.CourseDetail,
-        SguRoute.Timetable ->
-            role == UserRole.STUDENT ||
-                role == UserRole.TEACHING_ASSISTANT ||
-                role == UserRole.STAFF_DEPT_HEAD ||
-                role == UserRole.STAFF_ACADEMIC_AFFAIRS ||
-                role == UserRole.ADMIN
+        SguRoute.Timetable -> true
 
-        // Role-specific dashboards & View-Only operational workspaces
+        // Role-specific dashboards & operational workspaces
         SguRoute.InstructorHome -> role == UserRole.TEACHING_ASSISTANT
-        SguRoute.StaffHome -> role.isStaff
         SguRoute.AdminHome, SguRoute.AdminDashboard -> role == UserRole.ADMIN
         SguRoute.RoleManage -> role != UserRole.STUDENT
-    }
-
-    fun canPerform(role: UserRole, permission: SguPermission): Boolean = when (permission) {
-        SguPermission.MANAGE_ATTENDANCE -> role == UserRole.TEACHING_ASSISTANT
-        SguPermission.MANAGE_PERSONAL_FINANCE -> role == UserRole.STUDENT
     }
 
     fun isAuthRoute(route: SguRoute): Boolean = when (route) {

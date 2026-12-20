@@ -113,7 +113,6 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                 }
             }
             SguRoute.InstructorHome,
-            SguRoute.StaffHome,
             SguRoute.RoleManage -> {
                 viewModelScope.launch {
                     beginSync(showManualSpinner)
@@ -153,9 +152,7 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                                     }
                                 }
                             }
-                            UserRole.TEACHING_ASSISTANT,
-                            UserRole.STAFF_DEPT_HEAD,
-                            UserRole.STAFF_ACADEMIC_AFFAIRS -> {
+                            UserRole.TEACHING_ASSISTANT -> {
                                 coroutineScope {
                                     val coursesD = async { service.fetchCoursesOnly(currentUser) }
                                     val gradesD = async { service.fetchGradesOnly(currentUser) }
@@ -180,31 +177,6 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                                     } else {
                                         handleBackendFailure(gradesRes)
                                     }
-                                }
-                            }
-                            UserRole.STAFF_STUDENT_AFFAIRS -> Unit
-                            UserRole.STAFF_SUPPORT -> Unit
-                            UserRole.STAFF_FINANCE -> Unit
-                            UserRole.STAFF_GENERAL -> {
-                                val res = runFetch { service.getAnnouncementsPage(page = 1, perPage = 25) }
-                                if (authSessionGeneration.get() != opGeneration) return@launch
-                                if (res is ApiResult.Success) {
-                                    val (items, hasMore) = res.data
-                                    val snap = updateDataSnapshot(
-                                        updateUi = { it, mergedSnap ->
-                                            it.copy(
-                                                data = mergedSnap,
-                                                announcementsPage = 1,
-                                                announcementsHasMore = hasMore,
-                                                isOffline = false,
-                                                screenErrorEn = null,
-                                                screenErrorAr = null,
-                                            )
-                                        }
-                                    ) { it.copy(announcements = items) }
-                                    persistCachedSnapshot(snap, expectedGeneration = opGeneration)
-                                } else {
-                                    handleBackendFailure(res)
                                 }
                             }
                             UserRole.STUDENT -> Unit

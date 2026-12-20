@@ -173,58 +173,22 @@ internal fun roleIcon(role: UserRole): ImageVector = when (role) {
     UserRole.STUDENT -> Icons.Default.School
     UserRole.TEACHING_ASSISTANT -> Icons.AutoMirrored.Filled.MenuBook
     UserRole.ADMIN -> Icons.Default.AdminPanelSettings
-    UserRole.STAFF_STUDENT_AFFAIRS -> Icons.Default.Groups
-    UserRole.STAFF_ACADEMIC_AFFAIRS -> Icons.Default.Badge
-    UserRole.STAFF_DEPT_HEAD -> Icons.Default.SupervisorAccount
-    UserRole.STAFF_SUPPORT -> Icons.Default.SupportAgent
-    UserRole.STAFF_FINANCE -> Icons.Default.Badge
-    UserRole.STAFF_GENERAL -> Icons.Default.Groups
 }
 
 internal fun roleSummary(role: UserRole, isArabic: Boolean): String = when (role) {
     UserRole.STUDENT -> bi(
-        "Courses, published grades, timetable, services & community",
-        "المقررات، الدرجات المنشورة، الجدول، الخدمات والمجتمع",
+        "Courses, published grades, timetable, events & announcements",
+        "المقررات، الدرجات المنشورة، الجدول الدراسي، الفعاليات والإعلانات",
         isArabic,
     )
     UserRole.TEACHING_ASSISTANT -> bi(
-        "Mark attendance, grade assignments & draft course scores",
-        "تسجيل الحضور وتقييم الواجبات وإدخال مسودات الدرجات",
+        "Manage courses, upload materials, enter grades & publish announcements",
+        "إدارة المقررات، رفع الملفات، رصد الدرجات ونشر الإعلانات",
         isArabic,
     )
     UserRole.ADMIN -> bi(
-        "Full RBAC governance, users, faculties, analytics & audit logs",
-        "إدارة الصلاحيات والمستخدمين والكليات والتحليلات وسجل التدقيق",
-        isArabic,
-    )
-    UserRole.STAFF_STUDENT_AFFAIRS -> bi(
-        "Review student certificates, service requests & campus events",
-        "مراجعة شهادات الطلاب وطلبات الخدمات وفعاليات الحرم",
-        isArabic,
-    )
-    UserRole.STAFF_ACADEMIC_AFFAIRS -> bi(
-        "Publish approved grades, manage registration & transcripts",
-        "نشر الدرجات المعتمدة وإدارة التسجيل وكشوف الدرجات",
-        isArabic,
-    )
-    UserRole.STAFF_DEPT_HEAD -> bi(
-        "Approve submitted course grades & oversee department faculty",
-        "اعتماد الدرجات المرسلة والإشراف على مقررات القسم",
-        isArabic,
-    )
-    UserRole.STAFF_SUPPORT -> bi(
-        "View campus IT tickets, Wi-Fi & classroom AV incidents",
-        "عرض تذاكر الدعم الفني ومشكلات الشبكة وتجهيزات القاعات",
-        isArabic,
-    )
-    UserRole.STAFF_FINANCE -> bi(
-        "View student fee assessments, billing balances & payment transactions",
-        "عرض الرسوم الدراسية والأرصدة ومعاملات الدفع",
-        isArabic,
-    )
-    UserRole.STAFF_GENERAL -> bi(
-        "View campus announcements, events, directory & university communications",
-        "عرض الإعلانات والفعاليات ودليل الأقسام والتواصل الجامعي",
+        "Manage users, courses, announcements, events & analytics",
+        "إدارة المستخدمين والمقررات والإعلانات والفعاليات والتحليلات",
         isArabic,
     )
 }
@@ -243,12 +207,6 @@ internal fun RoleBadgePill(
         UserRole.STUDENT -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
         UserRole.TEACHING_ASSISTANT -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
         UserRole.ADMIN -> extended.warningContainer to extended.onWarningContainer
-        UserRole.STAFF_STUDENT_AFFAIRS,
-        UserRole.STAFF_ACADEMIC_AFFAIRS,
-        UserRole.STAFF_DEPT_HEAD -> extended.infoContainer to extended.onInfoContainer
-        UserRole.STAFF_SUPPORT,
-        UserRole.STAFF_FINANCE,
-        UserRole.STAFF_GENERAL -> extended.successContainer to extended.onSuccessContainer
     }
 
     Surface(

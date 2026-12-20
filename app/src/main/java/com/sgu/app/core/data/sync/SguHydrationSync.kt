@@ -88,11 +88,7 @@ internal data class RoleFetchPlan(
             val isStudent = role == UserRole.STUDENT
             val isAdmin = role == UserRole.ADMIN
             val isTa = role == UserRole.TEACHING_ASSISTANT
-            val isAcademicRole = isStudent ||
-                isTa ||
-                role == UserRole.STAFF_DEPT_HEAD ||
-                role == UserRole.STAFF_ACADEMIC_AFFAIRS ||
-                isAdmin
+            val isAcademicRole = isStudent || isTa || isAdmin
             return RoleFetchPlan(
                 syncDelta = true,
                 academicProfile = isStudent,
@@ -109,10 +105,10 @@ internal data class RoleFetchPlan(
                 serviceCatalogueAndFaqs = true,
                 roomsAndTerms = true,
                 facultiesAndDepartments = true,
-                programs = isStudent || role == UserRole.STAFF_ACADEMIC_AFFAIRS || role == UserRole.STAFF_DEPT_HEAD || isAdmin,
+                programs = isStudent || isAdmin,
                 directoryUsers = !isStudent,
                 adminAnalytics = isAdmin,
-                finance = isStudent || role == UserRole.STAFF_FINANCE || isAdmin,
+                finance = isStudent || isAdmin,
             )
         }
     }
@@ -239,7 +235,6 @@ internal suspend fun SguRemoteSyncService.fetchInitialSnapshot(
     val dashboardPath = when {
         user.role == UserRole.ADMIN -> "/admin/dashboard"
         user.role == UserRole.TEACHING_ASSISTANT -> "/instructor/dashboard"
-        user.role.isStaff -> "/staff/dashboard"
         else -> "/me/dashboard"
     }
     val plan = RoleFetchPlan.forRole(user.role)

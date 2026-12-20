@@ -70,8 +70,7 @@ internal fun AdminSimpleCrudContent(
             val roleMatches = when (userRoleFilter) {
                 1 -> u.role == UserRole.STUDENT
                 2 -> u.role == UserRole.TEACHING_ASSISTANT
-                3 -> u.role.isStaff
-                4 -> u.role == UserRole.ADMIN
+                3 -> u.role == UserRole.ADMIN
                 else -> true
             }
             val textMatches = q.isEmpty() ||
@@ -165,7 +164,6 @@ internal fun AdminSimpleCrudContent(
                         bi("All", "الكل"),
                         bi("Students", "الطلاب"),
                         bi("Instructors", "هيئة التدريس"),
-                        bi("Staff", "الموظفون"),
                         bi("Admins", "المديرون"),
                     ),
                     selectedIndex = userRoleFilter,

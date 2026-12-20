@@ -1,14 +1,11 @@
 package com.sgu.app
 
 import com.sgu.app.core.model.Course
-import com.sgu.app.core.model.ExamItem
 import com.sgu.app.core.model.GradeItem
 import com.sgu.app.core.model.GradeStatus
 import com.sgu.app.core.model.StudentGradeRow
 import com.sgu.app.core.model.TranscriptEntry
 import com.sgu.app.features.academic.buildUnifiedGradesView
-import com.sgu.app.features.schedule.formatExamTimeRange
-import com.sgu.app.features.schedule.groupExamsByDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -185,95 +182,5 @@ class UnifiedGradesAndScheduleTest {
         )
         assertTrue(result.midtermAndPractical.isEmpty())
         assertTrue(result.termGroups.isEmpty())
-    }
-
-    @Test
-    fun formatExamTimeRange_formatsStartAndEndCorrectly() {
-        assertEquals("09:00 - 12:00", formatExamTimeRange("09:00", 180))
-        assertEquals("14:30 - 16:00", formatExamTimeRange("14:30", 90))
-        assertEquals("09:00", formatExamTimeRange("09:00", 0))
-        assertEquals("", formatExamTimeRange("", 120))
-    }
-
-    @Test
-    fun groupExamsByDate_groupsChronologicallyAndResolvesWeekdayOrder() {
-        val exams = listOf(
-            ExamItem(
-                id = "ex-2",
-                courseId = "c-2",
-                courseCode = "CS302",
-                courseNameEn = "Algorithms",
-                courseNameAr = "الخوارزميات",
-                examTypeEn = "Final",
-                examTypeAr = "نهائي",
-                date = "2027-01-12", // Tuesday -> order 3
-                time = "13:00",
-                durationMinutes = 120,
-                hall = "H-102",
-                seatNumber = "B-04"
-            ),
-            ExamItem(
-                id = "ex-1",
-                courseId = "c-1",
-                courseCode = "CS301",
-                courseNameEn = "Operating Systems",
-                courseNameAr = "نظم التشغيل",
-                examTypeEn = "Final",
-                examTypeAr = "نهائي",
-                date = "2027-01-12", // Same Tuesday, earlier time
-                time = "09:00",
-                durationMinutes = 180,
-                hall = "H-101",
-                seatNumber = "A-18"
-            ),
-            ExamItem(
-                id = "ex-0",
-                courseId = "c-0",
-                courseCode = "CS101",
-                courseNameEn = "Intro to CS",
-                courseNameAr = "مقدمة الحاسب",
-                examTypeEn = "Final",
-                examTypeAr = "نهائي",
-                date = "2027-01-09", // Saturday -> order 0
-                time = "10:00",
-                durationMinutes = 120,
-                hall = "Main Hall",
-                seatNumber = "C-01"
-            ),
-            ExamItem(
-                id = "ex-bad-date",
-                courseId = "c-9",
-                courseCode = "CS999",
-                courseNameEn = "Seminar",
-                courseNameAr = "ندوة",
-                examTypeEn = "Oral",
-                examTypeAr = "شفوي",
-                date = "TBD",
-                time = "",
-                durationMinutes = 0,
-                hall = "Lab 1",
-                seatNumber = ""
-            )
-        )
-
-        val grouped = groupExamsByDate(exams)
-        assertEquals(3, grouped.size)
-
-        // First: Saturday 2027-01-09
-        assertEquals("2027-01-09", grouped[0].dateKey)
-        assertEquals(0, grouped[0].dayOrder)
-        assertEquals("sat", grouped[0].dayShortEn)
-        assertEquals("9 Jan", grouped[0].dateShortEn)
-
-        // Second: Tuesday 2027-01-12 with ex-1 (09:00) before ex-2 (13:00)
-        assertEquals("2027-01-12", grouped[1].dateKey)
-        assertEquals(3, grouped[1].dayOrder)
-        assertEquals("tue", grouped[1].dayShortEn)
-        assertEquals("12 Jan", grouped[1].dateShortEn)
-        assertEquals(listOf("ex-1", "ex-2"), grouped[1].entries.map { it.id })
-
-        // Third: fallback TBD date handled safely without crashing
-        assertEquals("TBD", grouped[2].dateKey)
-        assertEquals(1, grouped[2].entries.size)
     }
 }

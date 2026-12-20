@@ -105,64 +105,6 @@ fun RoleDashboardScreen(
             RoleKpiMetric("Grade Records", "سجلات الدرجات", data.studentGradeRows.size.toString(), Icons.Filled.Grade, semantic.success) { appState.navigateTo(SguRoute.RoleManage) },
             RoleKpiMetric("Announcements", "الإعلانات", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) }
         )
-        UserRole.STAFF_STUDENT_AFFAIRS -> listOf(
-            RoleKpiMetric(
-                "Pending Requests",
-                "طلبات قيد الانتظار",
-                data.adminRequests.count { it.status == RequestStatus.PENDING }.toString(),
-                Icons.AutoMirrored.Filled.Assignment,
-                semantic.warning
-            ) { appState.navigateTo(SguRoute.RoleManage) },
-            RoleKpiMetric(
-                "In Review",
-                "قيد المراجعة",
-                data.adminRequests.count { it.status == RequestStatus.IN_REVIEW }.toString(),
-                Icons.AutoMirrored.Filled.FactCheck,
-                primary
-            ) { appState.navigateTo(SguRoute.RoleManage) },
-            RoleKpiMetric("Announcements", "الإعلانات", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) }
-        )
-        UserRole.STAFF_ACADEMIC_AFFAIRS -> listOf(
-            RoleKpiMetric(
-                "Ready to Publish",
-                "درجات جاهزة للنشر",
-                data.studentGradeRows.count { it.status == GradeStatus.APPROVED }.toString(),
-                Icons.Filled.Grade,
-                semantic.success
-            ) { appState.navigateTo(SguRoute.RoleManage) },
-            RoleKpiMetric(
-                "Published Grades",
-                "درجات منشورة",
-                data.studentGradeRows.count { it.status == GradeStatus.PUBLISHED }.toString(),
-                Icons.AutoMirrored.Filled.FactCheck,
-                primary
-            ) { appState.navigateTo(SguRoute.RoleManage) },
-            RoleKpiMetric("Courses", "المقررات", data.courses.size.toString(), Icons.Filled.School, primary) { appState.navigateTo(SguRoute.CoursesList) }
-        )
-        UserRole.STAFF_DEPT_HEAD -> listOf(
-            RoleKpiMetric(
-                "Awaiting Approval",
-                "درجات بانتظار الاعتماد",
-                data.studentGradeRows.count { it.status == GradeStatus.SUBMITTED }.toString(),
-                Icons.AutoMirrored.Filled.FactCheck,
-                semantic.warning
-            ) { appState.navigateTo(SguRoute.RoleManage) },
-            RoleKpiMetric(
-                "Approved Grades",
-                "درجات معتمدة",
-                data.studentGradeRows.count { it.status == GradeStatus.APPROVED || it.status == GradeStatus.PUBLISHED }.toString(),
-                Icons.Filled.Grade,
-                semantic.success
-            ) { appState.navigateTo(SguRoute.RoleManage) },
-            RoleKpiMetric("Courses", "المقررات", data.courses.size.toString(), Icons.Filled.School, primary) { appState.navigateTo(SguRoute.CoursesList) },
-            RoleKpiMetric("Announcements", "الإعلانات", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) }
-        )
-        UserRole.STAFF_SUPPORT,
-        UserRole.STAFF_FINANCE,
-        UserRole.STAFF_GENERAL -> listOf(
-            RoleKpiMetric("Announcements", "الإعلانات", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) },
-            RoleKpiMetric("Events", "الفعاليات", data.events.size.toString(), Icons.AutoMirrored.Filled.Assignment, semantic.success) { appState.navigateTo(SguRoute.EventsList) },
-        )
         UserRole.STUDENT -> emptyList()
     }
 

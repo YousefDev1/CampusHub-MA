@@ -120,36 +120,6 @@ fun RoleCrudWorkspaceScreen(
                     uiState = uiState,
                     modifier = Modifier.fillMaxSize(),
                 )
-                UserRole.STAFF_STUDENT_AFFAIRS -> StudentAffairsViewOnlyContent(
-                    appState = appState,
-                    uiState = uiState,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                UserRole.STAFF_ACADEMIC_AFFAIRS -> AcademicAffairsViewOnlyContent(
-                    appState = appState,
-                    uiState = uiState,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                UserRole.STAFF_DEPT_HEAD -> DeptHeadViewOnlyContent(
-                    appState = appState,
-                    uiState = uiState,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                UserRole.STAFF_SUPPORT -> SupportViewOnlyContent(
-                    appState = appState,
-                    uiState = uiState,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                UserRole.STAFF_FINANCE -> FinanceStaffViewOnlyContent(
-                    appState = appState,
-                    uiState = uiState,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                UserRole.STAFF_GENERAL -> GeneralStaffViewOnlyContent(
-                    appState = appState,
-                    uiState = uiState,
-                    modifier = Modifier.fillMaxSize(),
-                )
                 UserRole.STUDENT -> Unit
             }
 

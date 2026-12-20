@@ -7,35 +7,15 @@ enum class UserRole(
     val displayNameAr: String
 ) {
     STUDENT("Student", "طالب"),
-    TEACHING_ASSISTANT("Teaching Assistant", "معيد"),
-    ADMIN("System Admin", "مدير النظام"),
-    STAFF_STUDENT_AFFAIRS("Student Affairs", "شؤون الطلاب"),
-    STAFF_ACADEMIC_AFFAIRS("Academic Affairs", "الشؤون الأكاديمية"),
-    STAFF_DEPT_HEAD("Department Head", "رئيس القسم"),
-    STAFF_SUPPORT("IT & Campus Support", "الدعم الفني"),
-    STAFF_FINANCE("Finance Officer", "المسؤول المالي"),
-    STAFF_GENERAL("University Staff", "موظف جامعي");
+    TEACHING_ASSISTANT("Instructor", "عضو هيئة تدريس"),
+    ADMIN("System Admin", "مدير النظام");
 
     fun displayName(isArabic: Boolean): String = if (isArabic) displayNameAr else displayNameEn
-
-    val isStaff: Boolean
-        get() = this == STAFF_STUDENT_AFFAIRS ||
-            this == STAFF_ACADEMIC_AFFAIRS ||
-            this == STAFF_DEPT_HEAD ||
-            this == STAFF_SUPPORT ||
-            this == STAFF_FINANCE ||
-            this == STAFF_GENERAL
 
     val backendSlug: String
         get() = when (this) {
             ADMIN -> "university_admin"
             TEACHING_ASSISTANT -> "instructor"
-            STAFF_ACADEMIC_AFFAIRS -> "academic_affairs"
-            STAFF_STUDENT_AFFAIRS -> "student_affairs_staff"
-            STAFF_DEPT_HEAD -> "department_head"
-            STAFF_SUPPORT -> "support_agent"
-            STAFF_FINANCE -> "finance_officer"
-            STAFF_GENERAL -> "staff"
             STUDENT -> "student"
         }
 }
