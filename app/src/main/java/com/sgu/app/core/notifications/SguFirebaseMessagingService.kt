@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.util.UUID
 import kotlinx.coroutines.flow.asStateFlow
 import com.sgu.app.core.di.ApplicationScope
 import com.sgu.app.core.network.RegisterDeviceRequest
@@ -32,7 +33,6 @@ import com.sgu.app.core.network.registerDevice
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import java.util.UUID
 import javax.inject.Inject
 
 /**

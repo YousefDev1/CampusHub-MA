@@ -17,14 +17,6 @@ enum class SguSurfaceTone {
     Hero
 }
 
-enum class SguBackdropVariant {
-    Default,
-    Dashboard,
-    Profile,
-    Auth,
-    Subtle
-}
-
 @Immutable
 data class SguSurfaceColors(
     val fillUltraThin: Color,
@@ -52,19 +44,6 @@ data class SguSurfaceColors(
     val inputBorder: Color,
     val inputBorderFocused: Color
 ) {
-    fun fillFor(tone: SguSurfaceTone): Color = when (tone) {
-        SguSurfaceTone.UltraThin -> fillUltraThin
-        SguSurfaceTone.Regular -> fillRegular
-        SguSurfaceTone.Thick -> fillThick
-        SguSurfaceTone.Hero -> fillHero
-    }
-
-    fun fallbackFillFor(tone: SguSurfaceTone): Color = when (tone) {
-        SguSurfaceTone.UltraThin -> fallbackFillUltraThin
-        SguSurfaceTone.Regular -> fallbackFillRegular
-        SguSurfaceTone.Thick -> fallbackFillThick
-        SguSurfaceTone.Hero -> fallbackFillHero
-    }
 }
 
 val LightSguSurfaceColors = SguSurfaceColors(
@@ -145,11 +124,6 @@ object SguSurfaceTypography {
     val heroNumber: TextStyle
         get() = SguTypography.displayMedium.copy(fontFeatureSettings = "tnum")
 
-    val metricValue: TextStyle
-        get() = SguTypography.headlineMedium.copy(fontFeatureSettings = "tnum")
-
-    val badgeLabel: TextStyle
-        get() = SguTypography.labelMedium.copy(fontFeatureSettings = "tnum")
 }
 
 object SguSurfaceTheme {

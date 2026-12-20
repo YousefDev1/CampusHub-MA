@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -202,7 +201,6 @@ fun EventsListScreen(
 
                 events.isEmpty() -> {
                     EmptyStateView(
-                        icon = Icons.Filled.Event,
                         title = bi("No upcoming events", "لا توجد فعاليات قادمة"),
                         description = bi(
                             "Workshops, career fairs, and faculty talks will appear here once scheduled.",
@@ -300,7 +298,6 @@ fun EventsListScreen(
                                 item(key = "empty_events") {
                                     if (selectedMode == 1 && searchQuery.isBlank() && selectedCategoryEn == "ALL") {
                                         EmptyStateView(
-                                            icon = Icons.Filled.ConfirmationNumber,
                                             title = bi("No registered events yet", "لم تسجل في أي فعالية بعد"),
                                             description = bi(
                                                 "Explore campus workshops, career fairs, and seminars to claim your digital pass.",
@@ -311,7 +308,6 @@ fun EventsListScreen(
                                         )
                                     } else {
                                         EmptyStateView(
-                                            icon = Icons.Filled.SearchOff,
                                             title = if (searchQuery.isNotBlank()) {
                                                 bi("No results for \"$searchQuery\"", "لا توجد نتائج لـ \"$searchQuery\"")
                                             } else {

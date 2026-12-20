@@ -49,9 +49,8 @@
 # Keep AndroidX Security Crypto / Tink
 -dontwarn com.google.crypto.tink.**
 
-# Keep Application, Hilt, ViewModels & Firebase Messaging / Crashlytics entry points
+# Keep Application, Hilt, ViewModels & Firebase Messaging entry points
 -keep class com.sgu.app.SguApplication { *; }
 -keep class com.sgu.app.core.notifications.SguFirebaseMessagingService { *; }
 -keep class * extends dagger.hilt.android.internal.managers.ViewComponentManager$FragmentContextWrapper { *; }
 -keep class * extends androidx.lifecycle.ViewModel { *; }
--keep class com.google.firebase.crashlytics.** { *; }

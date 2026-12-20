@@ -51,7 +51,6 @@ import com.sgu.app.core.designsystem.components.surfaces.SguActionButton
 import com.sgu.app.core.designsystem.components.surfaces.SguCard
 import com.sgu.app.core.designsystem.components.surfaces.SguScreenBackdrop
 import com.sgu.app.core.designsystem.components.surfaces.SguSectionContainer
-import com.sgu.app.core.designsystem.theme.SguBackdropVariant
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.SguSurfaceTone
 import com.sgu.app.core.designsystem.theme.SguTheme
@@ -118,7 +117,6 @@ fun EditProfileScreen(
 
     SguScreenBackdrop(
         modifier = modifier.fillMaxSize(),
-        variant = SguBackdropVariant.Profile,
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),

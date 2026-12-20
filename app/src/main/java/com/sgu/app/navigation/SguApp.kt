@@ -60,8 +60,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import androidx.core.view.WindowCompat
-import com.sgu.app.core.model.GradeStatus
-import com.sgu.app.core.model.RequestStatus
 import com.sgu.app.core.model.UserRole
 import com.sgu.app.core.notifications.SguNotificationDeepLinkRouter
 import com.sgu.app.core.notifications.SguPushTokenManager
@@ -76,14 +74,12 @@ import com.sgu.app.core.designsystem.components.feedback.OfflineStateView
 import com.sgu.app.core.designsystem.components.feedback.PermissionDeniedView
 import com.sgu.app.features.academic.CourseDetailScreen
 import com.sgu.app.features.academic.CourseGradesDetailScreen
-import com.sgu.app.features.academic.CourseMaterialsScreen
 import com.sgu.app.features.academic.CoursesListScreen
 import com.sgu.app.features.academic.GradesOverviewScreen
 import com.sgu.app.features.announcements.AnnouncementDetailScreen
 import com.sgu.app.features.announcements.AnnouncementsFeedScreen
 import com.sgu.app.features.profile.EditProfileScreen
 import com.sgu.app.features.profile.ProfileScreen
-import com.sgu.app.features.auth.RegisterScreen
 import com.sgu.app.features.auth.SplashScreen
 import com.sgu.app.features.auth.WelcomeLoginScreen
 import com.sgu.app.features.events.EventDetailScreen
@@ -94,7 +90,6 @@ import com.sgu.app.features.admin.RoleCrudWorkspaceScreen
 import com.sgu.app.features.admin.RoleDashboardScreen
 import com.sgu.app.features.schedule.TimetableScreen
 import com.sgu.app.core.designsystem.theme.SguTheme
-import com.sgu.app.core.designsystem.theme.SguBackdropVariant
 import com.sgu.app.core.designsystem.theme.LocalBottomBarHeight
 import com.sgu.app.core.designsystem.theme.LocalResponsiveMetrics
 import com.sgu.app.core.designsystem.theme.ProvideResponsiveMetrics
@@ -125,7 +120,7 @@ fun SguApp(
 
     LaunchedEffect(skipSplash) {
         if (skipSplash && appState.uiState.value.currentRoute == SguRoute.Splash) {
-            appState.completeOnboarding()
+            appState.finishSplash()
         }
     }
 
@@ -148,8 +143,7 @@ fun SguApp(
         val view = LocalView.current
         val isDark = uiState.isDarkTheme
         val usesDarkTopHeader = activeRoute == SguRoute.Welcome ||
-            activeRoute == SguRoute.Login ||
-            activeRoute == SguRoute.UniversityIdLogin
+            activeRoute == SguRoute.Login
         val lightStatusBarIcons = !isDark && !usesDarkTopHeader
         val isPostLoginRoute = !SguRbac.isAuthRoute(activeRoute)
         val backgroundArgb = (
@@ -212,8 +206,6 @@ fun SguApp(
             val isInlineHandledRoute = activeRoute == SguRoute.RoleManage ||
                 activeRoute == SguRoute.Welcome ||
                 activeRoute == SguRoute.Login ||
-                activeRoute == SguRoute.UniversityIdLogin ||
-                activeRoute == SguRoute.Register ||
                 activeRoute == SguRoute.EditProfile
             if (!bannerMessage.isNullOrBlank() && !isInlineHandledRoute) {
                 snackbarHostState.showSnackbar(
@@ -244,16 +236,6 @@ fun SguApp(
             !SguRbac.isAuthRoute(activeRoute) &&
             selectedTabIndex >= 0
 
-        val backdropVariant = when {
-            SguRbac.isAuthRoute(activeRoute) -> SguBackdropVariant.Auth
-            activeRoute == SguRoute.Profile ||
-                activeRoute == SguRoute.EditProfile -> SguBackdropVariant.Profile
-            activeRoute == SguRoute.StudentHome ||
-                activeRoute == SguRoute.InstructorHome ||
-                activeRoute == SguRoute.AdminHome ||
-                activeRoute == SguRoute.AdminDashboard -> SguBackdropVariant.Dashboard
-            else -> SguBackdropVariant.Default
-        }
         val bottomBarHeight = if (showBottomBar) 96.dp else 0.dp
 
         ProvideResponsiveMetrics {
@@ -262,8 +244,7 @@ fun SguApp(
                 LocalBottomBarHeight provides bottomBarHeight
             ) {
                 SguScreenBackdrop(
-                    modifier = Modifier.fillMaxSize(),
-                    variant = backdropVariant
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     val haptic = LocalHapticFeedback.current
                     val density = LocalDensity.current
@@ -321,8 +302,7 @@ fun SguApp(
                             uiState.data.announcements.isEmpty() &&
                             uiState.data.events.isEmpty() &&
                             uiState.data.analyticsSummary == null &&
-                            uiState.data.users.isEmpty() &&
-                            uiState.data.adminRequests.isEmpty()
+                            uiState.data.users.isEmpty()
 
                         val edgeSwipeBackEnabled = !showBottomBar &&
                             isPostLoginRoute &&
@@ -408,7 +388,6 @@ fun SguApp(
                                         }
                                         isGlobalLoading -> {
                                             LoadingStateView(
-                                                message = bi("Loading your SGU workspace...", "جارٍ تحميل بيانات حسابك..."),
                                                 modifier = Modifier
                                                     .fillMaxSize()
                                                     .statusBarsPadding()
@@ -563,11 +542,8 @@ fun SguApp(
     }
 }
 
-private fun badgeCountForTab(route: SguRoute, uiState: SguUiState): Int = when (route) {
-    SguRoute.StudentHome,
-    SguRoute.NotificationsCenter -> uiState.unreadNotificationsCount
-    else -> 0
-}
+private fun badgeCountForTab(route: SguRoute, uiState: SguUiState): Int =
+    if (route == SguRoute.StudentHome) uiState.unreadNotificationsCount else 0
 
 @Composable
 private fun SguRouteContent(
@@ -579,29 +555,17 @@ private fun SguRouteContent(
 
     when (route) {
         // --------------------------------------------------------------------
-        // Module A – Onboarding & Authentication
+        // Module A – Authentication
         // --------------------------------------------------------------------
         SguRoute.Splash -> SplashScreen(appState = appState)
-        SguRoute.Onboarding,
         SguRoute.Welcome,
-        SguRoute.Login -> WelcomeLoginScreen(
-            appState = appState,
-            initialUseUniversityId = false,
-            onNavigateToRegister = { appState.navigateTo(SguRoute.Register) }
-        )
-        SguRoute.UniversityIdLogin -> WelcomeLoginScreen(
-            appState = appState,
-            initialUseUniversityId = true,
-            onNavigateToRegister = { appState.navigateTo(SguRoute.Register) }
-        )
-        SguRoute.Register -> RegisterScreen(appState = appState)
+        SguRoute.Login -> WelcomeLoginScreen(appState = appState)
 
         // --------------------------------------------------------------------
         // Module B – Role Home Dashboards & Global Entry Points
         // --------------------------------------------------------------------
         SguRoute.StudentHome -> StudentDashboardScreen(uiState = uiState, appState = appState)
         SguRoute.InstructorHome,
-        SguRoute.AdminHome,
         SguRoute.AdminDashboard -> if (role == UserRole.STUDENT) {
             StudentDashboardScreen(uiState = uiState, appState = appState)
         } else {
@@ -620,11 +584,6 @@ private fun SguRouteContent(
         // --------------------------------------------------------------------
         SguRoute.CoursesList -> CoursesListScreen(uiState = uiState, appState = appState)
         is SguRoute.CourseDetail -> CourseDetailScreen(
-            courseId = route.courseId,
-            uiState = uiState,
-            appState = appState
-        )
-        is SguRoute.CourseMaterials -> CourseMaterialsScreen(
             courseId = route.courseId,
             uiState = uiState,
             appState = appState

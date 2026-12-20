@@ -13,17 +13,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Grade
 import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,13 +32,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.sgu.app.core.model.GradeStatus
-import com.sgu.app.core.model.RequestStatus
 import com.sgu.app.core.model.UserRole
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.*
 import com.sgu.app.state.SguUiState
-import com.sgu.app.core.designsystem.components.buttons.SguOutlinedButton
 import com.sgu.app.core.designsystem.components.buttons.SguPrimaryButton
 import com.sgu.app.core.designsystem.components.cards.SguSurfaceCard
 import com.sgu.app.core.designsystem.components.cards.SguStatTileCard
@@ -165,8 +158,7 @@ fun RoleDashboardScreen(
             data.analyticsSummary == null &&
             data.users.isEmpty() &&
             data.courses.isEmpty() &&
-            data.studentGradeRows.isEmpty() &&
-            data.adminRequests.isEmpty()
+            data.studentGradeRows.isEmpty()
 
         item(key = "kpi_grid") {
             if (isInitialLoading) {

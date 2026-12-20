@@ -22,11 +22,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.Assignment
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DoneAll
@@ -37,7 +34,6 @@ import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -85,14 +81,12 @@ import com.sgu.app.core.designsystem.components.surfaces.SguActionButton
 import com.sgu.app.core.designsystem.components.surfaces.SguIconButton
 import com.sgu.app.core.designsystem.components.surfaces.SguScreenBackdrop
 import com.sgu.app.core.designsystem.theme.LocalBottomBarHeight
-import com.sgu.app.core.designsystem.theme.SguBackdropVariant
 import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.SguTheme
 import com.sgu.app.core.designsystem.theme.bi
 import com.sgu.app.core.model.NotificationItem
 import com.sgu.app.core.model.UserRole
-import com.sgu.app.features.auth.InlineFeedbackBanner
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.navigation.homeRouteForRole
 import com.sgu.app.state.SguAppState
@@ -104,9 +98,7 @@ enum class NotificationCategoryFilter(
     ALL("All", "الكل"),
     ACADEMIC("Academic", "أكاديمي"),
     GRADES("Grades", "الدرجات"),
-    MESSAGES("Messages", "الرسائل"),
     TIMETABLE("Timetable", "الجدول"),
-    ADMIN_REQUESTS("Admin requests", "الطلبات الإدارية")
 }
 
 /**
@@ -127,16 +119,12 @@ private fun NotificationItem.matchesFilter(filter: NotificationCategoryFilter): 
     return when (filter) {
         NotificationCategoryFilter.ALL -> true
         NotificationCategoryFilter.ACADEMIC ->
-            cat == "academic" || cat == "announcements" || cat == "library" || route == "announcements" || route == "library"
+            cat == "academic" || cat == "announcements" || route == "announcements"
         NotificationCategoryFilter.GRADES ->
             cat == "grades" || route == "grades" || title.contains("grade")
-        NotificationCategoryFilter.MESSAGES ->
-            cat == "messages" || cat == "chat" || route == "messages" || route == "chat"
         NotificationCategoryFilter.TIMETABLE ->
-            cat == "timetable" || cat == "schedule" || cat == "events" || cat == "exams" ||
-                route == "timetable" || route == "events" || route == "exams"
-        NotificationCategoryFilter.ADMIN_REQUESTS ->
-            cat == "services" || cat == "requests" || cat == "admin requests" || route == "requests"
+            cat == "timetable" || cat == "schedule" || cat == "events" ||
+                route == "timetable" || route == "events"
     }
 }
 
@@ -161,13 +149,6 @@ private fun notificationVisualStyle(item: NotificationItem): NotificationVisualS
             actionLabelEn = "Open grades",
             actionLabelAr = "عرض الدرجات"
         )
-        cat == "services" || cat == "requests" || route == "requests" -> NotificationVisualStyle(
-            icon = Icons.AutoMirrored.Filled.Assignment,
-            containerColor = extended.infoContainer,
-            contentColor = extended.onInfoContainer,
-            actionLabelEn = "View request status",
-            actionLabelAr = "عرض حالة الطلب"
-        )
         cat == "announcements" || route == "announcements" -> NotificationVisualStyle(
             icon = Icons.Default.Campaign,
             containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -182,21 +163,7 @@ private fun notificationVisualStyle(item: NotificationItem): NotificationVisualS
             actionLabelEn = "Open campus event",
             actionLabelAr = "فتح الفعالية"
         )
-        cat == "library" || route == "library" -> NotificationVisualStyle(
-            icon = Icons.AutoMirrored.Filled.MenuBook,
-            containerColor = extended.warningContainer,
-            contentColor = extended.onWarningContainer,
-            actionLabelEn = "Open campus library",
-            actionLabelAr = "فتح المكتبة الجامعية"
-        )
-        cat == "messages" || cat == "chat" || route == "messages" -> NotificationVisualStyle(
-            icon = Icons.Default.ChatBubble,
-            containerColor = extended.infoContainer,
-            contentColor = extended.onInfoContainer,
-            actionLabelEn = "Open conversation",
-            actionLabelAr = "فتح المحادثة"
-        )
-        cat == "timetable" || cat == "exams" || route == "timetable" || route == "exams" -> NotificationVisualStyle(
+        cat == "timetable" || route == "timetable" -> NotificationVisualStyle(
             icon = Icons.Default.CalendarMonth,
             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
             contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -226,7 +193,6 @@ fun NotificationsCenterScreen(
     modifier: Modifier = Modifier,
     notificationsViewModel: NotificationsViewModel = viewModel(),
     onBack: (() -> Unit)? = null,
-    onOpenPreferences: () -> Unit = {},
     onNavigateDeepLink: (SguRoute) -> Unit = { appState.navigateTo(it) }
 ) {
     val uiState by appState.uiState.collectAsStateWithLifecycle()
@@ -295,7 +261,6 @@ fun NotificationsCenterScreen(
 
     SguScreenBackdrop(
         modifier = modifier.fillMaxSize(),
-        variant = SguBackdropVariant.Default
     ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -322,11 +287,6 @@ fun NotificationsCenterScreen(
                                 )
                             )
                         }
-                        SguIconButton(
-                            onClick = onOpenPreferences,
-                            icon = Icons.Default.Tune,
-                            contentDescription = bi("Notification preferences", "تفضيلات الإشعارات")
-                        )
                     }
                 )
             }
@@ -401,16 +361,6 @@ fun NotificationsCenterScreen(
                             }
                         }
 
-                        if (uiState.notificationPreferences.quietHoursEnabled) {
-                            InlineFeedbackBanner(
-                                message = bi(
-                                    "Quiet hours active. Non-urgent alerts are muted.",
-                                    "ساعات الهدوء مفعّلة. الإشعارات غير العاجلة صامتة."
-                                ),
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                            )
-                        }
-
                         when {
                             allNotifications.isEmpty() -> {
                                 Box(
@@ -426,8 +376,6 @@ fun NotificationsCenterScreen(
                                             "ستظهر هنا إشعارات الدرجات وتحديثات الجدول وقرارات الطلبات الإدارية."
                                         ),
                                         icon = Icons.Default.NotificationsNone,
-                                        actionLabel = bi("Notification preferences", "تفضيلات الإشعارات"),
-                                        onAction = onOpenPreferences
                                     )
                                 }
                             }
@@ -840,15 +788,8 @@ private fun formatNotificationCategoryLabel(rawEn: String, rawAr: String): Strin
     val slug = rawEn.trim().lowercase()
     return when {
         slug.contains("event") -> bi("Event", "فعالية")
-        slug.contains("attendance") -> bi("Attendance", "الحضور")
-        slug.contains("library") -> bi("Library", "المكتبة")
-        slug.contains("service_request") || slug.contains("request") -> bi("Request", "طلب خدمة")
         slug.contains("grade") -> bi("Grades", "الدرجات")
-        slug.contains("chat") || slug.contains("message") -> bi("Message", "رسالة")
         slug.contains("announcement") -> bi("Announcement", "إعلان")
-        slug.contains("exam") -> bi("Exam", "امتحان")
-        slug.contains("ticket") || slug.contains("support") -> bi("Support", "الدعم")
-        slug.contains("complaint") -> bi("Complaint", "شكوى")
         slug.contains(".") -> rawEn.substringAfterLast('.').replace('_', ' ').replaceFirstChar { it.uppercase() }
         else -> bi(rawEn, rawAr)
     }

@@ -9,16 +9,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
-import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import okhttp3.Cache
 import okhttp3.CacheControl
-import okhttp3.ConnectionPool
-import okhttp3.Dispatcher
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -73,8 +65,6 @@ class SguApiClient(
     private val inFlightGetLocks = ConcurrentHashMap<String, RefCountedGetLock>()
 
     internal fun checkNetworkAvailable(): Boolean = isNetworkAvailable()
-
-    internal fun inFlightGetLockCount(): Int = inFlightGetLocks.size
 
     fun clearResponseCache() {
         synchronized(cacheLock) {
@@ -150,13 +140,7 @@ class SguApiClient(
             when {
                 cleanPath.startsWith("/enrollments") || cleanPath.startsWith("/courses") || cleanPath.startsWith("/offerings") -> {
                     add("/enrollments"); add("/courses"); add("/offerings"); add("/course-sections")
-                    add("/class-sessions"); add("/exam-sessions"); add("/me/academic-profile"); add("/me/dashboard")
-                }
-                cleanPath.startsWith("/assignments") -> {
-                    add("/assignments"); add("/me/dashboard")
-                }
-                cleanPath.startsWith("/attendance") -> {
-                    add("/attendance"); add("/attendance/excuses"); add("/me/dashboard")
+                    add("/class-sessions"); add("/me/academic-profile"); add("/me/dashboard")
                 }
                 cleanPath.startsWith("/grades") -> {
                     add("/grades"); add("/me/academic-profile"); add("/me/dashboard"); add("/instructor/dashboard")
@@ -167,37 +151,12 @@ class SguApiClient(
                 cleanPath.startsWith("/events") -> {
                     add("/events"); add("/me/events")
                 }
-                cleanPath.startsWith("/library") -> {
-                    add("/library"); add("/me/dashboard")
-                }
-                cleanPath.startsWith("/finance") -> {
-                    add("/finance"); add("/me/dashboard")
-                }
-                cleanPath.startsWith("/community") -> add("/community")
-                cleanPath.startsWith("/me/blocks") || cleanPath.contains("/block") -> {
-                    add("/me/blocks"); add("/community"); add("/conversations")
-                }
-                cleanPath.startsWith("/conversations") || cleanPath.startsWith("/messages") -> {
-                    add("/conversations"); add("/me/dashboard")
-                }
                 cleanPath.startsWith("/notifications") -> add("/notifications")
-                cleanPath.startsWith("/service-requests") || cleanPath.startsWith("/requests") -> {
-                    add("/service-requests"); add("/requests"); add("/staff/dashboard"); add("/analytics")
-                }
-                cleanPath.startsWith("/complaints") -> {
-                    add("/complaints"); add("/staff/dashboard"); add("/analytics")
-                }
-                cleanPath.startsWith("/support-tickets") -> {
-                    add("/support-tickets"); add("/staff/dashboard"); add("/analytics")
-                }
-                cleanPath.startsWith("/users") || cleanPath.startsWith("/faculties") -> {
-                    add("/users"); add("/faculties"); add("/admin/dashboard"); add("/analytics")
-                }
-                cleanPath.startsWith("/me/personal-details") -> {
-                    add("/me/personal-details"); add("/auth/me")
-                }
-                cleanPath.startsWith("/system-settings") || cleanPath.startsWith("/platform/settings") -> {
-                    add("/system-settings"); add("/platform/settings")
+                cleanPath.startsWith("/users") || cleanPath.startsWith("/faculties") ||
+                    cleanPath.startsWith("/departments") || cleanPath.startsWith("/programs") ||
+                    cleanPath.startsWith("/terms") || cleanPath.startsWith("/rooms") -> {
+                    add("/users"); add("/faculties"); add("/departments"); add("/programs")
+                    add("/terms"); add("/rooms"); add("/admin/dashboard"); add("/analytics")
                 }
             }
         }
@@ -270,40 +229,12 @@ class SguApiClient(
             var requestGeneration = sessionGeneration
             var activeToken: String? = null
             if (isSameApiHost) {
-                val (token, gen) = synchronized(refreshLock) {
-                    tokenStorage.getAccessToken() to sessionGeneration
-                }
-                requestGeneration = gen
-                activeToken = if (token.isNullOrBlank()) {
-                    var refreshedGen = gen
-                    val refreshRes = synchronized(refreshLock) {
-                        val latest = tokenStorage.getAccessToken()
-                        if (!latest.isNullOrBlank()) {
-                            refreshedGen = sessionGeneration
-                            ApiResult.Success(RefreshResponseData(access_token = latest, refresh_token = tokenStorage.getRefreshToken().orEmpty()))
-                        } else {
-                            val latestRefresh = tokenStorage.getRefreshToken()
-                            if (latestRefresh.isNullOrBlank()) null
-                            else {
-                                refreshedGen = sessionGeneration
-                                performRefreshLocked(latestRefresh)
-                            }
-                        }
+                when (val auth = resolveRequestAuth(requiresAuth = true)) {
+                    is AccessTokenResolution.Ready -> {
+                        requestGeneration = auth.generation
+                        activeToken = auth.token
                     }
-                    requestGeneration = refreshedGen
-                    when (refreshRes) {
-                        is ApiResult.Success -> refreshRes.data.access_token
-                        is ApiResult.HttpError -> {
-                            if (isTerminalRefreshStatus(refreshRes.statusCode)) {
-                                expireSessionLocked(expectedToken = null, expectedGeneration = refreshedGen)
-                            }
-                            return@withContext refreshRes
-                        }
-                        is ApiResult.NetworkError -> return@withContext refreshRes
-                        null -> null
-                    }
-                } else {
-                    token
+                    is AccessTokenResolution.Failed -> return@withContext auth.result
                 }
             }
 
@@ -323,63 +254,21 @@ class SguApiClient(
 
             r2UploadClient.newCall(buildUploadRequest(activeToken)).execute().use { response ->
                 if (response.code == 401 && isSameApiHost) {
-                    val parsedUrl = resolvedUrl.toHttpUrlOrNull()
-                    if (parsedUrl != null) {
-                        var refreshNetErr: ApiResult.NetworkError? = null
-                        var terminalExpired = false
-                        var activeGen = requestGeneration
-                        val rotatedToken = synchronized(refreshLock) {
-                            val latestToken = tokenStorage.getAccessToken()
-                            if (!latestToken.isNullOrBlank() && (latestToken != activeToken || sessionGeneration != requestGeneration)) {
-                                activeGen = sessionGeneration
-                                return@synchronized latestToken
+                    val renewal = renewAfterUnauthorized(activeToken, requestGeneration)
+                    renewal.networkError?.let { return@withContext it }
+                    if (!renewal.token.isNullOrBlank()) {
+                        r2UploadClient.newCall(buildUploadRequest(renewal.token)).execute().use { retryResp ->
+                            if (retryResp.code == 401) {
+                                expireSessionLocked(expectedToken = renewal.token, expectedGeneration = renewal.generation)
                             }
-                            val rt = tokenStorage.getRefreshToken()
-                            if (rt.isNullOrBlank()) {
-                                tokenStorage.clear()
-                                sessionGeneration++
-                                lastDeltaEtag = null
-                                lastDeltaResponse = null
-                                terminalExpired = true
-                                return@synchronized null
-                            }
-                            when (val rr = performRefreshLocked(rt)) {
-                                is ApiResult.Success -> {
-                                    activeGen = sessionGeneration
-                                    rr.data.access_token
-                                }
-                                is ApiResult.HttpError -> {
-                                    if (isTerminalRefreshStatus(rr.statusCode)) {
-                                        tokenStorage.clear()
-                                        sessionGeneration++
-                                        lastDeltaEtag = null
-                                        lastDeltaResponse = null
-                                        terminalExpired = true
-                                    }
-                                    null
-                                }
-                                is ApiResult.NetworkError -> {
-                                    refreshNetErr = rr
-                                    null
-                                }
-                            }
-                        }
-                        if (terminalExpired) onSessionExpired()
-                        refreshNetErr?.let { return@withContext it }
-                        if (!rotatedToken.isNullOrBlank()) {
-                            r2UploadClient.newCall(buildUploadRequest(rotatedToken)).execute().use { retryResp ->
-                                if (retryResp.code == 401) {
-                                    expireSessionLocked(expectedToken = rotatedToken, expectedGeneration = activeGen)
-                                }
-                                return@withContext if (retryResp.isSuccessful) {
-                                    ApiResult.Success(Unit, statusCode = retryResp.code)
-                                } else {
-                                    ApiResult.HttpError(
-                                        statusCode = retryResp.code,
-                                        code = "R2_UPLOAD_FAILED",
-                                        message = retryResp.body?.string().orEmpty().ifBlank { "Presigned upload failed (${retryResp.code})." },
-                                    )
-                                }
+                            return@withContext if (retryResp.isSuccessful) {
+                                ApiResult.Success(Unit, statusCode = retryResp.code)
+                            } else {
+                                ApiResult.HttpError(
+                                    statusCode = retryResp.code,
+                                    code = "R2_UPLOAD_FAILED",
+                                    message = retryResp.body?.string().orEmpty().ifBlank { "Presigned upload failed (${retryResp.code})." },
+                                )
                             }
                         }
                     }
@@ -408,123 +297,46 @@ class SguApiClient(
 
     suspend fun syncDelta(
         since: String? = tokenStorage.getLastSyncTimestamp(),
-    ): ApiResult<DeltaSyncResponseData> = withContext(ioDispatcher) {
+    ): ApiResult<DeltaSyncResponseData> {
         if (!isNetworkAvailable()) {
-            return@withContext ApiResult.NetworkError(IOException("No internet connection."))
+            return ApiResult.NetworkError(IOException("No internet connection."))
         }
         if (lastDeltaResponse == null) {
             lastDeltaEtag = null
         }
         val query = if (!since.isNullOrBlank()) mapOf("since" to since) else emptyMap()
         val extraHeaders = lastDeltaEtag?.let { mapOf("If-None-Match" to it) } ?: emptyMap()
-        val url = buildUrl("/sync/delta", query)
-            ?: return@withContext ApiResult.NetworkError(IllegalArgumentException("Invalid URL: $normalizedBaseUrl/sync/delta"))
-
-        val (token, requestGeneration) = synchronized(refreshLock) {
-            tokenStorage.getAccessToken() to sessionGeneration
-        }
-        var activeGeneration = requestGeneration
-        val activeToken = if (token.isNullOrBlank()) {
-            val refreshRes = synchronized(refreshLock) {
-                val latest = tokenStorage.getAccessToken()
-                if (!latest.isNullOrBlank()) {
-                    activeGeneration = sessionGeneration
-                    ApiResult.Success(RefreshResponseData(access_token = latest, refresh_token = tokenStorage.getRefreshToken().orEmpty()))
-                } else {
-                    val latestRefresh = tokenStorage.getRefreshToken()
-                    if (latestRefresh.isNullOrBlank()) {
-                        null
-                    } else {
-                        activeGeneration = sessionGeneration
-                        performRefreshLocked(latestRefresh)
-                    }
-                }
-            }
-            if (refreshRes == null) {
-                expireSessionLocked(expectedToken = null, expectedGeneration = requestGeneration)
-                return@withContext ApiResult.HttpError(
-                    statusCode = 401,
-                    code = "UNAUTHENTICATED",
-                    message = "Authentication required.",
-                )
-            }
-            when (refreshRes) {
-                is ApiResult.Success -> refreshRes.data.access_token
-                is ApiResult.HttpError -> {
-                    if (isTerminalRefreshStatus(refreshRes.statusCode)) {
-                        expireSessionLocked(expectedToken = null, expectedGeneration = activeGeneration)
-                    }
-                    return@withContext refreshRes
-                }
-                is ApiResult.NetworkError -> return@withContext refreshRes
-            }
-        } else {
-            token
-        }
-
-        val request = buildRequest(url, "GET", null, activeToken, idempotencyKey = null, extraHeaders = extraHeaders)
-        try {
-            client.newCall(request).execute().use { response ->
-                if (response.code == 401) {
-                    return@withContext handleUnauthorizedAndRetry(
-                        url = url,
-                        method = "GET",
-                        jsonBody = null,
-                        failedAccessToken = activeToken,
-                        requestGeneration = activeGeneration,
-                        idempotencyKey = null,
-                        extraHeaders = extraHeaders,
-                        allowNotModified = true,
-                        originalResponse = response,
-                    ) { bodyText, code, reqId ->
-                        if (code == 304) {
-                            val cached = lastDeltaResponse ?: DeltaSyncResponseData(since = since)
-                            ApiResult.Success(cached, statusCode = 304, requestId = reqId)
-                        } else {
-                            val parsed = json.decodeFromString(
-                                ApiResponse.serializer(DeltaSyncResponseData.serializer()),
-                                bodyText,
-                            )
-                            parsed.data.effectiveSyncTimestamp?.let { tokenStorage.saveLastSyncTimestamp(it) }
-                            lastDeltaResponse = parsed.data
-                            ApiResult.Success(parsed.data, statusCode = code, requestId = reqId)
-                        }
-                    }
-                }
-
-                if (response.code == 304) {
-                    val cached = lastDeltaResponse ?: DeltaSyncResponseData(since = since)
-                    return@withContext ApiResult.Success(
-                        cached,
-                        statusCode = 304,
-                        requestId = response.header("X-Request-Id"),
+        return executeRaw(
+            method = "GET",
+            path = "/sync/delta",
+            queryParams = query,
+            jsonBody = null,
+            requiresAuth = true,
+            idempotencyKey = null,
+            extraHeaders = extraHeaders,
+            allowNotModified = true,
+        ) { bodyText, statusCode, requestId ->
+            if (statusCode == 304) {
+                val cached = lastDeltaResponse ?: DeltaSyncResponseData(since = since)
+                ApiResult.Success(cached, statusCode = 304, requestId = requestId)
+            } else {
+                try {
+                    val parsed = json.decodeFromString(
+                        ApiResponse.serializer(DeltaSyncResponseData.serializer()),
+                        bodyText,
+                    )
+                    parsed.data.effectiveSyncTimestamp?.let { tokenStorage.saveLastSyncTimestamp(it) }
+                    lastDeltaResponse = parsed.data
+                    ApiResult.Success(parsed.data, statusCode = statusCode, requestId = requestId)
+                } catch (se: kotlinx.serialization.SerializationException) {
+                    ApiResult.HttpError(
+                        statusCode = statusCode,
+                        code = "DESERIALIZATION_ERROR",
+                        message = se.message ?: "Failed to parse delta sync response.",
+                        requestId = requestId,
                     )
                 }
-
-                parseResponse(response) { bodyText, statusCode, requestId ->
-                    try {
-                        val parsed = json.decodeFromString(
-                            ApiResponse.serializer(DeltaSyncResponseData.serializer()),
-                            bodyText,
-                        )
-                        response.header("ETag")?.let { lastDeltaEtag = it }
-                        parsed.data.effectiveSyncTimestamp?.let { tokenStorage.saveLastSyncTimestamp(it) }
-                        lastDeltaResponse = parsed.data
-                        ApiResult.Success(parsed.data, statusCode = statusCode, requestId = requestId)
-                    } catch (se: kotlinx.serialization.SerializationException) {
-                        ApiResult.HttpError(
-                            statusCode = statusCode,
-                            code = "DESERIALIZATION_ERROR",
-                            message = se.message ?: "Failed to parse delta sync response.",
-                            requestId = requestId,
-                        )
-                    }
-                }
             }
-        } catch (e: IOException) {
-            ApiResult.NetworkError(e)
-        } catch (e: Exception) {
-            ApiResult.NetworkError(e)
         }
     }
 
@@ -590,6 +402,7 @@ class SguApiClient(
         jsonBody: String?,
         requiresAuth: Boolean,
         idempotencyKey: String?,
+        extraHeaders: Map<String, String> = emptyMap(),
         allowNotModified: Boolean = false,
         onSuccess: (bodyText: String, statusCode: Int, requestId: String?) -> ApiResult<T>,
     ): ApiResult<T> = withContext(ioDispatcher) {
@@ -632,6 +445,7 @@ class SguApiClient(
                         requiresAuth = requiresAuth,
                         idempotencyKey = idempotencyKey,
                         cacheKey = cacheKey,
+                        extraHeaders = extraHeaders,
                         allowNotModified = allowNotModified,
                         onSuccess = onSuccess,
                     )
@@ -650,9 +464,29 @@ class SguApiClient(
             requiresAuth = requiresAuth,
             idempotencyKey = idempotencyKey,
             cacheKey = null,
+            extraHeaders = extraHeaders,
             allowNotModified = allowNotModified,
             onSuccess = onSuccess,
         )
+    }
+
+    private fun cacheSuccessfulGet(
+        cacheKey: String?,
+        bodyText: String,
+        statusCode: Int,
+        requestId: String?,
+    ) {
+        if (cacheKey != null && statusCode in 200..299) {
+            putCachedEntry(
+                cacheKey,
+                CachedGetEntry(
+                    bodyText = bodyText,
+                    statusCode = statusCode,
+                    requestId = requestId,
+                    expiresAtMs = System.currentTimeMillis() + getCacheTtlMs,
+                ),
+            )
+        }
     }
 
     private suspend fun <T> executeRawNetwork(
@@ -662,6 +496,7 @@ class SguApiClient(
         requiresAuth: Boolean,
         idempotencyKey: String?,
         cacheKey: String?,
+        extraHeaders: Map<String, String> = emptyMap(),
         allowNotModified: Boolean = false,
         onSuccess: (bodyText: String, statusCode: Int, requestId: String?) -> ApiResult<T>,
     ): ApiResult<T> {
@@ -670,74 +505,20 @@ class SguApiClient(
         }
 
         val isRetryableGet = method.equals("GET", ignoreCase = true) && maxTransientGetRetries > 0
+        val auth = resolveRequestAuth(requiresAuth)
+        if (auth is AccessTokenResolution.Failed) return auth.result
+        val readyAuth = auth as AccessTokenResolution.Ready
+        val initialToken = readyAuth.token
+        val requestGeneration = readyAuth.generation
 
-        val (initialToken, requestGeneration) = if (requiresAuth) {
-            synchronized(refreshLock) { tokenStorage.getAccessToken() to sessionGeneration }
-        } else {
-            null to sessionGeneration
-        }
-        if (requiresAuth && initialToken.isNullOrBlank()) {
-            var activeGeneration = requestGeneration
-            val refreshRes = synchronized(refreshLock) {
-                val latest = tokenStorage.getAccessToken()
-                if (!latest.isNullOrBlank()) {
-                    activeGeneration = sessionGeneration
-                    ApiResult.Success(RefreshResponseData(access_token = latest, refresh_token = tokenStorage.getRefreshToken().orEmpty()))
-                } else {
-                    val latestRefresh = tokenStorage.getRefreshToken()
-                    if (latestRefresh.isNullOrBlank()) {
-                        null
-                    } else {
-                        activeGeneration = sessionGeneration
-                        performRefreshLocked(latestRefresh)
-                    }
-                }
-            }
-            if (refreshRes == null) {
-                expireSessionLocked(expectedToken = null, expectedGeneration = requestGeneration)
-                return ApiResult.HttpError(
-                    statusCode = 401,
-                    code = "UNAUTHENTICATED",
-                    message = "Authentication required.",
-                )
-            }
-            val freshToken = when (refreshRes) {
-                is ApiResult.Success -> refreshRes.data.access_token
-                is ApiResult.HttpError -> {
-                    if (isTerminalRefreshStatus(refreshRes.statusCode)) {
-                        expireSessionLocked(expectedToken = null, expectedGeneration = activeGeneration)
-                    }
-                    return refreshRes
-                }
-                is ApiResult.NetworkError -> return refreshRes
-            }
-            return executeWithTransientRetry(
-                isRetryableGet = isRetryableGet,
-                buildCallRequest = { buildRequest(url, method, jsonBody, freshToken, idempotencyKey) },
-            ) { retryResponse ->
-                if (retryResponse.code == 401) {
-                    expireSessionLocked(expectedToken = freshToken, expectedGeneration = activeGeneration)
-                }
-                parseResponse(retryResponse) { bodyText, statusCode, requestId ->
-                    if (cacheKey != null && statusCode in 200..299) {
-                        putCachedEntry(
-                            cacheKey,
-                            CachedGetEntry(
-                                bodyText = bodyText,
-                                statusCode = statusCode,
-                                requestId = requestId,
-                                expiresAtMs = System.currentTimeMillis() + getCacheTtlMs,
-                            ),
-                        )
-                    }
-                    onSuccess(bodyText, statusCode, requestId)
-                }
-            }
+        val handleSuccess: (String, Int, String?) -> ApiResult<T> = { bodyText, statusCode, requestId ->
+            cacheSuccessfulGet(cacheKey, bodyText, statusCode, requestId)
+            onSuccess(bodyText, statusCode, requestId)
         }
 
         return executeWithTransientRetry(
             isRetryableGet = isRetryableGet,
-            buildCallRequest = { buildRequest(url, method, jsonBody, initialToken, idempotencyKey) },
+            buildCallRequest = { buildRequest(url, method, jsonBody, initialToken, idempotencyKey, extraHeaders) },
         ) { response ->
             if (response.code == 401 && requiresAuth) {
                 handleUnauthorizedAndRetry(
@@ -747,25 +528,18 @@ class SguApiClient(
                     failedAccessToken = initialToken,
                     requestGeneration = requestGeneration,
                     idempotencyKey = idempotencyKey,
+                    extraHeaders = extraHeaders,
                     allowNotModified = allowNotModified,
                     originalResponse = response,
-                    onSuccess = onSuccess,
+                    onSuccess = handleSuccess,
                 )
+            } else if (response.code == 304 && allowNotModified) {
+                handleSuccess("", 304, response.header("x-request-id") ?: response.header("X-Request-Id"))
             } else {
-                parseResponse(response) { bodyText, statusCode, requestId ->
-                    if (cacheKey != null && statusCode in 200..299) {
-                        putCachedEntry(
-                            cacheKey,
-                            CachedGetEntry(
-                                bodyText = bodyText,
-                                statusCode = statusCode,
-                                requestId = requestId,
-                                expiresAtMs = System.currentTimeMillis() + getCacheTtlMs,
-                            ),
-                        )
-                    }
-                    onSuccess(bodyText, statusCode, requestId)
+                response.header("ETag")?.takeIf { url.encodedPath.endsWith("/sync/delta") }?.let {
+                    lastDeltaEtag = it
                 }
+                parseResponse(response, handleSuccess)
             }
         }
     }
@@ -838,11 +612,7 @@ class SguApiClient(
             "GET" -> {
                 builder.get()
                 val encodedPath = url.encodedPath
-                if (encodedPath.contains("/auth/") ||
-                    encodedPath.contains("/sync/") ||
-                    encodedPath.contains("/conversations") ||
-                    encodedPath.contains("/messages")
-                ) {
+                if (encodedPath.contains("/auth/") || encodedPath.contains("/sync/")) {
                     builder.cacheControl(CacheControl.FORCE_NETWORK)
                 }
             }

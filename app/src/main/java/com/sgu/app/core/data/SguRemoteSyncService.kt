@@ -1,19 +1,13 @@
 package com.sgu.app.core.data
 
 import com.sgu.app.core.data.mapper.MapperUtils
-import com.sgu.app.core.data.mapper.toDomain
 import com.sgu.app.core.model.*
 import com.sgu.app.core.network.*
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 
 data class PaginatedNotificationsPage(
     val items: List<NotificationItem>,
@@ -27,8 +21,6 @@ data class SyncHydrationResult(
     val user: User,
     val snapshot: SguDataSnapshot,
     val syncWarnings: List<String> = emptyList(),
-    val privacySettings: PrivacySettings = PrivacySettings(),
-    val notificationPreferences: NotificationPreferences = NotificationPreferences(),
 )
 
 /**
@@ -49,7 +41,6 @@ class SguRemoteSyncService(
         val departments: List<DepartmentDto> = emptyList(),
         val terms: List<TermDto> = emptyList(),
         val rooms: List<RoomDto> = emptyList(),
-        val serviceCatalogue: List<ServiceCatalogueDto> = emptyList(),
         val users: List<User> = emptyList(),
     )
 
@@ -85,7 +76,7 @@ class SguRemoteSyncService(
                 message = payload.effectiveChallengeToken.orEmpty(),
             )
         }
-        return hydrateAfterLogin(deviceId = deviceId, deviceName = deviceName)
+        return hydrateAfterLogin()
     }
 
     suspend fun completeTwoFactorLogin(
@@ -107,66 +98,14 @@ class SguRemoteSyncService(
                 is ApiResult.Success -> error("Unreachable")
             }
         }
-        return hydrateAfterLogin(deviceId = deviceId, deviceName = deviceName)
+        return hydrateAfterLogin()
     }
 
-    private suspend fun hydrateAfterLogin(
-        deviceId: String,
-        deviceName: String,
-    ): ApiResult<SyncHydrationResult> {
-        val meResult = apiClient.me()
-        val meDto = when (meResult) {
-            is ApiResult.Success -> meResult.data
-            is ApiResult.HttpError -> {
-                tokenStorage.clear()
-                return meResult
-            }
-            is ApiResult.NetworkError -> {
-                tokenStorage.clear()
-                return meResult
-            }
-        }
-
-        val accountStatus = meDto.status?.trim()?.lowercase()
-        if (!accountStatus.isNullOrBlank() && accountStatus != "active") {
-            tokenStorage.clear()
-            val statusMsg = when (accountStatus) {
-                "suspended" -> "This account is suspended. Please contact university administration."
-                "inactive", "disabled" -> "This account is inactive. Please contact university administration."
-                "pending" -> "This account is pending approval."
-                else -> "This account is not active ($accountStatus)."
-            }
-            return ApiResult.HttpError(
-                statusCode = 403,
-                code = "ACCOUNT_${accountStatus.uppercase()}",
-                message = statusMsg,
-            )
-        }
-
-        val baseUser = SguBackendMapper.mapUser(meDto)
-        val hydration = fetchInitialSnapshot(
-            user = baseUser,
-            institutionId = meDto.institution?.id.orEmpty(),
-            institutionName = meDto.institution?.name.orEmpty(),
-            currentDeviceUuid = deviceId,
-            currentDeviceName = deviceName,
-            privacySettingsJson = meDto.privacy_settings as? JsonObject,
+    private suspend fun hydrateAfterLogin(): ApiResult<SyncHydrationResult> =
+        hydrateSession(
+            clearTokensOnMeFailure = true,
+            noSessionMessage = "Session could not be established. Please sign in again.",
         )
-        if (tokenStorage.getAccessToken().isNullOrBlank()) {
-            return ApiResult.HttpError(
-                statusCode = 401,
-                code = "UNAUTHENTICATED",
-                message = "Session could not be established. Please sign in again.",
-            )
-        }
-        return ApiResult.Success(
-            hydration,
-            statusCode = meResult.statusCode,
-            requestId = meResult.requestId,
-        )
-    }
-
-    fun currentAccessToken(): String? = tokenStorage.getAccessToken()
 
     fun hasSavedSession(): Boolean =
         !tokenStorage.getAccessToken().isNullOrBlank() || !tokenStorage.getRefreshToken().isNullOrBlank()
@@ -176,18 +115,33 @@ class SguRemoteSyncService(
         apiClient.clearResponseCache()
     }
 
-    suspend fun restoreSession(currentDeviceUuid: String? = null): ApiResult<SyncHydrationResult>? {
+    suspend fun restoreSession(): ApiResult<SyncHydrationResult>? {
         val access = tokenStorage.getAccessToken()
         val refresh = tokenStorage.getRefreshToken()
         if (access.isNullOrBlank() && refresh.isNullOrBlank()) {
             return null
         }
+        return hydrateSession(
+            clearTokensOnMeFailure = false,
+            noSessionMessage = "Your session expired. Please sign in again.",
+        )
+    }
 
+    private suspend fun hydrateSession(
+        clearTokensOnMeFailure: Boolean,
+        noSessionMessage: String,
+    ): ApiResult<SyncHydrationResult> {
         val meResult = apiClient.me()
         val meDto = when (meResult) {
             is ApiResult.Success -> meResult.data
-            is ApiResult.HttpError -> return meResult
-            is ApiResult.NetworkError -> return meResult
+            is ApiResult.HttpError -> {
+                if (clearTokensOnMeFailure) tokenStorage.clear()
+                return meResult
+            }
+            is ApiResult.NetworkError -> {
+                if (clearTokensOnMeFailure) tokenStorage.clear()
+                return meResult
+            }
         }
 
         val accountStatus = meDto.status?.trim()?.lowercase()
@@ -211,15 +165,12 @@ class SguRemoteSyncService(
             user = baseUser,
             institutionId = meDto.institution?.id.orEmpty(),
             institutionName = meDto.institution?.name.orEmpty(),
-            currentDeviceUuid = currentDeviceUuid,
-            currentDeviceName = null,
-            privacySettingsJson = meDto.privacy_settings as? JsonObject,
         )
         if (tokenStorage.getAccessToken().isNullOrBlank()) {
             return ApiResult.HttpError(
                 statusCode = 401,
                 code = "UNAUTHENTICATED",
-                message = "Your session expired. Please sign in again.",
+                message = noSessionMessage,
             )
         }
         return ApiResult.Success(
@@ -335,32 +286,6 @@ class SguRemoteSyncService(
     // Auth, Account & Security Endpoints
     // -----------------------------------------------------------------------
 
-    suspend fun register(
-        name: String,
-        nameAr: String?,
-        email: String,
-        password: String,
-        phone: String?,
-        institutionId: Int?,
-        facultyId: String? = null,
-        departmentId: String? = null,
-        universityId: String? = null,
-    ): ApiResult<LoginResponseData> {
-        return apiClient.register(
-            RegisterRequest(
-                name = name,
-                name_ar = nameAr,
-                email = email,
-                password = password,
-                phone = phone,
-                institution_id = institutionId,
-                faculty_id = facultyId,
-                department_id = departmentId,
-                university_id = universityId,
-            )
-        )
-    }
-
     suspend fun forgotPassword(email: String): ApiResult<Unit> = apiClient.forgotPassword(email)
 
     suspend fun verifyOtp(email: String, otp: String): ApiResult<VerifyOtpResponseData> =
@@ -395,33 +320,6 @@ class SguRemoteSyncService(
 
     suspend fun changePassword(currentPassword: String, newPassword: String): ApiResult<Unit> =
         apiClient.changePassword(ChangePasswordRequest(currentPassword, newPassword))
-
-    suspend fun getTwoFactorStatus(): ApiResult<TwoFactorStatusDto> = apiClient.getTwoFactorStatus()
-
-    suspend fun setupTwoFactor(): ApiResult<TwoFactorSetupDto> = apiClient.setupTwoFactor()
-
-    suspend fun verifyTwoFactor(code: String): ApiResult<TwoFactorResponseDto> =
-        apiClient.verifyTwoFactor(code)
-
-    suspend fun disableTwoFactor(password: String): ApiResult<TwoFactorResponseDto> =
-        apiClient.disableTwoFactor(password)
-
-    suspend fun updatePrivacySettings(privacySettings: JsonObject): ApiResult<Unit> =
-        apiClient.updatePrivacySettings(privacySettings)
-
-    suspend fun requestDataExport(): ApiResult<Unit> = apiClient.requestDataExport()
-
-    suspend fun requestAccountDeactivation(password: String): ApiResult<Unit> =
-        apiClient.requestAccountDeactivation(password)
-
-    suspend fun revokeSession(sessionId: String): ApiResult<Unit> = apiClient.revokeSession(sessionId)
-
-    suspend fun revokeDevice(deviceId: String): ApiResult<Unit> = apiClient.deleteDevice(deviceId)
-
-    // -----------------------------------------------------------------------
-    // Write-through Domain Mutations
-    // -----------------------------------------------------------------------
-
 
     // -----------------------------------------------------------------------
     // Initial Parallel Snapshot Hydration (Modularized into 3 SRP Bundles)

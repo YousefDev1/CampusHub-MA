@@ -52,10 +52,6 @@ object RemoteImageLoader {
         }
     }
 
-    fun putCached(key: String, bitmap: Bitmap) {
-        memoryCache.put(key, bitmap)
-    }
-
     suspend fun loadBitmap(
         context: Context,
         url: String,

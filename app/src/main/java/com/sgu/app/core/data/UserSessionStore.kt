@@ -1,11 +1,8 @@
 package com.sgu.app.core.data
 
-import com.sgu.app.core.model.NotificationPreferences
-import com.sgu.app.core.model.PrivacySettings
 import com.sgu.app.core.model.User
 import com.sgu.app.core.model.UserRole
 import com.sgu.app.core.network.AppPreferencesStorage
-import com.sgu.app.core.network.TwoFactorSetupDto
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -23,9 +20,6 @@ import javax.inject.Singleton
 data class UserSessionSnapshot(
     val isAuthenticated: Boolean = false,
     val currentUser: User = User.empty(),
-    val notificationPreferences: NotificationPreferences = NotificationPreferences(),
-    val privacySettings: PrivacySettings = PrivacySettings(),
-    val pendingTwoFactorSetup: TwoFactorSetupDto? = null,
     val isOffline: Boolean = false,
     val authGeneration: Long = 0L,
 )
@@ -49,8 +43,6 @@ sealed interface SessionLifecycleSignal {
     data class RefreshFullSnapshot(
         val user: User,
         val snapshot: SguDataSnapshot,
-        val privacySettings: PrivacySettings,
-        val notificationPreferences: NotificationPreferences,
         val syncWarnings: List<String>,
         val navigateToHome: Boolean = false,
         override val authGeneration: Long,
@@ -102,7 +94,6 @@ class UserSessionStore(
         val totalRequiredCredits: Int = 0,
         val avatarUrl: String? = null,
         val avatarMediaId: String? = null,
-        val twoFactorEnabled: Boolean = false,
         val institutionNumericId: String = "",
         val studentNumericId: String = "",
     )
@@ -182,7 +173,6 @@ class UserSessionStore(
                 totalRequiredCredits = c.totalRequiredCredits,
                 avatarUrl = c.avatarUrl,
                 avatarMediaId = c.avatarMediaId,
-                twoFactorEnabled = c.twoFactorEnabled,
                 isActive = true,
                 institutionNumericId = c.institutionNumericId,
                 studentNumericId = c.studentNumericId,
@@ -226,7 +216,6 @@ class UserSessionStore(
             totalRequiredCredits = user.totalRequiredCredits,
             avatarUrl = user.avatarUrl,
             avatarMediaId = user.avatarMediaId,
-            twoFactorEnabled = user.twoFactorEnabled,
             institutionNumericId = user.institutionNumericId,
             studentNumericId = user.studentNumericId,
         )

@@ -1,15 +1,14 @@
 package com.sgu.app.core.data
 
-import com.sgu.app.core.data.mapper.MapperUtils
 import com.sgu.app.core.model.*
+import com.sgu.app.core.data.mapper.MapperUtils.extractDate
+import com.sgu.app.core.data.mapper.MapperUtils.extractTime
+import com.sgu.app.core.data.mapper.MapperUtils.fallbackId
+import com.sgu.app.core.data.mapper.MapperUtils.formatTimestamp
 import com.sgu.app.core.network.*
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 
 fun SguBackendMapper.mapAnnouncement(dto: AnnouncementDto, usersById: Map<String, User> = emptyMap()): Announcement {

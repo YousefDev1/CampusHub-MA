@@ -1,12 +1,6 @@
 package com.sgu.app.core.network
 
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.builtins.nullable
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
 
 
 
@@ -30,11 +24,6 @@ suspend fun SguApiClient.getDepartments(
     deserializer = PaginatedApiResponse.serializer(DepartmentDto.serializer()),
 )
 
-suspend fun SguApiClient.getDepartmentContacts(): ApiResult<List<DepartmentDto>> = executeJson(
-    method = "GET",
-    path = "/departments/contacts",
-    deserializer = ApiResponse.serializer(ListSerializer(DepartmentDto.serializer())),
-).map { it.data }
 
 suspend fun SguApiClient.getRooms(
     page: Int = 1,
@@ -66,12 +55,6 @@ suspend fun SguApiClient.getTerms(
     deserializer = PaginatedApiResponse.serializer(TermDto.serializer()),
 )
 
-suspend fun SguApiClient.getPlatformSettings(): ApiResult<List<SystemSettingDto>> = executeJson(
-    method = "GET",
-    path = "/platform/settings",
-    requiresAuth = false,
-    deserializer = ApiResponse.serializer(ListSerializer(SystemSettingDto.serializer())),
-).map { it.data }
 
 suspend fun SguApiClient.getAnalytics(): ApiResult<AnalyticsDto> = executeJson(
     method = "GET",
@@ -85,11 +68,6 @@ suspend fun SguApiClient.getDashboard(path: String = "/me/dashboard"): ApiResult
     deserializer = ApiResponse.serializer(RoleDashboardDto.serializer()),
 ).map { it.data }
 
-suspend fun SguApiClient.checkHealth(): ApiResult<Unit> = executeUnit(
-    method = "GET",
-    path = "/health",
-    requiresAuth = false,
-)
 
 // -----------------------------------------------------------------------
 // Newly Added Backend Workflow Endpoints (Beta 20)

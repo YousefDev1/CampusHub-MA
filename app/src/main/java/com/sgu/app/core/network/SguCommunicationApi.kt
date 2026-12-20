@@ -1,6 +1,5 @@
 package com.sgu.app.core.network
 
-import kotlinx.serialization.builtins.ListSerializer
 
 // -----------------------------------------------------------------------
 // Notifications, Announcements & Events (`/notifications`, `/announcements`, `/events`)
@@ -28,19 +27,7 @@ suspend fun SguApiClient.markAllNotificationsRead(): ApiResult<Unit> = executeUn
     jsonBody = "{}",
 )
 
-suspend fun SguApiClient.getNotificationPreferences(): ApiResult<List<NotificationPreferenceRowDto>> = executeJson(
-    method = "GET",
-    path = "/notifications/preferences",
-    deserializer = ApiResponse.serializer(ListSerializer(NotificationPreferenceRowDto.serializer())),
-).map { it.data }
 
-suspend fun SguApiClient.updateNotificationPreferences(
-    request: NotificationPreferencesRequest,
-): ApiResult<Unit> = executeUnit(
-    method = "PUT",
-    path = "/notifications/preferences",
-    jsonBody = json.encodeToString(NotificationPreferencesRequest.serializer(), request),
-)
 
 suspend fun SguApiClient.getAnnouncements(
     priority: String? = null,
@@ -90,11 +77,6 @@ suspend fun SguApiClient.registerForEvent(
 suspend fun SguApiClient.unregisterEvent(eventId: String): ApiResult<Unit> =
     executeUnit(method = "DELETE", path = "/events/$eventId/register")
 
-suspend fun SguApiClient.submitEventFeedback(eventId: String, request: EventFeedbackRequest): ApiResult<Unit> = executeUnit(
-    method = "POST",
-    path = "/events/$eventId/feedback",
-    jsonBody = json.encodeToString(EventFeedbackRequest.serializer(), request),
-)
 
 // -----------------------------------------------------------------------
 // Media & Cloudflare R2 / Local Fallback Binary Upload (`/media/*`)

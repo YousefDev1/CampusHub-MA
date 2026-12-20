@@ -1,14 +1,14 @@
 package com.sgu.app.core.data
 
-import com.sgu.app.core.data.mapper.MapperUtils
 import com.sgu.app.core.model.*
+import com.sgu.app.core.data.mapper.MapperUtils.dayOfWeekLabels
+import com.sgu.app.core.data.mapper.MapperUtils.extractJsonLabel
+import com.sgu.app.core.data.mapper.MapperUtils.extractTime
+import com.sgu.app.core.data.mapper.MapperUtils.fallbackId
+import com.sgu.app.core.data.mapper.MapperUtils.formatStatusLabel
+import com.sgu.app.core.data.mapper.MapperUtils.formatTimestamp
+import com.sgu.app.core.data.mapper.MapperUtils.mapEnrollmentStatusAr
 import com.sgu.app.core.network.*
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.contentOrNull
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 
@@ -91,7 +91,6 @@ fun SguBackendMapper.mapCourse(
         offeringId = primaryOffering?.effectiveId.orEmpty(),
         numericId = courseNumericId?.takeIf { it.isNotBlank() } ?: dto.id,
         institutionNumericId = dto.institution_id.orEmpty(),
-        departmentNumericId = dto.department_id.orEmpty(),
     )
 }
 
@@ -273,100 +272,6 @@ fun SguBackendMapper.mapStudentGradeRow(
     )
 }
 
-fun SguBackendMapper.mapAssignment(
-    dto: AssignmentDto,
-    coursesById: Map<String, CourseDto> = emptyMap(),
-    offeringsById: Map<String, CourseOfferingDto> = emptyMap(),
-): Assignment {
-    val offering = dto.course_offering_id?.let { offeringsById[it] }
-    val course = offering?.course_id?.let { coursesById[it] }
-        ?: dto.course_offering_id?.let { coursesById[it] }
-    val resolvedId = dto.public_id ?: dto.id ?: fallbackId("asg", dto.title, dto.due_at)
-
-    return Assignment(
-        id = resolvedId,
-        courseId = course?.effectiveId ?: dto.course_offering_id.orEmpty(),
-        courseCode = course?.code?.takeIf { it.isNotBlank() } ?: dto.course_offering_id.orEmpty(),
-        titleEn = dto.title,
-        titleAr = dto.title,
-        descriptionEn = dto.description.orEmpty(),
-        descriptionAr = dto.description.orEmpty(),
-        dueDate = formatTimestamp(dto.due_at ?: dto.created_at),
-        status = mapAssignmentStatus(dto.status),
-        maxScore = dto.max_score?.roundToInt()?.takeIf { it > 0 } ?: 100,
-    )
-}
-
-fun SguBackendMapper.mapAttendance(
-    dto: AttendanceRecordDto,
-    coursesById: Map<String, CourseDto> = emptyMap(),
-    offeringsById: Map<String, CourseOfferingDto> = emptyMap(),
-    enrollmentsById: Map<String, EnrollmentDto> = emptyMap(),
-    currentUser: User? = null,
-    usersById: Map<String, User> = emptyMap(),
-): AttendanceRecord {
-    val enrollment = dto.enrollment_id?.let { enrollmentsById[it] }
-    val offering = enrollment?.course_offering_id?.let { offeringsById[it] }
-    val course = offering?.course_id?.let { coursesById[it] }
-    val status = mapAttendanceStatus(dto.status)
-    val present = dto.present_count ?: if (status == AttendanceStatus.PRESENT || status == AttendanceStatus.EXCUSED) 1 else 0
-    val absent = dto.absent_count ?: if (status == AttendanceStatus.ABSENT) 1 else 0
-    val total = (present + absent).coerceAtLeast(1)
-    val resolvedId = dto.public_id ?: dto.id ?: fallbackId("att", dto.enrollment_id, dto.recorded_at)
-    val resolvedStudent = resolveStudentIdentity(
-        rawStudentId = dto.student_id?.takeIf { it.isNotBlank() } ?: enrollment?.student_id,
-        currentUser = currentUser,
-        usersById = usersById,
-    )
-
-    return AttendanceRecord(
-        id = resolvedId,
-        courseId = course?.effectiveId ?: offering?.effectiveId ?: dto.enrollment_id.orEmpty(),
-        courseCode = course?.code?.takeIf { it.isNotBlank() }.orEmpty(),
-        courseNameEn = course?.title?.takeIf { it.isNotBlank() }.orEmpty(),
-        courseNameAr = course?.title?.takeIf { it.isNotBlank() }.orEmpty(),
-        date = extractDate(dto.recorded_at ?: dto.created_at),
-        status = status,
-        attendedSessions = present,
-        totalSessions = total,
-        studentId = resolvedStudent.studentId,
-        studentNameEn = resolvedStudent.nameEn,
-        studentNameAr = resolvedStudent.nameAr,
-        classSessionId = dto.class_session_id.orEmpty(),
-    )
-}
-
-fun SguBackendMapper.mapAttendanceExcuse(
-    dto: AttendanceExcuseDto,
-    usersById: Map<String, User> = emptyMap(),
-): AttendanceExcuse {
-    val student = dto.student_id?.let { usersById[it] }
-    val status = when (dto.status.trim().lowercase()) {
-        "approved" -> ExcuseStatus.APPROVED
-        "rejected" -> ExcuseStatus.REJECTED
-        else -> ExcuseStatus.PENDING
-    }
-    return AttendanceExcuse(
-        id = dto.effectiveId,
-        attendanceRecordId = dto.attendance_record_id.orEmpty(),
-        studentId = dto.student_id.orEmpty(),
-        studentNameEn = dto.student_name?.takeIf { it.isNotBlank() } ?: student?.nameEn.orEmpty(),
-        studentNameAr = dto.student_name_ar?.takeIf { it.isNotBlank() }
-            ?: student?.nameAr
-            ?: dto.student_name.orEmpty(),
-        courseCode = dto.course_code.orEmpty(),
-        courseNameEn = dto.course_title.orEmpty(),
-        courseNameAr = dto.course_title.orEmpty(),
-        sessionDate = extractDate(dto.session_date ?: dto.created_at),
-        reason = dto.reason,
-        status = status,
-        attachmentMediaId = dto.attachment_media_id?.takeIf { it.isNotBlank() },
-        reviewNote = dto.review_note?.takeIf { it.isNotBlank() },
-        submittedAt = formatTimestamp(dto.created_at),
-        reviewedAt = dto.reviewed_at?.takeIf { it.isNotBlank() }?.let { formatTimestamp(it) },
-    )
-}
-
 // -----------------------------------------------------------------------
 // Timetable & Exams
 // -----------------------------------------------------------------------
@@ -438,49 +343,6 @@ fun SguBackendMapper.mapTranscriptEntry(grade: GradeItem, credits: Int, gradePoi
         letterGrade = grade.letterGrade,
         gradePoints = gradePoints,
         semesterGpa = gradePoints,
-    )
-}
-
-fun SguBackendMapper.mapExamItem(
-    dto: ExamSessionDto,
-    coursesById: Map<String, CourseDto> = emptyMap(),
-    offeringsById: Map<String, CourseOfferingDto> = emptyMap(),
-    roomsById: Map<String, RoomDto> = emptyMap(),
-): ExamItem {
-    val offering = dto.course_offering_id?.let { offeringsById[it] }
-    val course = offering?.course_id?.let { coursesById[it] }
-        ?: dto.course_offering_id?.let { coursesById[it] }
-    val examType = dto.exam_type?.takeIf { it.isNotBlank() }.orEmpty()
-    val matchedRoom = dto.room_id?.let { roomsById[it] }
-    val hall = dto.room_code?.takeIf { it.isNotBlank() }
-        ?: extractJsonLabel(dto.room, "code", "room_code", "name", "title")
-        ?: matchedRoom?.code.orEmpty()
-    val building = dto.building?.takeIf { it.isNotBlank() }
-        ?: extractJsonLabel(dto.room, "building", "building_name")
-        ?: matchedRoom?.building.orEmpty()
-    val resolvedTitle = dto.course_title?.takeIf { it.isNotBlank() }
-        ?: dto.title?.takeIf { it.isNotBlank() }
-        ?: course?.title.orEmpty()
-    val resolvedCode = dto.course_code?.takeIf { it.isNotBlank() }
-        ?: course?.code?.takeIf { it.isNotBlank() }.orEmpty()
-    val resolvedId = dto.public_id ?: dto.id ?: fallbackId("exam", resolvedTitle.ifBlank { examType }, dto.starts_at)
-    val duration = MapperUtils.computeDurationMinutes(dto.starts_at, dto.ends_at)
-
-    return ExamItem(
-        id = resolvedId,
-        courseId = course?.effectiveId ?: dto.course_offering_public_id ?: dto.course_offering_id.orEmpty(),
-        courseCode = resolvedCode,
-        courseNameEn = resolvedTitle,
-        courseNameAr = resolvedTitle,
-        examTypeEn = formatStatusLabel(examType),
-        examTypeAr = formatStatusLabel(examType),
-        date = extractDate(dto.starts_at),
-        time = extractTime(dto.starts_at),
-        durationMinutes = duration,
-        hall = hall,
-        seatNumber = dto.seat_number?.takeIf { it.isNotBlank() }.orEmpty(),
-        buildingEn = building,
-        buildingAr = building,
     )
 }
 

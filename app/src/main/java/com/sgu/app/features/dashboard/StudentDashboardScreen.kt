@@ -3,7 +3,6 @@ package com.sgu.app.features.dashboard
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Brush
@@ -31,26 +30,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Grade
-import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.RoomService
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,55 +51,38 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.sgu.app.core.model.AssignmentStatus
 import com.sgu.app.core.model.TimetableEntry
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.*
 import com.sgu.app.state.SguUiState
-import com.sgu.app.core.designsystem.components.feedback.SguSectionAccentBar
 import com.sgu.app.core.designsystem.components.cards.SguAvatar
-import com.sgu.app.core.designsystem.components.cards.SguSectionHeader
-import com.sgu.app.core.designsystem.components.cards.SguSurfaceCard
-import com.sgu.app.core.designsystem.components.cards.SguCardVariant
 import com.sgu.app.core.designsystem.components.buttons.SguOutlinedButton
 import com.sgu.app.core.designsystem.components.buttons.SguPrimaryButton
 import com.sgu.app.core.designsystem.components.feedback.SguTagChip
-import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
-import com.sgu.app.core.designsystem.components.feedback.ErrorStateView
 import com.sgu.app.core.designsystem.components.surfaces.SguBottomSheet
 import com.sgu.app.core.designsystem.components.surfaces.SguCard
-import com.sgu.app.core.designsystem.components.surfaces.SguBannerCard
 import com.sgu.app.core.designsystem.components.surfaces.SguIconButton
 import com.sgu.app.core.designsystem.components.feedback.OfflineBanner
-import com.sgu.app.core.designsystem.components.feedback.SguLoopingLoader
-import com.sgu.app.core.designsystem.components.cards.SguBannerStyle
 import com.sgu.app.core.designsystem.components.feedback.SkeletonBox
-import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
 import com.sgu.app.core.designsystem.theme.SguSpacing
-import com.sgu.app.core.designsystem.theme.SguTheme
 import com.sgu.app.core.designsystem.theme.SguSurfaceTone
 import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.LocalBottomBarHeight
 import com.sgu.app.core.designsystem.theme.bi
-import kotlinx.coroutines.delay
 import java.util.Locale
-import kotlin.math.roundToInt
 
 private data class QuickShortcutItem(
     val labelEn: String,
     val labelAr: String,
     val icon: ImageVector,
-    val route: SguRoute,
-    val badgeCount: Int = 0
+    val route: SguRoute
 )
 
 @Composable
@@ -140,8 +115,7 @@ fun StudentDashboardScreen(
             uiState.isLoading || (
                 uiState.isInitialOrRouteLoading &&
                     uiState.data.courses.isEmpty() &&
-                    uiState.data.timetable.isEmpty() &&
-                    uiState.data.assignments.isEmpty()
+                    uiState.data.timetable.isEmpty()
                 ) -> {
                 DashboardLoadingSkeleton()
             }
@@ -232,9 +206,7 @@ fun StudentDashboardScreen(
                                 gpa = user.gpa,
                                 completedCredits = user.completedCredits,
                                 totalRequiredCredits = user.totalRequiredCredits,
-                                semesterLabel = uiState.data.currentTermLabel,
-                                onGradesClick = { appState.navigateTo(SguRoute.GradesOverview) },
-                                onTranscriptClick = { appState.navigateTo(SguRoute.GradesOverview) }
+                                onGradesClick = { appState.navigateTo(SguRoute.GradesOverview) }
                             )
                         }
                     }
@@ -242,7 +214,6 @@ fun StudentDashboardScreen(
                     // 3. Essential Quick Access (single clean row)
                     item(key = "quick_shortcuts") {
                         QuickAccessSection(
-                            unreadMessages = uiState.unreadMessagesCount,
                             onNavigate = { appState.navigateTo(it) }
                         )
                     }
@@ -445,15 +416,12 @@ private fun StudentIdentityHeader(
 /**
  * Refined Academic GPA & Credit Hours card matching the Home surface identity.
  */
-@Suppress("UNUSED_PARAMETER")
 @Composable
 private fun AcademicOverviewHeroCard(
     gpa: Double?,
     completedCredits: Int,
     totalRequiredCredits: Int,
-    semesterLabel: String,
-    onGradesClick: () -> Unit,
-    onTranscriptClick: () -> Unit
+    onGradesClick: () -> Unit
 ) {
     val surfaceColors = SguSurfaceTheme.colors
     val safeTotal = totalRequiredCredits.coerceAtLeast(1)
@@ -644,7 +612,6 @@ private fun AcademicOverviewHeroCard(
 
 @Composable
 private fun QuickAccessSection(
-    unreadMessages: Int,
     onNavigate: (SguRoute) -> Unit
 ) {
     val surfaceColors = SguSurfaceTheme.colors
@@ -695,20 +662,6 @@ private fun QuickAccessSection(
                                 tint = surfaceColors.iconAccent,
                                 modifier = Modifier.size(21.dp)
                             )
-                            if (item.badgeCount > 0) {
-                                Surface(
-                                    modifier = Modifier.align(Alignment.TopEnd),
-                                    shape = RectangleShape,
-                                    color = MaterialTheme.colorScheme.error
-                                ) {
-                                    Text(
-                                        text = if (item.badgeCount > 99) "99+" else item.badgeCount.toString(),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                        color = MaterialTheme.colorScheme.onError,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                    )
-                                }
-                            }
                         }
                         Text(
                             text = bi(item.labelEn, item.labelAr),

@@ -1,8 +1,9 @@
 package com.sgu.app.features.auth
 
+import com.sgu.app.core.network.BackendConfig
+
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.EaseInOutSine
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -92,8 +93,6 @@ import com.sgu.app.core.designsystem.components.surfaces.outwardAmbientShadow
 import com.sgu.app.core.designsystem.theme.GoldAccent
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.bi
-import com.sgu.app.core.network.BackendConfig
-import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.SguAppState
 
 internal enum class LoginInfoSheet {
@@ -111,12 +110,7 @@ internal enum class LoginInfoSheet {
 fun WelcomeLoginScreen(
     appState: SguAppState,
     modifier: Modifier = Modifier,
-    initialUseUniversityId: Boolean = true,
     authViewModel: AuthViewModel = viewModel(),
-    onNavigateToRegister: () -> Unit = { appState.navigateTo(SguRoute.Register) },
-    onNavigateToForgotPassword: () -> Unit = {},
-    onNavigateToRoleSelection: () -> Unit = {},
-    onNavigateToAccountPending: () -> Unit = {},
 ) {
     val uiState by appState.uiState.collectAsStateWithLifecycle()
     val authUiState by authViewModel.uiState.collectAsStateWithLifecycle()
@@ -132,7 +126,7 @@ fun WelcomeLoginScreen(
         }
     }
 
-    var identifier by remember(initialUseUniversityId) { mutableStateOf("") }
+    var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var passwordFocused by remember { mutableStateOf(false) }
@@ -640,26 +634,6 @@ fun WelcomeLoginScreen(
                                         text = passwordError,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.error,
-                                    )
-                                }
-
-                                // Forgot Password link aligned to end
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 4.dp),
-                                    horizontalArrangement = Arrangement.End,
-                                ) {
-                                    Text(
-                                        text = bi("Forgot Password?", "نسيت كلمة المرور؟"),
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                        ),
-                                        color = primaryLinkColor,
-                                        modifier = Modifier
-                                            .clip(RectangleShape)
-                                            .clickable(onClick = onNavigateToForgotPassword)
-                                            .padding(horizontal = 6.dp, vertical = 6.dp),
                                     )
                                 }
 

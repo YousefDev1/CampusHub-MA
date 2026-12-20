@@ -1,6 +1,6 @@
 package com.sgu.app.core.common
 
-import com.sgu.app.core.data.*
+import com.sgu.app.core.data.mapper.MapperUtils
 import com.sgu.app.core.network.ApiResult
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -44,7 +44,7 @@ object SguTimeFormatters {
                 timeZone = TimeZone.getDefault()
             }.format(parsed)
         } else {
-            SguBackendMapper.formatTimestamp(raw)
+            MapperUtils.formatTimestamp(raw)
         }
     }
 

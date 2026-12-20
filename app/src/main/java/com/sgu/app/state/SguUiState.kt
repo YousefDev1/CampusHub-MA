@@ -2,7 +2,6 @@ package com.sgu.app.state
 
 import com.sgu.app.core.data.SguDataSnapshot
 import com.sgu.app.core.model.*
-import com.sgu.app.core.network.TwoFactorSetupDto
 import com.sgu.app.navigation.SguRoute
 
 /**
@@ -11,21 +10,13 @@ import com.sgu.app.navigation.SguRoute
  */
 data class SguUiState(
     val isAuthenticated: Boolean = false,
-    val hasCompletedOnboarding: Boolean = true,
     val currentUser: User = User.empty(),
     val currentRoute: SguRoute = SguRoute.Splash,
     val backStack: List<SguRoute> = listOf(SguRoute.Splash),
     val permissionDeniedRoute: SguRoute? = null,
     val isDarkTheme: Boolean = false,
     val isArabic: Boolean = false,
-    val simulationMode: UiSimulationMode = UiSimulationMode.NORMAL,
-    val notificationPreferences: NotificationPreferences = NotificationPreferences(),
-    val privacySettings: PrivacySettings = PrivacySettings(),
     val data: SguDataSnapshot = SguDataSnapshot(),
-    val pendingResetEmail: String = "",
-    val pendingResetOtp: String = "",
-    val pendingResetToken: String = "",
-    val pendingTwoFactorSetup: TwoFactorSetupDto? = null,
     val lastBannerMessageEn: String? = null,
     val lastBannerMessageAr: String? = null,
     val isBannerError: Boolean = false,
@@ -51,8 +42,6 @@ data class SguUiState(
 ) {
     val unreadNotificationsCount: Int
         get() = data.notifications.count { !it.isRead }
-
-    val unreadMessagesCount: Int = 0
 
     /**
      * True while authentication restore, global load, or online route sync is active.

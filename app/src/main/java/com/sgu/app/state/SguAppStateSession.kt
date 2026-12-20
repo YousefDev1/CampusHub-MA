@@ -3,8 +3,6 @@ package com.sgu.app.state
 import androidx.lifecycle.viewModelScope
 import com.sgu.app.core.data.SguDataSnapshot
 import com.sgu.app.core.data.getMediaDownloadUrl
-import com.sgu.app.core.model.NotificationPreferences
-import com.sgu.app.core.model.PrivacySettings
 import com.sgu.app.core.model.User
 import com.sgu.app.core.network.ApiResult
 import com.sgu.app.navigation.SguRbac
@@ -16,13 +14,11 @@ import java.io.File
 
 /**
  * Session lifecycle helpers extracted from auth UI flows:
- * onboarding completion, session restoration, logout, 2FA local session reset, and expiry handling.
+ * splash completion, session restoration, logout, 2FA local session reset, and expiry handling.
  */
-fun SguAppState.completeOnboarding() {
-    appPreferences.setHasCompletedOnboarding(true)
+fun SguAppState.finishSplash() {
     _uiState.update {
         it.copy(
-            hasCompletedOnboarding = true,
             currentRoute = SguRoute.Welcome,
             backStack = listOf(SguRoute.Welcome)
         )
@@ -31,55 +27,11 @@ fun SguAppState.completeOnboarding() {
 
 fun SguAppState.logout(allDevices: Boolean = false) {
     val oldAvatarPath = _uiState.value.currentUser.avatarLocalPath
-    userSessionStore.incrementGeneration()
-    inFlightActionKeys.clear()
-    activeMutationCount.set(0)
-    activeSyncCount.set(0)
-    sessionLoadedRouteKeys.clear()
-    persistCachedUser(null)
-    persistCachedSnapshot(null)
-    syncService?.clearCache()
-    userSessionStore.update {
-        it.copy(
-            isAuthenticated = false,
-            currentUser = User.empty(),
-            notificationPreferences = NotificationPreferences(),
-            privacySettings = PrivacySettings(),
-            pendingTwoFactorSetup = null,
-        )
-    }
+    resetLocalAuthState()
     if (!oldAvatarPath.isNullOrBlank()) {
         runCatching { File(oldAvatarPath).delete() }
     }
     val service = syncService
-    synchronized(snapshotLock) {
-        repository.clear()
-        _uiState.update {
-            it.copy(
-                isAuthenticated = false,
-                isLoading = false,
-                isRestoringSession = false,
-                isSyncing = false,
-                isManualRefreshing = false,
-                currentUser = User.empty(),
-                notificationPreferences = NotificationPreferences(),
-                privacySettings = PrivacySettings(),
-                data = SguDataSnapshot(),
-                notificationsPage = 1,
-                notificationsHasMore = true,
-                syncWarnings = emptyList(),
-                screenErrorEn = null,
-                screenErrorAr = null,
-                pendingResetToken = "",
-                pendingTwoFactorSetup = null,
-                pendingTwoFactorChallengeToken = null,
-                authError = null,
-                currentRoute = SguRoute.Welcome,
-                backStack = listOf(SguRoute.Welcome),
-                permissionDeniedRoute = null
-            )
-        }
-    }
     if (service != null) {
         val deviceIdToUnregister = sessionDeviceId
         val prevLogout = pendingLogoutJob
@@ -91,48 +43,14 @@ fun SguAppState.logout(allDevices: Boolean = false) {
 }
 
 internal fun SguAppState.clearLocalSessionForTwoFactorChallenge(challengeToken: String) {
-    userSessionStore.incrementGeneration()
-    inFlightActionKeys.clear()
-    activeMutationCount.set(0)
-    activeSyncCount.set(0)
-    sessionLoadedRouteKeys.clear()
-    persistCachedUser(null)
-    persistCachedSnapshot(null)
-    syncService?.clearSessionTokens()
-    userSessionStore.update {
-        it.copy(
-            isAuthenticated = false,
-            currentUser = User.empty(),
-            notificationPreferences = NotificationPreferences(),
-            privacySettings = PrivacySettings(),
-            pendingTwoFactorSetup = null,
-        )
-    }
-    synchronized(snapshotLock) {
-        repository.clear()
-        _uiState.update {
-            it.copy(
-                isAuthenticated = false,
-                isLoading = false,
-                isRestoringSession = false,
-                isSyncing = false,
-                isManualRefreshing = false,
-                currentUser = User.empty(),
-                notificationPreferences = NotificationPreferences(),
-                privacySettings = PrivacySettings(),
-                data = SguDataSnapshot(),
-                pendingTwoFactorChallengeToken = challengeToken,
-                pendingTwoFactorSetup = null,
-                authError = null,
-                currentRoute = SguRoute.Login,
-                backStack = listOf(SguRoute.Welcome, SguRoute.Login),
-                permissionDeniedRoute = null,
-                lastBannerMessageEn = "Password updated. Enter your 2FA code to sign in.",
-                lastBannerMessageAr = "تم تحديث كلمة المرور. أدخل رمز التحقق الثنائي لإتمام الدخول.",
-                isBannerError = false
-            )
-        }
-    }
+    resetLocalAuthState(
+        clearTokens = true,
+        challengeToken = challengeToken,
+        route = SguRoute.Login,
+        backStack = listOf(SguRoute.Welcome, SguRoute.Login),
+        bannerEn = "Password updated. Enter your 2FA code to sign in.",
+        bannerAr = "تم تحديث كلمة المرور. أدخل رمز التحقق الثنائي لإتمام الدخول.",
+    )
 }
 
 fun SguAppState.restoreSession() {
@@ -167,7 +85,7 @@ fun SguAppState.restoreSession() {
                 isOffline = false
             )
         }
-        when (val result = service.restoreSession(sessionDeviceId)) {
+        when (val result = service.restoreSession()) {
             null -> if (authSessionGeneration.get() == opGeneration) _uiState.update {
                 it.copy(
                     isLoading = false,
@@ -189,15 +107,11 @@ fun SguAppState.restoreSession() {
                     hydration.user
                 }
                 if (authSessionGeneration.get() != opGeneration) return@launch
-                appPreferences.setHasCompletedOnboarding(true)
                 persistCachedUser(userWithAvatar, expectedGeneration = opGeneration)
                 userSessionStore.update {
                     it.copy(
                         isAuthenticated = true,
                         currentUser = userWithAvatar,
-                        privacySettings = hydration.privacySettings,
-                        notificationPreferences = hydration.notificationPreferences,
-                        pendingTwoFactorSetup = null,
                         isOffline = false,
                     )
                 }
@@ -208,11 +122,8 @@ fun SguAppState.restoreSession() {
                         ui.copy(
                             isAuthenticated = true,
                             isSyncing = false,
-                            hasCompletedOnboarding = true,
                             currentUser = userWithAvatar,
                             data = mergedSnap,
-                            privacySettings = hydration.privacySettings,
-                            notificationPreferences = hydration.notificationPreferences,
                             syncWarnings = hydration.syncWarnings,
                             currentRoute = if (shouldNavigateHome) home else ui.currentRoute,
                             backStack = if (shouldNavigateHome) listOf(home) else ui.backStack,
@@ -234,40 +145,12 @@ fun SguAppState.restoreSession() {
                 if (authSessionGeneration.get() != opGeneration) return@launch
                 val unauthorized = result.statusCode == 401 || result.statusCode == 403 || result.statusCode == 422
                 if (unauthorized) {
-                    userSessionStore.incrementGeneration()
-                    sessionLoadedRouteKeys.clear()
-                    persistCachedUser(null)
-                    persistCachedSnapshot(null)
-                    syncService?.clearCache()
-                    userSessionStore.update {
-                        it.copy(
-                            isAuthenticated = false,
-                            currentUser = User.empty(),
-                            notificationPreferences = NotificationPreferences(),
-                            privacySettings = PrivacySettings(),
-                            pendingTwoFactorSetup = null,
-                        )
-                    }
-                    synchronized(snapshotLock) {
-                        repository.clear()
-                        _uiState.update {
-                            it.copy(
-                                notificationPreferences = NotificationPreferences(),
-                                privacySettings = PrivacySettings(),
-                                pendingTwoFactorSetup = null,
-                                isLoading = false,
-                                isRestoringSession = false,
-                                isAuthenticated = false,
-                                currentUser = User.empty(),
-                                data = SguDataSnapshot(),
-                                currentRoute = if (it.currentRoute == SguRoute.Splash) SguRoute.Welcome else it.currentRoute,
-                                backStack = if (it.currentRoute == SguRoute.Splash) listOf(SguRoute.Welcome) else it.backStack,
-                                screenErrorEn = null,
-                                screenErrorAr = null,
-                                authError = null
-                            )
-                        }
-                    }
+                    val current = _uiState.value
+                    val onSplash = current.currentRoute == SguRoute.Splash
+                    resetLocalAuthState(
+                        route = if (onSplash) SguRoute.Welcome else current.currentRoute,
+                        backStack = if (onSplash) listOf(SguRoute.Welcome) else current.backStack,
+                    )
                 } else {
                     val safeMsg = ApiResult.sanitizeUserMessage(
                         result.message,
@@ -323,45 +206,60 @@ fun SguAppState.onSessionExpired() {
     ) {
         return
     }
+    resetLocalAuthState(
+        bannerEn = "Your session expired. Please sign in again.",
+        bannerAr = "انتهت صلاحية الجلسة. يرجى تسجيل الدخول مرة أخرى.",
+        bannerIsError = true,
+    )
+}
+
+private fun SguAppState.resetLocalAuthState(
+    clearTokens: Boolean = false,
+    challengeToken: String? = null,
+    route: SguRoute = SguRoute.Welcome,
+    backStack: List<SguRoute> = listOf(SguRoute.Welcome),
+    bannerEn: String? = null,
+    bannerAr: String? = null,
+    bannerIsError: Boolean = false,
+) {
     userSessionStore.incrementGeneration()
     inFlightActionKeys.clear()
     activeMutationCount.set(0)
     activeSyncCount.set(0)
-    syncService?.clearCache()
-    persistCachedUser(null)
     sessionLoadedRouteKeys.clear()
+    persistCachedUser(null)
     persistCachedSnapshot(null)
+    if (clearTokens) syncService?.clearSessionTokens() else syncService?.clearCache()
     userSessionStore.update {
         it.copy(
             isAuthenticated = false,
             currentUser = User.empty(),
-            notificationPreferences = NotificationPreferences(),
-            privacySettings = PrivacySettings(),
-            pendingTwoFactorSetup = null,
         )
     }
     synchronized(snapshotLock) {
         repository.clear()
-        _uiState.update {
-            it.copy(
+        _uiState.update { state ->
+            state.copy(
                 isAuthenticated = false,
                 isLoading = false,
                 isRestoringSession = false,
                 isSyncing = false,
                 isManualRefreshing = false,
                 currentUser = User.empty(),
-                notificationPreferences = NotificationPreferences(),
-                privacySettings = PrivacySettings(),
-                pendingTwoFactorSetup = null,
                 data = SguDataSnapshot(),
+                notificationsPage = 1,
+                notificationsHasMore = true,
+                syncWarnings = emptyList(),
+                screenErrorEn = null,
+                screenErrorAr = null,
+                pendingTwoFactorChallengeToken = challengeToken,
                 authError = null,
-                pendingTwoFactorChallengeToken = null,
-                currentRoute = SguRoute.Welcome,
-                backStack = listOf(SguRoute.Welcome),
+                currentRoute = route,
+                backStack = backStack,
                 permissionDeniedRoute = null,
-                lastBannerMessageEn = "Your session expired. Please sign in again.",
-                lastBannerMessageAr = "انتهت صلاحية الجلسة. يرجى تسجيل الدخول مرة أخرى.",
-                isBannerError = true
+                lastBannerMessageEn = bannerEn ?: state.lastBannerMessageEn,
+                lastBannerMessageAr = bannerAr ?: state.lastBannerMessageAr,
+                isBannerError = if (bannerEn != null) bannerIsError else state.isBannerError,
             )
         }
     }

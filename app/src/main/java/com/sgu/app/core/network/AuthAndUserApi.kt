@@ -1,8 +1,5 @@
 package com.sgu.app.core.network
 
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -79,26 +76,6 @@ suspend fun SguApiClient.completeTwoFactorLogin(
     return result
 }
 
-suspend fun SguApiClient.register(request: RegisterRequest): ApiResult<LoginResponseData> {
-    val result = executeJson(
-        method = "POST",
-        path = "/auth/register",
-        jsonBody = json.encodeToString(RegisterRequest.serializer(), request),
-        requiresAuth = false,
-        deserializer = ApiResponse.serializer(LoginResponseData.serializer()),
-    ).map { it.data }
-    if (result is ApiResult.Success &&
-        !result.data.access_token.isNullOrBlank() &&
-        !result.data.refresh_token.isNullOrBlank()
-    ) {
-        synchronized(refreshLock) {
-            tokenStorage.saveTokens(result.data.access_token, result.data.refresh_token)
-            sessionGeneration++
-        }
-    }
-    return result
-}
-
 suspend fun SguApiClient.forgotPassword(email: String): ApiResult<Unit> = executeUnit(
     method = "POST",
     path = "/auth/forgot-password",
@@ -134,61 +111,14 @@ suspend fun SguApiClient.changePassword(request: ChangePasswordRequest): ApiResu
     jsonBody = json.encodeToString(ChangePasswordRequest.serializer(), request),
 )
 
-suspend fun SguApiClient.getSessions(): ApiResult<List<AuthSessionDto>> = executeJson(
-    method = "GET",
-    path = "/auth/sessions",
-    deserializer = ApiResponse.serializer(ListSerializer(AuthSessionDto.serializer())),
-).map { it.data }
 
-suspend fun SguApiClient.revokeSession(sessionId: String): ApiResult<Unit> = executeUnit(
-    method = "DELETE",
-    path = "/auth/sessions/$sessionId",
-)
 
-suspend fun SguApiClient.getTwoFactorStatus(): ApiResult<TwoFactorStatusDto> = executeJson(
-    method = "GET",
-    path = "/auth/2fa",
-    deserializer = ApiResponse.serializer(TwoFactorStatusDto.serializer()),
-).map { it.data }
 
-suspend fun SguApiClient.setupTwoFactor(): ApiResult<TwoFactorSetupDto> = executeJson(
-    method = "POST",
-    path = "/auth/2fa/setup",
-    jsonBody = "{}",
-    deserializer = ApiResponse.serializer(TwoFactorSetupDto.serializer()),
-).map { it.data }
 
-suspend fun SguApiClient.verifyTwoFactor(code: String): ApiResult<TwoFactorResponseDto> = executeJson(
-    method = "POST",
-    path = "/auth/2fa/verify",
-    jsonBody = json.encodeToString(TwoFactorVerifyRequest.serializer(), TwoFactorVerifyRequest(code)),
-    deserializer = ApiResponse.serializer(TwoFactorResponseDto.serializer()),
-).map { it.data }
 
-suspend fun SguApiClient.disableTwoFactor(password: String): ApiResult<TwoFactorResponseDto> = executeJson(
-    method = "POST",
-    path = "/auth/2fa/disable",
-    jsonBody = json.encodeToString(TwoFactorDisableRequest.serializer(), TwoFactorDisableRequest(password)),
-    deserializer = ApiResponse.serializer(TwoFactorResponseDto.serializer()),
-).map { it.data }
 
-suspend fun SguApiClient.updatePrivacySettings(privacySettings: JsonObject): ApiResult<Unit> = executeUnit(
-    method = "PUT",
-    path = "/auth/privacy",
-    jsonBody = json.encodeToString(UpdatePrivacyRequest.serializer(), UpdatePrivacyRequest(privacySettings)),
-)
 
-suspend fun SguApiClient.requestDataExport(): ApiResult<Unit> = executeUnit(
-    method = "POST",
-    path = "/auth/export-data",
-    jsonBody = "{}",
-)
 
-suspend fun SguApiClient.requestAccountDeactivation(password: String): ApiResult<Unit> = executeUnit(
-    method = "POST",
-    path = "/auth/deactivate",
-    jsonBody = json.encodeToString(DeactivateAccountRequest.serializer(), DeactivateAccountRequest(password)),
-)
 
 suspend fun SguApiClient.me(): ApiResult<AuthMeDto> = executeJson(
     method = "GET",
@@ -202,11 +132,6 @@ suspend fun SguApiClient.getAcademicProfile(): ApiResult<AcademicProfileDto> = e
     deserializer = ApiResponse.serializer(AcademicProfileDto.serializer()),
 ).map { it.data }
 
-suspend fun SguApiClient.getInstitutions(): ApiResult<List<InstitutionDto>> = executeJson(
-    method = "GET",
-    path = "/institutions",
-    deserializer = ApiResponse.serializer(ListSerializer(InstitutionDto.serializer())),
-).map { it.data }
 
 /**
  * Calls [path] and clears stored tokens and client session caches only if no newer token
@@ -245,11 +170,6 @@ suspend fun SguApiClient.logoutAll(devicePublicId: String? = null): ApiResult<Un
 // Devices (`/devices`)
 // -----------------------------------------------------------------------
 
-suspend fun SguApiClient.getDevices(): ApiResult<List<DeviceDto>> = executeJson(
-    method = "GET",
-    path = "/devices",
-    deserializer = ApiResponse.serializer(ListSerializer(DeviceDto.serializer())),
-).map { it.data }
 
 suspend fun SguApiClient.registerDevice(
     request: RegisterDeviceRequest,

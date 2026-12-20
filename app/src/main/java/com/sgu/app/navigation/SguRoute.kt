@@ -1,12 +1,10 @@
 package com.sgu.app.navigation
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.School
@@ -22,21 +20,17 @@ import com.sgu.app.core.model.UserRole
 sealed interface SguRoute {
 
     // ------------------------------------------------------------------------
-    // Module A – Onboarding & Authentication
+    // Module A – Authentication
     // ------------------------------------------------------------------------
     data object Splash : SguRoute
-    data object Onboarding : SguRoute
     data object Welcome : SguRoute
     data object Login : SguRoute
-    data object UniversityIdLogin : SguRoute
-    data object Register : SguRoute
 
     // ------------------------------------------------------------------------
     // Module B – Role Home Dashboards & Global Entry Points
     // ------------------------------------------------------------------------
     data object StudentHome : SguRoute
     data object InstructorHome : SguRoute
-    data object AdminHome : SguRoute
     data object AdminDashboard : SguRoute
     data object RoleManage : SguRoute
 
@@ -51,7 +45,6 @@ sealed interface SguRoute {
     // ------------------------------------------------------------------------
     data object CoursesList : SguRoute
     data class CourseDetail(val courseId: String) : SguRoute
-    data class CourseMaterials(val courseId: String) : SguRoute
 
     // ------------------------------------------------------------------------
     // Module E – Student Grades
@@ -106,8 +99,8 @@ fun homeRouteForRole(role: UserRole): SguRoute = when (role) {
 }
 
 /**
- * Student gets the full 5-tab navigation bar; non-student roles get a clean
- * 3-tab navigation bar (View-Only Workspace, Home KPIs, Profile).
+ * Every role gets a 3-tab navigation bar: Student (Home, Academics, Profile);
+ * non-student roles (Workspace, Home, Profile).
  */
 fun bottomNavTabsForRole(role: UserRole): List<SguNavTab> = when (role) {
     UserRole.STUDENT -> listOf(
@@ -127,11 +120,8 @@ object SguRbac {
     fun canAccessRoute(role: UserRole, route: SguRoute): Boolean = when (route) {
         // Public / Auth routes
         SguRoute.Splash,
-        SguRoute.Onboarding,
         SguRoute.Welcome,
-        SguRoute.Login,
-        SguRoute.UniversityIdLogin,
-        SguRoute.Register -> true
+        SguRoute.Login -> true
 
         // Personal account & campus read-only info (all roles)
         SguRoute.Profile,
@@ -144,7 +134,6 @@ object SguRbac {
 
         // Student-only routes
         SguRoute.StudentHome,
-        is SguRoute.CourseMaterials,
         SguRoute.GradesOverview,
         is SguRoute.CourseGradesDetail -> role == UserRole.STUDENT
 
@@ -155,17 +144,14 @@ object SguRbac {
 
         // Role-specific dashboards & operational workspaces
         SguRoute.InstructorHome -> role == UserRole.TEACHING_ASSISTANT
-        SguRoute.AdminHome, SguRoute.AdminDashboard -> role == UserRole.ADMIN
+        SguRoute.AdminDashboard -> role == UserRole.ADMIN
         SguRoute.RoleManage -> role != UserRole.STUDENT
     }
 
     fun isAuthRoute(route: SguRoute): Boolean = when (route) {
         SguRoute.Splash,
-        SguRoute.Onboarding,
         SguRoute.Welcome,
-        SguRoute.Login,
-        SguRoute.UniversityIdLogin,
-        SguRoute.Register -> true
+        SguRoute.Login -> true
         else -> false
     }
 }

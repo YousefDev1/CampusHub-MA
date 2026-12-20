@@ -1,6 +1,5 @@
 package com.sgu.app.core.designsystem.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -96,17 +95,8 @@ object SguGradients {
     /** Primary: Royal Blue → Electric Blue */
     val primary = Brush.linearGradient(listOf(Color(0xFF1E3A8A), Color(0xFF2563EB), Color(0xFF3B82F6)))
 
-    /** Ocean: Cyan → Sky Blue */
-    val ocean = Brush.linearGradient(listOf(Color(0xFF0284C7), Color(0xFF06B6D4), Color(0xFF38BDF8)))
-
     /** Gold: Gold → Amber */
     val gold = Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFFBBF24)))
-
-    /** Coral Gold: Rich Coral → Warm Amber */
-    val coralGold = Brush.linearGradient(listOf(Color(0xFFEA580C), Color(0xFFF97316), Color(0xFFFBBF24)))
-
-    /** Royal Night: Deep Navy → Royal Blue → Electric Blue (Academic Pulse Hero) */
-    val royalNight = Brush.linearGradient(listOf(Color(0xFF0B1F44), Color(0xFF1E3A8A), Color(0xFF2563EB)))
 
     /** Academic: Royal Blue → Cyan */
     val academic = Brush.linearGradient(listOf(Color(0xFF1E3A8A), Color(0xFF2563EB), Color(0xFF06B6D4)))

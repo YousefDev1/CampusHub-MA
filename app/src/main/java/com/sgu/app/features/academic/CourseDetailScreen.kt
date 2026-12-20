@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Description
@@ -54,12 +53,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.sgu.app.core.model.Assignment
-import com.sgu.app.core.model.AssignmentStatus
-import com.sgu.app.core.model.AttendanceStatus
 import com.sgu.app.core.model.Course
 import com.sgu.app.core.model.CourseMaterial
-import com.sgu.app.core.model.CourseStudent
 import com.sgu.app.core.model.UserRole
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.*
@@ -69,10 +64,8 @@ import com.sgu.app.core.designsystem.components.cards.SguSurfaceCard
 import com.sgu.app.core.designsystem.components.cards.SguCardVariant
 import com.sgu.app.core.designsystem.components.buttons.SguOutlinedButton
 import com.sgu.app.core.designsystem.components.buttons.SguPrimaryButton
-import com.sgu.app.core.designsystem.components.inputs.SguSearchBar
 import com.sgu.app.core.designsystem.components.feedback.SguStateScaffold
 import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
-import com.sgu.app.core.designsystem.components.feedback.SguStatus
 import com.sgu.app.core.designsystem.components.feedback.SguTagChip
 import com.sgu.app.core.designsystem.components.navigation.SguTopBar
 import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
@@ -81,10 +74,7 @@ import com.sgu.app.core.designsystem.components.surfaces.SguBottomSheet
 import com.sgu.app.core.designsystem.components.surfaces.SguCard
 import com.sgu.app.core.designsystem.components.surfaces.SguSectionContainer
 import com.sgu.app.core.designsystem.components.surfaces.SguIconButton
-import com.sgu.app.core.designsystem.components.feedback.StatusBadge
 import com.sgu.app.core.designsystem.theme.SguSpacing
-import com.sgu.app.core.designsystem.theme.SguTheme
-import com.sgu.app.core.designsystem.theme.CyanAccent
 import com.sgu.app.core.designsystem.theme.SguSurfaceTone
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.bi
@@ -96,7 +86,6 @@ fun CourseDetailScreen(
     courseId: String,
     uiState: SguUiState,
     appState: SguAppState,
-    initialTab: Int = 0,
     modifier: Modifier = Modifier,
     academicViewModel: AcademicViewModel = viewModel()
 ) {
@@ -110,10 +99,9 @@ fun CourseDetailScreen(
     LaunchedEffect(courseId, course?.offeringId) {
         academicViewModel.loadCourseDetailsIfNeeded(courseId)
     }
-    var selectedTab by rememberSaveable(courseId, initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
+    var selectedTab by rememberSaveable(courseId) { mutableIntStateOf(0) }
     var selectedMaterial by remember { mutableStateOf<CourseMaterial?>(null) }
     var materialInfoBanner by remember { mutableStateOf<String?>(null) }
-    var rosterQuery by rememberSaveable { mutableStateOf("") }
 
     val tabs = listOf(
         bi("Overview", "نظرة عامة"),
@@ -166,9 +154,6 @@ fun CourseDetailScreen(
             } else {
                 val materials = remember(uiState.data.courseMaterials, course.id) {
                     uiState.data.courseMaterials.filter { it.courseId == course.id }
-                }
-                val assignments = remember(uiState.data.assignments, course.id) {
-                    uiState.data.assignments.filter { it.courseId == course.id }
                 }
 
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -335,14 +320,6 @@ fun CourseDetailScreen(
 }
 
 @Composable
-fun CourseMaterialsScreen(
-    courseId: String,
-    uiState: SguUiState,
-    appState: SguAppState,
-    modifier: Modifier = Modifier
-) = CourseDetailScreen(courseId = courseId, uiState = uiState, appState = appState, initialTab = 2, modifier = modifier)
-
-@Composable
 private fun CourseOverviewTab(
     course: Course,
     isArabic: Boolean,
@@ -356,8 +333,7 @@ private fun CourseOverviewTab(
     Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)) {
         SguCard(
             modifier = Modifier.fillMaxWidth(),
-            tone = SguSurfaceTone.Hero,
-            accentGlow = CyanAccent
+            tone = SguSurfaceTone.Hero
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -719,48 +695,6 @@ private fun InstructorMetaRow(
 }
 
 @Composable
-private fun CourseStudentRosterCard(
-    student: CourseStudent,
-    isArabic: Boolean
-) {
-    val attendanceBadgeStatus = when (student.attendanceStatus) {
-        AttendanceStatus.PRESENT -> SguStatus.Approved
-        AttendanceStatus.LATE -> SguStatus.Pending
-        AttendanceStatus.EXCUSED -> SguStatus.Submitted
-        AttendanceStatus.ABSENT -> SguStatus.Rejected
-    }
-
-    SguSurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        variant = SguCardVariant.Outlined
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
-        ) {
-            SguAvatar(initials = student.avatarInitials, size = 44.dp)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (isArabic) student.nameAr else student.nameEn,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = bi("ID ${student.universityId} · Attendance ${student.attendanceRate}%", "الرقم ${student.universityId} · الحضور ${student.attendanceRate}%"),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            StatusBadge(
-                status = attendanceBadgeStatus,
-                label = if (isArabic) student.attendanceStatus.labelAr else student.attendanceStatus.labelEn
-            )
-        }
-    }
-}
-
-@Composable
 private fun CourseMaterialItemCard(
     material: CourseMaterial,
     isArabic: Boolean,
@@ -821,83 +755,6 @@ private fun CourseMaterialItemCard(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = bi("Open details", "عرض التفاصيل"),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun CourseAssignmentRowCard(
-    assignment: Assignment,
-    isArabic: Boolean,
-    onClick: () -> Unit
-) {
-    val mappedStatus = when (assignment.status) {
-        AssignmentStatus.PENDING -> SguStatus.Pending
-        AssignmentStatus.SUBMITTED -> SguStatus.Submitted
-        AssignmentStatus.GRADED -> SguStatus.Approved
-        AssignmentStatus.LATE -> SguStatus.Rejected
-    }
-
-    SguSurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        variant = SguCardVariant.Outlined,
-        onClick = onClick
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            StatusBadge(
-                status = mappedStatus,
-                label = if (isArabic) assignment.status.labelAr else assignment.status.labelEn
-            )
-            Text(
-                text = bi("Due ${assignment.dueDate}", "الموعد ${assignment.dueDate}"),
-                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(modifier = Modifier.height(SguSpacing.sm))
-        Text(
-            text = if (isArabic) assignment.titleAr else assignment.titleEn,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(modifier = Modifier.height(SguSpacing.xs))
-        Text(
-            text = if (isArabic) assignment.descriptionAr else assignment.descriptionEn,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(modifier = Modifier.height(SguSpacing.sm))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = if (assignment.submittedScore != null) {
-                    bi(
-                        "Score: ${assignment.submittedScore} / ${assignment.maxScore}",
-                        "الدرجة: ${assignment.submittedScore} / ${assignment.maxScore}"
-                    )
-                } else {
-                    bi("Max score: ${assignment.maxScore} pts", "الدرجة القصوى: ${assignment.maxScore}")
-                },
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = MaterialTheme.colorScheme.primary
-            )
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

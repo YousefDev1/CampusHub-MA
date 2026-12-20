@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sgu.app.core.common.GuardedMutationExecutor
 import com.sgu.app.core.common.SguErrorFormatter
-import com.sgu.app.core.data.SguBackendMapper
+import com.sgu.app.core.data.mapper.MapperUtils
 import com.sgu.app.core.data.SguRemoteSyncService
 import com.sgu.app.core.data.SguSnapshotStore
 import com.sgu.app.core.data.UserSessionStore
@@ -101,7 +101,7 @@ class AdminViewModel @Inject constructor(
                         if (userSessionStore.currentGeneration() != opGeneration) return@launch
                         val (items, hasMore) = res.data
                         snapshotStore.update { data ->
-                            data.copy(users = SguBackendMapper.upsertById(data.users, items) { it.id })
+                            data.copy(users = MapperUtils.upsertById(data.users, items) { it.id })
                         }
                         _uiState.update { it.copy(usersPage = nextPage, usersHasMore = hasMore, isLoadingMoreUsers = false) }
                     }

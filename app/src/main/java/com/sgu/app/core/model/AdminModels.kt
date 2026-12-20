@@ -1,58 +1,10 @@
 package com.sgu.app.core.model
 
 import androidx.compose.runtime.Immutable
-
-enum class RequestStatus(
-    val labelEn: String,
-    val labelAr: String
-) {
-    PENDING("Pending", "قيد الانتظار"),
-    IN_REVIEW("In Review", "قيد المراجعة"),
-    INFO_REQUESTED("Info Requested", "مطلوب استكمال"),
-    APPROVED("Approved", "مقبول"),
-    REJECTED("Rejected", "مرفوض"),
-    COMPLETED("Completed", "مكتمل")
-}
-
-data class TimelineStep(
-    val id: String,
-    val titleEn: String,
-    val titleAr: String,
-    val actorEn: String,
-    val actorAr: String,
-    val timestamp: String,
-    val isCompleted: Boolean,
-    val isCurrent: Boolean = false,
-    val noteEn: String? = null,
-    val noteAr: String? = null
-)
+import kotlinx.serialization.Serializable
 
 @Immutable
-data class AdminRequest(
-    val id: String,
-    val titleEn: String,
-    val titleAr: String,
-    val typeEn: String,
-    val typeAr: String,
-    val requesterNameEn: String,
-    val requesterNameAr: String,
-    val requesterId: String,
-    val status: RequestStatus,
-    val createdAt: String,
-    val updatedAt: String,
-    val descriptionEn: String,
-    val descriptionAr: String,
-    val timeline: List<TimelineStep>,
-    val serviceCategoryEn: String = typeEn,
-    val serviceCategoryAr: String = typeAr,
-    val assignedOfficeEn: String = "",
-    val assignedOfficeAr: String = "",
-    val attachments: List<String> = emptyList(),
-    val staffNoteEn: String? = null,
-    val staffNoteAr: String? = null
-)
-
-@Immutable
+@Serializable
 data class FacultyItem(
     val id: String,
     val code: String,
@@ -65,6 +17,7 @@ data class FacultyItem(
     val activeCoursesCount: Int
 )
 
+@Serializable
 data class DepartmentItem(
     val id: String,
     val facultyId: String,
@@ -79,93 +32,13 @@ data class DepartmentItem(
     val coursesCount: Int
 )
 
-data class RolePermissionItem(
-    val id: String,
-    val role: UserRole,
-    val moduleEn: String,
-    val moduleAr: String,
-    val canView: Boolean,
-    val canCreate: Boolean,
-    val canEdit: Boolean,
-    val canApprove: Boolean,
-    val canDelete: Boolean
-)
-
-data class SystemActivityItem(
-    val id: String,
-    val titleEn: String,
-    val titleAr: String,
-    val subtitleEn: String,
-    val subtitleAr: String,
-    val metricValue: String,
-    val metricDelta: String,
-    val category: String,
-    val timestamp: String
-)
-
-data class AuditLogEntry(
-    val id: String,
-    val actionEn: String,
-    val actionAr: String,
-    val actorNameEn: String,
-    val actorNameAr: String,
-    val actorRole: UserRole,
-    val targetEn: String,
-    val targetAr: String,
-    val timestamp: String,
-    val ipAddress: String,
-    val severity: String
-)
-
 @Immutable
+@Serializable
 data class AnalyticsSummary(
     val totalUsers: Int = 0,
     val totalCourses: Int = 0,
     val totalEnrollments: Int = 0,
     val announcementsPublished: Int = 0,
-    val openSupportTickets: Int = 0,
     val eventsTotal: Int = 0,
     val systemTimestamp: String = ""
-)
-
-data class SystemSettingItem(
-    val id: String,
-    val key: String,
-    val valueJson: String,
-    val isPublic: Boolean = false,
-    val updatedAt: String = ""
-)
-
-data class BlockedUserItem(
-    val userId: String,
-    val name: String,
-    val email: String = "",
-    val blockedAt: String = ""
-)
-
-@Immutable
-data class PlatformPolicyConfig(
-    val maintenanceEnabled: Boolean = false,
-    val maintenanceBanner: String = "",
-    val minAndroidVersion: String = "",
-    val forceUpdate: Boolean = false,
-    val libraryMaxActiveLoans: Int = 5,
-    val libraryLoanDays: Int = 14,
-    val libraryReservationDays: Int = 3,
-    val registrationOpen: Boolean = true,
-    val registrationTermCode: String = "",
-    val chatEditWindowMinutes: Int = 15,
-    val chatMaxMediaAttachments: Int = 10,
-    val supportedLocales: List<String> = listOf("en", "ar"),
-    val pusherAppKey: String? = null,
-    val pusherCluster: String? = null,
-)
-
-@Immutable
-data class PaginatedListState(
-    val currentPage: Int = 1,
-    val lastPage: Int = 1,
-    val hasMore: Boolean = false,
-    val isLoadingMore: Boolean = false,
-    val nextCursor: String? = null,
 )

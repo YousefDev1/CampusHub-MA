@@ -72,8 +72,7 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                     }
                 }
             }
-            SguRoute.AdminDashboard,
-            SguRoute.AdminHome -> {
+            SguRoute.AdminDashboard -> {
                 viewModelScope.launch {
                     beginSync(showManualSpinner)
                     try {
@@ -357,7 +356,7 @@ internal fun SguAppState.execRefreshFromBackend() {
                 )
             }
             try {
-                when (val result = service.restoreSession(sessionDeviceId)) {
+                when (val result = service.restoreSession()) {
                     is ApiResult.Success -> {
                         if (authSessionGeneration.get() != opGeneration) return@launch
                         val hydration = result.data
@@ -375,8 +374,6 @@ internal fun SguAppState.execRefreshFromBackend() {
                                 it.copy(
                                     currentUser = userWithAvatar,
                                     data = mergedSnap,
-                                    privacySettings = hydration.privacySettings,
-                                    notificationPreferences = hydration.notificationPreferences,
                                     syncWarnings = hydration.syncWarnings,
                                     isOffline = false,
                                     screenErrorEn = null,

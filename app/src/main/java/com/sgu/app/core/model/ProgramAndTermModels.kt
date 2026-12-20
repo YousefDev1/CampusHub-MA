@@ -1,11 +1,13 @@
 package com.sgu.app.core.model
 
 import androidx.compose.runtime.Immutable
+import kotlinx.serialization.Serializable
 
 /**
  * Pure domain model for an academic degree program.
  */
 @Immutable
+@Serializable
 data class AcademicProgram(
     val id: String,
     val institutionId: String? = null,
@@ -21,6 +23,7 @@ data class AcademicProgram(
  * Pure domain model for an academic term / semester.
  */
 @Immutable
+@Serializable
 data class AcademicTerm(
     val id: String,
     val institutionId: String? = null,

@@ -1,11 +1,12 @@
 package com.sgu.app.features.academic
 
+import java.util.Locale
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,12 +17,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.FactCheck
-import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Grade
-import androidx.compose.material.icons.filled.HowToReg
-import androidx.compose.material.icons.filled.MeetingRoom
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -44,8 +41,6 @@ import com.sgu.app.core.designsystem.theme.SguSpacing
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.LocalBottomBarHeight
 import com.sgu.app.core.designsystem.theme.bi
-import java.util.Locale
-import kotlin.math.roundToInt
 
 private data class AcademicMenuTile(
     val titleEn: String,
@@ -66,18 +61,13 @@ fun CoursesListScreen(
     val isArabic = uiState.isArabic
     val user = uiState.currentUser
     val classesCount = uiState.data.timetable.size
-    val examsCount = uiState.data.exams.size
-    val enrolledCoursesCount = uiState.data.courses.count { it.isEnrolled }
-    val attTotal = uiState.data.attendanceRecords.sumOf { it.totalSessions }
-    val attAttended = uiState.data.attendanceRecords.sumOf { it.attendedSessions }
-    val attPct = if (attTotal > 0) ((attAttended.toFloat() / attTotal) * 100f).roundToInt() else null
 
     val menuItems = listOf(
         AcademicMenuTile(
-            titleEn = "Schedules",
-            titleAr = "الجداول والامتحانات",
-            subtitleEn = if (classesCount + examsCount > 0) "$classesCount classes · $examsCount exams" else "Timetable & exams",
-            subtitleAr = if (classesCount + examsCount > 0) "$classesCount محاضرة · $examsCount امتحان" else "الجدول الدراسي والامتحانات",
+            titleEn = "Timetable",
+            titleAr = "الجدول الدراسي",
+            subtitleEn = if (classesCount > 0) "$classesCount classes" else "Weekly class schedule",
+            subtitleAr = if (classesCount > 0) "$classesCount محاضرة" else "الجدول الأسبوعي للمحاضرات",
             icon = Icons.Default.CalendarMonth,
             accentColor = Color(0xFF2563EB),
             route = SguRoute.Timetable

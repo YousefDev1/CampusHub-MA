@@ -1,5 +1,7 @@
 package com.sgu.app.features.profile
 
+import java.util.Locale
+
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -29,18 +31,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.automirrored.outlined.Assignment
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.FactCheck
-import androidx.compose.material.icons.outlined.Grading
-import androidx.compose.material.icons.outlined.Publish
 import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.Icon
@@ -78,7 +73,6 @@ import com.sgu.app.core.designsystem.components.surfaces.SguCard
 import com.sgu.app.core.designsystem.components.surfaces.SguScreenBackdrop
 import com.sgu.app.core.designsystem.components.surfaces.outwardAmbientShadow
 import com.sgu.app.core.designsystem.theme.LocalBottomBarHeight
-import com.sgu.app.core.designsystem.theme.SguBackdropVariant
 import com.sgu.app.core.designsystem.theme.SguSurfaceElevation
 import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
@@ -86,11 +80,9 @@ import com.sgu.app.core.designsystem.theme.SguSurfaceTone
 import com.sgu.app.core.designsystem.theme.SguTheme
 import com.sgu.app.core.designsystem.theme.bi
 import com.sgu.app.core.model.UserRole
-import com.sgu.app.core.network.BackendConfig
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.SguAppState
 import com.sgu.app.state.logout
-import java.util.Locale
 
 internal val SAFE_USER_ID_REGEX = Regex("[^A-Za-z0-9_-]")
 
@@ -249,7 +241,6 @@ fun ProfileScreen(
 
     SguScreenBackdrop(
         modifier = modifier.fillMaxSize(),
-        variant = SguBackdropVariant.Profile,
     ) {
         Column(
             modifier = Modifier

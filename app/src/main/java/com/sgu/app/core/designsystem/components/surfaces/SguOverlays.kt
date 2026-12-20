@@ -39,18 +39,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import com.sgu.app.core.designsystem.components.buttons.SguDestructiveButton
-import com.sgu.app.core.designsystem.components.buttons.SguPrimaryButton
-import com.sgu.app.core.designsystem.components.buttons.SguTextButton
 import com.sgu.app.core.designsystem.theme.DarkBackground
-import com.sgu.app.core.designsystem.theme.LocalIsArabic
 import com.sgu.app.core.designsystem.theme.SguGradients
 import com.sgu.app.core.designsystem.theme.SguSurfaceElevation
 import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
-import com.sgu.app.core.designsystem.theme.SguSurfaceTone
-import com.sgu.app.core.designsystem.theme.bi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,85 +92,6 @@ fun SguBottomSheet(
             }
             content()
             Spacer(modifier = Modifier.height(16.dp))
-        }
-    }
-}
-
-@Composable
-fun SguDialog(
-    onDismissRequest: () -> Unit,
-    title: String,
-    message: String,
-    confirmLabel: String,
-    onConfirm: () -> Unit,
-    modifier: Modifier = Modifier,
-    dismissLabel: String = bi("Cancel", "إلغاء", LocalIsArabic.current),
-    icon: ImageVector? = null,
-    isDestructive: Boolean = false
-) {
-    val surfaceColors = SguSurfaceTheme.colors
-    Dialog(onDismissRequest = onDismissRequest) {
-        SguSurface(
-            modifier = modifier.fillMaxWidth(),
-            tone = SguSurfaceTone.Thick,
-            shape = SguSurfaceShapes.dialog,
-            elevation = SguSurfaceElevation.modal
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp)
-            ) {
-                if (icon != null) {
-                    Surface(
-                        modifier = Modifier.size(48.dp),
-                        shape = RectangleShape,
-                        color = if (isDestructive) {
-                            MaterialTheme.colorScheme.errorContainer
-                        } else {
-                            MaterialTheme.colorScheme.primaryContainer
-                        }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = if (isDestructive) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                }
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = surfaceColors.textPrimary
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = surfaceColors.textSecondary
-                )
-                Spacer(modifier = Modifier.height(20.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SguTextButton(text = dismissLabel, onClick = onDismissRequest)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    if (isDestructive) {
-                        SguDestructiveButton(text = confirmLabel, onClick = onConfirm)
-                    } else {
-                        SguPrimaryButton(text = confirmLabel, onClick = onConfirm)
-                    }
-                }
-            }
         }
     }
 }

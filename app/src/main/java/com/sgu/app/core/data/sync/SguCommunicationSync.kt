@@ -1,19 +1,9 @@
 package com.sgu.app.core.data
 
-import com.sgu.app.core.data.mapper.MapperUtils
-import com.sgu.app.core.data.mapper.toDomain
 import com.sgu.app.core.model.*
 import com.sgu.app.core.network.*
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 
 
 suspend fun SguRemoteSyncService.registerEvent(eventPublicId: String): ApiResult<EventRegistrationDto> =
@@ -22,33 +12,11 @@ suspend fun SguRemoteSyncService.registerEvent(eventPublicId: String): ApiResult
 suspend fun SguRemoteSyncService.unregisterEvent(eventPublicId: String): ApiResult<Unit> =
     apiClient.unregisterEvent(eventPublicId)
 
-suspend fun SguRemoteSyncService.submitEventFeedback(eventPublicId: String, rating: Int, comment: String?): ApiResult<Unit> =
-    apiClient.submitEventFeedback(eventPublicId, EventFeedbackRequest(rating, comment))
-
 suspend fun SguRemoteSyncService.markNotificationRead(notificationPublicId: String): ApiResult<Unit> =
     apiClient.markNotificationRead(notificationPublicId)
 
 suspend fun SguRemoteSyncService.markAllNotificationsRead(): ApiResult<Unit> =
     apiClient.markAllNotificationsRead()
-
-suspend fun SguRemoteSyncService.updateNotificationPreferences(
-    channel: String,
-    category: String,
-    isEnabled: Boolean,
-    quietHoursStart: String? = null,
-    quietHoursEnd: String? = null,
-): ApiResult<Unit> {
-    return apiClient.updateNotificationPreferences(
-        NotificationPreferencesRequest(
-            channel = channel,
-            category = category,
-            is_enabled = isEnabled,
-            quiet_hours_start = quietHoursStart,
-            quiet_hours_end = quietHoursEnd,
-        )
-    )
-}
-
 
 suspend fun SguRemoteSyncService.markAnnouncementRead(id: String): ApiResult<Unit> = apiClient.markAnnouncementRead(id)
 

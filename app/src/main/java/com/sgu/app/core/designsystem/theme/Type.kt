@@ -23,7 +23,6 @@ val ThmanyahSans = FontFamily(
  * - Arabic text: Thmanyah Sans (custom brand font).
  * - Latin / numbers: system SansSerif fallback inside ThmanyahSans font stack.
  * - Avoids Thin/Light weights for body text (accessibility — Apple HIG).
- * - Tabular numerals ("tnum") in [SguTextStyles] for GPAs, scores, times.
  */
 val SguTypography = Typography(
     displayLarge = TextStyle(
@@ -127,46 +126,3 @@ val SguTypography = Typography(
         letterSpacing = 0.35.sp
     )
 )
-
-/**
- * Utility typographic styles with tabular numerals ("tnum") for academic figures:
- * GPAs, grade scores, course codes, timetable slots, and analytics counters.
- */
-object SguTextStyles {
-    val tabularDisplay = TextStyle(
-        fontFamily = ThmanyahSans,
-        fontWeight = FontWeight.Black,
-        fontSize = 28.sp,
-        lineHeight = 34.sp,
-        fontFeatureSettings = "tnum"
-    )
-    val tabularMetric = TextStyle(
-        fontFamily = ThmanyahSans,
-        fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        fontFeatureSettings = "tnum"
-    )
-    val tabularBody = TextStyle(
-        fontFamily = ThmanyahSans,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        fontFeatureSettings = "tnum"
-    )
-    val tabularLabel = TextStyle(
-        fontFamily = ThmanyahSans,
-        fontWeight = FontWeight.Bold,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        fontFeatureSettings = "tnum"
-    )
-    val courseCode = TextStyle(
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.4.sp,
-        fontFeatureSettings = "tnum"
-    )
-}

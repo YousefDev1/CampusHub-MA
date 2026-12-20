@@ -1,7 +1,9 @@
 package com.sgu.app.core.model
 
 import androidx.compose.runtime.Immutable
+import kotlinx.serialization.Serializable
 
+@Serializable
 enum class GradeStatus(
     val labelEn: String,
     val labelAr: String
@@ -12,55 +14,8 @@ enum class GradeStatus(
     PUBLISHED("Published", "منشور")
 }
 
-enum class AssignmentStatus(
-    val labelEn: String,
-    val labelAr: String
-) {
-    PENDING("Pending", "قيد الانتظار"),
-    SUBMITTED("Submitted", "تم التسليم"),
-    GRADED("Graded", "تم التقييم"),
-    LATE("Late", "متأخر")
-}
-
-enum class AttendanceStatus(
-    val labelEn: String,
-    val labelAr: String
-) {
-    PRESENT("Present", "حاضر"),
-    ABSENT("Absent", "غائب"),
-    EXCUSED("Excused", "بعذر"),
-    LATE("Late", "متأخر")
-}
-
-enum class ExcuseStatus(
-    val labelEn: String,
-    val labelAr: String
-) {
-    PENDING("Pending", "قيد الانتظار"),
-    APPROVED("Approved", "مقبول"),
-    REJECTED("Rejected", "مرفوض")
-}
-
 @Immutable
-data class AttendanceExcuse(
-    val id: String,
-    val attendanceRecordId: String,
-    val studentId: String,
-    val studentNameEn: String,
-    val studentNameAr: String,
-    val courseCode: String,
-    val courseNameEn: String,
-    val courseNameAr: String,
-    val sessionDate: String,
-    val reason: String,
-    val status: ExcuseStatus,
-    val attachmentMediaId: String? = null,
-    val reviewNote: String? = null,
-    val submittedAt: String = "",
-    val reviewedAt: String? = null,
-)
-
-@Immutable
+@Serializable
 data class Course(
     val id: String,
     val code: String,
@@ -87,10 +42,10 @@ data class Course(
     val offeringId: String = "",
     val prerequisiteCodes: List<String> = emptyList(),
     val numericId: String = "",
-    val institutionNumericId: String = "",
-    val departmentNumericId: String = ""
+    val institutionNumericId: String = ""
 )
 
+@Serializable
 data class CourseMaterial(
     val id: String,
     val courseId: String,
@@ -109,19 +64,7 @@ data class CourseMaterial(
     val courseOfferingId: String = ""
 )
 
-data class CourseStudent(
-    val id: String,
-    val universityId: String,
-    val nameEn: String,
-    val nameAr: String,
-    val email: String,
-    val avatarInitials: String,
-    val attendanceRate: Int,
-    val currentScore: Double,
-    val attendanceStatus: AttendanceStatus = AttendanceStatus.PRESENT,
-    val courseId: String = ""
-)
-
+@Serializable
 data class EnrollmentRecord(
     val id: String,
     val courseId: String,
@@ -139,26 +82,8 @@ data class EnrollmentRecord(
     val enrolledAt: String
 )
 
-data class Assignment(
-    val id: String,
-    val courseId: String,
-    val courseCode: String,
-    val titleEn: String,
-    val titleAr: String,
-    val descriptionEn: String,
-    val descriptionAr: String,
-    val dueDate: String,
-    val status: AssignmentStatus,
-    val maxScore: Int,
-    val submittedScore: Int? = null,
-    val submissionNote: String? = null,
-    val attachmentName: String? = null,
-    val feedbackEn: String? = null,
-    val feedbackAr: String? = null,
-    val submittedAt: String? = null
-)
-
 @Immutable
+@Serializable
 data class GradeItem(
     val id: String,
     val courseId: String,
@@ -184,6 +109,7 @@ data class GradeItem(
     val approvedByAr: String? = null
 )
 
+@Serializable
 data class TranscriptEntry(
     val id: String,
     val semesterEn: String,
@@ -197,21 +123,8 @@ data class TranscriptEntry(
     val semesterGpa: Double
 )
 
-data class InstructorFeedback(
-    val id: String,
-    val courseId: String,
-    val courseCode: String,
-    val assessmentTitleEn: String,
-    val assessmentTitleAr: String,
-    val instructorEn: String,
-    val instructorAr: String,
-    val commentEn: String,
-    val commentAr: String,
-    val scoreLabel: String,
-    val timestamp: String
-)
-
 @Immutable
+@Serializable
 data class StudentGradeRow(
     val id: String,
     val courseId: String,
@@ -234,6 +147,7 @@ data class StudentGradeRow(
 )
 
 @Immutable
+@Serializable
 data class TimetableEntry(
     val id: String,
     val courseId: String,
@@ -256,6 +170,7 @@ data class TimetableEntry(
     val offeringId: String = "",
 )
 
+@Serializable
 data class RoomBuildingInfo(
     val id: String,
     val roomCode: String,
@@ -270,55 +185,4 @@ data class RoomBuildingInfo(
     val facilitiesAr: List<String>,
     val directionsEn: String,
     val directionsAr: String
-)
-
-data class ExamItem(
-    val id: String,
-    val courseId: String,
-    val courseCode: String,
-    val courseNameEn: String,
-    val courseNameAr: String,
-    val examTypeEn: String,
-    val examTypeAr: String,
-    val date: String,
-    val time: String,
-    val durationMinutes: Int,
-    val hall: String,
-    val seatNumber: String,
-    val buildingEn: String = "",
-    val buildingAr: String = "",
-    val instructionsEn: String = "",
-    val instructionsAr: String = "",
-    val reminderEnabled: Boolean = false
-)
-
-data class ExamNotification(
-    val id: String,
-    val examId: String,
-    val courseCode: String,
-    val titleEn: String,
-    val titleAr: String,
-    val messageEn: String,
-    val messageAr: String,
-    val timestamp: String,
-    val isUrgent: Boolean = false,
-    val isRead: Boolean = false
-)
-
-data class AttendanceRecord(
-    val id: String,
-    val courseId: String,
-    val courseCode: String,
-    val courseNameEn: String,
-    val courseNameAr: String,
-    val date: String,
-    val status: AttendanceStatus,
-    val attendedSessions: Int,
-    val totalSessions: Int,
-    val studentId: String = "",
-    val studentNameEn: String = "",
-    val studentNameAr: String = "",
-    val sessionTitleEn: String = "",
-    val sessionTitleAr: String = "",
-    val classSessionId: String = ""
 )

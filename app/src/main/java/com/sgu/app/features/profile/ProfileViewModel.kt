@@ -6,10 +6,7 @@ import com.sgu.app.core.data.SguRemoteSyncService
 import com.sgu.app.core.data.SguSnapshotStore
 import com.sgu.app.core.data.UserSessionStore
 import com.sgu.app.core.data.getMediaDownloadUrl
-import com.sgu.app.core.data.updateNotificationPreferences
 import com.sgu.app.core.data.uploadMediaToR2
-import com.sgu.app.core.model.NotificationPreferences
-import com.sgu.app.core.model.PrivacySettings
 import com.sgu.app.core.model.User
 import com.sgu.app.core.network.ApiResult
 import com.sgu.app.core.network.AppPreferencesStorage
@@ -19,8 +16,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -44,10 +39,6 @@ class ProfileViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(
         ProfileUiState(
             user = userSessionStore.state.value.currentUser,
-            notificationPreferences = userSessionStore.state.value.notificationPreferences,
-            privacySettings = userSessionStore.state.value.privacySettings,
-            activeSessions = snapshotStore.current().activeSessions,
-            pendingTwoFactorSetup = userSessionStore.state.value.pendingTwoFactorSetup,
             isOffline = userSessionStore.state.value.isOffline,
         )
     )
@@ -65,61 +56,17 @@ class ProfileViewModel @Inject constructor(
                     if (generationChanged || !session.isAuthenticated) {
                         ProfileUiState(
                             user = session.currentUser,
-                            notificationPreferences = session.notificationPreferences,
-                            privacySettings = session.privacySettings,
-                            activeSessions = snapshotStore.current().activeSessions,
-                            pendingTwoFactorSetup = session.pendingTwoFactorSetup,
                             isOffline = session.isOffline,
                         )
                     } else {
                         current.copy(
                             user = session.currentUser,
-                            notificationPreferences = session.notificationPreferences,
-                            privacySettings = session.privacySettings,
-                            pendingTwoFactorSetup = session.pendingTwoFactorSetup,
                             isOffline = session.isOffline,
                         )
                     }
                 }
             }
         }
-        viewModelScope.launch {
-            snapshotStore.snapshotFlow.collect { snap ->
-                _uiState.update { current ->
-                    if (current.activeSessions == snap.activeSessions) current
-                    else current.copy(activeSessions = snap.activeSessions)
-                }
-            }
-        }
-    }
-
-    /**
-     * Seeds initial state in standalone unit tests where [com.sgu.app.state.SguAppState] is not running.
-     */
-    fun bindInitialState(
-        user: User,
-        notificationPreferences: NotificationPreferences = NotificationPreferences(),
-        privacySettings: PrivacySettings = PrivacySettings(),
-    ) {
-        userSessionStore.update {
-            it.copy(
-                isAuthenticated = user.id.isNotBlank(),
-                currentUser = user,
-                notificationPreferences = notificationPreferences,
-                privacySettings = privacySettings,
-            )
-        }
-    }
-
-    fun clearBanner() {
-        _uiState.update {
-            it.copy(bannerMessageEn = null, bannerMessageAr = null, isBannerError = false)
-        }
-    }
-
-    fun dismissTwoFactorSetup() {
-        userSessionStore.update { it.copy(pendingTwoFactorSetup = null) }
-        _uiState.update { it.copy(pendingTwoFactorSetup = null) }
     }
 
     private fun isOffline(): Boolean =
@@ -306,7 +253,7 @@ class ProfileViewModel @Inject constructor(
                 val mediaId = confirmed.effectiveMediaId.takeIf { it.isNotBlank() }
                 val resolvedUrl = mediaId?.let { id ->
                     (syncService.getMediaDownloadUrl(id) as? ApiResult.Success)?.data
-                } ?: confirmed.url
+                }
 
                 when (
                     val profileRes = syncService.updateProfile(
@@ -374,153 +321,6 @@ class ProfileViewModel @Inject constructor(
             } finally {
                 inFlightActionKeys.remove("update_avatar")
                 _uiState.update { it.copy(isUploadingAvatar = false) }
-            }
-        }
-    }
-
-    fun updateNotificationPreferences(preferences: NotificationPreferences) {
-        if (isOffline()) {
-            _uiState.update {
-                it.copy(
-                    bannerMessageEn = "No internet connection. Please reconnect and try again.",
-                    bannerMessageAr = "لا يوجد اتصال بالإنترنت. يرجى إعادة المحاولة.",
-                    isBannerError = true,
-                )
-            }
-            return
-        }
-        if (!inFlightActionKeys.add("update_notif_prefs")) return
-
-        val prev = _uiState.value.notificationPreferences
-        val opGeneration = userSessionStore.currentGeneration()
-        val quietStart = if (preferences.quietHoursEnabled) "22:00:00" else null
-        val quietEnd = if (preferences.quietHoursEnabled) "07:00:00" else null
-
-        val updates = buildList {
-            if (prev.academicUpdates != preferences.academicUpdates) add(Triple("push", "academic", preferences.academicUpdates))
-            if (prev.gradePublished != preferences.gradePublished) add(Triple("push", "grades", preferences.gradePublished))
-            if (prev.attendanceAlerts != preferences.attendanceAlerts) add(Triple("push", "attendance", preferences.attendanceAlerts))
-            if (prev.announcements != preferences.announcements) add(Triple("push", "announcements", preferences.announcements))
-            if (prev.chatMessages != preferences.chatMessages) add(Triple("push", "messages", preferences.chatMessages))
-            if (prev.universityEvents != preferences.universityEvents) add(Triple("push", "events", preferences.universityEvents))
-            if (prev.serviceRequests != preferences.serviceRequests) add(Triple("push", "services", preferences.serviceRequests))
-            if (prev.socialActivity != preferences.socialActivity) add(Triple("push", "social", preferences.socialActivity))
-            if (prev.emailDigest != preferences.emailDigest) add(Triple("email", "digest", preferences.emailDigest))
-            if (isEmpty()) add(Triple("push", "academic", preferences.academicUpdates))
-        }
-
-        viewModelScope.launch {
-            try {
-                var committed = prev
-                var failure: ApiResult<Unit>? = null
-                for ((channel, category, enabled) in updates) {
-                    val res = syncService.updateNotificationPreferences(
-                        channel = channel,
-                        category = category,
-                        isEnabled = enabled,
-                        quietHoursStart = quietStart,
-                        quietHoursEnd = quietEnd,
-                    )
-                    if (res is ApiResult.Success) {
-                        committed = when (category) {
-                            "academic" -> committed.copy(academicUpdates = enabled)
-                            "grades" -> committed.copy(gradePublished = enabled)
-                            "attendance" -> committed.copy(attendanceAlerts = enabled)
-                            "announcements" -> committed.copy(announcements = enabled)
-                            "messages" -> committed.copy(chatMessages = enabled)
-                            "events" -> committed.copy(universityEvents = enabled)
-                            "services" -> committed.copy(serviceRequests = enabled)
-                            "social" -> committed.copy(socialActivity = enabled)
-                            "digest" -> committed.copy(emailDigest = enabled)
-                            else -> committed
-                        }.copy(quietHoursEnabled = preferences.quietHoursEnabled)
-                    } else {
-                        failure = res
-                        break
-                    }
-                }
-                if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                if (failure == null) {
-                    userSessionStore.update { it.copy(notificationPreferences = preferences) }
-                    _uiState.update {
-                        it.copy(
-                            notificationPreferences = preferences,
-                            bannerMessageEn = "Notification preferences saved.",
-                            bannerMessageAr = "تم حفظ تفضيلات الإشعارات.",
-                            isBannerError = false,
-                        )
-                    }
-                } else {
-                    userSessionStore.update { it.copy(notificationPreferences = committed) }
-                    val (en, ar) = formatErrorMessage(failure, "Failed to save notification preferences.", "تعذر حفظ تفضيلات الإشعارات.")
-                    _uiState.update {
-                        it.copy(
-                            notificationPreferences = committed,
-                            bannerMessageEn = en,
-                            bannerMessageAr = ar,
-                            isBannerError = true,
-                        )
-                    }
-                }
-            } finally {
-                inFlightActionKeys.remove("update_notif_prefs")
-            }
-        }
-    }
-
-    fun updatePrivacySettings(settings: PrivacySettings) {
-        if (isOffline()) {
-            _uiState.update {
-                it.copy(
-                    bannerMessageEn = "No internet connection. Please reconnect and try again.",
-                    bannerMessageAr = "لا يوجد اتصال بالإنترنت. يرجى إعادة المحاولة.",
-                    isBannerError = true,
-                )
-            }
-            return
-        }
-        if (!inFlightActionKeys.add("update_privacy")) return
-
-        val opGeneration = userSessionStore.currentGeneration()
-        val privacyObj = buildJsonObject {
-            put("show_profile_to_students", settings.showProfileToStudents)
-            put("show_email", settings.showEmail)
-            put("show_phone", settings.showPhone)
-            put("allow_direct_messages", settings.allowDirectMessages)
-            put("show_online_status", settings.showOnlineStatus)
-            put("share_academic_badges", settings.shareAcademicBadges)
-        }
-
-        viewModelScope.launch {
-            try {
-                when (val res = syncService.updatePrivacySettings(privacyObj)) {
-                    is ApiResult.Success -> {
-                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                        userSessionStore.update { it.copy(privacySettings = settings) }
-                        _uiState.update {
-                            it.copy(
-                                privacySettings = settings,
-                                bannerMessageEn = "Privacy settings saved.",
-                                bannerMessageAr = "تم حفظ إعدادات الخصوصية.",
-                                isBannerError = false,
-                            )
-                        }
-                    }
-                    else -> {
-                        if (userSessionStore.currentGeneration() == opGeneration) {
-                            val (en, ar) = formatErrorMessage(res, "Failed to save privacy settings.", "تعذر حفظ إعدادات الخصوصية.")
-                            _uiState.update {
-                                it.copy(
-                                    bannerMessageEn = en,
-                                    bannerMessageAr = ar,
-                                    isBannerError = true,
-                                )
-                            }
-                        }
-                    }
-                }
-            } finally {
-                inFlightActionKeys.remove("update_privacy")
             }
         }
     }

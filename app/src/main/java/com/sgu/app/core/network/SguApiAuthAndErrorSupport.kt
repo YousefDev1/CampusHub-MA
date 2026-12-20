@@ -1,41 +1,35 @@
 package com.sgu.app.core.network
 
-import com.sgu.app.BuildConfig
 
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.KSerializer
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import okhttp3.Cache
-import okhttp3.CacheControl
-import okhttp3.ConnectionPool
-import okhttp3.Dispatcher
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
-import okhttp3.logging.HttpLoggingInterceptor
-import java.io.File
 import java.io.IOException
-import java.net.SocketTimeoutException
-import java.util.concurrent.ConcurrentHashMap
-import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 
 internal fun SguApiClient.isTerminalRefreshStatus(statusCode: Int): Boolean =
     statusCode == 401 || statusCode == 403 || statusCode == 422
+
+internal sealed interface AccessTokenResolution {
+    data class Ready(val token: String?, val generation: Long) : AccessTokenResolution
+    data class Failed(val result: ApiResult<Nothing>) : AccessTokenResolution
+}
+
+internal data class UnauthorizedRenewal(
+    val token: String?,
+    val generation: Long,
+    val networkError: ApiResult.NetworkError? = null,
+)
+
+/** Must be called while holding [refreshLock]. */
+internal fun SguApiClient.resetSessionLocked() {
+    tokenStorage.clear()
+    sessionGeneration++
+    lastDeltaEtag = null
+    lastDeltaResponse = null
+}
 
 internal fun SguApiClient.expireSessionLocked(expectedToken: String?, expectedGeneration: Long) {
     val shouldNotify = synchronized(refreshLock) {
@@ -43,10 +37,7 @@ internal fun SguApiClient.expireSessionLocked(expectedToken: String?, expectedGe
         val generationMatches = sessionGeneration == expectedGeneration
         val tokenMatches = expectedToken == null || currentToken == expectedToken || currentToken.isNullOrBlank()
         if (generationMatches && tokenMatches) {
-            tokenStorage.clear()
-            sessionGeneration++
-            lastDeltaEtag = null
-            lastDeltaResponse = null
+            resetSessionLocked()
             true
         } else {
             false
@@ -57,21 +48,66 @@ internal fun SguApiClient.expireSessionLocked(expectedToken: String?, expectedGe
     }
 }
 
-internal fun <T> SguApiClient.handleUnauthorizedAndRetry(
-    url: okhttp3.HttpUrl,
-    method: String,
-    jsonBody: String?,
+/**
+ * Resolves the bearer token for a new request, refreshing it under [refreshLock]
+ * when the access token is blank.
+ */
+internal fun SguApiClient.resolveRequestAuth(requiresAuth: Boolean): AccessTokenResolution {
+    if (!requiresAuth) return AccessTokenResolution.Ready(null, sessionGeneration)
+    val (token, generation) = synchronized(refreshLock) {
+        tokenStorage.getAccessToken() to sessionGeneration
+    }
+    if (!token.isNullOrBlank()) return AccessTokenResolution.Ready(token, generation)
+
+    var activeGeneration = generation
+    val refreshRes = synchronized(refreshLock) {
+        val latest = tokenStorage.getAccessToken()
+        if (!latest.isNullOrBlank()) {
+            activeGeneration = sessionGeneration
+            ApiResult.Success(RefreshResponseData(access_token = latest, refresh_token = tokenStorage.getRefreshToken().orEmpty()))
+        } else {
+            val latestRefresh = tokenStorage.getRefreshToken()
+            if (latestRefresh.isNullOrBlank()) {
+                null
+            } else {
+                activeGeneration = sessionGeneration
+                performRefreshLocked(latestRefresh)
+            }
+        }
+    }
+    if (refreshRes == null) {
+        expireSessionLocked(expectedToken = null, expectedGeneration = generation)
+        return AccessTokenResolution.Failed(
+            ApiResult.HttpError(
+                statusCode = 401,
+                code = "UNAUTHENTICATED",
+                message = "Authentication required.",
+            )
+        )
+    }
+    return when (refreshRes) {
+        is ApiResult.Success -> AccessTokenResolution.Ready(refreshRes.data.access_token, activeGeneration)
+        is ApiResult.HttpError -> {
+            if (isTerminalRefreshStatus(refreshRes.statusCode)) {
+                expireSessionLocked(expectedToken = null, expectedGeneration = activeGeneration)
+            }
+            AccessTokenResolution.Failed(refreshRes)
+        }
+        is ApiResult.NetworkError -> AccessTokenResolution.Failed(refreshRes)
+    }
+}
+
+/**
+ * Handles a 401 response by rotating the token under [refreshLock] exactly once,
+ * reusing an already-rotated token from a concurrent request when available.
+ */
+internal fun SguApiClient.renewAfterUnauthorized(
     failedAccessToken: String?,
     requestGeneration: Long,
-    idempotencyKey: String?,
-    originalResponse: Response,
-    extraHeaders: Map<String, String> = emptyMap(),
-    allowNotModified: Boolean = false,
-    onSuccess: (bodyText: String, statusCode: Int, requestId: String?) -> ApiResult<T>,
-): ApiResult<T> {
-    var refreshNetworkError: ApiResult.NetworkError? = null
-    var terminalSessionExpired = false
+): UnauthorizedRenewal {
     var activeGeneration = requestGeneration
+    var terminalSessionExpired = false
+    var refreshNetworkError: ApiResult.NetworkError? = null
     val refreshedToken: String? = synchronized(refreshLock) {
         val latestToken = tokenStorage.getAccessToken()
         // Another login or concurrent request already rotated the token; reuse it without replaying refresh_token.
@@ -82,10 +118,7 @@ internal fun <T> SguApiClient.handleUnauthorizedAndRetry(
 
         val refreshToken = tokenStorage.getRefreshToken()
         if (refreshToken.isNullOrBlank()) {
-            tokenStorage.clear()
-            sessionGeneration++
-            lastDeltaEtag = null
-            lastDeltaResponse = null
+            resetSessionLocked()
             terminalSessionExpired = true
             return@synchronized null
         }
@@ -97,10 +130,7 @@ internal fun <T> SguApiClient.handleUnauthorizedAndRetry(
             }
             is ApiResult.HttpError -> {
                 if (isTerminalRefreshStatus(refreshResult.statusCode)) {
-                    tokenStorage.clear()
-                    sessionGeneration++
-                    lastDeltaEtag = null
-                    lastDeltaResponse = null
+                    resetSessionLocked()
                     terminalSessionExpired = true
                 }
                 null
@@ -115,16 +145,32 @@ internal fun <T> SguApiClient.handleUnauthorizedAndRetry(
     if (terminalSessionExpired) {
         onSessionExpired()
     }
-    refreshNetworkError?.let { return it }
-    if (refreshedToken.isNullOrBlank()) {
+    return UnauthorizedRenewal(refreshedToken, activeGeneration, refreshNetworkError)
+}
+
+internal fun <T> SguApiClient.handleUnauthorizedAndRetry(
+    url: okhttp3.HttpUrl,
+    method: String,
+    jsonBody: String?,
+    failedAccessToken: String?,
+    requestGeneration: Long,
+    idempotencyKey: String?,
+    originalResponse: Response,
+    extraHeaders: Map<String, String> = emptyMap(),
+    allowNotModified: Boolean = false,
+    onSuccess: (bodyText: String, statusCode: Int, requestId: String?) -> ApiResult<T>,
+): ApiResult<T> {
+    val renewal = renewAfterUnauthorized(failedAccessToken, requestGeneration)
+    renewal.networkError?.let { return it }
+    if (renewal.token.isNullOrBlank()) {
         return parseResponse(originalResponse, onSuccess)
     }
 
-    val retryRequest = buildRequest(url, method, jsonBody, refreshedToken, idempotencyKey, extraHeaders)
+    val retryRequest = buildRequest(url, method, jsonBody, renewal.token, idempotencyKey, extraHeaders)
     return try {
         client.newCall(retryRequest).execute().use { retryResponse ->
             if (retryResponse.code == 401) {
-                expireSessionLocked(expectedToken = refreshedToken, expectedGeneration = activeGeneration)
+                expireSessionLocked(expectedToken = renewal.token, expectedGeneration = renewal.generation)
             }
             if (retryResponse.code == 304 && allowNotModified) {
                 return onSuccess(

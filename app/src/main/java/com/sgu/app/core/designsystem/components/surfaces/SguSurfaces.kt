@@ -39,21 +39,18 @@ import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.SguSurfaceTone
 
-@Suppress("UNUSED_PARAMETER")
 @Composable
 fun SguSurface(
     modifier: Modifier = Modifier,
     tone: SguSurfaceTone = SguSurfaceTone.Regular,
     shape: Shape = SguSurfaceShapes.card,
     elevation: Dp = SguSurfaceElevation.card,
-    accentGlow: Color? = null,
-    tintOverride: Color? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val surfaceColors = SguSurfaceTheme.colors
     val isDark = MaterialTheme.colorScheme.background == DarkBackground
     val isSubtle = tone == SguSurfaceTone.UltraThin
-    val solidColor = tintOverride ?: if (isDark) {
+    val solidColor = if (isDark) {
         when (tone) {
             SguSurfaceTone.UltraThin -> Color(0xFF111A2C)
             SguSurfaceTone.Thick -> Color(0xFF111827)
@@ -160,7 +157,6 @@ fun SguCard(
     onClick: (() -> Unit)? = null,
     tone: SguSurfaceTone = SguSurfaceTone.Regular,
     shape: Shape = SguSurfaceShapes.card,
-    accentGlow: Color? = null,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -188,8 +184,7 @@ fun SguCard(
         ) {
             SguSurface(
                 tone = tone,
-                shape = shape,
-                accentGlow = accentGlow
+                shape = shape
             ) {
                 Column(modifier = Modifier.padding(contentPadding), content = content)
             }
@@ -198,8 +193,7 @@ fun SguCard(
         SguSurface(
             modifier = cardModifier,
             tone = tone,
-            shape = shape,
-            accentGlow = accentGlow
+            shape = shape
         ) {
             Column(modifier = Modifier.padding(contentPadding), content = content)
         }

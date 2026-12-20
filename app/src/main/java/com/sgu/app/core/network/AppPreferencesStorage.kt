@@ -2,7 +2,6 @@ package com.sgu.app.core.network
 
 import android.content.Context
 import android.content.SharedPreferences
-import java.io.File
 
 /**
  * Lightweight, persistent storage for user UI preferences (language, appearance),
@@ -13,8 +12,6 @@ interface AppPreferencesStorage {
     fun setIsArabic(isArabic: Boolean)
     fun getIsDarkTheme(): Boolean?
     fun setIsDarkTheme(isDarkTheme: Boolean)
-    fun getHasCompletedOnboarding(): Boolean = false
-    fun setHasCompletedOnboarding(completed: Boolean) {}
     fun getCachedUserJson(): String?
     fun setCachedUserJson(json: String?)
     fun getCachedSnapshotJson(): String? = null
@@ -27,7 +24,6 @@ interface AppPreferencesStorage {
 class InMemoryAppPreferences(
     initialIsArabic: Boolean? = null,
     initialIsDarkTheme: Boolean? = null,
-    initialHasCompletedOnboarding: Boolean = false,
     initialCachedUserJson: String? = null,
     initialCachedSnapshotJson: String? = null,
 ) : AppPreferencesStorage {
@@ -36,9 +32,6 @@ class InMemoryAppPreferences(
 
     @Volatile
     private var isDarkTheme: Boolean? = initialIsDarkTheme
-
-    @Volatile
-    private var hasCompletedOnboarding: Boolean = initialHasCompletedOnboarding
 
     @Volatile
     private var cachedUserJson: String? = initialCachedUserJson
@@ -50,8 +43,6 @@ class InMemoryAppPreferences(
     override fun setIsArabic(isArabic: Boolean) { this.isArabic = isArabic }
     override fun getIsDarkTheme(): Boolean? = isDarkTheme
     override fun setIsDarkTheme(isDarkTheme: Boolean) { this.isDarkTheme = isDarkTheme }
-    override fun getHasCompletedOnboarding(): Boolean = hasCompletedOnboarding
-    override fun setHasCompletedOnboarding(completed: Boolean) { this.hasCompletedOnboarding = completed }
     override fun getCachedUserJson(): String? = cachedUserJson
     override fun setCachedUserJson(json: String?) { this.cachedUserJson = json }
     override fun getCachedSnapshotJson(): String? = cachedSnapshotJson
@@ -93,13 +84,6 @@ class SharedPreferencesAppPreferences(context: Context) : AppPreferencesStorage 
         prefs.edit().putBoolean(KEY_IS_DARK_THEME, isDarkTheme).apply()
     }
 
-    override fun getHasCompletedOnboarding(): Boolean =
-        prefs.getBoolean(KEY_HAS_COMPLETED_ONBOARDING, false)
-
-    override fun setHasCompletedOnboarding(completed: Boolean) {
-        prefs.edit().putBoolean(KEY_HAS_COMPLETED_ONBOARDING, completed).apply()
-    }
-
     override fun getCachedUserJson(): String? {
         val encrypted = userProfileStore.readSnapshotJson()
         if (!encrypted.isNullOrBlank()) return encrypted
@@ -127,7 +111,6 @@ class SharedPreferencesAppPreferences(context: Context) : AppPreferencesStorage 
         const val PREFS_NAME = "sgu_app_preferences"
         const val KEY_IS_ARABIC = "pref_is_arabic"
         const val KEY_IS_DARK_THEME = "pref_is_dark_theme"
-        const val KEY_HAS_COMPLETED_ONBOARDING = "pref_has_completed_onboarding"
         const val KEY_CACHED_USER = "pref_cached_user_v1"
     }
 }

@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,12 +13,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -28,31 +25,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sgu.app.core.designsystem.components.buttons.SguDestructiveButton
-import com.sgu.app.core.designsystem.components.buttons.SguSecondaryButton
 import com.sgu.app.core.designsystem.components.cards.SguAvatar
 import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
-import com.sgu.app.core.designsystem.components.feedback.SguConfirmationDialog
 import com.sgu.app.core.designsystem.components.feedback.SguDetailSkeleton
 import com.sgu.app.core.designsystem.components.feedback.SguTagChip
 import com.sgu.app.core.designsystem.components.navigation.SguTopBar
 import com.sgu.app.core.designsystem.components.surfaces.SguCard
 import com.sgu.app.core.designsystem.components.surfaces.SguSectionContainer
-import com.sgu.app.core.designsystem.theme.GoldAccent
 import com.sgu.app.core.designsystem.theme.SguSpacing
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.SguSurfaceTone
 import com.sgu.app.core.designsystem.theme.SguTheme
 import com.sgu.app.core.designsystem.theme.bi
-import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.SguAppState
 
 @Composable
@@ -91,7 +81,6 @@ fun AnnouncementDetailScreen(
             )
         } else if (announcement == null) {
             EmptyStateView(
-                icon = Icons.Filled.Campaign,
                 title = bi("Announcement unavailable", "الإعلان غير متاح"),
                 description = bi(
                     "This notice may have been removed or archived.",
@@ -115,8 +104,7 @@ fun AnnouncementDetailScreen(
             ) {
                 SguCard(
                     modifier = Modifier.fillMaxWidth(),
-                    tone = if (announcement.isPinned) SguSurfaceTone.Hero else SguSurfaceTone.Regular,
-                    accentGlow = if (announcement.isPinned) GoldAccent else null
+                    tone = if (announcement.isPinned) SguSurfaceTone.Hero else SguSurfaceTone.Regular
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

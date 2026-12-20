@@ -16,11 +16,7 @@ android {
     targetSdk = 36
     versionCode = 58
     versionName = "1.2.0"
-    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    buildConfigField("boolean", "IS_BETA", "true")
-    buildConfigField("String", "APP_CHANNEL", "\"beta\"")
     buildConfigField("String", "API_BASE_URL", "\"https://ro2ya-tech.com/api/v1\"")
-    buildConfigField("String", "APP_DISPLAY_NAME", "\"SGU\"")
   }
 
   val releaseKeystorePath = providers.environmentVariable("RELEASE_KEYSTORE_PATH").orNull?.takeIf { it.isNotBlank() }
@@ -46,9 +42,6 @@ android {
   }
 
   buildTypes {
-    debug {
-      enableUnitTestCoverage = true
-    }
     release {
       isMinifyEnabled = true
       isShrinkResources = true
@@ -106,12 +99,10 @@ kotlin {
 dependencies {
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)
-  androidTestImplementation(composeBom)
 
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.activity.compose)
-  implementation("androidx.fragment:fragment-ktx:1.8.6")
   implementation(libs.kotlinx.coroutines.android)
 
   implementation(libs.androidx.lifecycle.runtime.compose)
@@ -119,25 +110,13 @@ dependencies {
 
   implementation(libs.androidx.compose.foundation)
   implementation(libs.androidx.compose.ui)
-  implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.material.icons.extended)
-  debugImplementation(libs.androidx.compose.ui.tooling)
-  androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-  debugImplementation(libs.androidx.compose.ui.test.manifest)
 
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.okhttp.mockwebserver)
 
-  androidTestImplementation(libs.androidx.test.core)
-  androidTestImplementation(libs.androidx.test.ext.junit)
-  androidTestImplementation(libs.androidx.test.runner)
-  androidTestImplementation(libs.androidx.test.espresso.core)
-
-  implementation(libs.androidx.navigation3.ui)
-  implementation(libs.androidx.navigation3.runtime)
-  implementation(libs.androidx.lifecycle.viewmodel.navigation3)
 
   implementation(libs.okhttp)
   implementation(libs.okhttp.logging)

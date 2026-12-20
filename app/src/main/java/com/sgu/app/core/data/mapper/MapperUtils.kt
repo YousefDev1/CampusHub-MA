@@ -116,21 +116,6 @@ object MapperUtils {
     }
 
     /**
-     * Computes duration in minutes between two ISO-8601 or `YYYY-MM-DD HH:mm:ss` timestamps.
-     */
-    fun computeDurationMinutes(startsAt: String?, endsAt: String?): Int {
-        if (startsAt.isNullOrBlank() || endsAt.isNullOrBlank()) return 0
-        val startMs = parseEpochMillisOrNull(startsAt) ?: return 0
-        val endMs = parseEpochMillisOrNull(endsAt) ?: return 0
-        return ((endMs - startMs) / 60_000L).toInt().coerceAtLeast(0)
-    }
-
-    private fun parseEpochMillisOrNull(raw: String): Long? {
-        val parsed = parseDateWithTzInfo(raw.trim(), naiveTimeZone = TimeZone.getTimeZone("UTC"))
-        return parsed?.first?.time
-    }
-
-    /**
      * Parses an ISO-8601 / SQL datetime string into a [Date] and a flag indicating whether an
      * explicit timezone offset (`Z`, `+HH:mm`, etc.) was present.
      * Naive datetimes without an explicit offset use [naiveTimeZone] (default: [TimeZone.getDefault]).
@@ -185,29 +170,6 @@ object MapperUtils {
             }
             else -> null
         }
-    }
-
-    fun formatPayloadSummary(payload: JsonObject?): String {
-        if (payload == null || payload.isEmpty()) return ""
-        val parts = mutableListOf<String>()
-        (payload["purpose"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }?.let {
-            parts += it
-        }
-        (payload["copies"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }?.let {
-            parts += "Copies: $it"
-        }
-        (payload["delivery_method"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }?.let {
-            parts += formatStatusLabel(it)
-        }
-        if (parts.isEmpty()) {
-            payload.entries.take(3).forEach { (k, v) ->
-                if (k != "seed_ref") {
-                    val valueStr = (v as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
-                    if (valueStr != null) parts += "${formatStatusLabel(k)}: $valueStr"
-                }
-            }
-        }
-        return parts.joinToString(" · ")
     }
 
     fun initialsFromName(name: String): String {

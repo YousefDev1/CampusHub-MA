@@ -140,9 +140,6 @@ class EncryptedTokenStorage internal constructor(
     @Volatile
     private var generation: Long = 0L
 
-    internal val isMemoryOnlyMode: Boolean
-        get() = keystorePermanentlyBroken
-
     private fun acquireEncryptedPrefsLocked(): SharedPreferences? {
         prefsBacking?.let { return it }
         if (keystorePermanentlyBroken) return null

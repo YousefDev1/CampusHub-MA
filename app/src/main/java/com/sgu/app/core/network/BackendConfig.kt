@@ -1,14 +1,12 @@
 package com.sgu.app.core.network
 
 /**
- * Central network, caching, and release-channel configuration for SGU (Beta).
+ * Central network, caching, and app version configuration for SGU.
  */
 object BackendConfig {
     val BASE_URL: String get() = com.sgu.app.BuildConfig.API_BASE_URL
 
-    val APP_NAME: String get() = com.sgu.app.BuildConfig.APP_DISPLAY_NAME
     val APP_VERSION_NAME: String get() = com.sgu.app.BuildConfig.VERSION_NAME
-    val APP_CHANNEL: String get() = com.sgu.app.BuildConfig.APP_CHANNEL
     const val ENABLE_LAUNCH_LOGO_LOADER: Boolean = true
 
     const val CONNECT_TIMEOUT_SECONDS: Long = 15L

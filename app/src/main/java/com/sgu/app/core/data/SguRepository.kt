@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 
 import com.sgu.app.core.domain.academic.AcademicGradingRules
 import com.sgu.app.core.model.*
+import kotlinx.serialization.Serializable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,30 +14,20 @@ import kotlinx.coroutines.flow.asStateFlow
  * Defaults strictly to empty collections so zero static/fake data ever appears in production.
  */
 @Immutable
+@Serializable
 data class SguDataSnapshot(
     val users: List<User> = emptyList(),
-    val activeSessions: List<ActiveSession> = emptyList(),
     val courses: List<Course> = emptyList(),
     val courseMaterials: List<CourseMaterial> = emptyList(),
-    val courseStudents: List<CourseStudent> = emptyList(),
     val enrollmentRecords: List<EnrollmentRecord> = emptyList(),
-    val assignments: List<Assignment> = emptyList(),
     val grades: List<GradeItem> = emptyList(),
     val transcriptEntries: List<TranscriptEntry> = emptyList(),
     val studentGradeRows: List<StudentGradeRow> = emptyList(),
     val timetable: List<TimetableEntry> = emptyList(),
     val roomsAndBuildings: List<RoomBuildingInfo> = emptyList(),
-    val exams: List<ExamItem> = emptyList(),
-    val examNotifications: List<ExamNotification> = emptyList(),
-    val attendanceRecords: List<AttendanceRecord> = emptyList(),
-    val attendanceExcuses: List<AttendanceExcuse> = emptyList(),
     val announcements: List<Announcement> = emptyList(),
     val events: List<SguEvent> = emptyList(),
-    val eventFeedbacks: List<EventFeedback> = emptyList(),
-    val departmentContacts: List<DepartmentContact> = emptyList(),
-    val blockedUsers: List<BlockedUserItem> = emptyList(),
     val notifications: List<NotificationItem> = emptyList(),
-    val adminRequests: List<AdminRequest> = emptyList(),
     val faculties: List<FacultyItem> = emptyList(),
     val departments: List<DepartmentItem> = emptyList(),
     val analyticsSummary: AnalyticsSummary? = null,
@@ -47,8 +38,6 @@ data class SguDataSnapshot(
     val institutionName: String = "",
     val institutionNumericId: String = "",
     val studentNumericId: String = "",
-    val platformPolicy: PlatformPolicyConfig = PlatformPolicyConfig(),
-    val pagination: Map<String, PaginatedListState> = emptyMap(),
 )
 
 /**

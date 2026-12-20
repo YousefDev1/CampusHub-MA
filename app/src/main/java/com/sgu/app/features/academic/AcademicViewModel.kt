@@ -3,31 +3,18 @@ package com.sgu.app.features.academic
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sgu.app.core.data.*
-import com.sgu.app.core.data.SguRepository
 import com.sgu.app.core.data.SguSnapshotStore
 import com.sgu.app.core.data.UserSessionStore
 import com.sgu.app.core.common.GuardedMutationExecutor
 import com.sgu.app.core.common.SguErrorFormatter
 import com.sgu.app.core.common.SguTimeFormatters
-import com.sgu.app.core.model.AttendanceStatus
-import com.sgu.app.core.model.AssignmentStatus
-import com.sgu.app.core.model.CourseStudent
-import com.sgu.app.core.model.ExcuseStatus
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlin.math.roundToInt
 import com.sgu.app.core.network.ApiResult
-import com.sgu.app.core.network.AttendanceSessionRecordInput
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
 import javax.inject.Inject
 
 /**
@@ -75,14 +62,6 @@ class AcademicViewModel @Inject constructor(
     private fun isOffline(): Boolean =
         syncService == null || userSessionStore.state.value.isOffline || !syncService.isNetworkAvailable()
 
-    private fun requireSyncService(): SguRemoteSyncService? {
-        val s = syncService
-        if (s == null) {
-            setBanner("Backend service unavailable.", "خدمة الخادم غير متاحة.", isError = true)
-        }
-        return s
-    }
-
     private fun setBanner(en: String, ar: String, isError: Boolean = false) {
         _uiState.update {
             it.copy(bannerMessageEn = en, bannerMessageAr = ar, isBannerError = isError)
@@ -104,53 +83,20 @@ class AcademicViewModel @Inject constructor(
         ) { opGeneration ->
             _uiState.update { it.copy(loadingCourseDetailIds = it.loadingCourseDetailIds + courseId) }
             try {
-                coroutineScope {
-                val materialsD = async { syncService!!.getCourseMaterials(offeringId) }
-                val rosterD = async { syncService!!.getOfferingRoster(offeringId) }
-                val materialsRes = materialsD.await()
-                val rosterRes = rosterD.await()
-                if (userSessionStore.currentGeneration() != opGeneration) return@coroutineScope
-
-                val loadedMaterials = (materialsRes as? ApiResult.Success)?.data
-                val loadedStudents = (rosterRes as? ApiResult.Success)?.data?.map { entry ->
-                    val sid = entry.student_id.orEmpty().ifBlank { entry.university_id.orEmpty() }
-                    val nameEn = entry.name.ifBlank { sid }
-                    val nameAr = entry.name_ar?.takeIf { it.isNotBlank() } ?: nameEn
-                    CourseStudent(
-                        id = sid.ifBlank { entry.enrollment_id.orEmpty() },
-                        universityId = entry.university_id?.takeIf { it.isNotBlank() }
-                            ?: entry.student_number?.takeIf { it.isNotBlank() }
-                            ?: sid,
-                        nameEn = nameEn,
-                        nameAr = nameAr,
-                        email = entry.email.orEmpty(),
-                        avatarInitials = SguBackendMapper.initialsFromName(nameEn),
-                        attendanceRate = (entry.attendance_summary?.attendance_rate ?: 0.0).roundToInt(),
-                        currentScore = 0.0,
-                        courseId = courseId,
-                    )
-                }
-                if (loadedMaterials == null && loadedStudents == null) return@coroutineScope
-
-                snapshotStore.update { data ->
-                    val updatedMaterials = if (loadedMaterials != null) {
-                        val normalized = loadedMaterials.map {
-                            if (it.courseId.isBlank() || it.courseId == offeringId) it.copy(courseId = courseId) else it
+                when (val materialsRes = syncService!!.getCourseMaterials(offeringId)) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
+                        val loadedMaterials = materialsRes.data
+                        snapshotStore.update { data ->
+                            val normalized = loadedMaterials.map {
+                                if (it.courseId.isBlank() || it.courseId == offeringId) it.copy(courseId = courseId) else it
+                            }
+                            data.copy(
+                                courseMaterials = normalized + data.courseMaterials.filterNot { it.courseId == courseId },
+                            )
                         }
-                        normalized + data.courseMaterials.filterNot { it.courseId == courseId }
-                    } else {
-                        data.courseMaterials
                     }
-                    val updatedStudents = if (loadedStudents != null) {
-                        loadedStudents + data.courseStudents.filterNot { it.courseId == courseId || it.courseId.isBlank() }
-                    } else {
-                        data.courseStudents
-                    }
-                    data.copy(
-                        courseMaterials = updatedMaterials,
-                        courseStudents = updatedStudents,
-                    )
-                }
+                    else -> Unit
                 }
             } finally {
                 _uiState.update { it.copy(loadingCourseDetailIds = it.loadingCourseDetailIds - courseId) }
@@ -222,53 +168,6 @@ class AcademicViewModel @Inject constructor(
                             )
                         }
                         setBanner("Course added to your schedule.", "تم تسجيل المقرر في جدولك.")
-                    }
-                    else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
-                }
-            } finally {
-                _uiState.update { it.copy(isMutating = false) }
-            }
-        }
-    }
-
-    fun dropCourse(courseId: String) {
-        val snap = snapshotStore.current()
-        val course = snap.courses.firstOrNull { it.id == courseId }
-        val enrollment = snap.enrollmentRecords.firstOrNull {
-            it.courseId == courseId || (course != null && course.offeringId.isNotBlank() && it.courseId == course.offeringId)
-        }
-        val enrollmentId = enrollment?.id?.takeIf { it.isNotBlank() }
-        if (enrollmentId == null) {
-            setBanner(
-                en = "Cannot drop course: enrollment record not found. Pull to refresh and try again.",
-                ar = "تعذر حذف المقرر: لم يتم العثور على سجل التسجيل. حدّث الصفحة وحاول مرة أخرى.",
-                isError = true,
-            )
-            return
-        }
-        executor.launch(
-            scope = viewModelScope,
-            actionKey = "drop_$courseId",
-            isOffline = ::isOffline,
-            currentGeneration = userSessionStore::currentGeneration,
-            onOffline = ::setOfflineBanner,
-        ) { opGeneration ->
-            _uiState.update { it.copy(isMutating = true) }
-            try {
-                when (val res = syncService!!.dropEnrollment(enrollmentId)) {
-                    is ApiResult.Success -> {
-                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                        snapshotStore.update { data ->
-                            data.copy(
-                                courses = data.courses.map {
-                                    if (it.id == courseId && it.isEnrolled) {
-                                        it.copy(isEnrolled = false, enrolledCount = (it.enrolledCount - 1).coerceAtLeast(0))
-                                    } else it
-                                },
-                                enrollmentRecords = data.enrollmentRecords.filterNot { it.id == enrollmentId || it.courseId == courseId },
-                            )
-                        }
-                        setBanner("Course dropped.", "تم حذف المقرر.")
                     }
                     else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
                 }

@@ -37,14 +37,13 @@ import com.sgu.app.core.designsystem.components.surfaces.SguActionButton
 import com.sgu.app.core.designsystem.components.surfaces.SguScreenBackdrop
 import com.sgu.app.core.designsystem.components.surfaces.outwardAmbientShadow
 import com.sgu.app.core.designsystem.theme.NavyPrimary
-import com.sgu.app.core.designsystem.theme.SguBackdropVariant
 import com.sgu.app.core.designsystem.theme.SguSurfaceElevation
 import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.SguTheme
 import com.sgu.app.core.designsystem.theme.bi
 import com.sgu.app.state.SguAppState
-import com.sgu.app.state.completeOnboarding
+import com.sgu.app.state.finishSplash
 import kotlinx.coroutines.delay
 
 /**
@@ -56,7 +55,7 @@ fun SplashScreen(
     appState: SguAppState,
     modifier: Modifier = Modifier,
     autoAdvance: Boolean = true,
-    onContinue: () -> Unit = { appState.completeOnboarding() },
+    onContinue: () -> Unit = { appState.finishSplash() },
 ) {
     val uiState by appState.uiState.collectAsStateWithLifecycle()
     var hasNavigated by remember { mutableStateOf(false) }
@@ -204,7 +203,6 @@ fun SplashScreen(
     if (isDark) {
         SguScreenBackdrop(
             modifier = Modifier.fillMaxSize(),
-            variant = SguBackdropVariant.Auth,
         ) {
             splashBody()
         }

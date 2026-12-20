@@ -1,19 +1,10 @@
 package com.sgu.app.core.data
 
 import com.sgu.app.core.data.mapper.MapperUtils
-import com.sgu.app.core.data.mapper.toDomain
 import com.sgu.app.core.model.*
 import com.sgu.app.core.network.*
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 
 
 suspend fun SguRemoteSyncService.registerDevice(
@@ -155,34 +146,6 @@ suspend fun SguRemoteSyncService.fetchAdminManageData(): ApiResult<AdminManageBu
             hasDepartments = depRes is ApiResult.Success,
             hasCourses = crsRes is ApiResult.Success,
             hasAnnouncements = annRes is ApiResult.Success,
-        )
-    )
-}
-
-
-suspend fun SguRemoteSyncService.fetchSessionsOnly(currentDeviceUuid: String?): ApiResult<List<ActiveSession>> = coroutineScope {
-    val devD = async { apiClient.getDevices() }
-    val sesD = async { apiClient.getSessions() }
-    val devRes = devD.await()
-    val sesRes = sesD.await()
-    if (devRes !is ApiResult.Success && sesRes !is ApiResult.Success) {
-        return@coroutineScope when (devRes) {
-            is ApiResult.HttpError -> devRes
-            is ApiResult.NetworkError -> devRes
-            is ApiResult.Success -> when (sesRes) {
-                is ApiResult.HttpError -> sesRes
-                is ApiResult.NetworkError -> sesRes
-                is ApiResult.Success -> ApiResult.Success(emptyList())
-            }
-        }
-    }
-    val devices = (devRes as? ApiResult.Success)?.data.orEmpty()
-    val sessions = (sesRes as? ApiResult.Success)?.data.orEmpty()
-    ApiResult.Success(
-        SguBackendMapper.mergeActiveSessions(
-            devices = devices,
-            authSessions = sessions,
-            currentDeviceUuid = currentDeviceUuid,
         )
     )
 }

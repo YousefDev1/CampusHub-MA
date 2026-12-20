@@ -10,41 +10,26 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.AdminPanelSettings
-import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.GppGood
-import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.SupervisorAccount
-import androidx.compose.material.icons.filled.SupportAgent
-import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,56 +51,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.sgu.app.core.designsystem.components.feedback.SguBrandLogoMark
-import com.sgu.app.core.designsystem.components.surfaces.SguSurface
-import com.sgu.app.core.designsystem.theme.SguSurfaceElevation
 import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
-import com.sgu.app.core.designsystem.theme.SguSurfaceTone
 import com.sgu.app.core.designsystem.theme.SguTheme
 import com.sgu.app.core.designsystem.theme.bi
-import com.sgu.app.core.model.UserRole
-
-/**
- * Authoritative Salheya University (SGU) institutional logo badge.
- */
-@Composable
-internal fun SguCrestLogo(
-    modifier: Modifier = Modifier,
-    size: Dp = 76.dp,
-) {
-    SguBrandLogoMark(modifier = modifier, size = size)
-}
-
-/**
- * Frosted glass grouped settings container used across Profile, Settings, Privacy, and Preferences.
- */
-@Composable
-internal fun SguSettingsGroupCard(
-    title: String? = null,
-    modifier: Modifier = Modifier,
-    intensity: SguSurfaceTone = SguSurfaceTone.Regular,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    SguSurface(
-        modifier = modifier.fillMaxWidth(),
-        tone = intensity,
-        shape = SguSurfaceShapes.card,
-        elevation = SguSurfaceElevation.subtle,
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (!title.isNullOrBlank()) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = SguSurfaceTheme.colors.textSecondary,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
-                )
-            }
-            content()
-        }
-    }
-}
 
 /**
  * Compact instant bilingual (EN/AR) frosted quick control pill.
@@ -165,310 +104,6 @@ internal fun QuickUtilityControls(
         }
     }
 }
-
-/**
- * Semantic icon for each SGU [UserRole] (never color alone).
- */
-internal fun roleIcon(role: UserRole): ImageVector = when (role) {
-    UserRole.STUDENT -> Icons.Default.School
-    UserRole.TEACHING_ASSISTANT -> Icons.AutoMirrored.Filled.MenuBook
-    UserRole.ADMIN -> Icons.Default.AdminPanelSettings
-}
-
-internal fun roleSummary(role: UserRole, isArabic: Boolean): String = when (role) {
-    UserRole.STUDENT -> bi(
-        "Courses, published grades, timetable, events & announcements",
-        "المقررات، الدرجات المنشورة، الجدول الدراسي، الفعاليات والإعلانات",
-        isArabic,
-    )
-    UserRole.TEACHING_ASSISTANT -> bi(
-        "Manage courses, upload materials, enter grades & publish announcements",
-        "إدارة المقررات، رفع الملفات، رصد الدرجات ونشر الإعلانات",
-        isArabic,
-    )
-    UserRole.ADMIN -> bi(
-        "Manage users, courses, announcements, events & analytics",
-        "إدارة المستخدمين والمقررات والإعلانات والفعاليات والتحليلات",
-        isArabic,
-    )
-}
-
-/**
- * Distinct accessible role badge pairing an icon with the localized role label.
- */
-@Composable
-internal fun RoleBadgePill(
-    role: UserRole,
-    modifier: Modifier = Modifier,
-) {
-    val isArabic = SguTheme.isArabic
-    val extended = SguTheme.extendedColors
-    val (container, content) = when (role) {
-        UserRole.STUDENT -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        UserRole.TEACHING_ASSISTANT -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-        UserRole.ADMIN -> extended.warningContainer to extended.onWarningContainer
-    }
-
-    Surface(
-        modifier = modifier,
-        shape = SguSurfaceShapes.pill,
-        color = container,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = roleIcon(role),
-                contentDescription = null,
-                tint = content,
-                modifier = Modifier.size(15.dp),
-            )
-            Text(
-                text = role.displayName(isArabic),
-                style = MaterialTheme.typography.labelMedium,
-                color = content,
-            )
-        }
-    }
-}
-
-/**
- * Accessible clickable settings navigation row (>= 56.dp height, RTL auto-mirrored chevron, WCAG AA ink).
- */
-@Composable
-internal fun SguSettingsRow(
-    icon: ImageVector,
-    title: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    trailingText: String? = null,
-    iconTint: Color = SguSurfaceTheme.colors.iconAccent,
-    iconContainerColor: Color = SguSurfaceTheme.colors.iconAccent.copy(alpha = 0.10f),
-    showChevron: Boolean = true,
-) {
-    val surfaceColors = SguSurfaceTheme.colors
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 56.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Surface(
-            modifier = Modifier.size(40.dp),
-            shape = SguSurfaceShapes.iconContainer,
-            color = iconContainerColor,
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = surfaceColors.textPrimary,
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = surfaceColors.textSecondary,
-                )
-            }
-        }
-        if (!trailingText.isNullOrBlank()) {
-            Text(
-                text = trailingText,
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                color = surfaceColors.textSecondary,
-            )
-        }
-        if (showChevron) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = surfaceColors.textSecondary,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
-}
-
-/**
- * Accessible toggle setting row with whole-row Switch semantics (>= 56.dp height, WCAG AA ink).
- */
-@Composable
-internal fun SguSwitchRow(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    icon: ImageVector? = null,
-    enabled: Boolean = true,
-) {
-    val surfaceColors = SguSurfaceTheme.colors
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 56.dp)
-            .clickable(
-                enabled = enabled,
-                role = Role.Switch,
-                onClick = { onCheckedChange(!checked) },
-            )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (icon != null) {
-            Surface(
-                modifier = Modifier.size(40.dp),
-                shape = SguSurfaceShapes.iconContainer,
-                color = surfaceColors.iconAccent.copy(alpha = 0.10f),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = surfaceColors.iconAccent,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (enabled) surfaceColors.textPrimary else surfaceColors.textSecondary,
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = surfaceColors.textSecondary,
-                )
-            }
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = null,
-            enabled = enabled,
-        )
-    }
-}
-
-internal enum class PasswordStrengthLevel {
-    EMPTY,
-    WEAK,
-    FAIR,
-    GOOD,
-    STRONG,
-}
-
-internal fun evaluatePasswordStrength(password: String): PasswordStrengthLevel {
-    if (password.isEmpty()) return PasswordStrengthLevel.EMPTY
-    var score = 0
-    if (password.length >= 6) score++
-    if (password.length >= 8) score++
-    if (password.any { it.isUpperCase() } && password.any { it.isLowerCase() }) score++
-    if (password.any { it.isDigit() }) score++
-    if (password.any { !it.isLetterOrDigit() }) score++
-    return when {
-        score <= 1 -> PasswordStrengthLevel.WEAK
-        score == 2 -> PasswordStrengthLevel.FAIR
-        score == 3 || score == 4 -> PasswordStrengthLevel.GOOD
-        else -> PasswordStrengthLevel.STRONG
-    }
-}
-
-/**
- * Password strength visual indicator combining bar + icon + descriptive text (never color alone).
- */
-@Composable
-internal fun PasswordStrengthMeter(
-    password: String,
-    modifier: Modifier = Modifier,
-) {
-    val level = evaluatePasswordStrength(password)
-    if (level == PasswordStrengthLevel.EMPTY) return
-
-    val extended = SguTheme.extendedColors
-    val (progress, color, icon, label) = when (level) {
-        PasswordStrengthLevel.WEAK -> Quad(
-            0.25f,
-            MaterialTheme.colorScheme.error,
-            Icons.Default.ErrorOutline,
-            bi("Weak — add more characters and numbers", "ضعيفة — أضف المزيد من الأحرف والأرقام"),
-        )
-        PasswordStrengthLevel.FAIR -> Quad(
-            0.50f,
-            extended.warning,
-            Icons.Default.WarningAmber,
-            bi("Fair — add an uppercase letter or symbol", "متوسطة — أضف حرفاً كبيراً أو رمزاً"),
-        )
-        PasswordStrengthLevel.GOOD -> Quad(
-            0.78f,
-            extended.info,
-            Icons.Default.GppGood,
-            bi("Good password strength", "قوة كلمة مرور جيدة"),
-        )
-        PasswordStrengthLevel.STRONG -> Quad(
-            1.0f,
-            extended.success,
-            Icons.Default.CheckCircle,
-            bi("Strong password", "كلمة مرور قوية"),
-        )
-        PasswordStrengthLevel.EMPTY -> Quad(0f, Color.Transparent, Icons.Default.Info, "")
-    }
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp),
-            color = color,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = color,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                color = color,
-            )
-        }
-    }
-}
-
-private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
 /**
  * Bilingual inline feedback banner for errors, info, or confirmation (avoids intrusive alerts).

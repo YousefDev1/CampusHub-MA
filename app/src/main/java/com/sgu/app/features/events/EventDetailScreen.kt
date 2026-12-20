@@ -16,14 +16,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ConfirmationNumber
-import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.RateReview
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.core.designsystem.components.buttons.SguOutlinedButton
 import com.sgu.app.core.designsystem.components.buttons.SguPrimaryButton
-import com.sgu.app.core.designsystem.components.buttons.SguSecondaryButton
 import com.sgu.app.core.designsystem.components.cards.SguBannerStyle
 import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
 import com.sgu.app.core.designsystem.components.feedback.SguConfirmationDialog
@@ -60,10 +54,8 @@ import com.sgu.app.core.designsystem.theme.SguSpacing
 import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.SguSurfaceTone
-import com.sgu.app.core.designsystem.theme.SguTheme
 import com.sgu.app.core.designsystem.theme.bi
 import com.sgu.app.core.model.UserRole
-import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.SguAppState
 
 @Composable
@@ -79,9 +71,6 @@ fun EventDetailScreen(
     val surfaceColors = SguSurfaceTheme.colors
     val event = remember(uiState.data.events, eventId) {
         uiState.data.events.firstOrNull { it.id == eventId }
-    }
-    val feedbacks = remember(uiState.data.eventFeedbacks, eventId) {
-        uiState.data.eventFeedbacks.filter { it.eventId == eventId }
     }
     val isStudent = uiState.currentUser.role == UserRole.STUDENT
 
@@ -107,7 +96,6 @@ fun EventDetailScreen(
             )
         } else if (event == null) {
             EmptyStateView(
-                icon = Icons.Filled.Event,
                 title = bi("Event not found", "الفعالية غير موجودة"),
                 description = bi(
                     "This event may have ended or been cancelled.",
@@ -311,48 +299,6 @@ fun EventDetailScreen(
                                     )
                                 }
                             }
-                        }
-                    }
-                }
-
-                SguSectionContainer(
-                    title = bi("Attendee feedback", "تقييم الفعالية")
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        val avgRating = if (feedbacks.isNotEmpty()) {
-                            String.format("%.1f", feedbacks.map { it.rating }.average())
-                        } else null
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Star,
-                                    contentDescription = null,
-                                    tint = SguTheme.extendedColors.warning,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Text(
-                                    text = if (avgRating != null) {
-                                        bi(
-                                            "$avgRating / 5.0 · ${feedbacks.size} review(s)",
-                                            "$avgRating / ٥.٠ · ${feedbacks.size} تقييمات"
-                                        )
-                                    } else {
-                                        bi("No reviews yet", "لا توجد تقييمات بعد")
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                        if (false) {
-                            Spacer(modifier = Modifier.height(0.dp))
                         }
                     }
                 }

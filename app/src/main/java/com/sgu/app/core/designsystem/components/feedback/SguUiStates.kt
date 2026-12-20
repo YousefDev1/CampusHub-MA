@@ -30,12 +30,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,7 +60,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.sgu.app.core.model.UiSimulationMode
+import androidx.compose.ui.window.Dialog
+import com.sgu.app.core.designsystem.theme.SguSurfaceElevation
+import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
+import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
+import com.sgu.app.core.designsystem.theme.SguSurfaceTone
 import com.sgu.app.core.designsystem.theme.SguTheme
 import com.sgu.app.core.designsystem.theme.LocalIsArabic
 import com.sgu.app.core.designsystem.theme.bi
@@ -216,8 +217,7 @@ private fun SguScreenSkeleton(
 
 @Composable
 fun LoadingStateView(
-    modifier: Modifier = Modifier,
-    @Suppress("UNUSED_PARAMETER") message: String = ""
+    modifier: Modifier = Modifier
 ) {
     SguScreenSkeleton(animated = true, modifier = modifier)
 }
@@ -263,63 +263,51 @@ fun EmptyStateView(
     title: String,
     description: String,
     modifier: Modifier = Modifier,
-    icon: ImageVector = Icons.Default.Info,
+    icon: ImageVector? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    val secondary = MaterialTheme.colorScheme.tertiary
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Canvas(modifier = Modifier.size(64.dp)) {
-            drawCircle(
-                color = primary.copy(alpha = 0.1f),
-                radius = size.minDimension / 2f
-            )
-            drawRoundRect(
-                color = primary,
-                topLeft = Offset(size.width * 0.28f, size.height * 0.25f),
-                size = Size(size.width * 0.44f, size.height * 0.5f),
-                cornerRadius = CornerRadius.Zero,
-                style = Stroke(width = 2.5.dp.toPx())
-            )
-            drawLine(
-                color = secondary,
-                start = Offset(size.width * 0.36f, size.height * 0.42f),
-                end = Offset(size.width * 0.64f, size.height * 0.42f),
-                strokeWidth = 2.5.dp.toPx()
-            )
-            drawLine(
-                color = primary.copy(alpha = 0.5f),
-                start = Offset(size.width * 0.36f, size.height * 0.55f),
-                end = Offset(size.width * 0.56f, size.height * 0.55f),
-                strokeWidth = 2.dp.toPx()
-            )
+    StateMessageLayout(
+        title = title,
+        description = description,
+        actionLabel = actionLabel,
+        onAction = onAction,
+        modifier = modifier,
+        icon = icon,
+        customIcon = if (icon == null) {
+            {
+                val primary = MaterialTheme.colorScheme.primary
+                val secondary = MaterialTheme.colorScheme.tertiary
+                Canvas(modifier = Modifier.size(64.dp)) {
+                    drawCircle(
+                        color = primary.copy(alpha = 0.1f),
+                        radius = size.minDimension / 2f
+                    )
+                    drawRoundRect(
+                        color = primary,
+                        topLeft = Offset(size.width * 0.28f, size.height * 0.25f),
+                        size = Size(size.width * 0.44f, size.height * 0.5f),
+                        cornerRadius = CornerRadius.Zero,
+                        style = Stroke(width = 2.5.dp.toPx())
+                    )
+                    drawLine(
+                        color = secondary,
+                        start = Offset(size.width * 0.36f, size.height * 0.42f),
+                        end = Offset(size.width * 0.64f, size.height * 0.42f),
+                        strokeWidth = 2.5.dp.toPx()
+                    )
+                    drawLine(
+                        color = primary.copy(alpha = 0.5f),
+                        start = Offset(size.width * 0.36f, size.height * 0.55f),
+                        end = Offset(size.width * 0.56f, size.height * 0.55f),
+                        strokeWidth = 2.dp.toPx()
+                    )
+                }
+            }
+        } else {
+            null
         }
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        if (!actionLabel.isNullOrBlank() && onAction != null) {
-            Spacer(modifier = Modifier.height(16.dp))
-            SguPrimaryButton(text = actionLabel, onClick = onAction)
-        }
-    }
+    )
 }
 
 @Composable
@@ -427,27 +415,60 @@ fun SguConfirmationDialog(
     dismissLabel: String = bi("Cancel", "إلغاء", LocalIsArabic.current),
     isDestructive: Boolean = false
 ) {
-    SguDialog(
-        onDismissRequest = onDismiss,
-        title = title,
-        message = message,
-        confirmLabel = confirmLabel,
-        onConfirm = onConfirm,
-        dismissLabel = dismissLabel,
-        isDestructive = isDestructive
-    )
+    val surfaceColors = SguSurfaceTheme.colors
+    Dialog(onDismissRequest = onDismiss) {
+        SguSurface(
+            modifier = Modifier.fillMaxWidth(),
+            tone = SguSurfaceTone.Thick,
+            shape = SguSurfaceShapes.dialog,
+            elevation = SguSurfaceElevation.modal
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = surfaceColors.textPrimary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = surfaceColors.textSecondary
+                )
+                Spacer(modifier = Modifier.height(20.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SguTextButton(text = dismissLabel, onClick = onDismiss)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    if (isDestructive) {
+                        SguDestructiveButton(text = confirmLabel, onClick = onConfirm)
+                    } else {
+                        SguPrimaryButton(text = confirmLabel, onClick = onConfirm)
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
 private fun StateMessageLayout(
-    icon: ImageVector,
-    iconTint: Color,
-    iconContainerColor: Color,
     title: String,
     description: String,
     actionLabel: String?,
     onAction: (() -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    iconContainerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    customIcon: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -456,18 +477,22 @@ private fun StateMessageLayout(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Surface(
-            modifier = Modifier.size(56.dp),
-            shape = RectangleShape,
-            color = iconContainerColor
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(28.dp)
-                )
+        if (customIcon != null) {
+            customIcon()
+        } else if (icon != null) {
+            Surface(
+                modifier = Modifier.size(56.dp),
+                shape = RectangleShape,
+                color = iconContainerColor
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -491,17 +516,19 @@ private fun StateMessageLayout(
     }
 }
 
-
 @Composable
-fun OfflineBanner(
-    message: String = bi("You're offline. Showing cached data.", "أنت غير متصل. يتم عرض البيانات المحفوظة.", LocalIsArabic.current),
-    modifier: Modifier = Modifier
+private fun StatusBanner(
+    message: String,
+    containerColor: Color,
+    contentColor: Color,
+    icon: ImageVector,
+    iconTint: Color,
+    modifier: Modifier = Modifier,
 ) {
-    val extended = SguTheme.extendedColors
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = extended.warningContainer,
-        contentColor = extended.onWarningContainer,
+        color = containerColor,
+        contentColor = contentColor,
         shape = MaterialTheme.shapes.medium
     ) {
         Row(
@@ -510,9 +537,9 @@ fun OfflineBanner(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(
-                imageVector = Icons.Default.Refresh,
+                imageVector = icon,
                 contentDescription = null,
-                tint = extended.warning,
+                tint = iconTint,
                 modifier = Modifier.size(18.dp)
             )
             Text(
@@ -524,33 +551,34 @@ fun OfflineBanner(
 }
 
 @Composable
+fun OfflineBanner(
+    message: String = bi("You're offline. Showing cached data.", "أنت غير متصل. يتم عرض البيانات المحفوظة.", LocalIsArabic.current),
+    modifier: Modifier = Modifier
+) {
+    val extended = SguTheme.extendedColors
+    StatusBanner(
+        message = message,
+        containerColor = extended.warningContainer,
+        contentColor = extended.onWarningContainer,
+        icon = Icons.Default.Refresh,
+        iconTint = extended.warning,
+        modifier = modifier,
+    )
+}
+
+@Composable
 fun ErrorBanner(
     message: String,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.errorContainer,
+    StatusBanner(
+        message = message,
+        containerColor = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        shape = MaterialTheme.shapes.medium
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Warning,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = message,
-                style = MaterialTheme.typography.labelMedium
-            )
-        }
-    }
+        icon = Icons.Default.Warning,
+        iconTint = MaterialTheme.colorScheme.error,
+        modifier = modifier,
+    )
 }
 
 private val LocalPullToRefreshActive = compositionLocalOf { false }
@@ -627,29 +655,6 @@ fun SguStateScaffold(
             )
             isEmpty -> EmptyStateView(title = emptyTitle, description = emptyDescription, actionLabel = if (onRetry != null) bi("Refresh", "تحديث", LocalIsArabic.current) else null, onAction = onRetry)
             else -> content()
-        }
-    }
-}
-
-@Composable
-fun SguStateScaffold(
-    simulationMode: UiSimulationMode,
-    modifier: Modifier = Modifier,
-    emptyTitle: String = bi("Nothing here yet", "لا يوجد شيء هنا بعد", LocalIsArabic.current),
-    emptyDescription: String = bi("Items will appear here once available.", "ستظهر العناصر هنا بمجرد توفرها.", LocalIsArabic.current),
-    onRetry: (() -> Unit)? = null,
-    content: @Composable () -> Unit
-) {
-    Box(modifier = modifier) {
-        when (simulationMode) {
-            UiSimulationMode.NORMAL -> content()
-            UiSimulationMode.LOADING -> Column(modifier = Modifier.fillMaxWidth()) {
-                LoadingStateView(modifier = Modifier.padding(top = 8.dp))
-                SkeletonCardList(count = 2, modifier = Modifier.padding(horizontal = 16.dp))
-            }
-            UiSimulationMode.EMPTY -> EmptyStateView(title = emptyTitle, description = emptyDescription)
-            UiSimulationMode.ERROR -> ErrorStateView(onRetry = onRetry)
-            UiSimulationMode.OFFLINE -> OfflineStateView(onRetry = onRetry)
         }
     }
 }

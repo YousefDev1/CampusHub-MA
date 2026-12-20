@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.Color
 
 // ── Brand Primary – Navy (#0B1F44) ──────────────────────────────────────────
 val NavyPrimary = Color(0xFF0B1F44)              // 15.8:1 on #FFFFFF
-val NavyPrimaryLight = Color(0xFF1E3A8A)         // Royal Blue — hover / elevated surface
 val OnNavyPrimaryLight = Color(0xFFFFFFFF)        // 11.5:1 on #1E3A8A
 val NavyPrimaryContainerLight = Color(0xFFDBEAFE) // Soft Blue container
 val OnNavyPrimaryContainerLight = Color(0xFF0B1F44) // 14.8:1 on #DBEAFE

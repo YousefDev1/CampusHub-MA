@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -137,26 +136,25 @@ class SguAppState @JvmOverloads constructor(
     internal val sessionLoadedRouteKeys = mutableSetOf<String>()
     private val initialHasToken = syncService?.hasSavedSession() == true
     private val initialCachedUser = if (initialHasToken) loadCachedUser() else null
-    private val initialCachedSnapshot = if (initialCachedUser != null) {
-        val rawSnapshot = appPreferences.getCachedSnapshotJson()
-        if (rawSnapshot.isNullOrBlank()) {
-            null
-        } else {
-            SguSnapshotCacheCodec.decode(rawSnapshot)?.also { snap ->
-                repository.update { snap }
-            } ?: run {
-                // Corrupt disk cache: remove immediately so we don't re-fail on every launch.
-                appPreferences.setCachedSnapshotJson(null)
-                null
+    init {
+        if (initialCachedUser != null) {
+            val rawSnapshot = appPreferences.getCachedSnapshotJson()
+            if (!rawSnapshot.isNullOrBlank()) {
+                val decoded = SguSnapshotCacheCodec.decode(rawSnapshot)
+                if (decoded != null) {
+                    repository.update { decoded }
+                } else {
+                    // Corrupt disk cache: remove immediately so we don't re-fail on every launch.
+                    appPreferences.setCachedSnapshotJson(null)
+                }
             }
         }
-    } else null
+    }
     private val initialHome = initialCachedUser?.let { homeRouteForRole(it.role) }
 
     internal val _uiState = MutableStateFlow(
         SguUiState(
             isAuthenticated = initialCachedUser != null,
-            hasCompletedOnboarding = initialCachedUser != null || appPreferences.getHasCompletedOnboarding(),
             currentUser = initialCachedUser ?: User.empty(),
             data = repository.current(),
             currentRoute = initialHome ?: SguRoute.Splash,
@@ -176,9 +174,6 @@ class SguAppState @JvmOverloads constructor(
             it.copy(
                 isAuthenticated = s.isAuthenticated,
                 currentUser = s.currentUser,
-                notificationPreferences = s.notificationPreferences,
-                privacySettings = s.privacySettings,
-                pendingTwoFactorSetup = s.pendingTwoFactorSetup,
                 isOffline = s.isOffline,
             )
         }
@@ -190,19 +185,10 @@ class SguAppState @JvmOverloads constructor(
         viewModelScope.launch {
             userSessionStore.state.collect { session ->
                 _uiState.update { s ->
-                    if (s.currentUser == session.currentUser &&
-                        s.notificationPreferences == session.notificationPreferences &&
-                        s.privacySettings == session.privacySettings &&
-                        s.pendingTwoFactorSetup == session.pendingTwoFactorSetup
-                    ) {
+                    if (s.currentUser == session.currentUser) {
                         s
                     } else {
-                        s.copy(
-                            currentUser = session.currentUser,
-                            notificationPreferences = session.notificationPreferences,
-                            privacySettings = session.privacySettings,
-                            pendingTwoFactorSetup = session.pendingTwoFactorSetup,
-                        )
+                        s.copy(currentUser = session.currentUser)
                     }
                 }
             }
@@ -244,17 +230,11 @@ class SguAppState @JvmOverloads constructor(
                         } else {
                             signal.user
                         }
-                        if (signal.navigateToHome) {
-                            appPreferences.setHasCompletedOnboarding(true)
-                        }
                         persistCachedUser(nextUser, expectedGeneration = opGen)
                         userSessionStore.update {
                             it.copy(
                                 isAuthenticated = true,
                                 currentUser = nextUser,
-                                privacySettings = signal.privacySettings,
-                                notificationPreferences = signal.notificationPreferences,
-                                pendingTwoFactorSetup = null,
                                 isOffline = false,
                             )
                         }
@@ -266,18 +246,14 @@ class SguAppState @JvmOverloads constructor(
                                     isSyncing = false,
                                     isLoading = false,
                                     isRestoringSession = false,
-                                    hasCompletedOnboarding = if (signal.navigateToHome) true else ui.hasCompletedOnboarding,
                                     currentUser = nextUser,
                                     data = snap,
-                                    privacySettings = signal.privacySettings,
-                                    notificationPreferences = signal.notificationPreferences,
                                     syncWarnings = signal.syncWarnings,
                                     currentRoute = home ?: ui.currentRoute,
                                     backStack = if (home != null) listOf(home) else ui.backStack,
                                     permissionDeniedRoute = if (home != null) null else ui.permissionDeniedRoute,
                                     authError = if (signal.navigateToHome) null else ui.authError,
                                     pendingTwoFactorChallengeToken = if (signal.navigateToHome) null else ui.pendingTwoFactorChallengeToken,
-                                    pendingTwoFactorSetup = null,
                                     isOffline = false,
                                     screenErrorEn = null,
                                     screenErrorAr = null,
@@ -311,9 +287,6 @@ class SguAppState @JvmOverloads constructor(
     // ========================================================================
     // RBAC & Navigation
     // ========================================================================
-
-    fun canAccessRoute(role: UserRole, route: SguRoute): Boolean =
-        SguRbac.canAccessRoute(role, route)
 
     fun navigateTo(route: SguRoute): Boolean {
         val state = _uiState.value
@@ -418,11 +391,6 @@ class SguAppState @JvmOverloads constructor(
     // ========================================================================
     // Theme & Locale
     // ========================================================================
-
-    fun setDarkTheme(enabled: Boolean) {
-        appPreferences.setIsDarkTheme(enabled)
-        _uiState.update { it.copy(isDarkTheme = enabled) }
-    }
 
     fun toggleDarkTheme() {
         val next = !_uiState.value.isDarkTheme
@@ -587,49 +555,6 @@ class SguAppState @JvmOverloads constructor(
         }
     }
 
-    /**
-     * Reusable backend mutation executor: enforces offline/in-flight guards, checks
-     * [ApiResult.Success], updates [repository] + [_uiState] atomically, optionally sets a
-     * success banner, and routes any failure through [handleBackendFailure].
-     */
-    internal inline fun <T> executeMutation(
-        actionKey: String? = null,
-        showLoading: Boolean = true,
-        crossinline call: suspend () -> ApiResult<T>,
-        crossinline reduce: (SguDataSnapshot, T) -> SguDataSnapshot,
-        successEn: String? = null,
-        successAr: String? = null,
-        crossinline onComplete: (Boolean) -> Unit = {},
-    ) {
-        val resolvedKey = actionKey ?: "mutation_${UUID.randomUUID()}"
-        launchGuardedAction(
-            actionKey = resolvedKey,
-            showLoading = showLoading,
-            onRejected = { onComplete(false) },
-        ) { _, opGeneration ->
-            when (val res = call()) {
-                is ApiResult.Success -> {
-                    if (authSessionGeneration.get() != opGeneration) {
-                        onComplete(false)
-                        return@launchGuardedAction
-                    }
-                    updateDataSnapshot(
-                        bannerEn = successEn,
-                        bannerAr = successAr,
-                        isBannerError = false,
-                    ) { data -> reduce(data, res.data) }
-                    onComplete(true)
-                }
-                else -> {
-                    if (authSessionGeneration.get() == opGeneration) {
-                        handleBackendFailure(res)
-                    }
-                    onComplete(false)
-                }
-            }
-        }
-    }
-
     internal fun setBanner(en: String, ar: String, isError: Boolean = false) {
         _uiState.update {
             it.copy(
@@ -698,8 +623,8 @@ class SguAppState @JvmOverloads constructor(
 
     /**
      * Route-scoped manual Pull-to-Refresh: refreshes only the active screen's
-     * endpoints on Chat, Notifications, and Community (1 request, < 1s) instead
-     * of firing all 35+ endpoints, while Home/Role dashboards run a full
+     * slice (notifications, announcements, courses, grades, timetable, events)
+     * instead of firing every endpoint, while Home/Role dashboards run a full
      * role-scoped refresh.
      */
     internal fun routeDomainKey(route: SguRoute): String? = when (route) {
@@ -712,8 +637,7 @@ class SguAppState @JvmOverloads constructor(
         SguRoute.Timetable -> "timetable"
         SguRoute.EventsList,
         is SguRoute.EventDetail -> "events"
-        SguRoute.AdminDashboard,
-        SguRoute.AdminHome -> "admin_home"
+        SguRoute.AdminDashboard -> "admin_home"
         SguRoute.InstructorHome -> "instructor_home"
         SguRoute.RoleManage -> "role_manage"
         else -> null
@@ -733,8 +657,7 @@ class SguAppState @JvmOverloads constructor(
         SguRoute.Timetable -> data.timetable.isEmpty()
         SguRoute.EventsList,
         is SguRoute.EventDetail -> data.events.isEmpty()
-        SguRoute.AdminDashboard,
-        SguRoute.AdminHome -> data.analyticsSummary == null && data.faculties.isEmpty()
+        SguRoute.AdminDashboard -> data.analyticsSummary == null && data.faculties.isEmpty()
         SguRoute.InstructorHome -> data.courses.isEmpty() && data.studentGradeRows.isEmpty()
         SguRoute.RoleManage -> when (role) {
             UserRole.ADMIN -> data.users.isEmpty() && data.faculties.isEmpty() && data.announcements.isEmpty()
@@ -785,10 +708,6 @@ class SguAppState @JvmOverloads constructor(
     fun syncDelta() = execSyncDelta()
 
 
-    override fun onCleared() {
-        super.onCleared()
-    }
-
     /**
      * Prevents transient partial-refresh endpoint failures from wiping out previously loaded data,
      * while still allowing genuine `200 OK []` empty responses to clear stale items.
@@ -816,17 +735,11 @@ class SguAppState @JvmOverloads constructor(
             events = if (failed("/events")) incoming.events.ifEmpty { existing.events } else incoming.events,
             notifications = if (failed("/notifications")) incoming.notifications.ifEmpty { existing.notifications } else incoming.notifications,
             timetable = if (failed("/class-sessions")) incoming.timetable.ifEmpty { existing.timetable } else incoming.timetable,
-            exams = if (failed("/exam-sessions")) incoming.exams.ifEmpty { existing.exams } else incoming.exams,
-            attendanceRecords = if (failed("/attendance")) incoming.attendanceRecords.ifEmpty { existing.attendanceRecords } else incoming.attendanceRecords,
-            attendanceExcuses = if (failed("/attendance/excuses")) incoming.attendanceExcuses.ifEmpty { existing.attendanceExcuses } else incoming.attendanceExcuses,
-            adminRequests = if (failed("/service-requests")) incoming.adminRequests.ifEmpty { existing.adminRequests } else incoming.adminRequests,
             faculties = if (failed("/faculties")) incoming.faculties.ifEmpty { existing.faculties } else incoming.faculties,
             departments = if (failed("/departments")) incoming.departments.ifEmpty { existing.departments } else incoming.departments,
-            departmentContacts = if (failed("/departments/contacts", "/departments")) incoming.departmentContacts.ifEmpty { existing.departmentContacts } else incoming.departmentContacts,
             courseMaterials = if (failed("/courses")) incoming.courseMaterials.ifEmpty { existing.courseMaterials } else incoming.courseMaterials,
             studentGradeRows = if (failed("/grades")) incoming.studentGradeRows.ifEmpty { existing.studentGradeRows } else incoming.studentGradeRows,
             analyticsSummary = incoming.analyticsSummary ?: if (failed("/analytics")) existing.analyticsSummary else null,
-            platformPolicy = if (failed("/platform/settings")) existing.platformPolicy else incoming.platformPolicy,
         )
     }
 }

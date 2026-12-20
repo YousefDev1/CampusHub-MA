@@ -24,12 +24,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Domain
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -56,20 +54,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.core.designsystem.components.cards.SguCardVariant
-import com.sgu.app.core.designsystem.components.cards.SguMetricCard
 import com.sgu.app.core.designsystem.components.cards.SguSurfaceCard
 import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
 import com.sgu.app.core.designsystem.components.feedback.ErrorStateView
 import com.sgu.app.core.designsystem.components.feedback.OfflineBanner
 import com.sgu.app.core.designsystem.components.feedback.OfflineStateView
-import com.sgu.app.core.designsystem.components.feedback.SguConfirmationDialog
 import com.sgu.app.core.designsystem.components.feedback.SguTagChip
 import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
 import com.sgu.app.core.designsystem.components.inputs.SguSearchBar
-import com.sgu.app.core.designsystem.components.navigation.SguTabBar
 import com.sgu.app.core.designsystem.components.navigation.SguTopBar
 import com.sgu.app.core.designsystem.components.surfaces.SguCard
-import com.sgu.app.core.designsystem.theme.GoldAccent
 import com.sgu.app.core.designsystem.theme.LocalBottomBarHeight
 import com.sgu.app.core.designsystem.theme.SguSpacing
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
@@ -216,7 +210,6 @@ fun AnnouncementsFeedScreen(
 
                 announcements.isEmpty() -> {
                     EmptyStateView(
-                        icon = Icons.Filled.Campaign,
                         title = bi("No announcements yet", "لا توجد إعلانات حالياً"),
                         description = bi(
                             "Official updates from your university, faculty, and courses will appear here.",
@@ -327,7 +320,6 @@ fun AnnouncementsFeedScreen(
                             if (filteredAnnouncements.isEmpty()) {
                                 item(key = "no_results") {
                                     EmptyStateView(
-                                        icon = Icons.Filled.SearchOff,
                                         title = if (searchQuery.isNotBlank()) {
                                             bi("No results for \"$searchQuery\"", "لا توجد نتائج لـ \"$searchQuery\"")
                                         } else {
@@ -522,8 +514,7 @@ internal fun AnnouncementFeedCard(
         SguCard(
             modifier = Modifier.fillMaxWidth(),
             onClick = onOpen,
-            tone = SguSurfaceTone.Regular,
-            accentGlow = GoldAccent
+            tone = SguSurfaceTone.Regular
         ) {
             cardContent()
         }

@@ -25,9 +25,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.sgu.app.core.designsystem.theme.DarkBackground
-import com.sgu.app.core.designsystem.theme.SguBackdropVariant
 import com.sgu.app.core.designsystem.theme.SguSurfaceElevation
 
 /**
@@ -103,11 +101,9 @@ fun Modifier.outwardAmbientShadow(
     }
 }
 
-@Suppress("UNUSED_PARAMETER")
 @Composable
 fun SguScreenBackdrop(
     modifier: Modifier = Modifier,
-    variant: SguBackdropVariant = SguBackdropVariant.Default,
     content: @Composable BoxScope.() -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background == DarkBackground

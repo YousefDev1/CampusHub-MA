@@ -1,7 +1,9 @@
 package com.sgu.app.core.model
 
 import androidx.compose.runtime.Immutable
+import kotlinx.serialization.Serializable
 
+@Serializable
 enum class UserRole(
     val displayNameEn: String,
     val displayNameAr: String
@@ -11,27 +13,10 @@ enum class UserRole(
     ADMIN("System Admin", "مدير النظام");
 
     fun displayName(isArabic: Boolean): String = if (isArabic) displayNameAr else displayNameEn
-
-    val backendSlug: String
-        get() = when (this) {
-            ADMIN -> "university_admin"
-            TEACHING_ASSISTANT -> "instructor"
-            STUDENT -> "student"
-        }
-}
-
-enum class UiSimulationMode(
-    val labelEn: String,
-    val labelAr: String
-) {
-    NORMAL("Normal", "عادي"),
-    LOADING("Loading", "جارٍ التحميل"),
-    EMPTY("Empty", "فارغ"),
-    ERROR("Error", "خطأ"),
-    OFFLINE("Offline", "غير متصل")
 }
 
 @Immutable
+@Serializable
 data class User(
     val id: String,
     val nameEn: String,
@@ -59,7 +44,6 @@ data class User(
     val officeLocationAr: String? = null,
     val officeHoursEn: String? = null,
     val officeHoursAr: String? = null,
-    val twoFactorEnabled: Boolean = false,
     val avatarRes: Int? = null,
     val avatarLocalPath: String? = null,
     val avatarMediaId: String? = null,
@@ -71,9 +55,7 @@ data class User(
     val standing: String? = null
 ) {
     fun displayName(isArabic: Boolean): String = if (isArabic) nameAr else nameEn
-    fun displayFaculty(isArabic: Boolean): String = if (isArabic) facultyAr else facultyEn
     fun displayDepartment(isArabic: Boolean): String = if (isArabic) departmentAr else departmentEn
-    fun displayAcademicLevel(isArabic: Boolean): String? = if (isArabic) academicLevelAr else academicLevelEn
 
     companion object {
         fun empty(): User = User(
@@ -92,42 +74,3 @@ data class User(
         )
     }
 }
-
-data class ActiveSession(
-    val id: String,
-    val deviceNameEn: String,
-    val deviceNameAr: String,
-    val osVersion: String,
-    val locationEn: String,
-    val locationAr: String,
-    val lastActiveEn: String,
-    val lastActiveAr: String,
-    val ipAddress: String,
-    val isCurrent: Boolean = false,
-    val devicePublicId: String? = null,
-    val isPushDeviceOnly: Boolean = false
-)
-
-data class NotificationPreferences(
-    val academicUpdates: Boolean = true,
-    val gradePublished: Boolean = true,
-    val attendanceAlerts: Boolean = true,
-    val announcements: Boolean = true,
-    val chatMessages: Boolean = true,
-    val universityEvents: Boolean = true,
-    val serviceRequests: Boolean = true,
-    val socialActivity: Boolean = false,
-    val emailDigest: Boolean = true,
-    val quietHoursEnabled: Boolean = false,
-    val quietHoursStart: String? = null,
-    val quietHoursEnd: String? = null
-)
-
-data class PrivacySettings(
-    val showProfileToStudents: Boolean = true,
-    val showEmail: Boolean = true,
-    val showPhone: Boolean = false,
-    val allowDirectMessages: Boolean = true,
-    val showOnlineStatus: Boolean = true,
-    val shareAcademicBadges: Boolean = true
-)

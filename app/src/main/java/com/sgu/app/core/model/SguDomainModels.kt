@@ -1,7 +1,9 @@
 package com.sgu.app.core.model
 
 import androidx.compose.runtime.Immutable
+import kotlinx.serialization.Serializable
 
+@Serializable
 enum class AnnouncementScope(
     val labelEn: String,
     val labelAr: String
@@ -13,6 +15,7 @@ enum class AnnouncementScope(
 }
 
 @Immutable
+@Serializable
 data class Announcement(
     val id: String,
     val titleEn: String,
@@ -34,6 +37,7 @@ data class Announcement(
     val attachmentName: String? = null
 )
 
+@Serializable
 data class SguEvent(
     val id: String,
     val titleEn: String,
@@ -56,31 +60,4 @@ data class SguEvent(
     val agendaEn: List<String> = emptyList(),
     val agendaAr: List<String> = emptyList(),
     val isFeatured: Boolean = false
-)
-
-data class EventFeedback(
-    val id: String,
-    val eventId: String,
-    val authorNameEn: String,
-    val authorNameAr: String,
-    val rating: Int,
-    val commentEn: String,
-    val commentAr: String,
-    val timestamp: String
-)
-
-data class DepartmentContact(
-    val id: String,
-    val departmentEn: String,
-    val departmentAr: String,
-    val headNameEn: String,
-    val headNameAr: String,
-    val email: String,
-    val phone: String,
-    val officeLocationEn: String,
-    val officeLocationAr: String,
-    val officeHoursEn: String,
-    val officeHoursAr: String,
-    val facultyEn: String,
-    val facultyAr: String
 )
