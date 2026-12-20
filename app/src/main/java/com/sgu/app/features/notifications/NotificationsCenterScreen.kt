@@ -114,13 +114,9 @@ enum class NotificationCategoryFilter(
  */
 fun resolveNotificationRoute(actionRoute: String?, role: UserRole): SguRoute = when (actionRoute?.lowercase()) {
     "grades" -> if (role == UserRole.STUDENT) SguRoute.GradesOverview else SguRoute.RoleManage
-    "requests", "services" -> SguRoute.MyRequests
     "announcements" -> SguRoute.AnnouncementsFeed
     "events" -> SguRoute.EventsList
-    "library" -> SguRoute.LibraryCatalog
-    "messages", "chat" -> SguRoute.ChatList
     "timetable", "schedule" -> SguRoute.Timetable
-    "exams" -> SguRoute.ExamsSchedule
     else -> homeRouteForRole(role)
 }
 
@@ -230,7 +226,7 @@ fun NotificationsCenterScreen(
     modifier: Modifier = Modifier,
     notificationsViewModel: NotificationsViewModel = viewModel(),
     onBack: (() -> Unit)? = null,
-    onOpenPreferences: () -> Unit = { appState.navigateTo(SguRoute.NotificationSettings) },
+    onOpenPreferences: () -> Unit = {},
     onNavigateDeepLink: (SguRoute) -> Unit = { appState.navigateTo(it) }
 ) {
     val uiState by appState.uiState.collectAsStateWithLifecycle()

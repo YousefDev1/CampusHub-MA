@@ -464,36 +464,6 @@ fun GradesOverviewScreen(
                     }
                 }
 
-                // 4. Subtle Footer Action: Request Official Transcript
-                if (user.role == UserRole.STUDENT) {
-                    item(key = "request_official_transcript") {
-                        SguSecondaryButton(
-                            text = bi("Request official transcript", "طلب بيان درجات رسمي"),
-                            onClick = {
-                                val transcriptService = uiState.data.universityServices.firstOrNull {
-                                    it.nameEn.contains("Transcript", ignoreCase = true) ||
-                                        it.nameAr.contains("بيان", ignoreCase = true)
-                                }
-                                appState.navigateTo(
-                                    if (transcriptService != null) {
-                                        SguRoute.ServiceDetail(transcriptService.id)
-                                    } else {
-                                        SguRoute.ServiceCatalog
-                                    }
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Description,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-
                 item(key = "grades_bottom_spacer") {
                     Spacer(modifier = Modifier.navigationBarsPadding())
                 }

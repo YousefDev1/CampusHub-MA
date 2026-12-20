@@ -16,83 +16,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 
-suspend fun SguRemoteSyncService.getSupportTicketDetail(
-    ticketId: String,
-    usersById: Map<String, User> = emptyMap(),
-    currentUser: User? = null,
-): ApiResult<SupportTicket> = apiClient.getSupportTicketDetail(ticketId).map {
-    SguBackendMapper.mapSupportTicketDetail(it, usersById, currentUser)
-}
-
-suspend fun SguRemoteSyncService.createSupportTicket(
-    category: String,
-    subject: String,
-    description: String,
-    priority: String? = null,
-    currentUser: User? = null,
-): ApiResult<SupportTicket> {
-    return apiClient.createSupportTicket(
-        CreateSupportTicketRequest(
-            category = category,
-            subject = subject,
-            description = description,
-            priority = priority,
-        )
-    ).map { dto -> SguBackendMapper.mapSupportTicket(dto, currentUser) }
-}
-
-suspend fun SguRemoteSyncService.replySupportTicket(ticketId: String, body: String): ApiResult<SupportTicketMessageDto> =
-    apiClient.replySupportTicket(ticketId, body)
-
-suspend fun SguRemoteSyncService.createComplaint(
-    category: String,
-    subject: String,
-    description: String,
-    isAnonymous: Boolean = false,
-): ApiResult<ComplaintItem> {
-    return apiClient.createComplaint(
-        CreateComplaintRequest(
-            category = category,
-            subject = subject,
-            description = description,
-            is_anonymous = isAnonymous,
-        )
-    ).map { dto -> SguBackendMapper.mapComplaint(dto) }
-}
-
-suspend fun SguRemoteSyncService.createServiceRequest(
-    serviceCatalogueId: String,
-    notes: String? = null,
-    currentUser: User? = null,
-    payload: JsonObject? = null,
-): ApiResult<AdminRequest> {
-    return apiClient.createServiceRequest(
-        CreateServiceRequestBody(
-            service_catalogue_id = serviceCatalogueId,
-            payload = payload,
-            notes = notes,
-        )
-    ).map { dto -> SguBackendMapper.mapServiceRequest(dto, currentUser) }
-}
-
-suspend fun SguRemoteSyncService.updateServiceRequest(
-    requestId: String,
-    notes: String?,
-    currentUser: User? = null,
-    payload: JsonObject? = null,
-): ApiResult<AdminRequest> {
-    return apiClient.updateServiceRequest(
-        requestId,
-        UpdateServiceRequestBody(payload = payload, notes = notes),
-    ).map { dto -> SguBackendMapper.mapServiceRequest(dto, currentUser) }
-}
-
-suspend fun SguRemoteSyncService.uploadServiceRequestDocument(requestId: String, mediaFileId: String): ApiResult<Unit> =
-    apiClient.uploadServiceRequestDocument(requestId, mediaFileId)
-
-suspend fun SguRemoteSyncService.search(query: String, type: String = "all", limit: Int = 20): ApiResult<SearchResponseData> =
-    apiClient.search(query, type, limit)
-
 suspend fun SguRemoteSyncService.registerDevice(
     deviceUuid: String,
     pushToken: String,
@@ -106,20 +29,6 @@ suspend fun SguRemoteSyncService.registerDevice(
         device_name = deviceName,
     )
 )
-
-suspend fun SguRemoteSyncService.rateSupportTicket(
-    ticketId: String,
-    rating: Int,
-    feedback: String? = null,
-): ApiResult<SupportTicketDto> =
-    apiClient.rateSupportTicket(ticketId, rating, feedback)
-
-suspend fun SguRemoteSyncService.voteFaqHelpful(
-    faqId: String,
-    isHelpful: Boolean = true,
-): ApiResult<FaqHelpfulResponseDto> =
-    apiClient.voteFaqHelpful(faqId, isHelpful)
-
 
 suspend fun SguRemoteSyncService.getUsersPage(
     page: Int,
@@ -250,37 +159,6 @@ suspend fun SguRemoteSyncService.fetchAdminManageData(): ApiResult<AdminManageBu
     )
 }
 
-
-suspend fun SguRemoteSyncService.fetchServicesOnly(currentUser: User): ApiResult<Pair<List<UniversityService>, List<AdminRequest>>> = coroutineScope {
-    val catD = async { apiClient.getServiceCatalogue() }
-    val reqD = async { apiClient.getServiceRequests(page = 1, perPage = 50) }
-    val catalogueDtos = (catD.await() as? ApiResult.Success)?.data ?: cachedLookups.serviceCatalogue
-    cachedLookups = cachedLookups.copy(serviceCatalogue = catalogueDtos)
-    val catalogueById = MapperUtils.buildIndexedMap(catalogueDtos, { it.id })
-    val usersById = MapperUtils.buildIndexedMap(cachedLookups.users, { it.id })
-    val services = catalogueDtos.map { SguBackendMapper.mapServiceCatalogue(it) }
-    reqD.await().map { reqPage ->
-        services to reqPage.data.map { SguBackendMapper.mapServiceRequest(it, currentUser, catalogueById, usersById) }
-    }
-}
-
-suspend fun SguRemoteSyncService.fetchSupportOnly(currentUser: User): ApiResult<Pair<List<SupportTicket>?, List<ComplaintItem>?>> = coroutineScope {
-    val tktD = async { apiClient.getSupportTickets(page = 1, perPage = 50) }
-    val cmpD = async { apiClient.getComplaints(page = 1, perPage = 50) }
-    val tktRes = tktD.await()
-    val cmpRes = cmpD.await()
-    if (tktRes !is ApiResult.Success && cmpRes !is ApiResult.Success) {
-        return@coroutineScope when (tktRes) {
-            is ApiResult.HttpError -> tktRes
-            is ApiResult.NetworkError -> tktRes
-            else -> ApiResult.NetworkError(IllegalStateException("Unable to refresh support data"))
-        }
-    }
-    val usersById = MapperUtils.buildIndexedMap(cachedLookups.users, { it.id })
-    val tickets = (tktRes as? ApiResult.Success)?.data?.data?.map { SguBackendMapper.mapSupportTicket(it, currentUser, usersById) }
-    val complaints = (cmpRes as? ApiResult.Success)?.data?.data?.map { SguBackendMapper.mapComplaint(it) }
-    ApiResult.Success(tickets to complaints)
-}
 
 suspend fun SguRemoteSyncService.fetchSessionsOnly(currentDeviceUuid: String?): ApiResult<List<ActiveSession>> = coroutineScope {
     val devD = async { apiClient.getDevices() }

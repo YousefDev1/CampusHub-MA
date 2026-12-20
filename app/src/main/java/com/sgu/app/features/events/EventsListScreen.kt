@@ -289,7 +289,7 @@ fun EventsListScreen(
                                             appState.navigateTo(SguRoute.EventDetail(featuredEvent.id))
                                         },
                                         onOpenTicket = {
-                                            appState.navigateTo(SguRoute.EventTicket(featuredEvent.id))
+                                            appState.navigateTo(SguRoute.EventDetail(featuredEvent.id))
                                         },
                                         onToggleRsvp = { eventsViewModel.toggleEventRsvp(featuredEvent.id) }
                                     )
@@ -377,7 +377,7 @@ fun EventsListScreen(
                                         SguEventListCard(
                                             event = ev,
                                             onOpenDetails = { appState.navigateTo(SguRoute.EventDetail(ev.id)) },
-                                            onOpenTicket = { appState.navigateTo(SguRoute.EventTicket(ev.id)) },
+                                            onOpenTicket = { appState.navigateTo(SguRoute.EventDetail(ev.id)) },
                                             onQuickRsvp = { eventsViewModel.toggleEventRsvp(ev.id) }
                                         )
                                     }
@@ -387,7 +387,7 @@ fun EventsListScreen(
                                     SguEventListCard(
                                         event = ev,
                                         onOpenDetails = { appState.navigateTo(SguRoute.EventDetail(ev.id)) },
-                                        onOpenTicket = { appState.navigateTo(SguRoute.EventTicket(ev.id)) },
+                                        onOpenTicket = { appState.navigateTo(SguRoute.EventDetail(ev.id)) },
                                         onQuickRsvp = { eventsViewModel.toggleEventRsvp(ev.id) }
                                     )
                                 }

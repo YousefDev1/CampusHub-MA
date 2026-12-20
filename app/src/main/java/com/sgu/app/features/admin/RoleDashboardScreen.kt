@@ -38,7 +38,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sgu.app.core.model.GradeStatus
 import com.sgu.app.core.model.RequestStatus
-import com.sgu.app.core.model.TicketStatus
 import com.sgu.app.core.model.UserRole
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.*
@@ -91,16 +90,12 @@ fun RoleDashboardScreen(
             val stats = data.analyticsSummary
             val totalUsers = stats?.totalUsers?.takeIf { it > 0 } ?: data.users.size
             val totalCourses = stats?.totalCourses?.takeIf { it > 0 } ?: data.courses.size
-            val openTickets = stats?.openSupportTickets ?: data.supportTickets.count {
-                it.status == TicketStatus.OPEN || it.status == TicketStatus.IN_PROGRESS
-            }
             val publishedNotices = stats?.announcementsPublished?.takeIf { it > 0 } ?: data.announcements.size
             val totalEnrollments = stats?.totalEnrollments ?: data.enrollmentRecords.size
             listOf(
                 RoleKpiMetric("Total Users", "إجمالي المستخدمين", totalUsers.toString(), Icons.Filled.ManageAccounts, primary) { appState.navigateTo(SguRoute.RoleManage) },
                 RoleKpiMetric("Faculties", "الكليات", data.faculties.size.toString(), Icons.Filled.AccountBalance, primary) { appState.navigateTo(SguRoute.RoleManage) },
                 RoleKpiMetric("Courses", "المقررات", totalCourses.toString(), Icons.Filled.School, semantic.success) { appState.navigateTo(SguRoute.RoleManage) },
-                RoleKpiMetric("Open Tickets", "تذاكر مفتوحة", openTickets.toString(), Icons.Filled.SupportAgent, semantic.warning) { appState.navigateTo(SguRoute.SupportTickets) },
                 RoleKpiMetric("Enrollments", "التسجيلات", totalEnrollments.toString(), Icons.AutoMirrored.Filled.FactCheck, primary) { appState.navigateTo(SguRoute.RoleManage) },
                 RoleKpiMetric("Announcements", "الإعلانات", publishedNotices.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) }
             )
@@ -108,8 +103,7 @@ fun RoleDashboardScreen(
         UserRole.TEACHING_ASSISTANT -> listOf(
             RoleKpiMetric("Courses", "المقررات", data.courses.size.toString(), Icons.Filled.School, primary) { appState.navigateTo(SguRoute.CoursesList) },
             RoleKpiMetric("Grade Records", "سجلات الدرجات", data.studentGradeRows.size.toString(), Icons.Filled.Grade, semantic.success) { appState.navigateTo(SguRoute.RoleManage) },
-            RoleKpiMetric("Announcements", "الإعلانات", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) },
-            RoleKpiMetric("Unread Chats", "رسائل غير مقروءة", uiState.data.conversations.sumOf { it.unreadCount }.toString(), Icons.Filled.ChatBubble, semantic.warning) { appState.navigateTo(SguRoute.ChatList) }
+            RoleKpiMetric("Announcements", "الإعلانات", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) }
         )
         UserRole.STAFF_STUDENT_AFFAIRS -> listOf(
             RoleKpiMetric(
@@ -125,13 +119,6 @@ fun RoleDashboardScreen(
                 data.adminRequests.count { it.status == RequestStatus.IN_REVIEW }.toString(),
                 Icons.AutoMirrored.Filled.FactCheck,
                 primary
-            ) { appState.navigateTo(SguRoute.RoleManage) },
-            RoleKpiMetric(
-                "Open Complaints",
-                "شكاوى مفتوحة",
-                data.complaints.count { it.status == RequestStatus.PENDING || it.status == RequestStatus.IN_REVIEW }.toString(),
-                Icons.Filled.ReportProblem,
-                MaterialTheme.colorScheme.error
             ) { appState.navigateTo(SguRoute.RoleManage) },
             RoleKpiMetric("Announcements", "الإعلانات", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) }
         )
@@ -150,13 +137,6 @@ fun RoleDashboardScreen(
                 Icons.AutoMirrored.Filled.FactCheck,
                 primary
             ) { appState.navigateTo(SguRoute.RoleManage) },
-            RoleKpiMetric(
-                "Pending Requests",
-                "طلبات معلّقة",
-                data.adminRequests.count { it.status == RequestStatus.PENDING || it.status == RequestStatus.IN_REVIEW }.toString(),
-                Icons.AutoMirrored.Filled.Assignment,
-                semantic.warning
-            ) { appState.navigateTo(SguRoute.MyRequests) },
             RoleKpiMetric("Courses", "المقررات", data.courses.size.toString(), Icons.Filled.School, primary) { appState.navigateTo(SguRoute.CoursesList) }
         )
         UserRole.STAFF_DEPT_HEAD -> listOf(
@@ -177,41 +157,11 @@ fun RoleDashboardScreen(
             RoleKpiMetric("Courses", "المقررات", data.courses.size.toString(), Icons.Filled.School, primary) { appState.navigateTo(SguRoute.CoursesList) },
             RoleKpiMetric("Announcements", "الإعلانات", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) }
         )
-        UserRole.STAFF_SUPPORT -> listOf(
-            RoleKpiMetric(
-                "Open Tickets",
-                "تذاكر مفتوحة",
-                data.supportTickets.count { it.status == TicketStatus.OPEN }.toString(),
-                Icons.Filled.SupportAgent,
-                MaterialTheme.colorScheme.error
-            ) { appState.navigateTo(SguRoute.RoleManage) },
-            RoleKpiMetric(
-                "In Progress",
-                "قيد المعالجة",
-                data.supportTickets.count { it.status == TicketStatus.IN_PROGRESS }.toString(),
-                Icons.AutoMirrored.Filled.FactCheck,
-                semantic.warning
-            ) { appState.navigateTo(SguRoute.RoleManage) },
-            RoleKpiMetric(
-                "Resolved",
-                "تم حلها",
-                data.supportTickets.count { it.status == TicketStatus.RESOLVED || it.status == TicketStatus.CLOSED }.toString(),
-                Icons.AutoMirrored.Filled.Assignment,
-                semantic.success
-            ) { appState.navigateTo(SguRoute.RoleManage) },
-            RoleKpiMetric("Announcements", "الإعلانات", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) }
-        )
-        UserRole.STAFF_FINANCE -> listOf(
-            RoleKpiMetric("Assessments", "الرسوم", data.financeAssessments.size.toString(), Icons.Filled.AccountBalance, primary) { appState.navigateTo(SguRoute.FinanceHub) },
-            RoleKpiMetric("Transactions", "المعاملات", data.paymentTransactions.size.toString(), Icons.AutoMirrored.Filled.FactCheck, semantic.success) { appState.navigateTo(SguRoute.FinanceTransactions) },
-            RoleKpiMetric("Announcements", "الإعلانات", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) },
-            RoleKpiMetric("Unread Chats", "رسائل غير مقروءة", data.conversations.sumOf { it.unreadCount }.toString(), Icons.Filled.ChatBubble, semantic.warning) { appState.navigateTo(SguRoute.ChatList) },
-        )
+        UserRole.STAFF_SUPPORT,
+        UserRole.STAFF_FINANCE,
         UserRole.STAFF_GENERAL -> listOf(
             RoleKpiMetric("Announcements", "الإعلانات", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) },
-            RoleKpiMetric("Departments", "الأقسام", data.departments.size.toString(), Icons.Filled.AccountBalance, primary) { appState.navigateTo(SguRoute.DepartmentDirectory) },
             RoleKpiMetric("Events", "الفعاليات", data.events.size.toString(), Icons.AutoMirrored.Filled.Assignment, semantic.success) { appState.navigateTo(SguRoute.EventsList) },
-            RoleKpiMetric("Unread Chats", "رسائل غير مقروءة", data.conversations.sumOf { it.unreadCount }.toString(), Icons.Filled.ChatBubble, semantic.warning) { appState.navigateTo(SguRoute.ChatList) },
         )
         UserRole.STUDENT -> emptyList()
     }
@@ -274,8 +224,7 @@ fun RoleDashboardScreen(
             data.users.isEmpty() &&
             data.courses.isEmpty() &&
             data.studentGradeRows.isEmpty() &&
-            data.adminRequests.isEmpty() &&
-            data.supportTickets.isEmpty()
+            data.adminRequests.isEmpty()
 
         item(key = "kpi_grid") {
             if (isInitialLoading) {
@@ -351,39 +300,6 @@ fun RoleDashboardScreen(
                     SguPrimaryButton(
                         text = bi("Open Overview", "فتح النظرة العامة"),
                         onClick = { appState.navigateTo(SguRoute.RoleManage) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (role == UserRole.TEACHING_ASSISTANT) {
-                        SguOutlinedButton(
-                            text = bi("Attendance & Excuses", "الحضور والأعذار"),
-                            onClick = { appState.navigateTo(SguRoute.InstructorAttendance) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    if (role == UserRole.STAFF_FINANCE || role == UserRole.ADMIN) {
-                        SguOutlinedButton(
-                            text = bi("Finance Ledger", "السجل المالي"),
-                            onClick = { appState.navigateTo(SguRoute.FinanceHub) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    if (role == UserRole.ADMIN || role == UserRole.STAFF_SUPPORT) {
-                        SguOutlinedButton(
-                            text = bi("Support Tickets Desk", "مكتب تذاكر الدعم"),
-                            onClick = { appState.navigateTo(SguRoute.SupportTickets) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    if (role == UserRole.STAFF_ACADEMIC_AFFAIRS || role == UserRole.STAFF_STUDENT_AFFAIRS) {
-                        SguOutlinedButton(
-                            text = bi("Service Requests", "الطلبات الإدارية"),
-                            onClick = { appState.navigateTo(SguRoute.MyRequests) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    SguOutlinedButton(
-                        text = bi("Messages", "المحادثات"),
-                        onClick = { appState.navigateTo(SguRoute.ChatList) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

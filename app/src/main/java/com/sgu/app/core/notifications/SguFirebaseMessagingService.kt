@@ -76,13 +76,6 @@ class SguFirebaseMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(remoteMessage)
         // Notify in-app state that the server pushed a real update (event-driven refresh, zero polling)
         SguServerUpdateBus.notifyUpdate(remoteMessage.data["type"] ?: "push")
-        val incomingConversationId = remoteMessage.data["conversation_id"]
-            ?: remoteMessage.data["conversationId"]
-            ?: remoteMessage.data["chat_id"]
-        if (ActiveChatTracker.isViewingConversation(incomingConversationId)) {
-            Log.d("SGU_FCM", "Suppressed notification for active open chat: $incomingConversationId")
-            return
-        }
         ensureNotificationChannel(applicationContext)
 
         val title = remoteMessage.notification?.title
@@ -228,24 +221,12 @@ object SguNotificationDeepLinkRouter {
     fun resolveRouteFromData(data: Map<String, String?>): SguRoute? {
         fun clean(key: String): String? = data[key]?.trim()?.takeIf { it.isNotEmpty() }
 
-        (clean("conversation_id") ?: clean("conversationId") ?: clean("chat_id"))
-            ?.let { return SguRoute.ChatRoom(it) }
-        (clean("service_request_id") ?: clean("request_id"))
-            ?.let { return SguRoute.RequestDetail(it) }
-        clean("ticket_id")?.let { return SguRoute.TicketDetail(it) }
-        clean("complaint_id")?.let { return SguRoute.ComplaintsList }
         clean("announcement_id")?.let { return SguRoute.AnnouncementDetail(it) }
         clean("event_id")?.let { return SguRoute.EventDetail(it) }
-        clean("post_id")?.let { return SguRoute.PostDetail(it) }
-        clean("assignment_id")?.let { return SguRoute.AssignmentDetail(it) }
         clean("course_id")?.let { return SguRoute.CourseDetail(it) }
 
         val type = clean("type")?.lowercase() ?: return null
         return when {
-            type.contains("chat") || type.contains("message") -> SguRoute.ChatList
-            type.contains("service") || type.contains("request") -> SguRoute.MyRequests
-            type.contains("ticket") || type.contains("support") -> SguRoute.SupportTickets
-            type.contains("complaint") -> SguRoute.ComplaintsList
             type.contains("announcement") -> SguRoute.AnnouncementsFeed
             type.contains("grade") -> SguRoute.GradesOverview
             type.contains("event") -> SguRoute.EventsList
@@ -256,10 +237,7 @@ object SguNotificationDeepLinkRouter {
     fun handleIntent(intent: Intent?) {
         val extras = intent?.extras ?: return
         val keys = listOf(
-            "type", "conversation_id", "conversationId", "chat_id",
-            "service_request_id", "request_id", "ticket_id",
-            "complaint_id", "announcement_id", "event_id", "post_id",
-            "assignment_id", "course_id"
+            "type", "announcement_id", "event_id", "course_id"
         )
         val map = keys.associateWith { key -> extras.getString(key) }
         val resolved = resolveRouteFromData(map) ?: return
@@ -270,22 +248,6 @@ object SguNotificationDeepLinkRouter {
         val current = _pendingRoute.value
         _pendingRoute.value = null
         return current
-    }
-}
-
-
-/**
- * Tracks the currently visible open conversation (resumed on screen) so incoming FCM
- * notifications for that exact chat are suppressed — matching WhatsApp behavior.
- */
-object ActiveChatTracker {
-    @Volatile
-    var activeConversationId: String? = null
-
-    fun isViewingConversation(conversationId: String?): Boolean {
-        val incoming = conversationId?.trim()?.takeIf { it.isNotEmpty() } ?: return false
-        val active = activeConversationId?.trim()?.takeIf { it.isNotEmpty() } ?: return false
-        return incoming.equals(active, ignoreCase = true)
     }
 }
 

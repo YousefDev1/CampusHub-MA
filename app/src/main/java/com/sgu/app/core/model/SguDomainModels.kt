@@ -69,44 +69,6 @@ data class EventFeedback(
     val timestamp: String
 )
 
-data class LibraryBook(
-    val id: String,
-    val titleEn: String,
-    val titleAr: String,
-    val authorEn: String,
-    val authorAr: String,
-    val isbn: String,
-    val categoryEn: String,
-    val categoryAr: String,
-    val isAvailable: Boolean,
-    val dueDate: String? = null,
-    val borrowedByMe: Boolean = false,
-    val shelfLocation: String,
-    val descriptionEn: String = "",
-    val descriptionAr: String = "",
-    val edition: String = "",
-    val publisher: String = "",
-    val copiesAvailable: Int = 0,
-    val totalCopies: Int = 0,
-    val isReserved: Boolean = false,
-    val activeLoanId: String? = null,
-    val reservationId: String? = null
-)
-
-data class LibraryLoanHistoryItem(
-    val id: String,
-    val bookCopyId: String = "",
-    val titleEn: String,
-    val titleAr: String,
-    val authorEn: String = "",
-    val authorAr: String = "",
-    val borrowedDate: String,
-    val returnedDate: String,
-    val dueDate: String = "",
-    val statusEn: String,
-    val statusAr: String
-)
-
 data class DepartmentContact(
     val id: String,
     val departmentEn: String,
@@ -121,23 +83,4 @@ data class DepartmentContact(
     val officeHoursAr: String,
     val facultyEn: String,
     val facultyAr: String
-)
-
-data class UniversityService(
-    val id: String,
-    val nameEn: String,
-    val nameAr: String,
-    val categoryEn: String,
-    val categoryAr: String,
-    val descriptionEn: String,
-    val descriptionAr: String,
-    val estimatedDaysEn: String,
-    val estimatedDaysAr: String,
-    val feeEn: String,
-    val feeAr: String,
-    val requiresDocumentsEn: List<String>,
-    val requiresDocumentsAr: List<String>,
-    val officeEn: String,
-    val officeAr: String,
-    val iconKey: String = "document"
 )

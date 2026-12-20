@@ -9,7 +9,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
-import com.sgu.app.core.designsystem.components.inputs.SguTextField
 import com.sgu.app.core.designsystem.theme.bi
 
 /**
@@ -63,39 +62,4 @@ fun SguConfirmDialog(
             }
         }
     )
-}
-
-/**
- * Reusable single-field input dialog (e.g., ticket reply, quick creation).
- */
-@Composable
-fun SguInputDialog(
-    title: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    confirmLabel: String,
-    cancelLabel: String = bi("Cancel", "إلغاء"),
-    singleLine: Boolean = false,
-    minLines: Int = if (singleLine) 1 else 2,
-    confirmEnabled: Boolean = value.isNotBlank(),
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    SguConfirmDialog(
-        title = title,
-        confirmLabel = confirmLabel,
-        cancelLabel = cancelLabel,
-        confirmEnabled = confirmEnabled,
-        onConfirm = onConfirm,
-        onDismiss = onDismiss
-    ) {
-        SguTextField(
-            value = value,
-            onValueChange = onValueChange,
-            label = label,
-            singleLine = singleLine,
-            maxLines = if (singleLine) 1 else minLines.coerceAtLeast(3)
-        )
-    }
 }

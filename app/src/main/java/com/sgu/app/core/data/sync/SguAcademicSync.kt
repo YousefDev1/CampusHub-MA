@@ -421,7 +421,6 @@ suspend fun SguRemoteSyncService.fetchInstructorAttendanceBundle(): ApiResult<In
 data class StudentHomeSummary(
     val updatedUser: User?,
     val timetable: List<TimetableEntry>?,
-    val conversations: List<ChatConversation>?,
     val notifications: List<NotificationItem>?,
 )
 
@@ -431,16 +430,14 @@ suspend fun SguRemoteSyncService.fetchStudentHomeSummary(
 ): ApiResult<StudentHomeSummary> = coroutineScope {
     val meD = async { apiClient.me() }
     val ttD = async { apiClient.getClassSessions(page = 1, perPage = 100) }
-    val convD = async { apiClient.getConversations(page = 1, perPage = 50) }
     val notifD = async { apiClient.getNotifications(page = 1, perPage = 50) }
 
     val meRes = meD.await()
     val ttRes = ttD.await()
-    val convRes = convD.await()
     val notifRes = notifD.await()
 
     val anySuccess = meRes is ApiResult.Success || ttRes is ApiResult.Success ||
-        convRes is ApiResult.Success || notifRes is ApiResult.Success
+        notifRes is ApiResult.Success
     if (!anySuccess) {
         return@coroutineScope when {
             meRes is ApiResult.HttpError -> meRes
@@ -471,9 +468,6 @@ suspend fun SguRemoteSyncService.fetchStudentHomeSummary(
     val timetable = (ttRes as? ApiResult.Success)?.data?.data?.map {
         SguBackendMapper.mapTimetableEntry(it, coursesById, offeringsById, roomsById, sectionToOfferingId)
     }
-    val conversations = (convRes as? ApiResult.Success)?.data?.data?.map {
-        SguBackendMapper.mapConversation(it, usersById, currentUser.id)
-    }
     val notifications = (notifRes as? ApiResult.Success)?.data?.data?.map {
         SguBackendMapper.mapNotification(it)
     }
@@ -482,7 +476,6 @@ suspend fun SguRemoteSyncService.fetchStudentHomeSummary(
         StudentHomeSummary(
             updatedUser = mappedUser,
             timetable = timetable,
-            conversations = conversations,
             notifications = notifications
         )
     )

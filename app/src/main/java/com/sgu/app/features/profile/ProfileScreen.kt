@@ -369,13 +369,13 @@ fun ProfileScreen(
                 val (roleIcon, roleTitle, roleSubtitle, roleRoute) = when (user.role) {
                     UserRole.STUDENT -> RoleShortcutSpec(
                         Icons.Outlined.School,
-                        bi("Academic Profile", "الـمـلـف الاكـاديــمـي"),
+                        bi("My Grades", "درجاتي"),
                         if (user.gpa != null) {
                             "${bi("GPA", "المعدل")} ${String.format(Locale.US, "%.2f", user.gpa)}"
                         } else {
                             user.displayDepartment(uiState.isArabic)
                         },
-                        SguRoute.AcademicProfile,
+                        SguRoute.GradesOverview,
                     )
                     UserRole.ADMIN -> RoleShortcutSpec(
                         Icons.Outlined.Settings,
@@ -385,9 +385,9 @@ fun ProfileScreen(
                     )
                     UserRole.TEACHING_ASSISTANT -> RoleShortcutSpec(
                         Icons.Outlined.FactCheck,
-                        bi("Attendance & Excuses", "الحضور والأعذار"),
+                        bi("Grade Entry", "رصد الدرجات"),
                         bi("Instructor", "هيئة التدريس"),
-                        SguRoute.InstructorAttendance,
+                        SguRoute.RoleManage,
                     )
                     UserRole.STAFF_DEPT_HEAD -> RoleShortcutSpec(
                         Icons.Outlined.FactCheck,
@@ -401,29 +401,14 @@ fun ProfileScreen(
                         bi("Registrar", "التسجيل"),
                         SguRoute.RoleManage,
                     )
-                    UserRole.STAFF_STUDENT_AFFAIRS -> RoleShortcutSpec(
-                        Icons.AutoMirrored.Outlined.Assignment,
-                        bi("Student Requests", "طلبات الطلاب"),
-                        bi("Affairs", "شؤون الطلاب"),
-                        SguRoute.MyRequests,
-                    )
-                    UserRole.STAFF_SUPPORT -> RoleShortcutSpec(
-                        Icons.Outlined.SupportAgent,
-                        bi("Support Tickets", "تذاكر الدعم"),
-                        bi("IT Desk", "الدعم الفني"),
-                        SguRoute.SupportTickets,
-                    )
-                    UserRole.STAFF_FINANCE -> RoleShortcutSpec(
-                        Icons.Outlined.FactCheck,
-                        bi("Tuition & Finance", "الرسوم والمالية"),
-                        bi("Finance", "المالية"),
-                        SguRoute.FinanceHub,
-                    )
+                    UserRole.STAFF_STUDENT_AFFAIRS,
+                    UserRole.STAFF_SUPPORT,
+                    UserRole.STAFF_FINANCE,
                     UserRole.STAFF_GENERAL -> RoleShortcutSpec(
                         Icons.Outlined.Settings,
-                        bi("Campus Directory", "دليل الأقسام"),
+                        bi("Workspace", "الإدارة"),
                         bi("Staff", "الموظفين"),
-                        SguRoute.DepartmentDirectory,
+                        SguRoute.RoleManage,
                     )
                 }
 
@@ -455,12 +440,6 @@ fun ProfileScreen(
                         title = bi("Active devices", "ادارة الأجـــــــــهــــــزة"),
                         trailingText = bi("${profileUiState.activeSessions.size} active", "${profileUiState.activeSessions.size} نشط"),
                         onClick = { onNavigate(SguRoute.ActiveSessions) },
-                    )
-                    ProfileOptionCard(
-                        icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                        title = bi("About app", "حـــول التــــطــبــيــق"),
-                        trailingText = "v${BackendConfig.APP_VERSION_NAME}",
-                        onClick = { onNavigate(SguRoute.HelpAbout) },
                     )
                 }
 

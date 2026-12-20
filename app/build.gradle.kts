@@ -147,7 +147,6 @@ dependencies {
   implementation("com.google.dagger:hilt-android:2.59.2")
   ksp("com.google.dagger:hilt-android-compiler:2.59.2")
   ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:2.3.20")
-  implementation(libs.zxing.core)
 
   implementation(platform("com.google.firebase:firebase-bom:33.12.0"))
   implementation("com.google.firebase:firebase-messaging")

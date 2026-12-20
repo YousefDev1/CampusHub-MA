@@ -43,7 +43,6 @@ import com.sgu.app.core.model.UserRole
 import com.sgu.app.features.academic.AcademicViewModel
 import com.sgu.app.features.announcements.AnnouncementsViewModel
 import com.sgu.app.features.auth.InlineFeedbackBanner
-import com.sgu.app.features.services.ServicesViewModel
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.SguAppState
 import com.sgu.app.state.SguUiState
@@ -58,21 +57,18 @@ fun RoleCrudWorkspaceScreen(
     uiState: SguUiState,
     modifier: Modifier = Modifier,
     academicViewModel: AcademicViewModel = viewModel(),
-    servicesViewModel: ServicesViewModel = viewModel(),
     adminViewModel: AdminViewModel = viewModel(),
     communicationViewModel: AnnouncementsViewModel = viewModel(),
 ) {
     val academicUiState by academicViewModel.uiState.collectAsStateWithLifecycle()
-    val servicesUiState by servicesViewModel.uiState.collectAsStateWithLifecycle()
     val adminUiState by adminViewModel.uiState.collectAsStateWithLifecycle()
     val commUiState by communicationViewModel.uiState.collectAsStateWithLifecycle()
 
     val isMutating = academicUiState.isMutating ||
-        servicesUiState.isMutating ||
         adminUiState.isMutating ||
         commUiState.isMutating
 
-    val activeBanner = remember(adminUiState, academicUiState, servicesUiState, commUiState) {
+    val activeBanner = remember(adminUiState, academicUiState, commUiState) {
         when {
             adminUiState.bannerMessageEn != null -> BannerPayload(
                 en = adminUiState.bannerMessageEn!!,
@@ -85,12 +81,6 @@ fun RoleCrudWorkspaceScreen(
                 ar = academicUiState.bannerMessageAr ?: academicUiState.bannerMessageEn!!,
                 isError = academicUiState.isBannerError,
                 onClear = academicViewModel::clearBanner,
-            )
-            servicesUiState.bannerMessageEn != null -> BannerPayload(
-                en = servicesUiState.bannerMessageEn!!,
-                ar = servicesUiState.bannerMessageAr ?: servicesUiState.bannerMessageEn!!,
-                isError = servicesUiState.isBannerError,
-                onClear = servicesViewModel::clearBanner,
             )
             commUiState.bannerMessageEn != null -> BannerPayload(
                 en = commUiState.bannerMessageEn!!,
@@ -250,16 +240,9 @@ private fun InstructorViewOnlyContent(
     ) {
         item(key = "title") {
             Text(
-                text = bi("Courses & Attendance", "المقررات والحضور"),
+                text = bi("Courses & Grades", "المقررات والدرجات"),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
-            )
-        }
-        item(key = "attendance_cta") {
-            SguPrimaryButton(
-                text = bi("Take Attendance & Review Excuses", "تسجيل الحضور ومراجعة الأعذار"),
-                onClick = { appState.navigateTo(SguRoute.InstructorAttendance) },
-                modifier = Modifier.fillMaxWidth(),
             )
         }
         if (uiState.isOffline) {

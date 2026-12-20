@@ -220,29 +220,25 @@ fun EditProfileScreen(
 
                 SguSectionContainer(title = bi("Personal information", "المعلومات الشخصية")) {
                     SguTextField(
-                        value = nameEn,
-                        onValueChange = {
-                            nameEn = it
-                            savedBanner = false
-                        },
+                        value = user.nameEn,
+                        onValueChange = {},
                         label = bi("Full name (English)", "الاسم الكامل (بالإنجليزية)"),
-                        errorText = nameEnError,
+                        supportingText = bi("Managed by university administration", "يُدار من قِبل إدارة الجامعة"),
+                        enabled = false,
+                        readOnly = true,
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     )
 
                     Spacer(modifier = Modifier.height(10.dp))
 
                     SguTextField(
-                        value = nameAr,
-                        onValueChange = {
-                            nameAr = it
-                            savedBanner = false
-                        },
+                        value = user.nameAr,
+                        onValueChange = {},
                         label = bi("Full name (Arabic)", "الاسم الكامل (بالعربية)"),
-                        errorText = nameArError,
+                        supportingText = bi("Managed by university administration", "يُدار من قِبل إدارة الجامعة"),
+                        enabled = false,
+                        readOnly = true,
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     )
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -310,13 +306,12 @@ fun EditProfileScreen(
                         text = if (isBusy) bi("Saving...", "جاري الحفظ...") else bi("Save changes", "حفظ التغييرات"),
                         onClick = {
                             attemptedSave = true
-                            val validAr = nameAr.isBlank() || nameAr.trim().length >= 2
                             val validPhone = phone.isBlank() || phone.trim().length >= 8
-                            if (nameEn.trim().length >= 2 && validAr && validPhone) {
+                            if (validPhone) {
                                 savedBanner = false
                                 profileViewModel.updateProfile(
-                                    nameEn = nameEn.trim(),
-                                    nameAr = nameAr.trim(),
+                                    nameEn = user.nameEn,
+                                    nameAr = user.nameAr,
                                     phone = phone.trim(),
                                     bioEn = bioEn.trim(),
                                     bioAr = bioAr.trim(),

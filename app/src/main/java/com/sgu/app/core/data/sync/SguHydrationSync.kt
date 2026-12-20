@@ -1,7 +1,6 @@
 package com.sgu.app.core.data
 
 import com.sgu.app.core.data.mapper.MapperUtils
-import com.sgu.app.core.data.mapper.mapPaymentTransaction
 import com.sgu.app.core.data.mapper.toDomain
 import com.sgu.app.core.model.*
 import com.sgu.app.core.network.*
@@ -47,12 +46,7 @@ internal data class CommunityRawBundle(
 internal data class ServicesOrgRawBundle(
     val users: List<DirectoryUserDto>,
     val rolesMatrix: List<RoleMatrixDto>,
-    val tickets: List<SupportTicketDto>,
-    val complaints: List<ComplaintDto>,
-    val serviceCatalogue: List<ServiceCatalogueDto>,
     val requests: List<ServiceRequestDto>,
-    val faqs: List<FaqDto>,
-    val conversations: List<ConversationDto>,
     val blockedUsers: List<UserBlockDto>,
     val faculties: List<FacultyDto>,
     val departments: List<DepartmentDto>,
@@ -66,8 +60,6 @@ internal data class ServicesOrgRawBundle(
     val analytics: AnalyticsDto?,
     val settings: List<SystemSettingDto>,
     val platformSettings: List<SystemSettingDto>,
-    val financeAssessments: List<FinanceAssessmentDto>,
-    val paymentTransactions: List<PaymentTransactionDto>,
 )
 
 internal data class RoleFetchPlan(
@@ -184,21 +176,16 @@ internal suspend fun SguRemoteSyncService.fetchCommunityRaw(
     val annD = async { gate.withPermit { apiClient.getAnnouncements(perPage = 50) } }
     val notifD = async { gate.withPermit { apiClient.getNotifications(perPage = 50) } }
     val evtD = if (plan.eventsAndCommunity) async { gate.withPermit { apiClient.getEvents(perPage = 50) } } else null
-    val booksD = if (plan.library) async { gate.withPermit { apiClient.getLibraryBooks(perPage = 50) } } else null
-    val resD = if (plan.library) async { gate.withPermit { apiClient.getLibraryReservations(perPage = 50) } } else null
-    val histD = if (plan.library) async { gate.withPermit { apiClient.getLibraryHistory(perPage = 50) } } else null
-    val postsD = if (plan.eventsAndCommunity) async { gate.withPermit { apiClient.getCommunityPosts(perPage = 50) } } else null
-    val savedD = if (plan.eventsAndCommunity) async { gate.withPermit { apiClient.getSavedPosts(perPage = 50) } } else null
     val prefD = if (plan.eventsAndCommunity) async { gate.withPermit { apiClient.getNotificationPreferences() } } else null
 
     CommunityRawBundle(
         announcements = extractWarning("/announcements", annD.await(), warnings)?.data.orEmpty(),
         events = evtD?.let { extractWarning("/events", it.await(), warnings)?.data }.orEmpty(),
-        books = booksD?.let { extractWarning("/library/books", it.await(), warnings)?.data }.orEmpty(),
-        reservations = resD?.let { extractWarning("/library/reservations", it.await(), warnings)?.data }.orEmpty(),
-        loanHistory = histD?.let { extractWarning("/library/history", it.await(), warnings)?.data }.orEmpty(),
-        posts = postsD?.let { extractWarning("/community/posts", it.await(), warnings)?.data }.orEmpty(),
-        savedPosts = savedD?.let { extractWarning("/community/saved", it.await(), warnings)?.data }.orEmpty(),
+        books = emptyList(),
+        reservations = emptyList(),
+        loanHistory = emptyList(),
+        posts = emptyList(),
+        savedPosts = emptyList(),
         notifications = extractWarning("/notifications", notifD.await(), warnings)?.data.orEmpty(),
         notificationPrefs = prefD?.let { extractWarning("/notifications/preferences", it.await(), warnings) }.orEmpty(),
     )
@@ -210,13 +197,6 @@ internal suspend fun SguRemoteSyncService.fetchServicesOrgRaw(
     warnings: MutableList<String>,
 ): ServicesOrgRawBundle = coroutineScope {
     val usersD = if (plan.directoryUsers) async { gate.withPermit { apiClient.getUsers(perPage = 100) } } else null
-    val tktD = async { gate.withPermit { apiClient.getSupportTickets(perPage = 50) } }
-    val cmpD = async { gate.withPermit { apiClient.getComplaints(perPage = 50) } }
-    val catD = if (plan.serviceCatalogueAndFaqs) async { gate.withPermit { apiClient.getServiceCatalogue() } } else null
-    val reqD = async { gate.withPermit { apiClient.getServiceRequests(perPage = 50) } }
-    val faqD = if (plan.serviceCatalogueAndFaqs) async { gate.withPermit { apiClient.getFaqs() } } else null
-    val convD = async { gate.withPermit { apiClient.getConversations(perPage = 50) } }
-    val blkD = async { gate.withPermit { apiClient.getBlockedUsers() } }
     val facD = if (plan.facultiesAndDepartments) async { gate.withPermit { apiClient.getFaculties(perPage = 50) } } else null
     val depD = if (plan.facultiesAndDepartments) async { gate.withPermit { apiClient.getDepartments(perPage = 50) } } else null
     val depContactsD = async { gate.withPermit { apiClient.getDepartmentContacts() } }
@@ -227,19 +207,12 @@ internal suspend fun SguRemoteSyncService.fetchServicesOrgRaw(
     val sesD = async { gate.withPermit { apiClient.getSessions() } }
     val anaD = if (plan.adminAnalytics) async { gate.withPermit { apiClient.getAnalytics() } } else null
     val platformD = async { gate.withPermit { apiClient.getPlatformSettings() } }
-    val assessD = if (plan.finance) async { gate.withPermit { apiClient.getFinanceAssessments(perPage = 50) } } else null
-    val txD = if (plan.finance) async { gate.withPermit { apiClient.getFinanceTransactions(perPage = 50) } } else null
 
     ServicesOrgRawBundle(
         users = usersD?.let { extractWarning("/users", it.await(), warnings)?.data }.orEmpty(),
         rolesMatrix = emptyList(),
-        tickets = extractWarning("/support-tickets", tktD.await(), warnings)?.data.orEmpty(),
-        complaints = extractWarning("/complaints", cmpD.await(), warnings)?.data.orEmpty(),
-        serviceCatalogue = catD?.let { extractWarning("/service-catalogue", it.await(), warnings) }.orEmpty(),
-        requests = extractWarning("/service-requests", reqD.await(), warnings)?.data.orEmpty(),
-        faqs = faqD?.let { extractWarning("/faqs", it.await(), warnings) }.orEmpty(),
-        conversations = extractWarning("/conversations", convD.await(), warnings)?.data.orEmpty(),
-        blockedUsers = extractWarning("/me/blocks", blkD.await(), warnings).orEmpty(),
+        requests = emptyList(),
+        blockedUsers = emptyList(),
         faculties = facD?.let { extractWarning("/faculties", it.await(), warnings)?.data }.orEmpty(),
         departments = depD?.let { extractWarning("/departments", it.await(), warnings)?.data }.orEmpty(),
         departmentContacts = extractWarning("/departments/contacts", depContactsD.await(), warnings).orEmpty(),
@@ -252,8 +225,6 @@ internal suspend fun SguRemoteSyncService.fetchServicesOrgRaw(
         analytics = anaD?.let { extractWarning("/analytics", it.await(), warnings) },
         settings = emptyList(),
         platformSettings = extractWarning("/platform/settings", platformD.await(), warnings).orEmpty(),
-        financeAssessments = assessD?.let { extractWarning("/finance/assessments", it.await(), warnings)?.data }.orEmpty(),
-        paymentTransactions = txD?.let { extractWarning("/finance/transactions", it.await(), warnings)?.data }.orEmpty(),
     )
 }
 
@@ -375,7 +346,6 @@ internal fun SguRemoteSyncService.buildHydrationResult(
     val departmentsById = MapperUtils.buildIndexedMap(svc.departments, { it.id })
     val termsById = MapperUtils.buildIndexedMap(svc.terms, { it.id })
     val roomsById = MapperUtils.buildIndexedMap(svc.rooms, { it.id })
-    val serviceCatalogueById = MapperUtils.buildIndexedMap(svc.serviceCatalogue, { it.id })
     val currentTerm = svc.terms.firstOrNull { it.is_current } ?: svc.terms.firstOrNull()
     val primaryProgramCredits = svc.programs.firstOrNull()?.total_credits?.toInt() ?: 0
     val prof = acad.academicProfile
@@ -414,7 +384,7 @@ internal fun SguRemoteSyncService.buildHydrationResult(
         departments = svc.departments,
         terms = svc.terms,
         rooms = svc.rooms,
-        serviceCatalogue = svc.serviceCatalogue,
+        serviceCatalogue = emptyList(),
         users = hydratedUsers,
     )
 
@@ -521,18 +491,7 @@ internal fun SguRemoteSyncService.buildHydrationResult(
         studentGradeRows = mappedStudentGradeRows,
         announcements = comm.announcements.map { SguBackendMapper.mapAnnouncement(it, usersById) },
         events = comm.events.map { SguBackendMapper.mapEvent(it) },
-        libraryBooks = comm.books.map { bookDto ->
-            SguBackendMapper.mapLibraryBook(
-                dto = bookDto,
-                activeLoan = activeLoansByBookKey[bookDto.effectiveId] ?: activeLoansByBookKey[bookDto.id],
-                reservation = activeReservationsByBookKey[bookDto.effectiveId] ?: activeReservationsByBookKey[bookDto.id],
-            )
-        },
-        libraryLoanHistory = comm.loanHistory.map { SguBackendMapper.mapLibraryLoanHistory(it, booksById) },
-        socialPosts = comm.posts.map { SguBackendMapper.mapCommunityPost(it, usersById, savedPostIdSet) },
-        savedPostIds = savedPostIdSet,
-        conversations = svc.conversations.map { SguBackendMapper.mapConversation(it, usersById, finalUser.id) },
-        blockedUsers = svc.blockedUsers.map { SguBackendMapper.mapBlockedUser(it) },
+        blockedUsers = emptyList(),
         notifications = comm.notifications.map { SguBackendMapper.mapNotification(it) },
         timetable = scopedClassSessions.map { SguBackendMapper.mapTimetableEntry(it, coursesById, offeringsById, roomsById, sectionToOfferingId) },
         exams = acad.examSessions.map { SguBackendMapper.mapExamItem(it, coursesById, offeringsById, roomsById) },
@@ -542,22 +501,13 @@ internal fun SguRemoteSyncService.buildHydrationResult(
         attendanceExcuses = acad.attendanceExcuses.map {
             SguBackendMapper.mapAttendanceExcuse(it, usersById)
         },
-        financeAssessments = svc.financeAssessments.map { it.toDomain() },
-        paymentTransactions = svc.paymentTransactions.map { SguBackendMapper.mapPaymentTransaction(it) },
         assignments = acad.assignments.map { SguBackendMapper.mapAssignment(it, coursesById, offeringsById) },
-        supportTickets = svc.tickets.map { SguBackendMapper.mapSupportTicket(it, finalUser, usersById) },
-        complaints = svc.complaints.map { SguBackendMapper.mapComplaint(it) },
-        universityServices = svc.serviceCatalogue.map { SguBackendMapper.mapServiceCatalogue(it) },
-        adminRequests = svc.requests.map { SguBackendMapper.mapServiceRequest(it, finalUser, serviceCatalogueById, usersById) },
-        faqs = svc.faqs.map { SguBackendMapper.mapFaq(it) },
+        adminRequests = emptyList(),
         faculties = svc.faculties.map { SguBackendMapper.mapFaculty(it) },
         departments = svc.departments.map { SguBackendMapper.mapDepartment(it, facultiesById) },
         departmentContacts = (svc.departmentContacts.ifEmpty { svc.departments }).map { SguBackendMapper.mapDepartmentContact(it) },
         roomsAndBuildings = svc.rooms.map { SguBackendMapper.mapRoom(it) },
-        rolePermissions = SguBackendMapper.mapRoleMatrix(svc.rolesMatrix),
-        auditLogs = svc.auditLogs.map { SguBackendMapper.mapAuditLog(it) },
         analyticsSummary = svc.analytics?.let { SguBackendMapper.mapAnalytics(it) },
-        systemSettings = svc.settings.map { SguBackendMapper.mapSystemSetting(it) },
         platformPolicy = SguBackendMapper.parsePlatformPolicy(svc.platformSettings),
         programs = svc.programs.map { it.toDomain() },
         terms = svc.terms.map { it.toDomain() },

@@ -90,42 +90,6 @@ fun CoursesListScreen(
             icon = Icons.Default.Grade,
             accentColor = Color(0xFF059669),
             route = SguRoute.GradesOverview
-        ),
-        AcademicMenuTile(
-            titleEn = "Attendance",
-            titleAr = "الحضور والغياب",
-            subtitleEn = attPct?.let { "$it% attendance rate" } ?: "Session records & ratio",
-            subtitleAr = attPct?.let { "نسبة الحضور $it%" } ?: "سجل الحضور ونسب الغياب",
-            icon = Icons.AutoMirrored.Filled.FactCheck,
-            accentColor = Color(0xFFD97706),
-            route = SguRoute.AttendanceOverview
-        ),
-        AcademicMenuTile(
-            titleEn = "Registration",
-            titleAr = "تسجيل المقررات",
-            subtitleEn = if (enrolledCoursesCount > 0) "$enrolledCoursesCount enrolled · Add & drop" else "Add, drop & enrolled courses",
-            subtitleAr = if (enrolledCoursesCount > 0) "$enrolledCoursesCount مقرر مسجل · إضافة وحذف" else "إضافة وحذف المقررات المسجلة",
-            icon = Icons.Default.HowToReg,
-            accentColor = Color(0xFF7C3AED),
-            route = SguRoute.CourseRegistration
-        ),
-        AcademicMenuTile(
-            titleEn = "GPA Calculator",
-            titleAr = "حاسبة المعدل",
-            subtitleEn = "Simulate target GPA",
-            subtitleAr = "احسب معدلك التراكمي المتوقع",
-            icon = Icons.Default.Calculate,
-            accentColor = Color(0xFF4F46E5),
-            route = SguRoute.GpaCalculator
-        ),
-        AcademicMenuTile(
-            titleEn = "Room Directory",
-            titleAr = "دليل القاعات",
-            subtitleEn = if (uiState.data.roomsAndBuildings.isNotEmpty()) "${uiState.data.roomsAndBuildings.size} halls & labs" else "Buildings, halls & labs",
-            subtitleAr = if (uiState.data.roomsAndBuildings.isNotEmpty()) "${uiState.data.roomsAndBuildings.size} قاعة ومعمل" else "المباني والمدرجات والمعامل",
-            icon = Icons.Default.MeetingRoom,
-            accentColor = Color(0xFF0D9488),
-            route = SguRoute.RoomDirectory
         )
     )
 

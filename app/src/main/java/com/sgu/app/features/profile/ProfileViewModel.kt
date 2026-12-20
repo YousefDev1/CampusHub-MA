@@ -162,7 +162,8 @@ class ProfileViewModel @Inject constructor(
 
         val current = _uiState.value.user
         val opGeneration = userSessionStore.currentGeneration()
-        val cleanName = nameEn.trim().ifBlank { current.nameEn }
+        val cleanName = current.nameEn
+        val cleanNameAr = current.nameAr.takeIf { it.isNotBlank() }
         val cleanBioEn = bioEn.trim().ifBlank { bioAr.trim() }.takeIf { it.isNotBlank() }
         val cleanBioAr = bioAr.trim().takeIf { it.isNotBlank() }
 
@@ -172,7 +173,7 @@ class ProfileViewModel @Inject constructor(
                 when (
                     val res = syncService.updateProfile(
                         name = cleanName,
-                        nameAr = nameAr.trim().takeIf { it.isNotBlank() },
+                        nameAr = cleanNameAr,
                         phone = phone.trim().takeIf { it.isNotBlank() },
                         bio = cleanBioEn,
                         bioAr = cleanBioAr,

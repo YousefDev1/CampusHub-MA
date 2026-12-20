@@ -52,8 +52,7 @@ data class SguUiState(
     val unreadNotificationsCount: Int
         get() = data.notifications.count { !it.isRead }
 
-    val unreadMessagesCount: Int
-        get() = data.conversations.sumOf { it.unreadCount.coerceAtLeast(0) }
+    val unreadMessagesCount: Int = 0
 
     /**
      * True while authentication restore, global load, or online route sync is active.

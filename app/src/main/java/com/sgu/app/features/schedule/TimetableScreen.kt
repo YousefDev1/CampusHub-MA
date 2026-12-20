@@ -195,23 +195,6 @@ fun TimetableScreen(
                             )
                         }
                     }
-                    if (!isExamsTab) {
-                        IconButton(onClick = { appState.navigateTo(SguRoute.RoomDirectory) }) {
-                            Icon(
-                                imageVector = Icons.Default.Apartment,
-                                contentDescription = bi("Room directory", "دليل القاعات"),
-                                tint = SguSurfaceTheme.colors.iconAccent
-                            )
-                        }
-                    } else {
-                        SguIconButton(
-                            onClick = { appState.navigateTo(SguRoute.ExamNotifications) },
-                            icon = Icons.Rounded.Notifications,
-                            contentDescription = bi("Exam alerts", "تنبيهات الامتحانات"),
-                            badgeCount = unreadExamAlerts,
-                            shape = CircleShape
-                        )
-                    }
                 }
             )
         }
@@ -528,21 +511,6 @@ fun TimetableScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
             ) {
-                SguOutlinedButton(
-                    text = bi("Room info", "تفاصيل القاعة"),
-                    onClick = {
-                        selectedLecture = null
-                        val room = uiState.data.roomsAndBuildings.firstOrNull {
-                            it.roomCode.equals(entry.room, ignoreCase = true)
-                        }
-                        if (room != null) {
-                            appState.navigateTo(SguRoute.RoomDetail(room.id))
-                        } else {
-                            appState.navigateTo(SguRoute.RoomDirectory)
-                        }
-                    },
-                    modifier = Modifier.weight(1f)
-                )
                 SguPrimaryButton(
                     text = bi("Open course", "فتح المقرر"),
                     onClick = {
@@ -609,14 +577,6 @@ fun TimetableScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
             ) {
-                SguOutlinedButton(
-                    text = bi("Admit card", "بطاقة الدخول"),
-                    onClick = {
-                        selectedExam = null
-                        appState.navigateTo(SguRoute.ExamDetail(exam.id))
-                    },
-                    modifier = Modifier.weight(1f)
-                )
                 SguPrimaryButton(
                     text = bi("Open course", "فتح المقرر"),
                     onClick = {

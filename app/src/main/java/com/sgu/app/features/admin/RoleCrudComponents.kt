@@ -37,8 +37,6 @@ import com.sgu.app.core.designsystem.theme.SguTheme
 import com.sgu.app.core.designsystem.theme.bi
 import com.sgu.app.core.model.GradeStatus
 import com.sgu.app.core.model.RequestStatus
-import com.sgu.app.core.model.TicketStatus
-import com.sgu.app.features.services.TicketPriorityPill
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.SguAppState
 import com.sgu.app.state.SguUiState
@@ -74,23 +72,6 @@ internal fun StudentAffairsViewOnlyContent(
         }
     }
 
-    val filteredComplaints = remember(uiState.data.complaints, statusFilter, query) {
-        val trimmed = query.trim()
-        val q = trimmed.lowercase()
-        uiState.data.complaints.filter { comp ->
-            val stOk = when (statusFilter) {
-                1 -> comp.status != RequestStatus.COMPLETED && comp.status != RequestStatus.REJECTED
-                2 -> comp.status == RequestStatus.COMPLETED || comp.status == RequestStatus.REJECTED
-                else -> true
-            }
-            val qOk = q.isEmpty() ||
-                comp.subjectEn.lowercase().contains(q) ||
-                comp.subjectAr.contains(trimmed) ||
-                comp.descriptionEn.lowercase().contains(q)
-            stOk && qOk
-        }
-    }
-
     LazyColumn(
         modifier = modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(start = SguSpacing.md, end = SguSpacing.md, top = SguSpacing.md, bottom = bottomPadding),
@@ -98,22 +79,12 @@ internal fun StudentAffairsViewOnlyContent(
     ) {
         item(key = "title") {
             Text(
-                text = bi("Student Affairs Queue", "طلبات وشكاوى الطلاب"),
+                text = bi("Student Affairs Queue", "طلبات الطلاب"),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
         }
         if (uiState.isOffline) item(key = "offline_banner") { OfflineBanner() }
-        item(key = "tabs") {
-            SguFilterChipRow(
-                options = listOf(
-                    bi("Requests (${uiState.data.adminRequests.size})", "الطلبات (${uiState.data.adminRequests.size})"),
-                    bi("Complaints (${uiState.data.complaints.size})", "الشكاوى (${uiState.data.complaints.size})"),
-                ),
-                selectedIndex = selectedTab,
-                onSelected = { selectedTab = it; query = "" },
-            )
-        }
         item(key = "status_filter") {
             SguFilterChipRow(
                 options = listOf(bi("All", "الكل"), bi("Active", "قيد المتابعة"), bi("Closed", "مكتملة")),
@@ -125,66 +96,28 @@ internal fun StudentAffairsViewOnlyContent(
             SguSearchBar(
                 query = query,
                 onQueryChange = { query = it },
-                placeholder = bi("Search requests or complaints...", "ابحث في الطلبات أو الشكاوى..."),
+                placeholder = bi("Search requests...", "ابحث في الطلبات..."),
             )
         }
 
-        if (selectedTab == 0) {
-            if (filteredRequests.isEmpty()) {
-                item(key = "empty_req") {
-                    when {
-                        uiState.data.adminRequests.isEmpty() && uiState.isInitialOrRouteLoading -> SkeletonCardList(count = 3)
-                        uiState.isOffline && query.isBlank() -> OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
-                        else -> EmptyStateView(
-                            title = bi("No requests found", "لا توجد طلبات"),
-                            description = bi("Pull down to refresh requests.", "اسحب للأسفل لتحديث الطلبات."),
-                        )
-                    }
-                }
-            } else {
-                items(filteredRequests, key = { it.id }) { req ->
-                    SguEntityCard(
-                        title = if (uiState.isArabic) req.titleAr else req.titleEn,
-                        subtitle = if (uiState.isArabic) req.requesterNameAr else req.requesterNameEn,
-                        onClick = { appState.navigateTo(SguRoute.RequestDetail(req.id)) },
-                        trailing = { SguTagChip(text = bi(req.status.labelEn, req.status.labelAr)) },
+        if (filteredRequests.isEmpty()) {
+            item(key = "empty_req") {
+                when {
+                    uiState.data.adminRequests.isEmpty() && uiState.isInitialOrRouteLoading -> SkeletonCardList(count = 3)
+                    uiState.isOffline && query.isBlank() -> OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
+                    else -> EmptyStateView(
+                        title = bi("No requests found", "لا توجد طلبات"),
+                        description = bi("Pull down to refresh requests.", "اسحب للأسفل لتحديث الطلبات."),
                     )
                 }
             }
         } else {
-            if (filteredComplaints.isEmpty()) {
-                item(key = "empty_comp") {
-                    when {
-                        uiState.data.complaints.isEmpty() && uiState.isInitialOrRouteLoading -> SkeletonCardList(count = 3)
-                        uiState.isOffline && query.isBlank() -> OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
-                        else -> EmptyStateView(
-                            title = bi("No complaints found", "لا توجد شكاوى"),
-                            description = bi("Pull down to refresh.", "اسحب للأسفل للتحديث."),
-                        )
-                    }
-                }
-            } else {
-                items(filteredComplaints, key = { it.id }) { comp ->
-                    SguEntityCard(
-                        title = if (uiState.isArabic) comp.subjectAr else comp.subjectEn,
-                        subtitle = if (uiState.isArabic) comp.descriptionAr else comp.descriptionEn,
-                        trailing = {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (comp.isAnonymous) {
-                                    SguTagChip(
-                                        text = bi("Anon", "مجهول"),
-                                        containerColor = semantic.neutralContainer,
-                                        contentColor = semantic.onNeutralContainer,
-                                    )
-                                }
-                                SguTagChip(text = bi(comp.status.labelEn, comp.status.labelAr))
-                            }
-                        },
-                    )
-                }
+            items(filteredRequests, key = { it.id }) { req ->
+                SguEntityCard(
+                    title = if (uiState.isArabic) req.titleAr else req.titleEn,
+                    subtitle = if (uiState.isArabic) req.requesterNameAr else req.requesterNameEn,
+                    trailing = { SguTagChip(text = bi(req.status.labelEn, req.status.labelAr)) },
+                )
             }
         }
     }
@@ -233,9 +166,6 @@ internal fun AcademicAffairsViewOnlyContent(
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
-                TextButton(onClick = { appState.navigateTo(SguRoute.MyRequests) }) {
-                    Text(bi("Requests Queue", "طلبات التسجيل"))
-                }
             }
         }
         if (uiState.isOffline) item(key = "offline_banner") { OfflineBanner() }
@@ -367,93 +297,7 @@ internal fun SupportViewOnlyContent(
     uiState: SguUiState,
     modifier: Modifier = Modifier,
 ) {
-    val bottomPadding = LocalBottomBarHeight.current + SguSpacing.xl
-    var statusFilter by remember { mutableIntStateOf(0) }
-    var query by remember { mutableStateOf("") }
-
-    val filteredTickets = remember(uiState.data.supportTickets, statusFilter, query) {
-        val trimmed = query.trim()
-        val q = trimmed.lowercase()
-        uiState.data.supportTickets.filter { t ->
-            val stOk = when (statusFilter) {
-                0 -> t.status == TicketStatus.OPEN
-                1 -> t.status == TicketStatus.IN_PROGRESS
-                2 -> t.status == TicketStatus.RESOLVED || t.status == TicketStatus.CLOSED
-                else -> true
-            }
-            val qOk = q.isEmpty() ||
-                t.subjectEn.lowercase().contains(q) ||
-                t.subjectAr.contains(trimmed) ||
-                t.requesterNameEn.lowercase().contains(q) ||
-                t.requesterNameAr.contains(trimmed)
-            stOk && qOk
-        }
-    }
-
-    LazyColumn(
-        modifier = modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = SguSpacing.md, end = SguSpacing.md, top = SguSpacing.md, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(SguSpacing.sm),
-    ) {
-        item(key = "title") {
-            Text(
-                text = bi("Support Tickets", "تذاكر الدعم الفني"),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        if (uiState.isOffline) item(key = "offline_banner") { OfflineBanner() }
-        item(key = "filters") {
-            SguFilterChipRow(
-                options = listOf(
-                    bi("Open (${uiState.data.supportTickets.count { it.status == TicketStatus.OPEN }})", "مفتوحة (${uiState.data.supportTickets.count { it.status == TicketStatus.OPEN }})"),
-                    bi("Active (${uiState.data.supportTickets.count { it.status == TicketStatus.IN_PROGRESS }})", "جارية (${uiState.data.supportTickets.count { it.status == TicketStatus.IN_PROGRESS }})"),
-                    bi("Resolved", "تم حلها"),
-                    bi("All", "الكل"),
-                ),
-                selectedIndex = statusFilter,
-                onSelected = { statusFilter = it },
-            )
-        }
-        item(key = "search") {
-            SguSearchBar(
-                query = query,
-                onQueryChange = { query = it },
-                placeholder = bi("Search tickets...", "ابحث في التذاكر..."),
-            )
-        }
-        if (filteredTickets.isEmpty()) {
-            item(key = "empty_tkt") {
-                when {
-                    uiState.data.supportTickets.isEmpty() && uiState.isInitialOrRouteLoading -> SkeletonCardList(count = 3)
-                    uiState.isOffline && query.isBlank() -> OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
-                    else -> EmptyStateView(
-                        title = bi("No support tickets found", "لا توجد تذاكر دعم"),
-                        description = bi("Pull down to refresh.", "اسحب للأسفل للتحديث."),
-                    )
-                }
-            }
-        } else {
-            items(filteredTickets, key = { it.id }) { ticket ->
-                val requester = if (uiState.isArabic) ticket.requesterNameAr else ticket.requesterNameEn
-                val desc = if (uiState.isArabic) ticket.descriptionAr else ticket.descriptionEn
-                SguEntityCard(
-                    title = if (uiState.isArabic) ticket.subjectAr else ticket.subjectEn,
-                    subtitle = "$requester${if (desc.isNotBlank()) " • $desc" else ""}",
-                    onClick = { appState.navigateTo(SguRoute.TicketDetail(ticket.id)) },
-                    trailing = {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            TicketPriorityPill(priority = ticket.priority)
-                            SguTagChip(text = bi(ticket.status.labelEn, ticket.status.labelAr))
-                        }
-                    },
-                )
-            }
-        }
-    }
+    GeneralStaffViewOnlyContent(appState = appState, uiState = uiState, modifier = modifier)
 }
 
 @Composable
@@ -462,75 +306,7 @@ internal fun FinanceStaffViewOnlyContent(
     uiState: SguUiState,
     modifier: Modifier = Modifier,
 ) {
-    val bottomPadding = LocalBottomBarHeight.current + SguSpacing.xl
-    var selectedTab by remember { mutableIntStateOf(0) }
-
-    LazyColumn(
-        modifier = modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = SguSpacing.md, end = SguSpacing.md, top = SguSpacing.md, bottom = bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(SguSpacing.sm),
-    ) {
-        item(key = "title") {
-            Text(
-                text = bi("Finance Overview", "نظرة عامة على المالية"),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-        item(key = "open_hub") {
-            SguPrimaryButton(
-                text = bi("Open Full Finance Ledger", "فتح سجل المالية الكامل"),
-                onClick = { appState.navigateTo(SguRoute.FinanceHub) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (uiState.isOffline) item(key = "offline_banner") { OfflineBanner() }
-        item(key = "tabs") {
-            SguFilterChipRow(
-                options = listOf(
-                    bi("Assessments (${uiState.data.financeAssessments.size})", "الرسوم (${uiState.data.financeAssessments.size})"),
-                    bi("Transactions (${uiState.data.paymentTransactions.size})", "المعاملات (${uiState.data.paymentTransactions.size})"),
-                ),
-                selectedIndex = selectedTab,
-                onSelected = { selectedTab = it },
-            )
-        }
-        if (selectedTab == 0) {
-            if (uiState.data.financeAssessments.isEmpty()) {
-                item(key = "empty_fin") {
-                    EmptyStateView(
-                        title = bi("No fee assessments", "لا توجد رسوم مسجلة"),
-                        description = bi("Pull down to refresh.", "اسحب للأسفل للتحديث."),
-                    )
-                }
-            } else {
-                items(uiState.data.financeAssessments, key = { it.id }) { item ->
-                    SguEntityCard(
-                        title = item.title,
-                        subtitle = String.format(Locale.US, "%.2f %s", item.remainingAmount, item.currency),
-                        trailing = { SguTagChip(text = bi(item.statusEnum.labelEn, item.statusEnum.labelAr)) },
-                    )
-                }
-            }
-        } else {
-            if (uiState.data.paymentTransactions.isEmpty()) {
-                item(key = "empty_tx") {
-                    EmptyStateView(
-                        title = bi("No transactions", "لا توجد معاملات"),
-                        description = bi("Pull down to refresh.", "اسحب للأسفل للتحديث."),
-                    )
-                }
-            } else {
-                items(uiState.data.paymentTransactions, key = { it.id }) { tx ->
-                    SguEntityCard(
-                        title = tx.providerTransactionId?.ifBlank { null } ?: tx.id,
-                        subtitle = String.format(Locale.US, "%.2f %s • %s", tx.amount, tx.currency, tx.createdAt),
-                        trailing = { SguTagChip(text = bi(tx.statusEnum.labelEn, tx.statusEnum.labelAr)) },
-                    )
-                }
-            }
-        }
-    }
+    GeneralStaffViewOnlyContent(appState = appState, uiState = uiState, modifier = modifier)
 }
 
 @Composable

@@ -101,24 +101,6 @@ data class EventRegistrationDto(
 )
 
 @Serializable
-data class EventAttendeeDto(
-    val id: FlexibleId? = null,
-    val public_id: String? = null,
-    val event_id: FlexibleId? = null,
-    val user_id: FlexibleId? = null,
-    val student_id: FlexibleId? = null,
-    val name: String? = null,
-    val name_ar: String? = null,
-    val email: String? = null,
-    val user_code: String? = null,
-    val student_number: String? = null,
-    val status: String? = null,
-    val is_checked_in: Boolean = false,
-    val checked_in_at: String? = null,
-    val created_at: String? = null,
-)
-
-@Serializable
 data class EventFeedbackRequest(val rating: Int, val comment: String? = null)
 
 
@@ -141,17 +123,6 @@ data class LibraryBookDto(
 ) {
     val effectiveId: String get() = public_id ?: id
 }
-
-@Serializable
-data class CreateLibraryLoanRequest(
-    val book_id: String,
-    val due_at: String? = null,
-)
-
-@Serializable
-data class ReserveBookRequest(
-    val book_id: String,
-)
 
 @Serializable
 data class LibraryLoanDto(
@@ -212,165 +183,12 @@ data class CommunityPostDto(
 }
 
 @Serializable
-data class CreateCommunityPostRequest(
-    val content: String,
-    val visibility: String = "public",
-)
-
-@Serializable
-data class SocialCommentDto(
-    val id: FlexibleId,
-    val post_id: FlexibleId? = null,
-    val author_id: FlexibleId? = null,
-    val author: SocialAuthorDto? = null,
-    val body: String = "",
-    val created_at: String? = null,
-)
-
-@Serializable
-data class CreatePostCommentRequest(val body: String)
-
-@Serializable
-data class LikeToggleResponse(
-    val liked: Boolean = false,
-    val likes_count: Int = 0,
-)
-
-@Serializable
-data class SavePostResponse(
-    val saved: Boolean = false,
-    val message: String? = null,
-)
-
-@Serializable
-data class MessageAttachmentDto(
-    val id: FlexibleId? = null,
-    val media_id: String? = null,
-    val media_public_id: String? = null,
-    val original_name: String? = null,
-    val mime_type: String? = null,
-    val size_bytes: Long? = null,
-    val url: String? = null,
-    val download_url: String? = null,
-) {
-    val effectiveMediaId: String get() = media_id ?: media_public_id ?: id.orEmpty()
-}
-
-@Serializable
-data class MessageReactionDto(
-    val emoji: String = "",
-    val count: Int = 1,
-    val reacted_by_me: Boolean = false,
-    val user_id: FlexibleId? = null,
-)
-
-@Serializable
-data class MessageSenderDto(
-    val id: FlexibleId? = null,
-    val name: String? = null,
-    val email: String? = null,
-)
-
-@Serializable
-data class MessageReplyPreviewDto(
-    val id: FlexibleId? = null,
-    val sender_name: String? = null,
-    val body: String? = null,
-)
-
-@Serializable
-data class ChatMessageDto(
-    val id: FlexibleId? = null,
-    val public_id: String? = null,
-    val conversation_id: FlexibleId? = null,
-    val sender_id: FlexibleId? = null,
-    val sender: MessageSenderDto? = null,
-    val body: String? = null,
-    val content: String? = null,
-    val message_type: String? = null,
-    val reply_to_message_id: FlexibleId? = null,
-    val reply_to: MessageReplyPreviewDto? = null,
-    val attachments: List<MessageAttachmentDto> = emptyList(),
-    val reactions: List<MessageReactionDto> = emptyList(),
-    val is_deleted: Boolean = false,
-    val read_at: String? = null,
-    val is_read: Boolean? = null,
-    val sent_at: String? = null,
-    val edited_at: String? = null,
-    val created_at: String? = null,
-)
-
-@Serializable
-data class SendMessageRequest(
-    val body: String? = null,
-    val client_message_id: String? = null,
-    val message_type: String = "text",
-    val media_ids: List<String>? = null,
-    val reply_to_message_id: String? = null,
-)
-
-@Serializable
-data class EditMessageRequest(val body: String)
-
-@Serializable
-data class AddReactionRequest(val emoji: String)
-
-@Serializable
-data class MarkReadRequest(val last_message_id: String? = null)
-
-@Serializable
-data class ConversationMemberDto(
-    val id: FlexibleId? = null,
-    val user_id: FlexibleId? = null,
-    val name: String? = null,
-    val email: String? = null,
-    val role: String? = null,
-)
-
-@Serializable
-data class ConversationDto(
-    val id: FlexibleId,
-    val public_id: String? = null,
-    val type: String? = null,
-    val title: String? = null,
-    val subject: String? = null,
-    val participant_id: FlexibleId? = null,
-    val participant_name: String? = null,
-    val participant_role: String? = null,
-    val last_message: JsonElement? = null,
-    val unread_count: Int = 0,
-    val is_group: Boolean = false,
-    val members: List<ConversationMemberDto> = emptyList(),
-    val last_message_at: String? = null,
-    val updated_at: String? = null,
-) {
-    val effectiveId: String get() = public_id ?: id
-}
-
-@Serializable
-data class CreateConversationRequest(
-    val type: String = "direct",
-    val recipient_id: String? = null,
-    val title: String? = null,
-    val member_ids: List<String>? = null,
-    val department_id: String? = null,
-)
-
-@Serializable
 data class UserBlockDto(
     val id: FlexibleId? = null,
     val user_id: FlexibleId? = null,
     val name: String = "",
     val email: String? = null,
     val blocked_at: String? = null,
-)
-
-@Serializable
-data class StoreContentReportRequest(
-    val target_type: String,
-    val target_id: String,
-    val reason: String,
-    val details: String? = null,
 )
 
 // ---------------------------------------------------------------------------

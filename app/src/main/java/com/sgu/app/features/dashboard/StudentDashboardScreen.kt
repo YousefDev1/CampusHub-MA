@@ -204,7 +204,7 @@ fun StudentDashboardScreen(
                             semesterLabel = uiState.data.currentTermLabel.ifBlank { bi("Current Term", "الفصل الحالي") },
                             unreadNotifications = uiState.unreadNotificationsCount,
                             onProfileClick = { appState.navigateTo(SguRoute.Profile) },
-                            onSearchClick = { appState.navigateTo(SguRoute.GlobalSearch) },
+                            onSearchClick = { appState.navigateTo(SguRoute.CoursesList) },
                             onServicesHubClick = { appState.navigateTo(SguRoute.NotificationsCenter) }
                         )
                     }
@@ -234,46 +234,8 @@ fun StudentDashboardScreen(
                                 totalRequiredCredits = user.totalRequiredCredits,
                                 semesterLabel = uiState.data.currentTermLabel,
                                 onGradesClick = { appState.navigateTo(SguRoute.GradesOverview) },
-                                onTranscriptClick = { appState.navigateTo(SguRoute.TranscriptView) }
+                                onTranscriptClick = { appState.navigateTo(SguRoute.GradesOverview) }
                             )
-                        }
-                    }
-
-                    val totalRemainingDue = uiState.data.financeAssessments.sumOf { it.remainingAmount }
-                    val financeCurrency = uiState.data.financeAssessments.firstOrNull()?.currency ?: "EGP"
-                    if (totalRemainingDue > 0.0) {
-                        item(key = "finance_balance_strip") {
-                            SguCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                tone = SguSurfaceTone.Regular,
-                                shape = SguSurfaceShapes.card,
-                                onClick = { appState.navigateTo(SguRoute.FinanceHub) },
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = bi("Tuition Balance Due", "الرصيد المستحق للمصروفات"),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                        Text(
-                                            text = String.format(java.util.Locale.US, "%.2f %s", totalRemainingDue, financeCurrency),
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.error,
-                                        )
-                                    }
-                                    Text(
-                                        text = bi("Pay now", "ادفع الآن"),
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            }
                         }
                     }
 
@@ -322,7 +284,7 @@ fun StudentDashboardScreen(
                                         modifier = Modifier.fillMaxWidth(),
                                         tone = SguSurfaceTone.Regular,
                                         shape = SguSurfaceShapes.card,
-                                        onClick = { appState.navigateTo(SguRoute.AssignmentDetail(task.id)) },
+                                        onClick = { appState.navigateTo(SguRoute.CoursesList) },
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                                     ) {
                                         Row(
@@ -442,21 +404,6 @@ fun StudentDashboardScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
             ) {
-                SguOutlinedButton(
-                    text = bi("Room info", "تفاصيل القاعة"),
-                    onClick = {
-                        selectedLecture = null
-                        val room = uiState.data.roomsAndBuildings.firstOrNull {
-                            it.roomCode.equals(entry.room, ignoreCase = true)
-                        }
-                        if (room != null) {
-                            appState.navigateTo(SguRoute.RoomDetail(room.id))
-                        } else {
-                            appState.navigateTo(SguRoute.RoomDirectory)
-                        }
-                    },
-                    modifier = Modifier.weight(1f)
-                )
                 SguPrimaryButton(
                     text = bi("Open course", "فتح المقرر"),
                     onClick = {
@@ -768,16 +715,16 @@ private fun QuickAccessSection(
     val surfaceColors = SguSurfaceTheme.colors
     val shortcuts = listOf(
         QuickShortcutItem("Timetable", "الجدول", Icons.Default.CalendarMonth, SguRoute.Timetable),
-        QuickShortcutItem("Attendance", "الحضور", Icons.Default.CheckCircle, SguRoute.AttendanceOverview),
-        QuickShortcutItem("Messages", "الرسائل", Icons.AutoMirrored.Filled.Chat, SguRoute.ChatList, unreadMessages),
-        QuickShortcutItem("New request", "طلب جديد", Icons.Default.Add, SguRoute.ServiceCatalog)
+        QuickShortcutItem("Grades", "الدرجات", Icons.Default.CheckCircle, SguRoute.GradesOverview),
+        QuickShortcutItem("Announcements", "الإعلانات", Icons.AutoMirrored.Filled.Chat, SguRoute.AnnouncementsFeed),
+        QuickShortcutItem("Events", "الفعاليات", Icons.Default.Add, SguRoute.EventsList)
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
         DashboardSectionHeader(
             title = bi("Quick access", "الوصول السريع"),
-            actionLabel = bi("All services", "كل الخدمات"),
-            onAction = { onNavigate(SguRoute.ServicesHub) }
+            actionLabel = bi("Courses", "المقررات"),
+            onAction = { onNavigate(SguRoute.CoursesList) }
         )
         SguCard(
             modifier = Modifier.fillMaxWidth(),

@@ -10,117 +10,6 @@ import kotlinx.serialization.json.putJsonArray
 
 
 
-suspend fun SguApiClient.getSupportTickets(
-    page: Int = 1,
-    perPage: Int = 50,
-): ApiResult<PaginatedApiResponse<SupportTicketDto>> = executeJson(
-    method = "GET",
-    path = "/support-tickets",
-    queryParams = mapOf("page" to page.toString(), "per_page" to perPage.toString()),
-    deserializer = PaginatedApiResponse.serializer(SupportTicketDto.serializer()),
-)
-
-suspend fun SguApiClient.getSupportTicketDetail(ticketId: String): ApiResult<SupportTicketDetailData> = executeJson(
-    method = "GET",
-    path = "/support-tickets/$ticketId",
-    deserializer = ApiResponse.serializer(SupportTicketDetailData.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.createSupportTicket(
-    request: CreateSupportTicketRequest,
-    idempotencyKey: String = newIdempotencyKey(),
-): ApiResult<SupportTicketDto> = executeJson(
-    method = "POST",
-    path = "/support-tickets",
-    jsonBody = json.encodeToString(CreateSupportTicketRequest.serializer(), request),
-    idempotencyKey = idempotencyKey,
-    deserializer = ApiResponse.serializer(SupportTicketDto.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.replySupportTicket(ticketId: String, body: String): ApiResult<SupportTicketMessageDto> = executeJson(
-    method = "POST",
-    path = "/support-tickets/$ticketId/reply",
-    jsonBody = json.encodeToString(ReplySupportTicketRequest.serializer(), ReplySupportTicketRequest(body)),
-    deserializer = ApiResponse.serializer(SupportTicketMessageDto.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.getComplaints(
-    page: Int = 1,
-    perPage: Int = 50,
-): ApiResult<PaginatedApiResponse<ComplaintDto>> = executeJson(
-    method = "GET",
-    path = "/complaints",
-    queryParams = mapOf("page" to page.toString(), "per_page" to perPage.toString()),
-    deserializer = PaginatedApiResponse.serializer(ComplaintDto.serializer()),
-)
-
-suspend fun SguApiClient.createComplaint(
-    request: CreateComplaintRequest,
-    idempotencyKey: String = newIdempotencyKey(),
-): ApiResult<ComplaintDto> = executeJson(
-    method = "POST",
-    path = "/complaints",
-    jsonBody = json.encodeToString(CreateComplaintRequest.serializer(), request),
-    idempotencyKey = idempotencyKey,
-    deserializer = ApiResponse.serializer(ComplaintDto.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.getServiceCatalogue(): ApiResult<List<ServiceCatalogueDto>> = executeJson(
-    method = "GET",
-    path = "/service-catalogue",
-    deserializer = ApiResponse.serializer(ListSerializer(ServiceCatalogueDto.serializer())),
-).map { it.data }
-
-suspend fun SguApiClient.getServiceRequests(
-    page: Int = 1,
-    perPage: Int = 50,
-): ApiResult<PaginatedApiResponse<ServiceRequestDto>> = executeJson(
-    method = "GET",
-    path = "/service-requests",
-    queryParams = mapOf("page" to page.toString(), "per_page" to perPage.toString()),
-    deserializer = PaginatedApiResponse.serializer(ServiceRequestDto.serializer()),
-)
-
-suspend fun SguApiClient.createServiceRequest(
-    request: CreateServiceRequestBody,
-    idempotencyKey: String = newIdempotencyKey(),
-): ApiResult<ServiceRequestDto> = executeJson(
-    method = "POST",
-    path = "/service-requests",
-    jsonBody = json.encodeToString(CreateServiceRequestBody.serializer(), request),
-    idempotencyKey = idempotencyKey,
-    deserializer = ApiResponse.serializer(ServiceRequestDto.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.updateServiceRequest(
-    requestId: String,
-    request: UpdateServiceRequestBody,
-): ApiResult<ServiceRequestDto> = executeJson(
-    method = "PATCH",
-    path = "/service-requests/$requestId",
-    jsonBody = json.encodeToString(UpdateServiceRequestBody.serializer(), request),
-    deserializer = ApiResponse.serializer(ServiceRequestDto.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.uploadServiceRequestDocument(
-    requestId: String,
-    mediaFileId: String,
-): ApiResult<Unit> = executeUnit(
-    method = "POST",
-    path = "/service-requests/$requestId/documents",
-    jsonBody = json.encodeToString(UploadServiceDocumentBody.serializer(), UploadServiceDocumentBody(mediaFileId)),
-)
-
-suspend fun SguApiClient.getFaqs(category: String? = null): ApiResult<List<FaqDto>> {
-    val query = if (!category.isNullOrBlank()) mapOf("category" to category) else emptyMap()
-    return executeJson(
-        method = "GET",
-        path = "/faqs",
-        queryParams = query,
-        deserializer = ApiResponse.serializer(ListSerializer(FaqDto.serializer())),
-    ).map { it.data }
-}
-
 suspend fun SguApiClient.getFaculties(
     page: Int = 1,
     perPage: Int = 50,
@@ -184,21 +73,6 @@ suspend fun SguApiClient.getPlatformSettings(): ApiResult<List<SystemSettingDto>
     deserializer = ApiResponse.serializer(ListSerializer(SystemSettingDto.serializer())),
 ).map { it.data }
 
-suspend fun SguApiClient.search(
-    query: String,
-    type: String = "all",
-    limit: Int = 20,
-): ApiResult<SearchResponseData> = executeJson(
-    method = "GET",
-    path = "/search",
-    queryParams = mapOf(
-        "q" to query,
-        "type" to type,
-        "limit" to limit.coerceIn(1, 50).toString(),
-    ),
-    deserializer = ApiResponse.serializer(SearchResponseData.serializer()),
-).map { it.data }
-
 suspend fun SguApiClient.getAnalytics(): ApiResult<AnalyticsDto> = executeJson(
     method = "GET",
     path = "/analytics",
@@ -228,33 +102,6 @@ suspend fun SguApiClient.deleteNotification(notificationId: String): ApiResult<D
         deserializer = ApiResponse.serializer(DeleteNotificationResponseDto.serializer()),
     ).map { it.data }
 
-suspend fun SguApiClient.rateSupportTicket(
-    ticketId: String,
-    rating: Int,
-    feedback: String? = null,
-): ApiResult<SupportTicketDto> = executeJson(
-    method = "POST",
-    path = "/support-tickets/$ticketId/rate",
-    jsonBody = json.encodeToString(
-        RateSupportTicketBody.serializer(),
-        RateSupportTicketBody(rating = rating, feedback = feedback)
-    ),
-    deserializer = ApiResponse.serializer(SupportTicketDto.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.voteFaqHelpful(
-    faqId: String,
-    isHelpful: Boolean = true,
-): ApiResult<FaqHelpfulResponseDto> = executeJson(
-    method = "POST",
-    path = "/faqs/$faqId/helpful",
-    jsonBody = json.encodeToString(
-        FaqHelpfulBody.serializer(),
-        FaqHelpfulBody(is_helpful = isHelpful)
-    ),
-    deserializer = ApiResponse.serializer(FaqHelpfulResponseDto.serializer()),
-).map { it.data }
-
 suspend fun SguApiClient.getMyEvents(): ApiResult<List<EventDto>> = executeJson(
     method = "GET",
     path = "/me/events",
@@ -265,21 +112,6 @@ suspend fun SguApiClient.getMyEvents(): ApiResult<List<EventDto>> = executeJson(
 // -----------------------------------------------------------------------
 // Student Personal Dossier, Staff Documents, Role Dashboards & Admin Ops
 // -----------------------------------------------------------------------
-
-suspend fun SguApiClient.getPersonalDetails(): ApiResult<StudentPersonalDetailsDto?> = executeJson(
-    method = "GET",
-    path = "/me/personal-details",
-    deserializer = ApiResponse.serializer(StudentPersonalDetailsDto.serializer().nullable),
-).map { it.data }
-
-suspend fun SguApiClient.upsertPersonalDetails(
-    request: UpsertStudentPersonalDetailsRequest,
-): ApiResult<StudentPersonalDetailsDto?> = executeJson(
-    method = "PUT",
-    path = "/me/personal-details",
-    jsonBody = json.encodeToString(UpsertStudentPersonalDetailsRequest.serializer(), request),
-    deserializer = ApiResponse.serializer(StudentPersonalDetailsDto.serializer().nullable),
-).map { it.data }
 
 suspend fun SguApiClient.getMediaDownloadUrlPost(mediaId: String): ApiResult<MediaDownloadUrlDto> = executeJson(
     method = "POST",

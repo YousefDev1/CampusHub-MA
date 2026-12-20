@@ -56,76 +56,6 @@ data class RoleMatrixDto(
 )
 
 @Serializable
-data class SupportTicketDto(
-    val id: FlexibleId,
-    val public_id: String? = null,
-    val category: String? = null,
-    val subject: String = "",
-    val description: String? = null,
-    val status: String? = null,
-    val priority: String? = null,
-    val assigned_to: FlexibleId? = null,
-    val assigned_to_name: String? = null,
-    val rating: Int? = null,
-    val feedback: String? = null,
-    val created_at: String? = null,
-    val updated_at: String? = null,
-) {
-    val effectiveId: String get() = public_id ?: id
-}
-
-@Serializable
-data class SupportTicketMessageDto(
-    val id: FlexibleId,
-    val ticket_id: FlexibleId? = null,
-    val user_id: FlexibleId? = null,
-    val body: String = "",
-    val is_staff: Boolean = false,
-    val created_at: String? = null,
-)
-
-@Serializable
-data class SupportTicketDetailData(
-    val ticket: SupportTicketDto,
-    val messages: List<SupportTicketMessageDto> = emptyList(),
-)
-
-@Serializable
-data class CreateSupportTicketRequest(
-    val category: String,
-    val subject: String,
-    val description: String,
-    val priority: String? = null,
-)
-
-@Serializable
-data class ReplySupportTicketRequest(val body: String)
-
-@Serializable
-data class ComplaintDto(
-    val id: FlexibleId,
-    val public_id: String? = null,
-    val category: String? = null,
-    val subject: String = "",
-    val description: String? = null,
-    val is_anonymous: Boolean = false,
-    val status: String? = null,
-    val resolution_note: String? = null,
-    val created_at: String? = null,
-    val updated_at: String? = null,
-) {
-    val effectiveId: String get() = public_id ?: id
-}
-
-@Serializable
-data class CreateComplaintRequest(
-    val category: String,
-    val subject: String,
-    val description: String,
-    val is_anonymous: Boolean = false,
-)
-
-@Serializable
 data class ServiceCatalogueDto(
     val id: FlexibleId,
     val code: String = "",
@@ -153,37 +83,6 @@ data class ServiceRequestDto(
 ) {
     val effectiveId: String get() = public_id ?: id
 }
-
-@Serializable
-data class CreateServiceRequestBody(
-    val service_catalogue_id: String,
-    val title: String? = null,
-    val payload: JsonObject? = null,
-    val notes: String? = null,
-    val media_ids: List<String>? = null,
-)
-
-@Serializable
-data class UpdateServiceRequestBody(
-    val payload: JsonObject? = null,
-    val notes: String? = null,
-)
-
-@Serializable
-data class UploadServiceDocumentBody(
-    val media_file_id: String,
-)
-
-@Serializable
-data class FaqDto(
-    val id: FlexibleId,
-    val category: String? = null,
-    val question: String = "",
-    val answer: String = "",
-    val order: Int = 0,
-    val helpful_count: Int = 0,
-    val not_helpful_count: Int = 0,
-)
 
 @Serializable
 data class FacultyDto(
@@ -263,20 +162,6 @@ data class AuditLogDto(
 }
 
 @Serializable
-data class SearchResultItemDto(
-    val type: String = "",
-    val id: FlexibleId = "",
-    val title: String = "",
-)
-
-@Serializable
-data class SearchResponseData(
-    val query: String = "",
-    val type: String = "all",
-    val results: List<SearchResultItemDto> = emptyList(),
-)
-
-@Serializable
 data class AnalyticsDto(
     val total_users: Int = 0,
     val total_courses: Int = 0,
@@ -353,23 +238,6 @@ data class DeltaSyncResponseData(
 }
 
 @Serializable
-data class RateSupportTicketBody(
-    val rating: Int,
-    val feedback: String? = null,
-)
-
-@Serializable
-data class FaqHelpfulBody(
-    val is_helpful: Boolean = true,
-)
-
-@Serializable
-data class FaqHelpfulResponseDto(
-    val helpful_count: Int = 0,
-    val not_helpful_count: Int = 0,
-)
-
-@Serializable
 data class DeleteNotificationResponseDto(
     val deleted: Boolean = true,
     val id: String? = null,
@@ -402,35 +270,6 @@ data class StudentPersonalDetailsDto(
     val previous_school: String? = null,
     val graduation_year: Int? = null,
     val high_school_score: FlexibleDouble? = null,
-    val scholarship_type: String? = null,
-    val military_status: String? = null,
-    val military_education_status: String? = null,
-    val military_education_batch: String? = null,
-    val military_education_grade: String? = null,
-    val military_education_certificate_number: String? = null,
-    val military_education_completed_at: String? = null,
-)
-
-@Serializable
-data class UpsertStudentPersonalDetailsRequest(
-    val national_id: String? = null,
-    val passport_number: String? = null,
-    val date_of_birth: String? = null,
-    val gender: String? = null,
-    val nationality: String? = null,
-    val governorate: String? = null,
-    val city: String? = null,
-    val address: String? = null,
-    val housing_type: String? = null,
-    val emergency_contact_name: String? = null,
-    val emergency_contact_relation: String? = null,
-    val emergency_contact_phone: String? = null,
-    val blood_type: String? = null,
-    val medical_notes: String? = null,
-    val accessibility_needs: String? = null,
-    val previous_school: String? = null,
-    val graduation_year: Int? = null,
-    val high_school_score: Double? = null,
     val scholarship_type: String? = null,
     val military_status: String? = null,
     val military_education_status: String? = null,

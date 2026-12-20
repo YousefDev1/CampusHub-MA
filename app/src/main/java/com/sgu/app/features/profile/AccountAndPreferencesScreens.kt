@@ -190,25 +190,10 @@ fun AccountSettingsScreen(
                         title = bi("Edit profile details", "تعديل بيانات الملف الشخصي"),
                         onClick = { onNavigate(SguRoute.EditProfile) },
                     )
-                    if (user.role == com.sgu.app.core.model.UserRole.STUDENT) {
-                        HorizontalDivider(color = surfaceColors.borderSubtle)
-                        SguSettingsRow(
-                            icon = Icons.Default.School,
-                            title = bi("Academic record & standing", "السجل والوضع الأكاديمي"),
-                            onClick = { onNavigate(SguRoute.AcademicProfile) },
-                        )
-                    }
-                    HorizontalDivider(color = surfaceColors.borderSubtle)
                     SguSettingsRow(
                         icon = Icons.Default.Palette,
                         title = bi("Language and appearance", "اللغة والمظهر"),
                         onClick = { onNavigate(SguRoute.LanguageAppearance) },
-                    )
-                    HorizontalDivider(color = surfaceColors.borderSubtle)
-                    SguSettingsRow(
-                        icon = Icons.Default.Notifications,
-                        title = bi("Notification preferences", "تفضيلات الإشعارات"),
-                        onClick = { onNavigate(SguRoute.NotificationSettings) },
                     )
                     HorizontalDivider(color = surfaceColors.borderSubtle)
                     SguSettingsRow(

@@ -56,7 +56,6 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                                 ) { data ->
                                     data.copy(
                                         timetable = summary.timetable ?: data.timetable,
-                                        conversations = summary.conversations ?: data.conversations,
                                         notifications = summary.notifications ?: data.notifications,
                                     )
                                 }
@@ -80,14 +79,11 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                     try {
                         coroutineScope {
                             val summaryD = async { runFetch { service.fetchAdminDashboardSummary() } }
-                            val supportD = async { runFetch { service.fetchSupportOnly(_uiState.value.currentUser) } }
                             val res = summaryD.await()
-                            val supportRes = supportD.await()
                             when (res) {
                                 is ApiResult.Success -> {
                                     if (authSessionGeneration.get() != opGeneration) return@coroutineScope
                                     val (analytics, faculties) = res.data
-                                    val supportPair = (supportRes as? ApiResult.Success)?.data
                                     val snap = updateDataSnapshot(
                                         updateUi = { it, mergedSnap ->
                                             it.copy(
@@ -101,8 +97,6 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                                         data.copy(
                                             analyticsSummary = analytics ?: data.analyticsSummary,
                                             faculties = faculties ?: data.faculties,
-                                            supportTickets = supportPair?.first ?: data.supportTickets,
-                                            complaints = supportPair?.second ?: data.complaints,
                                         )
                                     }
                                     persistCachedSnapshot(snap, expectedGeneration = opGeneration)
@@ -165,14 +159,10 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                                 coroutineScope {
                                     val coursesD = async { service.fetchCoursesOnly(currentUser) }
                                     val gradesD = async { service.fetchGradesOnly(currentUser) }
-                                    val servicesD = if (role == UserRole.STAFF_ACADEMIC_AFFAIRS) {
-                                        async { service.fetchServicesOnly(currentUser) }
-                                    } else null
                                     val coursesRes = coursesD.await()
                                     val gradesRes = gradesD.await()
-                                    val servicesRes = servicesD?.await()
                                     if (authSessionGeneration.get() != opGeneration) return@coroutineScope
-                                    if (gradesRes is ApiResult.Success || coursesRes is ApiResult.Success || servicesRes is ApiResult.Success) {
+                                    if (gradesRes is ApiResult.Success || coursesRes is ApiResult.Success) {
                                         val snap = updateDataSnapshot(
                                             updateUi = { it, mergedSnap ->
                                                 it.copy(data = mergedSnap, isOffline = false)
@@ -180,13 +170,10 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                                         ) { data ->
                                             val updatedCourses = (coursesRes as? ApiResult.Success)?.data ?: data.courses
                                             val gradePair = (gradesRes as? ApiResult.Success)?.data
-                                            val svcPair = (servicesRes as? ApiResult.Success)?.data
                                             data.copy(
                                                 courses = updatedCourses,
                                                 grades = gradePair?.first ?: data.grades,
                                                 studentGradeRows = gradePair?.second ?: data.studentGradeRows,
-                                                universityServices = svcPair?.first ?: data.universityServices,
-                                                adminRequests = svcPair?.second ?: data.adminRequests,
                                             )
                                         }
                                         persistCachedSnapshot(snap, expectedGeneration = opGeneration)
@@ -195,84 +182,9 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                                     }
                                 }
                             }
-                            UserRole.STAFF_STUDENT_AFFAIRS -> {
-                                coroutineScope {
-                                    val svcsD = async { service.fetchServicesOnly(currentUser) }
-                                    val supD = async { service.fetchSupportOnly(currentUser) }
-                                    val svcsRes = svcsD.await()
-                                    val supRes = supD.await()
-                                    if (authSessionGeneration.get() != opGeneration) return@coroutineScope
-                                    if (svcsRes is ApiResult.Success || supRes is ApiResult.Success) {
-                                        val snap = updateDataSnapshot(
-                                            updateUi = { it, mergedSnap ->
-                                                it.copy(data = mergedSnap, isOffline = false)
-                                            }
-                                        ) { data ->
-                                            val svcPair = (svcsRes as? ApiResult.Success)?.data
-                                            val supPair = (supRes as? ApiResult.Success)?.data
-                                            data.copy(
-                                                universityServices = svcPair?.first ?: data.universityServices,
-                                                adminRequests = svcPair?.second ?: data.adminRequests,
-                                                supportTickets = supPair?.first ?: data.supportTickets,
-                                                complaints = supPair?.second ?: data.complaints,
-                                            )
-                                        }
-                                        persistCachedSnapshot(snap, expectedGeneration = opGeneration)
-                                    } else {
-                                        handleBackendFailure(svcsRes)
-                                    }
-                                }
-                            }
-                            UserRole.STAFF_SUPPORT -> {
-                                val res = runFetch { service.fetchSupportOnly(currentUser) }
-                                if (authSessionGeneration.get() != opGeneration) return@launch
-                                if (res is ApiResult.Success) {
-                                    val (tkts, cmps) = res.data
-                                    val snap = updateDataSnapshot(
-                                        updateUi = { it, mergedSnap ->
-                                            it.copy(
-                                                data = mergedSnap,
-                                                isOffline = false,
-                                                screenErrorEn = null,
-                                                screenErrorAr = null,
-                                            )
-                                        }
-                                    ) { data ->
-                                        data.copy(
-                                            supportTickets = tkts ?: data.supportTickets,
-                                            complaints = cmps ?: data.complaints,
-                                        )
-                                    }
-                                    persistCachedSnapshot(snap, expectedGeneration = opGeneration)
-                                } else {
-                                    handleBackendFailure(res)
-                                }
-                            }
-                            UserRole.STAFF_FINANCE -> {
-                                val res = runFetch { service.fetchFinanceBundleOnly() }
-                                if (authSessionGeneration.get() != opGeneration) return@launch
-                                if (res is ApiResult.Success) {
-                                    val bundle = res.data
-                                    val snap = updateDataSnapshot(
-                                        updateUi = { it, mergedSnap ->
-                                            it.copy(
-                                                data = mergedSnap,
-                                                isOffline = false,
-                                                screenErrorEn = null,
-                                                screenErrorAr = null,
-                                            )
-                                        }
-                                    ) { data ->
-                                        data.copy(
-                                            financeAssessments = bundle.assessments ?: data.financeAssessments,
-                                            paymentTransactions = bundle.transactions ?: data.paymentTransactions,
-                                        )
-                                    }
-                                    persistCachedSnapshot(snap, expectedGeneration = opGeneration)
-                                } else {
-                                    handleBackendFailure(res)
-                                }
-                            }
+                            UserRole.STAFF_STUDENT_AFFAIRS -> Unit
+                            UserRole.STAFF_SUPPORT -> Unit
+                            UserRole.STAFF_FINANCE -> Unit
                             UserRole.STAFF_GENERAL -> {
                                 val res = runFetch { service.getAnnouncementsPage(page = 1, perPage = 25) }
                                 if (authSessionGeneration.get() != opGeneration) return@launch
@@ -296,32 +208,6 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                                 }
                             }
                             UserRole.STUDENT -> Unit
-                        }
-                    } finally {
-                        finishSync(showManualSpinner)
-                    }
-                }
-            }
-            SguRoute.ChatList -> {
-                viewModelScope.launch {
-                    beginSync(showManualSpinner)
-                    try {
-                        val user = _uiState.value.currentUser
-                        val usersById = _uiState.value.data.users.associateBy { it.id }
-                        when (val res = runFetch { service.getConversations(user, usersById) }) {
-                            is ApiResult.Success -> {
-                                if (authSessionGeneration.get() != opGeneration) return@launch
-                                val snap = updateDataSnapshot(
-                                    updateUi = { it, mergedSnap ->
-                                        it.copy(data = mergedSnap, isOffline = false)
-                                    }
-                                ) { it.copy(conversations = res.data) }
-                                persistCachedSnapshot(snap, expectedGeneration = opGeneration)
-                            }
-                            else -> {
-                                if (authSessionGeneration.get() != opGeneration) return@launch
-                                handleBackendFailure(res)
-                            }
                         }
                     } finally {
                         finishSync(showManualSpinner)
@@ -387,35 +273,8 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                     }
                 }
             }
-            SguRoute.CommunityFeed -> {
-                viewModelScope.launch {
-                    beginSync(showManualSpinner)
-                    try {
-                        val usersById = _uiState.value.data.users.associateBy { it.id }
-                        val savedIds = _uiState.value.data.savedPostIds
-                        when (val res = runFetch { service.getCommunityPostsMapped(usersById, savedIds) }) {
-                            is ApiResult.Success -> {
-                                if (authSessionGeneration.get() != opGeneration) return@launch
-                                val snap = updateDataSnapshot(
-                                    updateUi = { it, mergedSnap ->
-                                        it.copy(data = mergedSnap, isOffline = false)
-                                    }
-                                ) { it.copy(socialPosts = res.data) }
-                                persistCachedSnapshot(snap, expectedGeneration = opGeneration)
-                            }
-                            else -> {
-                                if (authSessionGeneration.get() != opGeneration) return@launch
-                                handleBackendFailure(res)
-                            }
-                        }
-                    } finally {
-                        finishSync(showManualSpinner)
-                    }
-                }
-            }
             SguRoute.CoursesList,
-            is SguRoute.CourseDetail,
-            SguRoute.CourseRegistration -> {
+            is SguRoute.CourseDetail -> {
                 executeScopedRefresh(silent = silent,
                     call = { service.fetchCourseRegistrationBundle(_uiState.value.currentUser) },
                     reduce = { data, (courses, enrollments) ->
@@ -424,8 +283,7 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                 )
             }
             SguRoute.GradesOverview,
-            is SguRoute.CourseGradesDetail,
-            SguRoute.TranscriptView -> {
+            is SguRoute.CourseGradesDetail -> {
                 executeScopedRefresh(silent = silent, 
                     call = { service.fetchGradesOnly(_uiState.value.currentUser) },
                     reduce = { data, (grades, rows) ->
@@ -446,76 +304,10 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                     }
                 )
             }
-            SguRoute.Timetable,
-            SguRoute.ExamsSchedule -> {
-                executeScopedRefresh(silent = silent, 
-                    call = {
-                        coroutineScope {
-                            val ttDeferred = async { service.fetchTimetableOnly() }
-                            val exDeferred = async { service.fetchExamsOnly() }
-                            val ttRes = ttDeferred.await()
-                            val exRes = exDeferred.await()
-                            val res: ApiResult<Pair<List<TimetableEntry>?, List<ExamItem>?>> = when {
-                                ttRes is ApiResult.Success && exRes is ApiResult.Success ->
-                                    ApiResult.Success(ttRes.data to exRes.data)
-                                ttRes is ApiResult.Success ->
-                                    ApiResult.Success(ttRes.data to null)
-                                exRes is ApiResult.Success ->
-                                    ApiResult.Success(null to exRes.data)
-                                ttRes is ApiResult.HttpError -> ttRes
-                                ttRes is ApiResult.NetworkError -> ttRes
-                                exRes is ApiResult.HttpError -> exRes
-                                exRes is ApiResult.NetworkError -> exRes
-                                else -> ApiResult.Success(null to null)
-                            }
-                            res
-                        }
-                    },
-                    reduce = { data, (entries, exams) ->
-                        data.copy(
-                            timetable = entries ?: data.timetable,
-                            exams = exams ?: data.exams
-                        )
-                    }
-                )
-            }
-
-            is SguRoute.ExamDetail -> {
-                executeScopedRefresh(silent = silent, 
-                    call = { service.fetchExamsOnly() },
-                    reduce = { data, exams -> data.copy(exams = exams) }
-                )
-            }
-            SguRoute.AttendanceOverview -> {
-                executeScopedRefresh(silent = silent, 
-                    call = { runFetch { service.fetchAttendanceOnly() } },
-                    reduce = { data, att -> data.copy(attendanceRecords = att) }
-                )
-            }
-            SguRoute.InstructorAttendance -> {
-                executeScopedRefresh(
-                    silent = silent,
-                    call = { runFetch { service.fetchInstructorAttendanceBundle() } },
-                    reduce = { data, bundle ->
-                        data.copy(
-                            timetable = bundle.timetable ?: data.timetable,
-                            attendanceRecords = bundle.attendanceRecords ?: data.attendanceRecords,
-                            attendanceExcuses = bundle.excuses ?: data.attendanceExcuses,
-                        )
-                    },
-                )
-            }
-            SguRoute.FinanceHub,
-            SguRoute.FinanceTransactions -> {
-                executeScopedRefresh(
-                    silent = silent,
-                    call = { runFetch { service.fetchFinanceBundleOnly() } },
-                    reduce = { data, bundle ->
-                        data.copy(
-                            financeAssessments = bundle.assessments ?: data.financeAssessments,
-                            paymentTransactions = bundle.transactions ?: data.paymentTransactions,
-                        )
-                    },
+            SguRoute.Timetable -> {
+                executeScopedRefresh(silent = silent,
+                    call = { service.fetchTimetableOnly() },
+                    reduce = { data, entries -> data.copy(timetable = entries) }
                 )
             }
             SguRoute.EventsList,
@@ -523,37 +315,6 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                 executeScopedRefresh(silent = silent, 
                     call = { service.fetchEventsOnly(_uiState.value.currentUser) },
                     reduce = { data, events -> data.copy(events = events) }
-                )
-            }
-            SguRoute.LibraryCatalog,
-            SguRoute.MyBorrowedBooks,
-            is SguRoute.BookDetail -> {
-                executeScopedRefresh(silent = silent, 
-                    call = { service.fetchLibraryBooksOnly() },
-                    reduce = { data, books -> data.copy(libraryBooks = books) }
-                )
-            }
-            SguRoute.ServiceCatalog,
-            SguRoute.MyRequests,
-            is SguRoute.RequestDetail -> {
-                executeScopedRefresh(silent = silent,
-                    call = { service.fetchServicesOnly(_uiState.value.currentUser) },
-                    reduce = { data, (svcs, reqs) ->
-                        data.copy(universityServices = svcs, adminRequests = reqs)
-                    }
-                )
-            }
-            SguRoute.SupportHome,
-            SguRoute.SupportTickets,
-            SguRoute.ComplaintsList -> {
-                executeScopedRefresh(silent = silent, 
-                    call = { runFetch { service.fetchSupportOnly(_uiState.value.currentUser) } },
-                    reduce = { data, (tkts, cmps) ->
-                        data.copy(
-                            supportTickets = tkts ?: data.supportTickets,
-                            complaints = cmps ?: data.complaints,
-                        )
-                    }
                 )
             }
             SguRoute.ActiveSessions -> {

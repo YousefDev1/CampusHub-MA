@@ -8,10 +8,10 @@ import java.util.concurrent.TimeUnit
 /**
  * Single shared base [OkHttpClient] for the entire application.
  *
- * [SguApiClient], [com.sgu.app.core.designsystem.components.media.RemoteImageLoader], and
- * [PusherChatClient] all derive from [baseClient.newBuilder] so they share ONE
+ * [SguApiClient] and [com.sgu.app.core.designsystem.components.media.RemoteImageLoader]
+ * derive from [baseClient.newBuilder] so they share ONE
  * HTTP/2 [ConnectionPool] and ONE [Dispatcher] thread pool instead of allocating
- * three separate pools.
+ * separate pools.
  */
 object SharedHttpClient {
     val baseClient: OkHttpClient by lazy {

@@ -12,9 +12,6 @@ import com.sgu.app.core.model.AttendanceRecord
 import com.sgu.app.core.model.AttendanceStatus
 import com.sgu.app.core.model.BlockedUserItem
 import com.sgu.app.core.model.SguEvent
-import com.sgu.app.core.model.ChatConversation
-import com.sgu.app.core.model.ChatMessage
-import com.sgu.app.core.model.ComplaintItem
 import com.sgu.app.core.model.Course
 import com.sgu.app.core.model.CourseMaterial
 import com.sgu.app.core.model.DepartmentContact
@@ -23,27 +20,16 @@ import com.sgu.app.core.model.EnrollmentRecord
 import com.sgu.app.core.model.ExamItem
 import com.sgu.app.core.model.ExcuseStatus
 import com.sgu.app.core.model.FacultyItem
-import com.sgu.app.core.model.FaqItem
-import com.sgu.app.core.model.FinanceAssessment
 import com.sgu.app.core.model.GradeItem
 import com.sgu.app.core.model.GradeStatus
-import com.sgu.app.core.model.LibraryBook
-import com.sgu.app.core.model.LibraryLoanHistoryItem
 import com.sgu.app.core.model.NotificationItem
-import com.sgu.app.core.model.PaymentTransactionItem
 import com.sgu.app.core.model.PlatformPolicyConfig
 import com.sgu.app.core.model.RequestStatus
 import com.sgu.app.core.model.RoomBuildingInfo
-import com.sgu.app.core.model.SocialPost
 import com.sgu.app.core.model.StudentGradeRow
-import com.sgu.app.core.model.SupportMessage
-import com.sgu.app.core.model.SupportTicket
-import com.sgu.app.core.model.TicketPriority
-import com.sgu.app.core.model.TicketStatus
 import com.sgu.app.core.model.TimelineStep
 import com.sgu.app.core.model.TimetableEntry
 import com.sgu.app.core.model.TranscriptEntry
-import com.sgu.app.core.model.UniversityService
 import com.sgu.app.core.model.UserRole
 import com.sgu.app.core.data.mapper.toDomain
 import com.sgu.app.core.network.ProgramDto
@@ -143,31 +129,6 @@ object SguSnapshotCacheCodec {
                     updatedAt = it.updatedAt
                 )
             },
-            conversations = snapshot.conversations.map {
-                CachedConversation(
-                    id = it.id, participantNameEn = it.participantNameEn,
-                    participantNameAr = it.participantNameAr, participantRole = it.participantRole.name,
-                    lastMessageEn = it.lastMessageEn, lastMessageAr = it.lastMessageAr,
-                    timestamp = it.timestamp, unreadCount = it.unreadCount,
-                    avatarInitials = it.avatarInitials, isGroup = it.isGroup,
-                    participantId = it.participantId, isOnline = it.isOnline, courseCode = it.courseCode
-                )
-            },
-            chatMessages = snapshot.chatMessages.takeLast(500).map {
-                CachedChatMessage(
-                    id = it.id, conversationId = it.conversationId,
-                    senderId = it.senderId, senderNameEn = it.senderNameEn,
-                    senderNameAr = it.senderNameAr, textEn = it.textEn,
-                    textAr = it.textAr, timestamp = it.timestamp,
-                    isFromMe = it.isFromMe, isRead = it.isRead,
-                    replyToMessageId = it.replyToMessageId,
-                    replyPreviewEn = it.replyPreviewEn,
-                    replyPreviewAr = it.replyPreviewAr,
-                    attachmentName = it.attachment?.fileName,
-                    attachmentType = it.attachment?.fileType,
-                    reactions = it.reactions, isDeleted = it.isDeleted
-                )
-            },
             blockedUsers = snapshot.blockedUsers.map {
                 CachedBlockedUser(
                     userId = it.userId, name = it.name, email = it.email, blockedAt = it.blockedAt
@@ -259,25 +220,6 @@ object SguSnapshotCacheCodec {
                     submittedAt = it.submittedAt, reviewedAt = it.reviewedAt
                 )
             },
-            financeAssessments = snapshot.financeAssessments.map {
-                CachedFinanceAssessment(
-                    id = it.id, studentId = it.studentId, termId = it.termId,
-                    feeTypeCode = it.feeTypeCode, title = it.title,
-                    totalAmount = it.totalAmount, paidAmount = it.paidAmount,
-                    currency = it.currency, status = it.status,
-                    dueAt = it.dueAt, createdAt = it.createdAt
-                )
-            },
-            paymentTransactions = snapshot.paymentTransactions.map {
-                CachedPaymentTransaction(
-                    id = it.id, assessmentId = it.assessmentId,
-                    paymentIntentId = it.paymentIntentId,
-                    providerTransactionId = it.providerTransactionId,
-                    amount = it.amount, currency = it.currency,
-                    type = it.type, status = it.status,
-                    provider = it.provider, createdAt = it.createdAt
-                )
-            },
             platformPolicy = snapshot.platformPolicy.let {
                 CachedPlatformPolicy(
                     maintenanceEnabled = it.maintenanceEnabled,
@@ -307,36 +249,6 @@ object SguSnapshotCacheCodec {
                     capacity = it.capacity, isCheckedIn = it.isCheckedIn, ticketCode = it.ticketCode
                 )
             },
-            libraryBooks = snapshot.libraryBooks.map {
-                CachedLibraryBook(
-                    id = it.id, titleEn = it.titleEn, titleAr = it.titleAr,
-                    authorEn = it.authorEn, authorAr = it.authorAr, isbn = it.isbn,
-                    categoryEn = it.categoryEn, categoryAr = it.categoryAr,
-                    isAvailable = it.isAvailable, dueDate = it.dueDate,
-                    borrowedByMe = it.borrowedByMe, shelfLocation = it.shelfLocation,
-                    copiesAvailable = it.copiesAvailable, totalCopies = it.totalCopies,
-                    isReserved = it.isReserved, activeLoanId = it.activeLoanId, reservationId = it.reservationId
-                )
-            },
-            libraryLoanHistory = snapshot.libraryLoanHistory.map {
-                CachedLoanHistory(
-                    id = it.id, bookCopyId = it.bookCopyId, titleEn = it.titleEn, titleAr = it.titleAr,
-                    authorEn = it.authorEn, authorAr = it.authorAr,
-                    borrowedDate = it.borrowedDate, returnedDate = it.returnedDate,
-                    dueDate = it.dueDate, statusEn = it.statusEn, statusAr = it.statusAr
-                )
-            },
-            universityServices = snapshot.universityServices.map {
-                CachedUniversityService(
-                    id = it.id, nameEn = it.nameEn, nameAr = it.nameAr,
-                    categoryEn = it.categoryEn, categoryAr = it.categoryAr,
-                    descriptionEn = it.descriptionEn, descriptionAr = it.descriptionAr,
-                    estimatedDaysEn = it.estimatedDaysEn, estimatedDaysAr = it.estimatedDaysAr,
-                    feeEn = it.feeEn, feeAr = it.feeAr,
-                    requiresDocumentsEn = it.requiresDocumentsEn, requiresDocumentsAr = it.requiresDocumentsAr,
-                    officeEn = it.officeEn, officeAr = it.officeAr, iconKey = it.iconKey
-                )
-            },
             adminRequests = snapshot.adminRequests.map { req ->
                 CachedAdminRequest(
                     id = req.id, titleEn = req.titleEn, titleAr = req.titleAr,
@@ -356,56 +268,6 @@ object SguSnapshotCacheCodec {
                     attachments = req.attachments, staffNoteEn = req.staffNoteEn, staffNoteAr = req.staffNoteAr
                 )
             },
-            supportTickets = snapshot.supportTickets.map { tkt ->
-                CachedSupportTicket(
-                    id = tkt.id, subjectEn = tkt.subjectEn, subjectAr = tkt.subjectAr,
-                    categoryEn = tkt.categoryEn, categoryAr = tkt.categoryAr,
-                    descriptionEn = tkt.descriptionEn, descriptionAr = tkt.descriptionAr,
-                    status = tkt.status.name, priority = tkt.priority.name,
-                    createdAt = tkt.createdAt, updatedAt = tkt.updatedAt,
-                    assignedToEn = tkt.assignedToEn, assignedToAr = tkt.assignedToAr,
-                    requesterNameEn = tkt.requesterNameEn, requesterNameAr = tkt.requesterNameAr,
-                    messages = tkt.messages.map { m ->
-                        CachedSupportMessage(
-                            id = m.id, ticketId = m.ticketId,
-                            senderNameEn = m.senderNameEn, senderNameAr = m.senderNameAr,
-                            isStaff = m.isStaff, bodyEn = m.bodyEn, bodyAr = m.bodyAr,
-                            timestamp = m.timestamp
-                        )
-                    },
-                    rating = tkt.rating, ratingFeedbackEn = tkt.ratingFeedbackEn, ratingFeedbackAr = tkt.ratingFeedbackAr
-                )
-            },
-            complaints = snapshot.complaints.map { c ->
-                CachedComplaint(
-                    id = c.id, subjectEn = c.subjectEn, subjectAr = c.subjectAr,
-                    categoryEn = c.categoryEn, categoryAr = c.categoryAr,
-                    descriptionEn = c.descriptionEn, descriptionAr = c.descriptionAr,
-                    isAnonymous = c.isAnonymous, status = c.status.name,
-                    submittedAt = c.submittedAt, updatedAt = c.updatedAt,
-                    targetDepartmentEn = c.targetDepartmentEn, targetDepartmentAr = c.targetDepartmentAr,
-                    resolutionNoteEn = c.resolutionNoteEn, resolutionNoteAr = c.resolutionNoteAr
-                )
-            },
-            faqs = snapshot.faqs.map { f ->
-                CachedFaq(
-                    id = f.id, questionEn = f.questionEn, questionAr = f.questionAr,
-                    answerEn = f.answerEn, answerAr = f.answerAr,
-                    categoryEn = f.categoryEn, categoryAr = f.categoryAr,
-                    helpfulCount = f.helpfulCount, isMarkedHelpful = f.isMarkedHelpful
-                )
-            },
-            socialPosts = snapshot.socialPosts.map {
-                CachedSocialPost(
-                    id = it.id, authorNameEn = it.authorNameEn, authorNameAr = it.authorNameAr,
-                    authorRole = it.authorRole.name, authorAvatarInitials = it.authorAvatarInitials,
-                    contentEn = it.contentEn, contentAr = it.contentAr, timestamp = it.timestamp,
-                    likesCount = it.likesCount, commentsCount = it.commentsCount, isLiked = it.isLiked,
-                    authorId = it.authorId, categoryEn = it.categoryEn, categoryAr = it.categoryAr,
-                    isSaved = it.isSaved
-                )
-            },
-            savedPostIds = snapshot.savedPostIds,
             roomsAndBuildings = snapshot.roomsAndBuildings.map {
                 CachedRoom(
                     id = it.id, roomCode = it.roomCode, buildingEn = it.buildingEn,
@@ -541,38 +403,6 @@ object SguSnapshotCacheCodec {
                         updatedAt = it.updatedAt
                     )
                 },
-                conversations = p.conversations.map {
-                    ChatConversation(
-                        id = it.id, participantNameEn = it.participantNameEn,
-                        participantNameAr = it.participantNameAr,
-                        participantRole = runCatching { UserRole.valueOf(it.participantRole) }.getOrDefault(UserRole.STUDENT),
-                        lastMessageEn = it.lastMessageEn, lastMessageAr = it.lastMessageAr,
-                        timestamp = it.timestamp, unreadCount = it.unreadCount.coerceAtLeast(0),
-                        isOnline = it.isOnline, avatarInitials = it.avatarInitials,
-                        isGroup = it.isGroup, participantId = it.participantId, courseCode = it.courseCode
-                    )
-                },
-                chatMessages = p.chatMessages.map {
-                    ChatMessage(
-                        id = it.id, conversationId = it.conversationId,
-                        senderId = it.senderId, senderNameEn = it.senderNameEn,
-                        senderNameAr = it.senderNameAr, textEn = it.textEn,
-                        textAr = it.textAr, timestamp = it.timestamp,
-                        isFromMe = it.isFromMe, isRead = it.isRead,
-                        replyToMessageId = it.replyToMessageId,
-                        replyPreviewEn = it.replyPreviewEn,
-                        replyPreviewAr = it.replyPreviewAr,
-                        attachment = it.attachmentName?.takeIf { name -> name.isNotBlank() }?.let { name ->
-                            com.sgu.app.core.model.ChatAttachment(
-                                id = "att_${it.id}",
-                                fileName = name,
-                                fileType = it.attachmentType ?: "file",
-                                fileSize = "",
-                            )
-                        },
-                        reactions = it.reactions, isDeleted = it.isDeleted
-                    )
-                },
                 blockedUsers = p.blockedUsers.map {
                     BlockedUserItem(
                         userId = it.userId, name = it.name, email = it.email, blockedAt = it.blockedAt
@@ -670,25 +500,6 @@ object SguSnapshotCacheCodec {
                         submittedAt = it.submittedAt, reviewedAt = it.reviewedAt
                     )
                 },
-                financeAssessments = p.financeAssessments.map {
-                    FinanceAssessment(
-                        id = it.id, studentId = it.studentId, termId = it.termId,
-                        feeTypeCode = it.feeTypeCode, title = it.title,
-                        totalAmount = it.totalAmount, paidAmount = it.paidAmount,
-                        currency = it.currency, status = it.status,
-                        dueAt = it.dueAt, createdAt = it.createdAt
-                    )
-                },
-                paymentTransactions = p.paymentTransactions.map {
-                    PaymentTransactionItem(
-                        id = it.id, assessmentId = it.assessmentId,
-                        paymentIntentId = it.paymentIntentId,
-                        providerTransactionId = it.providerTransactionId,
-                        amount = it.amount, currency = it.currency,
-                        type = it.type, status = it.status,
-                        provider = it.provider, createdAt = it.createdAt
-                    )
-                },
                 platformPolicy = p.platformPolicy?.let {
                     PlatformPolicyConfig(
                         maintenanceEnabled = it.maintenanceEnabled,
@@ -718,36 +529,6 @@ object SguSnapshotCacheCodec {
                         capacity = it.capacity, isCheckedIn = it.isCheckedIn, ticketCode = it.ticketCode
                     )
                 },
-                libraryBooks = p.libraryBooks.map {
-                    LibraryBook(
-                        id = it.id, titleEn = it.titleEn, titleAr = it.titleAr,
-                        authorEn = it.authorEn, authorAr = it.authorAr, isbn = it.isbn,
-                        categoryEn = it.categoryEn, categoryAr = it.categoryAr,
-                        isAvailable = it.isAvailable, dueDate = it.dueDate,
-                        borrowedByMe = it.borrowedByMe, shelfLocation = it.shelfLocation,
-                        copiesAvailable = it.copiesAvailable, totalCopies = it.totalCopies,
-                        isReserved = it.isReserved, activeLoanId = it.activeLoanId, reservationId = it.reservationId
-                    )
-                },
-                libraryLoanHistory = p.libraryLoanHistory.map {
-                    LibraryLoanHistoryItem(
-                        id = it.id, bookCopyId = it.bookCopyId, titleEn = it.titleEn, titleAr = it.titleAr,
-                        authorEn = it.authorEn, authorAr = it.authorAr,
-                        borrowedDate = it.borrowedDate, returnedDate = it.returnedDate,
-                        dueDate = it.dueDate, statusEn = it.statusEn, statusAr = it.statusAr
-                    )
-                },
-                universityServices = p.universityServices.map {
-                    UniversityService(
-                        id = it.id, nameEn = it.nameEn, nameAr = it.nameAr,
-                        categoryEn = it.categoryEn, categoryAr = it.categoryAr,
-                        descriptionEn = it.descriptionEn, descriptionAr = it.descriptionAr,
-                        estimatedDaysEn = it.estimatedDaysEn, estimatedDaysAr = it.estimatedDaysAr,
-                        feeEn = it.feeEn, feeAr = it.feeAr,
-                        requiresDocumentsEn = it.requiresDocumentsEn, requiresDocumentsAr = it.requiresDocumentsAr,
-                        officeEn = it.officeEn, officeAr = it.officeAr, iconKey = it.iconKey
-                    )
-                },
                 adminRequests = p.adminRequests.map { req ->
                     AdminRequest(
                         id = req.id, titleEn = req.titleEn, titleAr = req.titleAr,
@@ -768,59 +549,6 @@ object SguSnapshotCacheCodec {
                         attachments = req.attachments, staffNoteEn = req.staffNoteEn, staffNoteAr = req.staffNoteAr
                     )
                 },
-                supportTickets = p.supportTickets.map { tkt ->
-                    SupportTicket(
-                        id = tkt.id, subjectEn = tkt.subjectEn, subjectAr = tkt.subjectAr,
-                        categoryEn = tkt.categoryEn, categoryAr = tkt.categoryAr,
-                        descriptionEn = tkt.descriptionEn, descriptionAr = tkt.descriptionAr,
-                        status = runCatching { TicketStatus.valueOf(tkt.status) }.getOrDefault(TicketStatus.OPEN),
-                        priority = runCatching { TicketPriority.valueOf(tkt.priority) }.getOrDefault(TicketPriority.MEDIUM),
-                        createdAt = tkt.createdAt, updatedAt = tkt.updatedAt,
-                        assignedToEn = tkt.assignedToEn, assignedToAr = tkt.assignedToAr,
-                        requesterNameEn = tkt.requesterNameEn, requesterNameAr = tkt.requesterNameAr,
-                        messages = tkt.messages.map { m ->
-                            SupportMessage(
-                                id = m.id, ticketId = m.ticketId,
-                                senderNameEn = m.senderNameEn, senderNameAr = m.senderNameAr,
-                                isStaff = m.isStaff, bodyEn = m.bodyEn, bodyAr = m.bodyAr,
-                                timestamp = m.timestamp
-                            )
-                        },
-                        rating = tkt.rating, ratingFeedbackEn = tkt.ratingFeedbackEn, ratingFeedbackAr = tkt.ratingFeedbackAr
-                    )
-                },
-                complaints = p.complaints.map { c ->
-                    ComplaintItem(
-                        id = c.id, subjectEn = c.subjectEn, subjectAr = c.subjectAr,
-                        categoryEn = c.categoryEn, categoryAr = c.categoryAr,
-                        descriptionEn = c.descriptionEn, descriptionAr = c.descriptionAr,
-                        isAnonymous = c.isAnonymous,
-                        status = runCatching { RequestStatus.valueOf(c.status) }.getOrDefault(RequestStatus.PENDING),
-                        submittedAt = c.submittedAt, updatedAt = c.updatedAt,
-                        targetDepartmentEn = c.targetDepartmentEn, targetDepartmentAr = c.targetDepartmentAr,
-                        resolutionNoteEn = c.resolutionNoteEn, resolutionNoteAr = c.resolutionNoteAr
-                    )
-                },
-                faqs = p.faqs.map { f ->
-                    FaqItem(
-                        id = f.id, questionEn = f.questionEn, questionAr = f.questionAr,
-                        answerEn = f.answerEn, answerAr = f.answerAr,
-                        categoryEn = f.categoryEn, categoryAr = f.categoryAr,
-                        helpfulCount = f.helpfulCount, isMarkedHelpful = f.isMarkedHelpful
-                    )
-                },
-                socialPosts = p.socialPosts.map {
-                    SocialPost(
-                        id = it.id, authorNameEn = it.authorNameEn, authorNameAr = it.authorNameAr,
-                        authorRole = runCatching { UserRole.valueOf(it.authorRole) }.getOrDefault(UserRole.STUDENT),
-                        authorAvatarInitials = it.authorAvatarInitials,
-                        contentEn = it.contentEn, contentAr = it.contentAr, timestamp = it.timestamp,
-                        likesCount = it.likesCount, commentsCount = it.commentsCount, isLiked = it.isLiked,
-                        authorId = it.authorId, categoryEn = it.categoryEn, categoryAr = it.categoryAr,
-                        isSaved = it.isSaved
-                    )
-                },
-                savedPostIds = p.savedPostIds,
                 roomsAndBuildings = p.roomsAndBuildings.map {
                     RoomBuildingInfo(
                         id = it.id, roomCode = it.roomCode, buildingEn = it.buildingEn,

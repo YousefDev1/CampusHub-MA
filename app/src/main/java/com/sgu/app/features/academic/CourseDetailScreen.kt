@@ -2,7 +2,6 @@ package com.sgu.app.features.academic
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sgu.app.features.chat.ChatViewModel
 
 import com.sgu.app.features.academic.AcademicViewModel
 
@@ -99,8 +98,7 @@ fun CourseDetailScreen(
     appState: SguAppState,
     initialTab: Int = 0,
     modifier: Modifier = Modifier,
-    academicViewModel: AcademicViewModel = viewModel(),
-    communicationViewModel: ChatViewModel = viewModel()
+    academicViewModel: AcademicViewModel = viewModel()
 ) {
     val isArabic = uiState.isArabic
     val academicUiState by academicViewModel.uiState.collectAsStateWithLifecycle()
@@ -219,16 +217,7 @@ fun CourseDetailScreen(
                                     CourseOverviewTab(
                                         course = course,
                                         isArabic = isArabic,
-                                        onOpenRoom = {
-                                            val room = uiState.data.roomsAndBuildings.firstOrNull {
-                                                it.roomCode.equals(course.room, ignoreCase = true)
-                                            }
-                                            if (room != null) {
-                                                appState.navigateTo(SguRoute.RoomDetail(room.id))
-                                            } else {
-                                                appState.navigateTo(SguRoute.RoomDirectory)
-                                            }
-                                        },
+                                        onOpenRoom = { appState.navigateTo(SguRoute.Timetable) },
                                         onOpenGrades = { appState.navigateTo(SguRoute.CourseGradesDetail(course.id)) },
                                         onOpenTimetable = { appState.navigateTo(SguRoute.Timetable) }
                                     )
@@ -239,13 +228,7 @@ fun CourseDetailScreen(
                                     CourseInstructorTab(
                                         course = course,
                                         uiState = uiState,
-                                        onMessageUser = { userId ->
-                                            communicationViewModel.startNewConversation(userId, "") { convId ->
-                                                if (!convId.isNullOrBlank()) {
-                                                    appState.navigateTo(SguRoute.ChatRoom(convId))
-                                                }
-                                            }
-                                        }
+                                        onMessageUser = {}
                                     )
                                 }
                             }
@@ -343,7 +326,7 @@ fun CourseDetailScreen(
                                         CourseAssignmentRowCard(
                                             assignment = assignment,
                                             isArabic = isArabic,
-                                            onClick = { appState.navigateTo(SguRoute.AssignmentDetail(assignment.id)) }
+                                            onClick = {}
                                         )
                                     }
                                 }
@@ -425,14 +408,6 @@ fun CourseMaterialsScreen(
     appState: SguAppState,
     modifier: Modifier = Modifier
 ) = CourseDetailScreen(courseId = courseId, uiState = uiState, appState = appState, initialTab = 3, modifier = modifier)
-
-@Composable
-fun CourseAssignmentsScreen(
-    courseId: String,
-    uiState: SguUiState,
-    appState: SguAppState,
-    modifier: Modifier = Modifier
-) = CourseDetailScreen(courseId = courseId, uiState = uiState, appState = appState, initialTab = 4, modifier = modifier)
 
 @Composable
 private fun CourseOverviewTab(

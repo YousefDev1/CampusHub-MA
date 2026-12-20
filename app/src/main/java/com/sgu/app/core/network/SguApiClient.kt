@@ -597,7 +597,7 @@ class SguApiClient(
             ?: return@withContext ApiResult.NetworkError(IllegalArgumentException("Invalid URL: $normalizedBaseUrl$path"))
 
         val upperMethod = method.uppercase()
-        val isCacheableGet = upperMethod == "GET" && getCacheTtlMs > 0L && !path.startsWith("/auth/") && !path.startsWith("/sync/") && !path.startsWith("/conversations") && !path.startsWith("/messages") && !path.startsWith("/health")
+        val isCacheableGet = upperMethod == "GET" && getCacheTtlMs > 0L && !path.startsWith("/auth/") && !path.startsWith("/sync/") && !path.startsWith("/health")
         if (upperMethod != "GET") {
             invalidateCacheForMutation(path)
         }

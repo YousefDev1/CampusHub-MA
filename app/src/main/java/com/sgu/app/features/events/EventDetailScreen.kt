@@ -255,18 +255,6 @@ fun EventDetailScreen(
                         )
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SguPrimaryButton(
-                                text = bi("Open event ticket", "عرض التذكرة الرقمية"),
-                                onClick = { appState.navigateTo(SguRoute.EventTicket(event.id)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Filled.ConfirmationNumber,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
                             SguOutlinedButton(
                                 text = bi("Cancel RSVP", "إلغاء التسجيل"),
                                 enabled = !eventsUiState.isMutating,
@@ -363,19 +351,8 @@ fun EventDetailScreen(
                                 )
                             }
                         }
-                        if (isStudent) {
-                            SguOutlinedButton(
-                                text = bi("Write event feedback", "تقييم الفعالية"),
-                                onClick = { appState.navigateTo(SguRoute.EventFeedbackScreen(event.id)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Filled.RateReview,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                        if (false) {
+                            Spacer(modifier = Modifier.height(0.dp))
                         }
                     }
                 }

@@ -398,27 +398,6 @@ fun OfflineStateView(
 }
 
 @Composable
-fun SuccessStateView(
-    title: String,
-    description: String,
-    modifier: Modifier = Modifier,
-    actionLabel: String? = null,
-    onAction: (() -> Unit)? = null
-) {
-    val extended = SguTheme.extendedColors
-    StateMessageLayout(
-        icon = Icons.Default.Check,
-        iconTint = extended.success,
-        iconContainerColor = extended.successContainer,
-        title = title,
-        description = description,
-        actionLabel = actionLabel,
-        onAction = onAction,
-        modifier = modifier
-    )
-}
-
-@Composable
 fun PermissionDeniedView(
     title: String = bi("Access restricted", "الوصول مقيد", LocalIsArabic.current),
     description: String = bi("You don't have permission to view this content.", "ليس لديك صلاحية لعرض هذا المحتوى.", LocalIsArabic.current),
@@ -534,37 +513,6 @@ fun OfflineBanner(
                 imageVector = Icons.Default.Refresh,
                 contentDescription = null,
                 tint = extended.warning,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = message,
-                style = MaterialTheme.typography.labelMedium
-            )
-        }
-    }
-}
-
-@Composable
-fun SuccessBanner(
-    message: String,
-    modifier: Modifier = Modifier
-) {
-    val extended = SguTheme.extendedColors
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = extended.successContainer,
-        contentColor = extended.onSuccessContainer,
-        shape = MaterialTheme.shapes.medium
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Check,
-                contentDescription = null,
-                tint = extended.success,
                 modifier = Modifier.size(18.dp)
             )
             Text(
