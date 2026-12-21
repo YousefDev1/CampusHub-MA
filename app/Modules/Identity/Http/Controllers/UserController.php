@@ -63,7 +63,7 @@ final class UserController extends BaseApiController
             abort(403, 'Insufficient permissions.');
         }
 
-        return $this->success(UserResource::make($user->loadMissing(['institution', 'roles', 'profile'])));
+        return $this->success(UserResource::make($user->loadMissing(['institution', 'roles', 'profile', 'student.department.faculty', 'employee'])));
     }
 
     public function assignRole(AssignRoleRequest $request, User $user): JsonResponse
@@ -79,7 +79,7 @@ final class UserController extends BaseApiController
 
         $updatedUser = $this->userService->assignRole($user, $validated, $actor);
 
-        return $this->success(UserResource::make($updatedUser->loadMissing(['institution', 'roles', 'profile'])));
+        return $this->success(UserResource::make($updatedUser->loadMissing(['institution', 'roles', 'profile', 'student.department.faculty', 'employee'])));
     }
 
     public function update(UpdateUserRequest $request, User $user): JsonResponse
@@ -103,7 +103,7 @@ final class UserController extends BaseApiController
             $this->jwtTokenService->revokeAllUserTokens($user, 'admin_status_change');
         }
 
-        return $this->success(UserResource::make($user->fresh(['institution', 'roles', 'profile'])));
+        return $this->success(UserResource::make($user->fresh(['institution', 'roles', 'profile', 'student.department.faculty', 'employee'])));
     }
 
     public function destroy(Request $request, User $user): JsonResponse

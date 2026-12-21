@@ -9,6 +9,18 @@ use App\Shared\Http\Requests\BaseFormRequest;
 final class RegisterUserRequest extends BaseFormRequest
 {
     /**
+     * @return array<string, string>
+     */
+    protected function publicIdMap(): array
+    {
+        return [
+            'institution_id' => 'institutions',
+            'faculty_id' => 'faculties',
+            'department_id' => 'departments',
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function rules(): array
@@ -20,6 +32,8 @@ final class RegisterUserRequest extends BaseFormRequest
             'password' => ['required', 'string', 'min:8'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:32'],
             'institution_id' => ['sometimes', 'nullable'],
+            'faculty_id' => ['sometimes', 'nullable', 'integer', 'exists:faculties,id'],
+            'department_id' => ['sometimes', 'nullable', 'integer', 'exists:departments,id'],
         ];
     }
 }

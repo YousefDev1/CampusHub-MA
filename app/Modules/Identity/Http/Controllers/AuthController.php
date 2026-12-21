@@ -17,6 +17,8 @@ use App\Modules\Identity\Http\Requests\RefreshTokenRequest;
 use App\Modules\Identity\Http\Requests\RegisterUserRequest;
 use App\Modules\Identity\Http\Requests\UpdateProfileRequest;
 use App\Modules\Identity\Http\Resources\UserResource;
+use App\Modules\Organization\Domain\Models\Department;
+use App\Modules\Organization\Domain\Models\Program;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -82,10 +84,25 @@ final class AuthController extends BaseApiController
         }
 
         if ($institutionId) {
+            $deptId = $validated['department_id'] ?? null;
+            if ($deptId === null && ! empty($validated['faculty_id'])) {
+                $deptId = Department::query()
+                    ->where('institution_id', $institutionId)
+                    ->where('faculty_id', (int) $validated['faculty_id'])
+                    ->orderBy('id')
+                    ->value('id');
+            }
+            $programId = $deptId
+                ? Program::query()->where('department_id', (int) $deptId)->orderBy('id')->value('id')
+                : null;
+
             Student::create([
                 'institution_id' => $institutionId,
                 'user_id' => $user->id,
+                'department_id' => $deptId,
+                'program_id' => $programId,
                 'student_number' => 'STU-'.now()->format('Y').'-'.str_pad((string) $user->id, 6, '0', STR_PAD_LEFT),
+                'total_required_credits' => 144.00,
                 'status' => 'active',
             ]);
         }

@@ -16,6 +16,7 @@ final class UserResource extends BaseResource
     {
         $profile = $this->resource->relationLoaded('profile') ? $this->profile : null;
         $student = $this->resource->relationLoaded('student') ? $this->student : null;
+        $employee = $this->resource->relationLoaded('employee') ? $this->employee : null;
 
         $data = [
             'id' => $this->public_id,
@@ -45,25 +46,32 @@ final class UserResource extends BaseResource
         ];
 
         if ($student !== null) {
-            $facultyName = $student->relationLoaded('department') && $student->department?->relationLoaded('faculty')
-                ? $student->department->faculty?->name
-                : null;
-            $departmentName = $student->relationLoaded('department') ? $student->department?->name : null;
+            $department = $student->relationLoaded('department') ? $student->department : null;
+            $faculty = ($department && $department->relationLoaded('faculty')) ? $department->faculty : null;
             $advisorName = $student->relationLoaded('advisor') && $student->advisor?->relationLoaded('user')
                 ? $student->advisor->user?->name
                 : null;
 
             $data = array_merge($data, [
                 'student_id' => $student->public_id,
+                'student_numeric_id' => $student->id,
                 'university_id' => $student->student_number,
                 'academic_level' => $student->academic_level,
                 'gpa' => $student->gpa !== null ? (float) $student->gpa : null,
                 'completed_credits' => (int) round((float) ($student->completed_credits ?? 0)),
                 'total_required_credits' => (int) round((float) ($student->total_required_credits ?? 0)),
                 'advisor_name' => $advisorName,
-                'faculty_name' => $facultyName,
-                'department_name' => $departmentName,
+                'faculty_id' => $faculty?->public_id,
+                'faculty_name' => $faculty?->name,
+                'department_id' => $department?->public_id,
+                'department_name' => $department?->name,
             ]);
+        }
+
+        if ($employee !== null) {
+            $data['employee_id'] = $employee->id;
+            $data['employee_number'] = $employee->employee_number;
+            $data['employee_title'] = $employee->title;
         }
 
         return $data;

@@ -26,7 +26,7 @@ final class EnrollmentController extends BaseApiController
         $user = $request->user();
         $perPage = min(100, max(1, $request->integer('per_page', 15)));
         $query = Enrollment::query()
-            ->with(['courseOffering.course', 'courseSection', 'student.user'])
+            ->with(['courseOffering.course.department.faculty', 'courseSection', 'student.user', 'student.department.faculty'])
             ->where('institution_id', $user->institution_id);
 
         if (! $user->hasRole('admin', 'instructor')) {
