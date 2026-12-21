@@ -140,7 +140,7 @@ class SessionGenerationRaceTest {
                         path.endsWith("/auth/login") -> MockResponse().setResponseCode(200).setBody(
                             """{"data":{"user":{"id":"u-ta","name":"Dr. Karim","email":"karim@sgu.edu.eg"},"access_token":"tok-k","refresh_token":"ref-k"}}"""
                         )
-                        path.endsWith("/auth/me") -> MockResponse().setResponseCode(200).setBody(
+                        path.endsWith("/users/me") -> MockResponse().setResponseCode(200).setBody(
                             """{"data":{"id":"u-ta","name":"Dr. Karim","email":"karim@sgu.edu.eg","roles":[{"id":6,"slug":"instructor","name":"Instructor"}]}}"""
                         )
                         path.endsWith("/announcements") -> MockResponse().setResponseCode(200).setBody(

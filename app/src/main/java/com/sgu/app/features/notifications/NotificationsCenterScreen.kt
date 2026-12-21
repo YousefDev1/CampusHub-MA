@@ -372,7 +372,7 @@ fun NotificationsCenterScreen(
                                     EmptyStateView(
                                         title = bi("You're all caught up", "لا توجد إشعارات حالياً"),
                                         description = bi(
-                                            "New grade releases, timetable adjustments, and service request decisions will show up here.",
+                                            "New announcements, grade releases, and event updates will show up here.",
                                             "ستظهر هنا إشعارات الدرجات وتحديثات الجدول وقرارات الطلبات الإدارية."
                                         ),
                                         icon = Icons.Default.NotificationsNone,
