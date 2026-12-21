@@ -122,6 +122,7 @@ Route::middleware(['jwt.auth'])->group(function (): void {
         Route::post('/grades', [GradebookController::class, 'recordGrade']);
         Route::put('/grades/{grade}', [GradebookController::class, 'update']);
         Route::post('/grades/{grade}/publish', [GradebookController::class, 'publish']);
+        Route::post('/grades/{grade}/unpublish', [GradebookController::class, 'unpublish']);
     });
 
     Route::get('/me/dashboard', [DashboardController::class, 'me']);

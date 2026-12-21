@@ -95,9 +95,18 @@ class GradebookController extends BaseApiController
             return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
         }
 
+        if ($user && ! $user->hasRole('admin') && array_key_exists('final_score', $validated) && $validated['final_score'] !== null) {
+            return $this->error(
+                'Instructors can only enter coursework scores (0-40). Final exam scores are restricted.',
+                403,
+                'FINAL_SCORE_RESTRICTED',
+            );
+        }
+
         $grade = $this->gradebookService->recordGrade(
             $validated,
             $user?->id,
+            isAdmin: (bool) ($user && $user->hasRole('admin')),
         );
 
         return $this->created(new StudentCourseGradeResource($grade->loadMissing(['enrollment.courseOffering.course', 'enrollment.courseOffering.term', 'enrollment.student.user'])));
@@ -117,9 +126,36 @@ class GradebookController extends BaseApiController
             return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
         }
 
+        if ($user && ! $user->hasRole('admin') && array_key_exists('final_score', $validated) && $validated['final_score'] !== null) {
+            return $this->error(
+                'Instructors can only edit coursework scores (0-40). Final exam scores are restricted.',
+                403,
+                'FINAL_SCORE_RESTRICTED',
+            );
+        }
+
         $published = $this->gradebookService->publishGrade($model, $user?->id);
 
         return $this->success(new StudentCourseGradeResource($published->loadMissing(['enrollment.courseOffering.course', 'enrollment.courseOffering.term', 'enrollment.student.user'])));
+    }
+
+    public function unpublish(Request $request, string $grade): JsonResponse
+    {
+        $user = $request->user();
+
+        $model = StudentCourseGrade::query()
+            ->with('enrollment')
+            ->when($user?->institution_id, fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->where(fn ($q) => $q->where('public_id', $grade)->orWhere('id', is_numeric($grade) ? (int) $grade : 0))
+            ->firstOrFail();
+
+        if ($model->enrollment && ! app(InstructorScopeService::class)->canAccessOffering($user, (int) $model->enrollment->course_offering_id)) {
+            return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+        }
+
+        $unpublished = $this->gradebookService->unpublishGrade($model, $user?->id);
+
+        return $this->success(new StudentCourseGradeResource($unpublished->loadMissing(['enrollment.courseOffering.course', 'enrollment.courseOffering.term', 'enrollment.student.user'])));
     }
 
     public function update(UpdateGradeRequest $request, string $grade): JsonResponse
@@ -134,6 +170,14 @@ class GradebookController extends BaseApiController
 
         if ($model->enrollment && ! app(InstructorScopeService::class)->canAccessOffering($user, (int) $model->enrollment->course_offering_id)) {
             return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+        }
+
+        if ($user && ! $user->hasRole('admin') && array_key_exists('final_score', $validated) && $validated['final_score'] !== null) {
+            return $this->error(
+                'Instructors can only edit coursework scores (0-40). Final exam scores are restricted.',
+                403,
+                'FINAL_SCORE_RESTRICTED',
+            );
         }
 
         $payload = [];
