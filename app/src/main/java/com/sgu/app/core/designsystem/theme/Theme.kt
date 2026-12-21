@@ -1,105 +1,45 @@
 package com.sgu.app.core.designsystem.theme
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.*
 
 @Immutable
 data class SguExtendedColors(
-    val success: Color,
-    val onSuccess: Color,
-    val successContainer: Color,
-    val onSuccessContainer: Color,
-    val warning: Color,
-    val onWarning: Color,
-    val warningContainer: Color,
-    val onWarningContainer: Color,
-    val info: Color,
-    val onInfo: Color,
-    val infoContainer: Color,
-    val onInfoContainer: Color,
-    val neutral: Color,
-    val onNeutral: Color,
-    val neutralContainer: Color,
-    val onNeutralContainer: Color,
-    val cyanAccent: Color,
-    val onCyanAccent: Color,
-    // New accent tokens
-    val coral: Color,
-    val gold: Color,
-    val lightGold: Color
+    val success: Color = SuccessLight,
+    val onSuccess: Color = OnSuccessLight,
+    val successContainer: Color = SuccessContainerLight,
+    val onSuccessContainer: Color = OnSuccessContainerLight,
+    val warning: Color = WarningLight,
+    val onWarning: Color = OnWarningLight,
+    val warningContainer: Color = WarningContainerLight,
+    val onWarningContainer: Color = OnWarningContainerLight,
+    val info: Color = InfoLight,
+    val onInfo: Color = OnInfoLight,
+    val infoContainer: Color = InfoContainerLight,
+    val onInfoContainer: Color = OnInfoContainerLight,
+    val neutral: Color = NeutralLight,
+    val onNeutral: Color = OnNeutralLight,
+    val neutralContainer: Color = NeutralContainerLight,
+    val onNeutralContainer: Color = OnNeutralContainerLight,
+    val cyanAccent: Color = CyanAccentLight,
+    val onCyanAccent: Color = OnCyanAccentReadableLight,
+    val coral: Color = CoralAccent,
+    val gold: Color = GoldAccent,
+    val lightGold: Color = LightGold,
 )
 
-val LightExtendedColors = SguExtendedColors(
-    success = SuccessLight,
-    onSuccess = OnSuccessLight,
-    successContainer = SuccessContainerLight,
-    onSuccessContainer = OnSuccessContainerLight,
-    warning = WarningLight,
-    onWarning = OnWarningLight,
-    warningContainer = WarningContainerLight,
-    onWarningContainer = OnWarningContainerLight,
-    info = InfoLight,
-    onInfo = OnInfoLight,
-    infoContainer = InfoContainerLight,
-    onInfoContainer = OnInfoContainerLight,
-    neutral = NeutralLight,
-    onNeutral = OnNeutralLight,
-    neutralContainer = NeutralContainerLight,
-    onNeutralContainer = OnNeutralContainerLight,
-    cyanAccent = CyanAccentLight,
-    onCyanAccent = OnCyanAccentReadableLight,
-    coral = CoralAccent,
-    gold = GoldAccent,
-    lightGold = LightGold
-)
-
-val DarkExtendedColors = SguExtendedColors(
-    success = SuccessDark,
-    onSuccess = OnSuccessDark,
-    successContainer = SuccessContainerDark,
-    onSuccessContainer = OnSuccessContainerDark,
-    warning = WarningDark,
-    onWarning = OnWarningDark,
-    warningContainer = WarningContainerDark,
-    onWarningContainer = OnWarningContainerDark,
-    info = InfoDark,
-    onInfo = OnInfoDark,
-    infoContainer = InfoContainerDark,
-    onInfoContainer = OnInfoContainerDark,
-    neutral = NeutralDark,
-    onNeutral = OnNeutralDark,
-    neutralContainer = NeutralContainerDark,
-    onNeutralContainer = OnNeutralContainerDark,
-    cyanAccent = CyanAccentDark,
-    onCyanAccent = OnCyanAccentDark,
-    coral = CoralAccent,
-    gold = GoldAccent,
-    lightGold = LightGold
-)
-
+val LightExtendedColors = SguExtendedColors()
 val LocalSguExtendedColors = staticCompositionLocalOf { LightExtendedColors }
 val LocalIsArabic = staticCompositionLocalOf { false }
 
-// ── Brand Gradient Brushes ───────────────────────────────────────────────────
 object SguGradients {
-    /** Primary: Royal Blue → Electric Blue */
     val primary = Brush.linearGradient(listOf(Color(0xFF1E3A8A), Color(0xFF2563EB), Color(0xFF3B82F6)))
-
-    /** Gold: Gold → Amber */
-    val gold = Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFFBBF24)))
-
-    /** Academic: Royal Blue → Cyan */
-    val academic = Brush.linearGradient(listOf(Color(0xFF1E3A8A), Color(0xFF2563EB), Color(0xFF06B6D4)))
 }
 
 val LightColorScheme = lightColorScheme(
@@ -131,51 +71,13 @@ val LightColorScheme = lightColorScheme(
     error = ErrorLight,
     onError = OnErrorLight,
     errorContainer = ErrorContainerLight,
-    onErrorContainer = OnErrorContainerLight
+    onErrorContainer = OnErrorContainerLight,
 )
 
-val DarkColorScheme = darkColorScheme(
-    primary = NavyPrimaryDark,
-    onPrimary = OnNavyPrimaryDark,
-    primaryContainer = NavyPrimaryContainerDark,
-    onPrimaryContainer = OnNavyPrimaryContainerDark,
-    secondary = RoyalSecondaryDark,
-    onSecondary = OnRoyalSecondaryDark,
-    secondaryContainer = RoyalSecondaryContainerDark,
-    onSecondaryContainer = OnRoyalSecondaryContainerDark,
-    tertiary = CyanAccentDark,
-    onTertiary = OnCyanAccentDark,
-    tertiaryContainer = CyanAccentContainerDark,
-    onTertiaryContainer = OnCyanAccentContainerDark,
-    background = DarkBackground,
-    onBackground = DarkOnBackground,
-    surface = DarkSurface,
-    onSurface = DarkOnSurface,
-    surfaceVariant = DarkSurfaceVariant,
-    onSurfaceVariant = DarkOnSurfaceVariant,
-    surfaceContainerLowest = DarkSurfaceContainerLowest,
-    surfaceContainerLow = DarkSurfaceContainerLow,
-    surfaceContainer = DarkSurfaceContainer,
-    surfaceContainerHigh = DarkSurfaceContainerHigh,
-    surfaceContainerHighest = DarkSurfaceContainerHighest,
-    outline = DarkOutline,
-    outlineVariant = DarkOutlineVariant,
-    error = ErrorDark,
-    onError = OnErrorDark,
-    errorContainer = ErrorContainerDark,
-    onErrorContainer = OnErrorContainerDark
-)
-
-/**
- * Bilingual string helper reading [LocalIsArabic] from the current Composition.
- */
 @Composable
 @ReadOnlyComposable
 fun bi(en: String, ar: String): String = if (LocalIsArabic.current) ar else en
 
-/**
- * Pure bilingual string helper for non-Composable code (ViewModels, tests, repositories).
- */
 fun bi(en: String, ar: String, isArabic: Boolean): String = if (isArabic) ar else en
 
 object SguTheme {
@@ -196,32 +98,64 @@ object SguTheme {
 }
 
 /**
- * Material Design 3 theme for SGU.
- * Supports Light & Dark themes and automatic Arabic (RTL) / English (LTR) directionality.
+ * Light-only Material 3 theme for Campus Hub with Arabic (RTL) / English (LTR) support.
  */
 @Composable
 fun SguTheme(
-    darkTheme: Boolean = false,
     isArabic: Boolean = false,
     layoutDirection: LayoutDirection = if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
-    val surfaceColors = if (darkTheme) DarkSguSurfaceColors else LightSguSurfaceColors
-
     CompositionLocalProvider(
-        LocalSguExtendedColors provides extendedColors,
-        LocalSguSurfaceColors provides surfaceColors,
+        LocalSguExtendedColors provides LightExtendedColors,
+        LocalSguSurfaceColors provides LightSguSurfaceColors,
         LocalSguSpacing provides SguSpacing,
         LocalIsArabic provides isArabic,
-        LocalLayoutDirection provides layoutDirection
+        LocalLayoutDirection provides layoutDirection,
     ) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = LightColorScheme,
             typography = SguTypography,
             shapes = SguShapes,
-            content = content
+            content = content,
         )
     }
+}
+
+// ── Responsive Layout Helpers ───────────────────────────────────────────────
+@Immutable
+data class ResponsiveMetrics(
+    val contentMaxWidth: Dp,
+    val authMaxWidth: Dp,
+    val navBarMaxWidth: Dp,
+)
+
+fun computeResponsiveMetrics(screenWidthDp: Int): ResponsiveMetrics {
+    val safeW = screenWidthDp.coerceAtLeast(320)
+    return when {
+        safeW >= 840 -> ResponsiveMetrics(840.dp, 560.dp, 620.dp)
+        safeW >= 600 -> ResponsiveMetrics(680.dp, 520.dp, 560.dp)
+        else -> ResponsiveMetrics(Dp.Unspecified, Dp.Unspecified, Dp.Unspecified)
+    }
+}
+
+val LocalResponsiveMetrics = staticCompositionLocalOf { computeResponsiveMetrics(390) }
+
+@Composable
+fun ProvideResponsiveMetrics(content: @Composable () -> Unit) {
+    val config = LocalConfiguration.current
+    val metrics = remember(config.screenWidthDp) { computeResponsiveMetrics(config.screenWidthDp) }
+    CompositionLocalProvider(LocalResponsiveMetrics provides metrics) {
+        content()
+    }
+}
+
+fun Modifier.responsiveContainerWidth(metrics: ResponsiveMetrics, isAuth: Boolean = false): Modifier {
+    val maxW = if (isAuth) metrics.authMaxWidth else metrics.contentMaxWidth
+    return if (maxW == Dp.Unspecified) fillMaxWidth() else widthIn(max = maxW).fillMaxWidth()
+}
+
+fun Modifier.responsiveNavBarWidth(metrics: ResponsiveMetrics): Modifier {
+    val maxW = metrics.navBarMaxWidth
+    return if (maxW == Dp.Unspecified) fillMaxWidth() else widthIn(max = maxW).fillMaxWidth()
 }
