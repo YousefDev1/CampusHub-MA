@@ -15,48 +15,24 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.material3.*
+import androidx.compose.ui.graphics.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.*
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.*
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -65,46 +41,19 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import androidx.core.view.WindowCompat
 import com.sgu.app.core.model.UserRole
-import com.sgu.app.core.notifications.SguNotificationDeepLinkRouter
-import com.sgu.app.core.notifications.SguPushTokenManager
+import com.sgu.app.core.notifications.*
 import com.sgu.app.state.*
-import com.sgu.app.state.SguUiState
-import com.sgu.app.core.designsystem.components.navigation.SguNavItem
-import com.sgu.app.core.designsystem.components.navigation.SguNavigationBar
-import com.sgu.app.core.designsystem.components.surfaces.SguScreenBackdrop
-import com.sgu.app.core.designsystem.components.feedback.SguPullToRefreshBox
-import com.sgu.app.core.designsystem.components.feedback.LoadingStateView
-import com.sgu.app.core.designsystem.components.feedback.OfflineStateView
-import com.sgu.app.core.designsystem.components.feedback.PermissionDeniedView
-import com.sgu.app.features.academic.CourseDetailScreen
-import com.sgu.app.features.academic.CourseGradesDetailScreen
-import com.sgu.app.features.academic.CoursesListScreen
-import com.sgu.app.features.academic.GradesOverviewScreen
-import com.sgu.app.features.academic.MyCoursesScreen
-import com.sgu.app.features.announcements.AnnouncementDetailScreen
-import com.sgu.app.features.announcements.AnnouncementEditorScreen
-import com.sgu.app.features.announcements.AnnouncementsFeedScreen
+import com.sgu.app.core.designsystem.components.*
+import com.sgu.app.core.designsystem.theme.*
+import com.sgu.app.features.academic.*
+import com.sgu.app.features.announcements.*
 import com.sgu.app.features.profile.ProfileScreen
-import com.sgu.app.features.auth.RegisterScreen
-import com.sgu.app.features.auth.SplashScreen
-import com.sgu.app.features.auth.WelcomeLoginScreen
-import com.sgu.app.features.events.EventDetailScreen
-import com.sgu.app.features.events.EventEditorScreen
-import com.sgu.app.features.events.EventsListScreen
+import com.sgu.app.features.auth.*
+import com.sgu.app.features.events.*
 import com.sgu.app.features.notifications.NotificationsCenterScreen
 import com.sgu.app.features.dashboard.StudentDashboardScreen
-import com.sgu.app.features.admin.RoleCrudWorkspaceScreen
-import com.sgu.app.features.admin.RoleDashboardScreen
+import com.sgu.app.features.admin.*
 import com.sgu.app.features.schedule.TimetableScreen
-import com.sgu.app.core.designsystem.theme.SguTheme
-import com.sgu.app.core.designsystem.theme.LocalBottomBarHeight
-import com.sgu.app.core.designsystem.theme.LocalResponsiveMetrics
-import com.sgu.app.core.designsystem.theme.ProvideResponsiveMetrics
-import com.sgu.app.core.designsystem.theme.responsiveContainerWidth
-import com.sgu.app.core.designsystem.theme.responsiveNavBarWidth
-import com.sgu.app.core.designsystem.theme.DarkBackground
-import com.sgu.app.core.designsystem.theme.SkyIceBackground
-import com.sgu.app.core.designsystem.theme.bi
 
 private tailrec fun Context.findComponentActivity(): ComponentActivity? = when (this) {
     is ComponentActivity -> this
@@ -141,46 +90,27 @@ fun SguApp(
     }
 
     SguTheme(
-        darkTheme = uiState.isDarkTheme,
         isArabic = uiState.isArabic
     ) {
-        // ── System bars & edge-to-edge sync ──────────────────────────────────
-        // Only apply window styling once SguApp is visible (after the native splash finishes)
-        // so the video canvas stays untouched during launch.
         val view = LocalView.current
-        val isDark = uiState.isDarkTheme
-        val usesDarkTopHeader = activeRoute == SguRoute.Welcome ||
-            activeRoute == SguRoute.Login ||
-            activeRoute == SguRoute.Register
-        val lightStatusBarIcons = !isDark && !usesDarkTopHeader
         val isPostLoginRoute = !SguRbac.isAuthRoute(activeRoute)
         val backgroundArgb = (
-            if (isDark) DarkBackground else if (isPostLoginRoute) SkyIceBackground else MaterialTheme.colorScheme.background
+            if (isPostLoginRoute) SkyIceBackground else MaterialTheme.colorScheme.background
         ).toArgb()
         if (!view.isInEditMode && isVisible) {
-            DisposableEffect(isDark, lightStatusBarIcons, backgroundArgb) {
+            DisposableEffect(backgroundArgb) {
                 val activity = view.context.findComponentActivity()
                 val window = activity?.window
                 if (activity != null && window != null) {
                     val transparent = android.graphics.Color.TRANSPARENT
-                    val statusStyle = if (lightStatusBarIcons) {
-                        SystemBarStyle.light(transparent, transparent)
-                    } else {
-                        SystemBarStyle.dark(transparent)
-                    }
-                    val navStyle = if (isDark) {
-                        SystemBarStyle.dark(transparent)
-                    } else {
-                        SystemBarStyle.light(transparent, transparent)
-                    }
                     activity.enableEdgeToEdge(
-                        statusBarStyle = statusStyle,
-                        navigationBarStyle = navStyle
+                        statusBarStyle = SystemBarStyle.light(transparent, transparent),
+                        navigationBarStyle = SystemBarStyle.light(transparent, transparent)
                     )
                     window.setBackgroundDrawable(ColorDrawable(backgroundArgb))
                     WindowCompat.getInsetsController(window, view).apply {
-                        isAppearanceLightStatusBars = lightStatusBarIcons
-                        isAppearanceLightNavigationBars = !isDark
+                        isAppearanceLightStatusBars = true
+                        isAppearanceLightNavigationBars = true
                     }
                 }
                 onDispose {}
@@ -402,7 +332,7 @@ fun SguApp(
                                             )
                                         }
                                         isGlobalLoading -> {
-                                            LoadingStateView(
+                                            Box(
                                                 modifier = Modifier
                                                     .fillMaxSize()
                                                     .statusBarsPadding()

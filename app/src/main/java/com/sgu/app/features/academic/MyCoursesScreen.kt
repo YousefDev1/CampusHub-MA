@@ -1,44 +1,18 @@
 package com.sgu.app.features.academic
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.sgu.app.core.designsystem.components.cards.CourseGridCard
-import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
-import com.sgu.app.core.designsystem.components.feedback.OfflineBanner
-import com.sgu.app.core.designsystem.components.feedback.OfflineStateView
-import com.sgu.app.core.designsystem.components.feedback.PaginationFooter
-import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
-import com.sgu.app.core.designsystem.components.inputs.SguSearchBar
-import com.sgu.app.core.designsystem.components.navigation.SguTopBar
-import com.sgu.app.core.designsystem.theme.LocalBottomBarHeight
-import com.sgu.app.core.designsystem.theme.SguSpacing
-import com.sgu.app.core.designsystem.theme.bi
+import com.sgu.app.core.designsystem.components.*
+import com.sgu.app.core.designsystem.theme.*
 import com.sgu.app.navigation.SguRoute
-import com.sgu.app.state.SguAppState
-import com.sgu.app.state.SguUiState
+import com.sgu.app.state.*
 
 /**
  * Clean, searchable, department-filterable My Courses screen with 2-column cards & pagination.
@@ -157,9 +131,7 @@ fun MyCoursesScreen(
             }
 
             when {
-                courses.isEmpty() && uiState.isInitialOrRouteLoading -> {
-                    item(key = "loading") { SkeletonCardList(count = 4) }
-                }
+                courses.isEmpty() && uiState.isInitialOrRouteLoading -> Unit
                 courses.isEmpty() && uiState.isOffline -> {
                     item(key = "offline_empty") {
                         OfflineStateView(onRetry = { appState.refreshCurrentScreen() })

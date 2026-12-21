@@ -2,12 +2,9 @@ package com.sgu.app.features.profile
 
 import android.content.Context
 import android.net.Uri
-import com.sgu.app.core.designsystem.components.media.SafeUriReadResult
-import com.sgu.app.core.designsystem.components.media.SafeUriReader
-import com.sgu.app.core.designsystem.components.media.prepareMediaBytesForUpload
-import com.sgu.app.core.designsystem.theme.bi
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.sgu.app.core.designsystem.components.*
+import com.sgu.app.core.designsystem.theme.*
+import kotlinx.coroutines.*
 import java.io.File
 
 internal suspend fun saveAndUploadProfileAvatar(

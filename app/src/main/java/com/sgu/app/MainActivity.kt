@@ -24,13 +24,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.sgu.app.core.network.BackendConfig
 import android.content.Intent
-import com.sgu.app.core.notifications.SguFirebaseMessagingService
-import com.sgu.app.core.notifications.SguNotificationDeepLinkRouter
+import com.sgu.app.core.notifications.*
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {

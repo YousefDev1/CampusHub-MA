@@ -9,43 +9,16 @@ import android.os.ParcelFileDescriptor
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,11 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.sgu.app.core.designsystem.components.buttons.SguPrimaryButton
-import com.sgu.app.core.designsystem.theme.SguSpacing
-import com.sgu.app.core.designsystem.theme.bi
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.sgu.app.core.designsystem.components.*
+import com.sgu.app.core.designsystem.theme.*
+import kotlinx.coroutines.*
 
 internal data class InAppViewerPayload(
     val title: String,
@@ -202,18 +173,12 @@ internal fun InAppMaterialViewerDialog(
             ) {
                 when (val current = state) {
                     ViewerContentState.Loading -> {
-                        Column(
+                        Text(
+                            text = bi("Opening inside app...", "جارٍ الفتح داخل التطبيق...", isArabic = isArabic),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.align(Alignment.Center),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(SguSpacing.sm),
-                        ) {
-                            CircularProgressIndicator()
-                            Text(
-                                text = bi("Opening inside app...", "جارٍ الفتح داخل التطبيق...", isArabic = isArabic),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        )
                     }
 
                     is ViewerContentState.PdfPages -> {
@@ -243,7 +208,7 @@ internal fun InAppMaterialViewerDialog(
                                                 isArabic = isArabic,
                                             ),
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = Color.DarkGray,
+                                            color = Color(0xFF475569),
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                         )
                                     }
@@ -315,14 +280,7 @@ internal fun InAppMaterialViewerDialog(
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun InAppWebPreview(url: String) {
-    var progress by remember { mutableIntStateOf(0) }
     Column(modifier = Modifier.fillMaxSize()) {
-        if (progress in 1..99) {
-            LinearProgressIndicator(
-                progress = { progress / 100f },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
@@ -332,11 +290,6 @@ private fun InAppWebPreview(url: String) {
                     settings.builtInZoomControls = true
                     settings.displayZoomControls = false
                     webViewClient = WebViewClient()
-                    webChromeClient = object : WebChromeClient() {
-                        override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                            progress = newProgress
-                        }
-                    }
                     loadUrl(url)
                 }
             },

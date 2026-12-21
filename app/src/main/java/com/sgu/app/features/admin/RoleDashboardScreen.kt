@@ -1,33 +1,13 @@
 package com.sgu.app.features.admin
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FactCheck
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.Campaign
-import androidx.compose.material.icons.filled.Grade
-import androidx.compose.material.icons.filled.ManageAccounts
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -35,19 +15,8 @@ import androidx.compose.ui.unit.dp
 import com.sgu.app.core.model.UserRole
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.*
-import com.sgu.app.state.SguUiState
-import com.sgu.app.core.designsystem.components.buttons.SguPrimaryButton
-import com.sgu.app.core.designsystem.components.cards.SguSurfaceCard
-import com.sgu.app.core.designsystem.components.cards.SguStatTileCard
-import com.sgu.app.core.designsystem.components.cards.SguCardVariant
-import com.sgu.app.core.designsystem.components.feedback.SkeletonBox
-import com.sgu.app.core.designsystem.components.feedback.SguPullToRefreshBox
-import com.sgu.app.core.designsystem.components.navigation.SguTopBar
-import com.sgu.app.core.designsystem.theme.SguSpacing
-import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
-import com.sgu.app.core.designsystem.theme.SguTheme
-import com.sgu.app.core.designsystem.theme.LocalBottomBarHeight
-import com.sgu.app.core.designsystem.theme.bi
+import com.sgu.app.core.designsystem.components.*
+import com.sgu.app.core.designsystem.theme.*
 
 private data class RoleKpiMetric(
     val labelEn: String,
@@ -145,29 +114,7 @@ fun RoleDashboardScreen(
             data.studentGradeRows.isEmpty()
 
         item(key = "kpi_grid") {
-            if (isInitialLoading) {
-                Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
-                    repeat(2) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
-                        ) {
-                            repeat(2) {
-                                SguSurfaceCard(
-                                    modifier = Modifier.weight(1f),
-                                    variant = SguCardVariant.Elevated
-                                ) {
-                                    SkeletonBox(modifier = Modifier.size(24.dp), height = 24.dp)
-                                    Spacer(modifier = Modifier.height(SguSpacing.xs))
-                                    SkeletonBox(modifier = Modifier.fillMaxWidth(0.5f), height = 28.dp)
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    SkeletonBox(modifier = Modifier.fillMaxWidth(0.75f), height = 14.dp)
-                                }
-                            }
-                        }
-                    }
-                }
-            } else if (kpis.size == 3) {
+            if (!isInitialLoading && kpis.size == 3) {
             Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

@@ -1,39 +1,19 @@
 package com.sgu.app.features.dashboard
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sgu.app.core.model.TimetableEntry
-import com.sgu.app.core.designsystem.components.cards.SguSectionHeader
-import com.sgu.app.core.designsystem.components.surfaces.SguCard
-import com.sgu.app.core.designsystem.components.feedback.SguLoopingLoader
-import com.sgu.app.core.designsystem.components.feedback.SkeletonBox
-import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
-import com.sgu.app.core.designsystem.theme.SguSpacing
-import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
-import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
-import com.sgu.app.core.designsystem.theme.SguSurfaceTone
+import com.sgu.app.core.designsystem.components.*
+import com.sgu.app.core.designsystem.theme.*
 
 @Composable
 internal fun TodayLectureRowCard(
@@ -156,49 +136,6 @@ internal fun LectureDetailMetaRow(
             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
             color = SguSurfaceTheme.colors.textSecondary
         )
-    }
-}
-
-@Composable
-internal fun DashboardLoadingSkeleton() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(SguSpacing.screenHorizontal),
-        verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            SguLoopingLoader(size = 112.dp)
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
-        ) {
-            SkeletonBox(modifier = Modifier.size(48.dp), height = 48.dp)
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                SkeletonBox(modifier = Modifier.fillMaxWidth(0.5f), height = 18.dp)
-                SkeletonBox(modifier = Modifier.fillMaxWidth(0.35f), height = 14.dp)
-            }
-        }
-        SkeletonBox(modifier = Modifier.fillMaxWidth(), height = 148.dp)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
-        ) {
-            repeat(4) {
-                SkeletonBox(modifier = Modifier.weight(1f), height = 72.dp)
-            }
-        }
-        SkeletonCardList(count = 3)
     }
 }
 

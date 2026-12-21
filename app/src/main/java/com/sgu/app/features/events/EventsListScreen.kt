@@ -1,69 +1,24 @@
 package com.sgu.app.features.events
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
-import com.sgu.app.core.designsystem.components.feedback.ErrorStateView
-import com.sgu.app.core.designsystem.components.feedback.OfflineBanner
-import com.sgu.app.core.designsystem.components.feedback.OfflineStateView
-import com.sgu.app.core.designsystem.components.feedback.PaginationFooter
-import com.sgu.app.core.designsystem.components.feedback.SguTagChip
-import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
-import com.sgu.app.core.designsystem.components.inputs.SguSearchBar
-import com.sgu.app.core.designsystem.components.inputs.SguSegmentedControl
-import com.sgu.app.core.designsystem.components.navigation.SguTopBar
-import com.sgu.app.core.designsystem.theme.LocalBottomBarHeight
-import com.sgu.app.core.designsystem.theme.SguSpacing
-import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
-import com.sgu.app.core.designsystem.theme.SguTheme
-import com.sgu.app.core.designsystem.theme.bi
-import com.sgu.app.core.model.SguEvent
-import com.sgu.app.core.model.canManageEvents
+import com.sgu.app.core.designsystem.components.*
+import com.sgu.app.core.designsystem.theme.*
+import com.sgu.app.core.model.*
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.SguAppState
 
@@ -150,12 +105,7 @@ fun EventsListScreen(
 
             val eventsError = if (uiState.isArabic) uiState.screenErrorAr else uiState.screenErrorEn
             when {
-                uiState.isInitialOrRouteLoading && events.isEmpty() -> {
-                    SkeletonCardList(
-                        count = 3,
-                        modifier = Modifier.padding(SguSpacing.screenHorizontal)
-                    )
-                }
+                uiState.isInitialOrRouteLoading && events.isEmpty() -> Unit
 
                 uiState.isOffline && events.isEmpty() -> {
                     Column(modifier = Modifier.fillMaxSize()) {

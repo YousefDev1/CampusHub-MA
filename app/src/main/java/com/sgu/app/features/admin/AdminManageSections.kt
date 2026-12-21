@@ -1,79 +1,23 @@
 package com.sgu.app.features.admin
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.PersonRemove
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
 import androidx.compose.ui.graphics.Color
-import com.sgu.app.core.designsystem.components.cards.CourseGridCard
-import com.sgu.app.core.designsystem.components.navigation.SguTopBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import com.sgu.app.core.designsystem.components.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.sgu.app.core.designsystem.components.buttons.SguOutlinedButton
-import com.sgu.app.core.designsystem.components.buttons.SguPrimaryButton
-import com.sgu.app.core.designsystem.components.cards.SguCardVariant
-import com.sgu.app.core.designsystem.components.cards.SguEntityCard
-import com.sgu.app.core.designsystem.components.cards.SguSurfaceCard
-import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
-import com.sgu.app.core.designsystem.components.feedback.OfflineBanner
-import com.sgu.app.core.designsystem.components.feedback.OfflineStateView
-import com.sgu.app.core.designsystem.components.feedback.PaginationFooter
-import com.sgu.app.core.designsystem.components.feedback.SguConfirmationDialog
-import com.sgu.app.core.designsystem.components.feedback.SguTagChip
-import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
-import com.sgu.app.core.designsystem.components.inputs.SguDropdownField
-import com.sgu.app.core.designsystem.components.inputs.SguFilterChipRow
-import com.sgu.app.core.designsystem.components.inputs.SguSearchBar
-import com.sgu.app.core.designsystem.components.inputs.SguTextField
-import com.sgu.app.core.designsystem.components.surfaces.SguBottomSheet
-import com.sgu.app.core.designsystem.components.surfaces.SguIconButton
-import com.sgu.app.core.designsystem.theme.LocalBottomBarHeight
-import com.sgu.app.core.designsystem.theme.SguSpacing
-import com.sgu.app.core.designsystem.theme.SguTheme
-import com.sgu.app.core.designsystem.theme.bi
-import com.sgu.app.core.model.Course
-import com.sgu.app.core.model.DepartmentItem
-import com.sgu.app.core.model.EnrollmentRecord
-import com.sgu.app.core.model.User
-import com.sgu.app.core.model.UserRole
-import com.sgu.app.features.announcements.AnnouncementsUiState
-import com.sgu.app.features.announcements.AnnouncementsViewModel
+import com.sgu.app.core.designsystem.theme.*
+import com.sgu.app.core.model.*
+import com.sgu.app.features.announcements.*
 import com.sgu.app.navigation.SguRoute
-import com.sgu.app.state.SguAppState
-import com.sgu.app.state.SguUiState
+import com.sgu.app.state.*
 
 @Composable
 internal fun AdminSimpleCrudContent(
@@ -326,7 +270,7 @@ internal fun AdminSimpleCrudContent(
                 if (filteredUsers.isEmpty()) {
                     item(key = "empty_users") {
                         when {
-                            uiState.data.users.isEmpty() && uiState.isInitialOrRouteLoading -> SkeletonCardList(count = 3)
+                            uiState.data.users.isEmpty() && uiState.isInitialOrRouteLoading -> Unit
                             uiState.isOffline && query.isBlank() -> OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
                             else -> EmptyStateView(
                                 title = bi("No users found", "لا يوجد مستخدمون"),
@@ -391,7 +335,7 @@ internal fun AdminSimpleCrudContent(
                 if (filteredCourses.isEmpty()) {
                     item(key = "empty_crs") {
                         when {
-                            uiState.data.courses.isEmpty() && uiState.isInitialOrRouteLoading -> SkeletonCardList(count = 3)
+                            uiState.data.courses.isEmpty() && uiState.isInitialOrRouteLoading -> Unit
                             uiState.isOffline && query.isBlank() -> OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
                             else -> EmptyStateView(
                                 title = bi("No courses found", "لا توجد مقررات"),
@@ -459,7 +403,7 @@ internal fun AdminSimpleCrudContent(
                     if (filteredCourses.isEmpty()) {
                         item(key = "empty_enr_courses") {
                             when {
-                                uiState.data.courses.isEmpty() && uiState.isInitialOrRouteLoading -> SkeletonCardList(count = 3)
+                                uiState.data.courses.isEmpty() && uiState.isInitialOrRouteLoading -> Unit
                                 uiState.isOffline && query.isBlank() -> OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
                                 else -> EmptyStateView(
                                     title = bi("No courses found", "لا توجد مقررات"),
@@ -511,7 +455,7 @@ internal fun AdminSimpleCrudContent(
                 } else if (filteredEnrollments.isEmpty()) {
                     item(key = "empty_enr") {
                         when {
-                            uiState.data.enrollmentRecords.isEmpty() && uiState.isInitialOrRouteLoading -> SkeletonCardList(count = 3)
+                            uiState.data.enrollmentRecords.isEmpty() && uiState.isInitialOrRouteLoading -> Unit
                             uiState.isOffline && query.isBlank() -> OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
                             else -> EmptyStateView(
                                 title = bi("No students enrolled", "لا يوجد طلاب مسجلون"),
@@ -568,7 +512,7 @@ internal fun AdminSimpleCrudContent(
                 if (filteredAnnouncements.isEmpty()) {
                     item(key = "empty_ann") {
                         when {
-                            uiState.data.announcements.isEmpty() && uiState.isInitialOrRouteLoading -> SkeletonCardList(count = 3)
+                            uiState.data.announcements.isEmpty() && uiState.isInitialOrRouteLoading -> Unit
                             uiState.isOffline && query.isBlank() -> OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
                             else -> EmptyStateView(
                                 title = bi("No announcements", "لا توجد إعلانات"),
