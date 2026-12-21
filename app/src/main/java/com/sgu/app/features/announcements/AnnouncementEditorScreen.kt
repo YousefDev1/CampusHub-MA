@@ -41,6 +41,7 @@ import com.sgu.app.core.designsystem.theme.SguSpacing
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.bi
 import com.sgu.app.core.model.AnnouncementScope
+import com.sgu.app.core.model.UserRole
 import com.sgu.app.core.model.canPostOfficialAnnouncements
 import com.sgu.app.state.SguAppState
 
@@ -66,12 +67,24 @@ fun AnnouncementEditorScreen(
     }
     val isEditMode = announcementId != null
 
-    val scopes = listOf(
-        AnnouncementScope.UNIVERSITY,
-        AnnouncementScope.FACULTY,
-        AnnouncementScope.DEPARTMENT,
-        AnnouncementScope.COURSE
-    )
+    val isAdmin = uiState.currentUser.role == UserRole.ADMIN
+    val scopes = remember(isAdmin) {
+        if (isAdmin) {
+            listOf(
+                AnnouncementScope.UNIVERSITY,
+                AnnouncementScope.FACULTY,
+                AnnouncementScope.DEPARTMENT,
+                AnnouncementScope.COURSE
+            )
+        } else {
+            // Instructors can only target their own courses, department, or faculty
+            listOf(
+                AnnouncementScope.COURSE,
+                AnnouncementScope.DEPARTMENT,
+                AnnouncementScope.FACULTY
+            )
+        }
+    }
     val priorities = listOf("normal", "high", "urgent")
     val priorityOptions = listOf(
         bi("Normal", "عادي"),
@@ -86,12 +99,16 @@ fun AnnouncementEditorScreen(
     var titleAr by rememberSaveable(announcementId) { mutableStateOf(existing?.titleAr.orEmpty()) }
     var bodyEn by rememberSaveable(announcementId) { mutableStateOf(existing?.bodyEn.orEmpty()) }
     var bodyAr by rememberSaveable(announcementId) { mutableStateOf(existing?.bodyAr.orEmpty()) }
-    var scopeIndex by rememberSaveable(announcementId) {
-        mutableIntStateOf(scopes.indexOf(existing?.scope ?: AnnouncementScope.UNIVERSITY).coerceAtLeast(0))
+    val defaultScope = if (isAdmin) AnnouncementScope.UNIVERSITY else AnnouncementScope.COURSE
+    var scopeIndex by rememberSaveable(announcementId, isAdmin) {
+        mutableIntStateOf(scopes.indexOf(existing?.scope ?: defaultScope).coerceAtLeast(0))
     }
     var priorityIndex by rememberSaveable(announcementId) { mutableIntStateOf(0) }
     var selectedCourseId by rememberSaveable(announcementId) {
-        mutableStateOf(existing?.courseCode?.let { code -> courses.firstOrNull { it.code == code }?.id })
+        mutableStateOf(
+            existing?.courseCode?.let { code -> courses.firstOrNull { it.code == code }?.id }
+                ?: courses.firstOrNull()?.id
+        )
     }
     var selectedFacultyId by rememberSaveable(announcementId) {
         mutableStateOf(faculties.firstOrNull()?.id)
@@ -101,7 +118,7 @@ fun AnnouncementEditorScreen(
     }
     var attemptedSubmit by remember { mutableStateOf(false) }
 
-    val selectedScope = scopes[scopeIndex]
+    val selectedScope = scopes.getOrElse(scopeIndex) { defaultScope }
     val titleError = if (attemptedSubmit && titleEn.isBlank() && titleAr.isBlank()) {
         bi("Enter a title in English or Arabic.", "أدخل عنواناً بالإنجليزية أو العربية.")
     } else null
@@ -167,7 +184,11 @@ fun AnnouncementEditorScreen(
                 } else {
                     bi("New announcement", "إعلان جديد")
                 },
-                subtitle = bi("Instructor & admin authoring", "نشر الإعلانات للمدرّسين والإدارة"),
+                subtitle = if (isAdmin) {
+                    bi("University, faculty, department, or course", "على مستوى الجامعة أو الكلية أو القسم أو المقرر")
+                } else {
+                    bi("Your courses, department, or faculty", "لمقرراتك أو قسمك أو كليتك فقط")
+                },
                 onBack = { appState.navigateBack() },
                 backContentDescription = bi("Navigate back", "العودة"),
             )
