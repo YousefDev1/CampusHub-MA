@@ -16,7 +16,6 @@ import kotlinx.serialization.json.contentOrNull
 
 
 internal data class AcademicRawBundle(
-    val delta: DeltaSyncResponseData?,
     val dashboard: RoleDashboardDto?,
     val academicProfile: AcademicProfileDto?,
     val courses: List<CourseDto>,
@@ -43,8 +42,8 @@ internal data class ServicesOrgRawBundle(
 )
 
 internal data class RoleFetchPlan(
-    val syncDelta: Boolean,
-    val academicProfile: Boolean,
+    val syncDelta: Boolean = false,
+    val academicProfile: Boolean = false,
     val coursesAndOfferings: Boolean,
     val enrollments: Boolean,
     val grades: Boolean,
@@ -64,8 +63,8 @@ internal data class RoleFetchPlan(
             val isTa = role == UserRole.TEACHING_ASSISTANT
             val isAcademicRole = isStudent || isTa || isAdmin
             return RoleFetchPlan(
-                syncDelta = true,
-                academicProfile = isStudent,
+                syncDelta = false,
+                academicProfile = false,
                 coursesAndOfferings = isAcademicRole,
                 enrollments = isAcademicRole,
                 grades = isAcademicRole,
@@ -89,9 +88,7 @@ internal suspend fun SguRemoteSyncService.fetchAcademicRaw(
     studentIdHint: String?,
     warnings: MutableList<String>,
 ): AcademicRawBundle = coroutineScope {
-    val deltaD = if (plan.syncDelta) async { gate.withPermit { apiClient.syncDelta(tokenStorage.getLastSyncTimestamp()) } } else null
     val dashD = async { gate.withPermit { apiClient.getDashboard(dashboardPath) } }
-    val profileD = if (plan.academicProfile) async { gate.withPermit { apiClient.getAcademicProfile() } } else null
     val coursesD = if (plan.coursesAndOfferings || plan.grades) {
         async { fetchAllPages(gate, maxPages = 3) { p -> apiClient.getCourses(page = p, perPage = 100) } }
     } else null
@@ -108,12 +105,9 @@ internal suspend fun SguRemoteSyncService.fetchAcademicRaw(
         async { fetchAllPages(gate, maxPages = 4) { p -> apiClient.getClassSessions(page = p, perPage = 100) } }
     } else null
 
-    val delta = deltaD?.let { extractWarning("/sync/delta", it.await(), warnings) }
-    delta?.effectiveSyncTimestamp?.let { tokenStorage.saveLastSyncTimestamp(it) }
     AcademicRawBundle(
-        delta = delta,
         dashboard = extractWarning(dashboardPath, dashD.await(), warnings),
-        academicProfile = profileD?.let { extractWarning("/me/academic-profile", it.await(), warnings) },
+        academicProfile = null,
         courses = coursesD?.let { extractWarning("/courses", it.await(), warnings)?.data }.orEmpty(),
         offerings = offeringsD?.let { extractWarning("/offerings", it.await(), warnings)?.data }.orEmpty(),
         enrollments = enrollD?.let { extractWarning("/enrollments", it.await(), warnings)?.data }.orEmpty(),
@@ -212,11 +206,8 @@ internal suspend fun SguRemoteSyncService.fetchInitialSnapshot(
         ?: acad.enrollments.firstNotNullOfOrNull { it.institution_id?.takeIf { s -> s.isNotBlank() } }
         ?: ""
 
-    val deltaStudentId = acad.delta?.entities?.enrollments
-        ?.firstNotNullOfOrNull { it.student_id?.takeIf { sid -> sid.isNotBlank() } }
     val resolvedStudentNumericId = acad.academicProfile?.student_id?.takeIf { it.isNotBlank() }
         ?: user.studentNumericId.takeIf { it.isNotBlank() }
-        ?: deltaStudentId
         ?: acad.enrollments.firstNotNullOfOrNull { it.student_id?.takeIf { sid -> sid.isNotBlank() } }
         ?: acad.grades.firstNotNullOfOrNull { it.student_id?.takeIf { sid -> sid.isNotBlank() } }
         ?: ""
@@ -405,26 +396,9 @@ internal fun SguRemoteSyncService.buildHydrationResult(
         studentNumericId = resolvedStudentNumericId,
     )
 
-    val finalSnapshot = if (acad.delta != null) {
-        val merged = SguBackendMapper.mergeDeltaEntities(
-            current = hydrated,
-            delta = acad.delta.entities,
-            coursesById = coursesById,
-            offeringsById = offeringsById,
-            currentUser = finalUser,
-            roomsById = roomsById,
-            termsById = termsById,
-            usersById = usersById,
-            sectionToOfferingId = sectionToOfferingId,
-        )
-        applyDeltaDeletions(merged, acad.delta.deletions as? JsonObject)
-    } else {
-        hydrated
-    }
-
     return SyncHydrationResult(
         user = finalUser,
-        snapshot = finalSnapshot,
+        snapshot = hydrated,
         syncWarnings = warnings,
     )
 }

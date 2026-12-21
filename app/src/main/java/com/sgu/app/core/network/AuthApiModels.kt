@@ -59,19 +59,6 @@ data class RefreshRequest(
 data class LoginResponseData(
     val access_token: String? = null,
     val refresh_token: String? = null,
-    val two_factor_required: Boolean = false,
-    val challenge_token: String? = null,
-    val temp_token: String? = null,
-) {
-    val effectiveChallengeToken: String? get() = challenge_token ?: temp_token
-}
-
-@Serializable
-data class TwoFactorLoginRequest(
-    val challenge_token: String,
-    val code: String,
-    val device_id: String? = null,
-    val device_name: String? = null,
 )
 
 @Serializable
@@ -142,23 +129,6 @@ data class AuthMeDto(
 }
 
 @Serializable
-data class ForgotPasswordRequest(val email: String)
-
-@Serializable
-data class VerifyOtpRequest(val email: String, val otp: String)
-
-@Serializable
-data class VerifyOtpResponseData(
-    val reset_token: String? = null,
-)
-
-@Serializable
-data class ResetPasswordRequest(
-    val reset_token: String,
-    val password: String,
-)
-
-@Serializable
 data class UpdateProfileRequest(
     val name: String? = null,
     val name_ar: String? = null,
@@ -168,12 +138,6 @@ data class UpdateProfileRequest(
     val preferred_locale: String? = null,
     val timezone: String? = null,
     val avatar_media_id: String? = null,
-)
-
-@Serializable
-data class ChangePasswordRequest(
-    val current_password: String,
-    val new_password: String,
 )
 
 @Serializable

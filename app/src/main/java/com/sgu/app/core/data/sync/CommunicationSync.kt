@@ -33,6 +33,8 @@ suspend fun SguRemoteSyncService.createAndPublishAnnouncement(
     bodyAr: String? = null,
     scope: String? = null,
     courseOfferingId: String? = null,
+    facultyId: String? = null,
+    departmentId: String? = null,
 ): ApiResult<Announcement> {
     val created = apiClient.createAnnouncement(
         CreateAnnouncementRequest(
@@ -43,6 +45,8 @@ suspend fun SguRemoteSyncService.createAndPublishAnnouncement(
             body_ar = bodyAr,
             scope = scope,
             course_offering_id = courseOfferingId,
+            faculty_id = facultyId,
+            department_id = departmentId,
         )
     )
     if (created !is ApiResult.Success) return created.map { SguBackendMapper.mapAnnouncement(it) }
@@ -145,17 +149,13 @@ suspend fun SguRemoteSyncService.uploadMediaToR2(
     category: String,
 ): ApiResult<MediaConfirmResponse> {
     val allowedCategories = setOf(
-        "users", "avatars", "profile", "courses", "assignments",
-        "assignment_submission", "announcements", "events",
-        "administrative-documents", "community", "support", "general"
+        "users", "avatars", "profile", "courses", "announcements", "events", "general"
     )
     val rawCat = category.trim().lowercase()
     val normalizedCategory = when {
         rawCat in allowedCategories -> rawCat
-        rawCat == "assignment" -> "assignments"
         rawCat == "avatar" || rawCat == "profile_avatar" -> "avatars"
         rawCat == "materials" -> "courses"
-        rawCat == "chat" -> "general"
         else -> "general"
     }
 

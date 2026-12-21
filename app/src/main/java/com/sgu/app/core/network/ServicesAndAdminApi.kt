@@ -58,7 +58,7 @@ suspend fun SguApiClient.getTerms(
 
 suspend fun SguApiClient.getAnalytics(): ApiResult<AnalyticsDto> = executeJson(
     method = "GET",
-    path = "/analytics",
+    path = "/admin/analytics",
     deserializer = ApiResponse.serializer(AnalyticsDto.serializer()),
 ).map { it.data }
 

@@ -66,38 +66,6 @@ class SguRemoteSyncService(
                 is ApiResult.Success -> error("Unreachable")
             }
         }
-        val payload = loginResult.data
-        if (payload.two_factor_required ||
-            (payload.access_token.isNullOrBlank() && !payload.effectiveChallengeToken.isNullOrBlank())
-        ) {
-            return ApiResult.HttpError(
-                statusCode = 202,
-                code = "TWO_FACTOR_REQUIRED",
-                message = payload.effectiveChallengeToken.orEmpty(),
-            )
-        }
-        return hydrateAfterLogin()
-    }
-
-    suspend fun completeTwoFactorLogin(
-        challengeToken: String,
-        code: String,
-        deviceId: String,
-        deviceName: String,
-    ): ApiResult<SyncHydrationResult> {
-        val res = apiClient.completeTwoFactorLogin(
-            challengeToken = challengeToken,
-            code = code,
-            deviceId = deviceId,
-            deviceName = deviceName,
-        )
-        if (res !is ApiResult.Success) {
-            return when (res) {
-                is ApiResult.HttpError -> res
-                is ApiResult.NetworkError -> res
-                is ApiResult.Success -> error("Unreachable")
-            }
-        }
         return hydrateAfterLogin()
     }
 
@@ -182,85 +150,6 @@ class SguRemoteSyncService(
 
     fun isNetworkAvailable(): Boolean = apiClient.checkNetworkAvailable()
 
-    suspend fun syncDelta(currentSnapshot: SguDataSnapshot): ApiResult<SguDataSnapshot> {
-        val deltaResult = apiClient.syncDelta(tokenStorage.getLastSyncTimestamp())
-        if (deltaResult !is ApiResult.Success) {
-            return deltaResult.map { currentSnapshot }
-        }
-        if (deltaResult.statusCode == 304) {
-            return ApiResult.Success(currentSnapshot, statusCode = 304, requestId = deltaResult.requestId)
-        }
-        val deltaData = deltaResult.data
-        deltaData.effectiveSyncTimestamp?.let { tokenStorage.saveLastSyncTimestamp(it) }
-
-        var lookups = cachedLookups
-        if (lookups.courses.isEmpty() && currentSnapshot.courses.isNotEmpty()) {
-            val fallbackCourses = currentSnapshot.courses.map { c ->
-                CourseDto(
-                    id = c.numericId.ifBlank { c.id },
-                    public_id = c.id,
-                    code = c.code,
-                    title = c.nameEn.ifBlank { c.nameAr },
-                    credits = c.credits.toDouble(),
-                )
-            }
-            val fallbackOfferings = currentSnapshot.courses.mapNotNull { c ->
-                val offId = c.offeringId.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                CourseOfferingDto(
-                    id = offId,
-                    public_id = offId,
-                    course_id = c.id,
-                    capacity = c.capacity,
-                    enrolled_count = c.enrolledCount,
-                )
-            }
-            lookups = lookups.copy(courses = fallbackCourses, offerings = fallbackOfferings)
-            cachedLookups = lookups
-        } else if (lookups.courses.isEmpty() && lookups.offerings.isEmpty()) {
-            val (fetchedCourses, fetchedOfferings) = coroutineScope {
-                val cDeferred = async { (apiClient.getCourses(perPage = 100) as? ApiResult.Success)?.data?.data.orEmpty() }
-                val oDeferred = async { (apiClient.getOfferings(perPage = 100) as? ApiResult.Success)?.data?.data.orEmpty() }
-                cDeferred.await() to oDeferred.await()
-            }
-            if (fetchedCourses.isNotEmpty() || fetchedOfferings.isNotEmpty()) {
-                lookups = lookups.copy(courses = fetchedCourses, offerings = fetchedOfferings)
-                cachedLookups = lookups
-            }
-        }
-
-        val coursesById = MapperUtils.buildIndexedMap(lookups.courses, { it.id }, { it.effectiveId })
-        val offeringsById = MapperUtils.buildIndexedMap(lookups.offerings, { it.id }, { it.effectiveId })
-        val roomsById = MapperUtils.buildIndexedMap(lookups.rooms, { it.id })
-        val termsById = MapperUtils.buildIndexedMap(lookups.terms, { it.id })
-        val usersById = MapperUtils.buildIndexedMap(
-            lookups.users,
-            { it.id },
-            { it.studentNumericId.takeIf { sid -> sid.isNotBlank() } },
-        )
-        val sectionToOfferingId = buildMap {
-            lookups.enrollments.forEach { enr ->
-                val sec = enr.course_section_id
-                val off = enr.course_offering_id
-                if (!sec.isNullOrBlank() && !off.isNullOrBlank()) put(sec, off)
-            }
-        }
-        val merged = SguBackendMapper.mergeDeltaEntities(
-            current = currentSnapshot,
-            delta = deltaData.entities,
-            coursesById = coursesById,
-            offeringsById = offeringsById,
-            roomsById = roomsById,
-            termsById = termsById,
-            usersById = usersById,
-            sectionToOfferingId = sectionToOfferingId,
-        )
-        return ApiResult.Success(
-            applyDeltaDeletions(merged, deltaData.deletions as? JsonObject),
-            statusCode = deltaResult.statusCode,
-            requestId = deltaResult.requestId,
-        )
-    }
-
     fun clearCache() {
         cachedLookups = ReferenceLookups()
         apiClient.clearResponseCache()
@@ -272,27 +161,15 @@ class SguRemoteSyncService(
     suspend fun <T> withCacheBypass(block: suspend () -> T): T =
         apiClient.withCacheBypass(block)
 
-    suspend fun logout(allDevices: Boolean = false, devicePublicId: String? = null): ApiResult<Unit> {
+    suspend fun logout(devicePublicId: String? = null): ApiResult<Unit> {
         cachedLookups = ReferenceLookups()
         apiClient.clearResponseCache()
-        return if (allDevices) {
-            apiClient.logoutAll(devicePublicId = devicePublicId)
-        } else {
-            apiClient.logout(devicePublicId = devicePublicId)
-        }
+        return apiClient.logout(devicePublicId = devicePublicId)
     }
 
     // -----------------------------------------------------------------------
-    // Auth, Account & Security Endpoints
+    // Auth & Profile Endpoints
     // -----------------------------------------------------------------------
-
-    suspend fun forgotPassword(email: String): ApiResult<Unit> = apiClient.forgotPassword(email)
-
-    suspend fun verifyOtp(email: String, otp: String): ApiResult<VerifyOtpResponseData> =
-        apiClient.verifyOtp(email, otp)
-
-    suspend fun resetPassword(resetToken: String, password: String): ApiResult<Unit> =
-        apiClient.resetPassword(resetToken, password)
 
     suspend fun updateProfile(
         name: String?,
@@ -317,9 +194,6 @@ class SguRemoteSyncService(
             )
         ).map { SguBackendMapper.mapUser(it) }
     }
-
-    suspend fun changePassword(currentPassword: String, newPassword: String): ApiResult<Unit> =
-        apiClient.changePassword(ChangePasswordRequest(currentPassword, newPassword))
 
     suspend fun register(
         name: String,

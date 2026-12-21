@@ -28,6 +28,8 @@ data class AnnouncementDto(
     val id: FlexibleId? = null,
     val public_id: String? = null,
     val author_id: FlexibleId? = null,
+    val author_name: String? = null,
+    val author_name_ar: String? = null,
     val title: String = "",
     val title_ar: String? = null,
     val body: String = "",
@@ -53,6 +55,8 @@ data class CreateAnnouncementRequest(
     val body_ar: String? = null,
     val scope: String? = null,
     val course_offering_id: String? = null,
+    val faculty_id: String? = null,
+    val department_id: String? = null,
 )
 
 @Serializable

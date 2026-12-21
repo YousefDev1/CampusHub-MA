@@ -70,8 +70,6 @@ class SguApiClient(
         synchronized(cacheLock) {
             getResponseCache.clear()
         }
-        lastDeltaEtag = null
-        lastDeltaResponse = null
     }
 
     private fun getCachedEntry(key: String): CachedGetEntry? = synchronized(cacheLock) {
@@ -139,11 +137,11 @@ class SguApiClient(
             if (firstSegment.isNotBlank()) add("/$firstSegment")
             when {
                 cleanPath.startsWith("/enrollments") || cleanPath.startsWith("/courses") || cleanPath.startsWith("/offerings") -> {
-                    add("/enrollments"); add("/courses"); add("/offerings"); add("/course-sections")
-                    add("/class-sessions"); add("/me/academic-profile"); add("/me/dashboard")
+                    add("/enrollments"); add("/courses"); add("/offerings")
+                    add("/class-sessions"); add("/timetable"); add("/me/dashboard")
                 }
                 cleanPath.startsWith("/grades") -> {
-                    add("/grades"); add("/me/academic-profile"); add("/me/dashboard"); add("/instructor/dashboard")
+                    add("/grades"); add("/me/dashboard"); add("/instructor/dashboard")
                 }
                 cleanPath.startsWith("/announcements") -> {
                     add("/announcements"); add("/me/dashboard"); add("/admin/dashboard")
@@ -175,12 +173,6 @@ class SguApiClient(
 
     @Volatile
     internal var sessionGeneration: Long = 0L
-
-    @Volatile
-    internal var lastDeltaEtag: String? = null
-
-    @Volatile
-    internal var lastDeltaResponse: DeltaSyncResponseData? = null
 
     internal val client: OkHttpClient = okHttpClient ?: SharedHttpClient.baseClient.newBuilder()
         .callTimeout(BackendConfig.CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -292,54 +284,6 @@ class SguApiClient(
 
 
     // -----------------------------------------------------------------------
-    // Delta Sync (`/sync/delta` with ETag / 304 support)
-    // -----------------------------------------------------------------------
-
-    suspend fun syncDelta(
-        since: String? = tokenStorage.getLastSyncTimestamp(),
-    ): ApiResult<DeltaSyncResponseData> {
-        if (!isNetworkAvailable()) {
-            return ApiResult.NetworkError(IOException("No internet connection."))
-        }
-        if (lastDeltaResponse == null) {
-            lastDeltaEtag = null
-        }
-        val query = if (!since.isNullOrBlank()) mapOf("since" to since) else emptyMap()
-        val extraHeaders = lastDeltaEtag?.let { mapOf("If-None-Match" to it) } ?: emptyMap()
-        return executeRaw(
-            method = "GET",
-            path = "/sync/delta",
-            queryParams = query,
-            jsonBody = null,
-            requiresAuth = true,
-            idempotencyKey = null,
-            extraHeaders = extraHeaders,
-            allowNotModified = true,
-        ) { bodyText, statusCode, requestId ->
-            if (statusCode == 304) {
-                val cached = lastDeltaResponse ?: DeltaSyncResponseData(since = since)
-                ApiResult.Success(cached, statusCode = 304, requestId = requestId)
-            } else {
-                try {
-                    val parsed = json.decodeFromString(
-                        ApiResponse.serializer(DeltaSyncResponseData.serializer()),
-                        bodyText,
-                    )
-                    parsed.data.effectiveSyncTimestamp?.let { tokenStorage.saveLastSyncTimestamp(it) }
-                    lastDeltaResponse = parsed.data
-                    ApiResult.Success(parsed.data, statusCode = statusCode, requestId = requestId)
-                } catch (se: kotlinx.serialization.SerializationException) {
-                    ApiResult.HttpError(
-                        statusCode = statusCode,
-                        code = "DESERIALIZATION_ERROR",
-                        message = se.message ?: "Failed to parse delta sync response.",
-                        requestId = requestId,
-                    )
-                }
-            }
-        }
-    }
-
     // -----------------------------------------------------------------------
     // Internal HTTP Execution & Synchronized 401 Token Refresh
     // -----------------------------------------------------------------------
@@ -536,9 +480,6 @@ class SguApiClient(
             } else if (response.code == 304 && allowNotModified) {
                 handleSuccess("", 304, response.header("x-request-id") ?: response.header("X-Request-Id"))
             } else {
-                response.header("ETag")?.takeIf { url.encodedPath.endsWith("/sync/delta") }?.let {
-                    lastDeltaEtag = it
-                }
                 parseResponse(response, handleSuccess)
             }
         }

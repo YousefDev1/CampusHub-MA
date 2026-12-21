@@ -21,7 +21,7 @@ suspend fun SguApiClient.createCourse(
     idempotencyKey: String = newIdempotencyKey(),
 ): ApiResult<CourseDto> = executeJson(
     method = "POST",
-    path = "/courses",
+    path = "/admin/courses",
     jsonBody = json.encodeToString(CreateCourseRequest.serializer(), request),
     idempotencyKey = idempotencyKey,
     deserializer = ApiResponse.serializer(CourseDto.serializer()),
@@ -33,7 +33,7 @@ suspend fun SguApiClient.updateCourse(
     idempotencyKey: String = newIdempotencyKey(),
 ): ApiResult<CourseDto> = executeJson(
     method = "PATCH",
-    path = "/courses/$courseId",
+    path = "/admin/courses/$courseId",
     jsonBody = json.encodeToString(UpdateCourseRequest.serializer(), request),
     idempotencyKey = idempotencyKey,
     deserializer = ApiResponse.serializer(CourseDto.serializer()),
@@ -41,7 +41,7 @@ suspend fun SguApiClient.updateCourse(
 
 suspend fun SguApiClient.deleteCourse(courseId: String): ApiResult<Unit> = executeUnit(
     method = "DELETE",
-    path = "/courses/$courseId",
+    path = "/admin/courses/$courseId",
 )
 
 suspend fun SguApiClient.getOfferings(
@@ -128,7 +128,7 @@ suspend fun SguApiClient.getClassSessions(
     perPage: Int = 50,
 ): ApiResult<PaginatedApiResponse<ClassSessionDto>> = executeJson(
     method = "GET",
-    path = "/class-sessions",
+    path = "/timetable",
     queryParams = mapOf("page" to page.toString(), "per_page" to perPage.toString()),
     deserializer = PaginatedApiResponse.serializer(ClassSessionDto.serializer()),
 )
@@ -162,6 +162,28 @@ suspend fun SguApiClient.createGrade(
     method = "POST",
     path = "/grades",
     jsonBody = json.encodeToString(CreateGradeRequest.serializer(), request),
+    idempotencyKey = idempotencyKey,
+    deserializer = ApiResponse.serializer(GradeDto.serializer()),
+).map { it.data }
+
+suspend fun SguApiClient.updateGrade(
+    gradeId: String,
+    request: UpdateGradeRequest,
+    idempotencyKey: String = newIdempotencyKey(),
+): ApiResult<GradeDto> = executeJson(
+    method = "PUT",
+    path = "/grades/$gradeId",
+    jsonBody = json.encodeToString(UpdateGradeRequest.serializer(), request),
+    idempotencyKey = idempotencyKey,
+    deserializer = ApiResponse.serializer(GradeDto.serializer()),
+).map { it.data }
+
+suspend fun SguApiClient.publishGrade(
+    gradeId: String,
+    idempotencyKey: String = newIdempotencyKey(),
+): ApiResult<GradeDto> = executeJson(
+    method = "POST",
+    path = "/grades/$gradeId/publish",
     idempotencyKey = idempotencyKey,
     deserializer = ApiResponse.serializer(GradeDto.serializer()),
 ).map { it.data }

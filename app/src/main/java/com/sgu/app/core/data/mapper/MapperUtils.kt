@@ -22,6 +22,19 @@ object MapperUtils {
     )
     private val TIME_ONLY_REGEX = Regex("""^(\d{1,2}):(\d{2})(?::\d{2})?(?:\.\d+)?(?:Z|z|[+-]\d{2}:?\d{2}|[+-]\d{2})?$""")
     private val DATE_ONLY_REGEX = Regex("""^\d{4}-\d{2}-\d{2}$""")
+    private val ULID_REGEX = Regex("""^[0-9A-HJKMNP-TV-Z]{26}$""")
+    private val UUID_REGEX = Regex("""^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$""")
+
+    fun isOpaqueId(value: String?): Boolean {
+        val s = value?.trim().orEmpty()
+        if (s.isEmpty()) return false
+        return ULID_REGEX.matches(s) || UUID_REGEX.matches(s)
+    }
+
+    fun sanitizeDisplayLabel(value: String?): String {
+        val s = value?.trim().orEmpty()
+        return if (s.isEmpty() || isOpaqueId(s)) "" else s
+    }
 
     /**
      * Builds a lookup map keyed strictly by explicit `primaryId` and optional `alternateId`

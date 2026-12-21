@@ -30,41 +30,6 @@ suspend fun SguApiClient.login(
     ).map { it.data }
 
     if (result is ApiResult.Success &&
-        !result.data.two_factor_required &&
-        !result.data.access_token.isNullOrBlank() &&
-        !result.data.refresh_token.isNullOrBlank()
-    ) {
-        synchronized(refreshLock) {
-            tokenStorage.saveTokens(result.data.access_token, result.data.refresh_token)
-            sessionGeneration++
-        }
-    }
-    return result
-}
-
-suspend fun SguApiClient.completeTwoFactorLogin(
-    challengeToken: String,
-    code: String,
-    deviceId: String? = null,
-    deviceName: String? = null,
-): ApiResult<LoginResponseData> {
-    val result = executeJson(
-        method = "POST",
-        path = "/auth/2fa/login",
-        jsonBody = json.encodeToString(
-            TwoFactorLoginRequest.serializer(),
-            TwoFactorLoginRequest(
-                challenge_token = challengeToken,
-                code = code.trim(),
-                device_id = deviceId?.takeIf { it.isNotBlank() },
-                device_name = deviceName?.takeIf { it.isNotBlank() },
-            )
-        ),
-        requiresAuth = false,
-        deserializer = ApiResponse.serializer(LoginResponseData.serializer()),
-    ).map { it.data }
-
-    if (result is ApiResult.Success &&
         !result.data.access_token.isNullOrBlank() &&
         !result.data.refresh_token.isNullOrBlank()
     ) {
@@ -97,60 +62,17 @@ suspend fun SguApiClient.register(request: RegisterRequest): ApiResult<LoginResp
     return result
 }
 
-suspend fun SguApiClient.forgotPassword(email: String): ApiResult<Unit> = executeUnit(
-    method = "POST",
-    path = "/auth/forgot-password",
-    jsonBody = json.encodeToString(ForgotPasswordRequest.serializer(), ForgotPasswordRequest(email)),
-    requiresAuth = false,
-)
-
-suspend fun SguApiClient.verifyOtp(email: String, otp: String): ApiResult<VerifyOtpResponseData> = executeJson(
-    method = "POST",
-    path = "/auth/verify-otp",
-    jsonBody = json.encodeToString(VerifyOtpRequest.serializer(), VerifyOtpRequest(email, otp)),
-    requiresAuth = false,
-    deserializer = ApiResponse.serializer(VerifyOtpResponseData.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.resetPassword(resetToken: String, password: String): ApiResult<Unit> = executeUnit(
-    method = "POST",
-    path = "/auth/reset-password",
-    jsonBody = json.encodeToString(ResetPasswordRequest.serializer(), ResetPasswordRequest(resetToken, password)),
-    requiresAuth = false,
-)
-
 suspend fun SguApiClient.updateProfile(request: UpdateProfileRequest): ApiResult<AuthMeDto> = executeJson(
-    method = "PATCH",
-    path = "/auth/me",
+    method = "PUT",
+    path = "/users/me",
     jsonBody = json.encodeToString(UpdateProfileRequest.serializer(), request),
     deserializer = ApiResponse.serializer(AuthMeDto.serializer()),
 ).map { it.data }
 
-suspend fun SguApiClient.changePassword(request: ChangePasswordRequest): ApiResult<Unit> = executeUnit(
-    method = "POST",
-    path = "/auth/change-password",
-    jsonBody = json.encodeToString(ChangePasswordRequest.serializer(), request),
-)
-
-
-
-
-
-
-
-
-
-
 suspend fun SguApiClient.me(): ApiResult<AuthMeDto> = executeJson(
     method = "GET",
-    path = "/auth/me",
+    path = "/users/me",
     deserializer = ApiResponse.serializer(AuthMeDto.serializer()),
-).map { it.data }
-
-suspend fun SguApiClient.getAcademicProfile(): ApiResult<AcademicProfileDto> = executeJson(
-    method = "GET",
-    path = "/me/academic-profile",
-    deserializer = ApiResponse.serializer(AcademicProfileDto.serializer()),
 ).map { it.data }
 
 
@@ -174,8 +96,6 @@ private suspend fun SguApiClient.performLogout(
     synchronized(refreshLock) {
         if (tokenStorage.clearIfGeneration(expectedTokenGen)) {
             sessionGeneration++
-            lastDeltaEtag = null
-            lastDeltaResponse = null
         }
     }
     return result
@@ -183,9 +103,6 @@ private suspend fun SguApiClient.performLogout(
 
 suspend fun SguApiClient.logout(devicePublicId: String? = null): ApiResult<Unit> =
     performLogout("/auth/logout", devicePublicId = devicePublicId)
-
-suspend fun SguApiClient.logoutAll(devicePublicId: String? = null): ApiResult<Unit> =
-    performLogout("/auth/logout-all", devicePublicId = devicePublicId)
 
 // -----------------------------------------------------------------------
 // Devices (`/devices`)
@@ -226,7 +143,7 @@ suspend fun SguApiClient.getUsers(
     perPage: Int = 50,
 ): ApiResult<PaginatedApiResponse<DirectoryUserDto>> = executeJson(
     method = "GET",
-    path = "/users",
+    path = "/admin/users",
     queryParams = mapOf("page" to page.toString(), "per_page" to perPage.toString()),
     deserializer = PaginatedApiResponse.serializer(DirectoryUserDto.serializer()),
 )
@@ -236,7 +153,7 @@ suspend fun SguApiClient.createUser(
     idempotencyKey: String = newIdempotencyKey(),
 ): ApiResult<DirectoryUserDto> = executeJson(
     method = "POST",
-    path = "/users",
+    path = "/admin/users",
     jsonBody = json.encodeToString(CreateUserRequest.serializer(), request),
     idempotencyKey = idempotencyKey,
     deserializer = ApiResponse.serializer(DirectoryUserDto.serializer()),
@@ -248,7 +165,7 @@ suspend fun SguApiClient.updateUser(
     idempotencyKey: String = newIdempotencyKey(),
 ): ApiResult<DirectoryUserDto> = executeJson(
     method = "PATCH",
-    path = "/users/$userId",
+    path = "/admin/users/$userId",
     jsonBody = json.encodeToString(UpdateUserRequest.serializer(), request),
     idempotencyKey = idempotencyKey,
     deserializer = ApiResponse.serializer(DirectoryUserDto.serializer()),
@@ -256,7 +173,7 @@ suspend fun SguApiClient.updateUser(
 
 suspend fun SguApiClient.deleteUser(userId: String): ApiResult<Unit> = executeUnit(
     method = "DELETE",
-    path = "/users/$userId",
+    path = "/admin/users/$userId",
 )
 
 suspend fun SguApiClient.assignUserRole(
@@ -265,7 +182,7 @@ suspend fun SguApiClient.assignUserRole(
     idempotencyKey: String = newIdempotencyKey(),
 ): ApiResult<Unit> = executeUnit(
     method = "POST",
-    path = "/users/$userId/roles",
+    path = "/admin/users/$userId/roles",
     jsonBody = json.encodeToString(AssignRoleRequest.serializer(), request),
     idempotencyKey = idempotencyKey,
 )

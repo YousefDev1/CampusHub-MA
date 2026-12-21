@@ -2,6 +2,7 @@ package com.sgu.app.core.data
 
 import com.sgu.app.core.model.*
 import com.sgu.app.core.data.mapper.MapperUtils.initialsFromName
+import com.sgu.app.core.data.mapper.MapperUtils.sanitizeDisplayLabel
 import com.sgu.app.core.network.*
 
 fun SguBackendMapper.mapUser(
@@ -19,10 +20,8 @@ fun SguBackendMapper.mapUser(
         ?: primaryRole?.name?.takeIf { it.isNotBlank() }.orEmpty()
     val nameAr = dto.name_ar?.takeIf { it.isNotBlank() } ?: dto.name
     val bio = dto.bio.orEmpty()
-    val resolvedUniversityId = (dto.university_id ?: ap?.university_id)?.takeIf { it.isNotBlank() }
-        ?: dto.user_code?.takeIf { it.isNotBlank() }
-        ?: dto.public_id
-        ?: dto.effectiveId
+    val resolvedUniversityId = sanitizeDisplayLabel(dto.university_id ?: ap?.university_id)
+        .ifBlank { sanitizeDisplayLabel(dto.user_code) }
     val resolvedStudentNumId = (dto.student_id ?: ap?.student_id)?.takeIf { it.isNotBlank() }
         ?: studentNumericId
     val resolvedAcademicLevel = (dto.academic_level ?: ap?.academic_level)?.takeIf { it.isNotBlank() }
@@ -77,7 +76,7 @@ fun SguBackendMapper.mapDirectoryUser(dto: DirectoryUserDto, institutionName: St
         nameAr = displayAr,
         email = dto.email,
         role = role,
-        universityId = dto.public_id ?: dto.effectiveId,
+        universityId = sanitizeDisplayLabel(dto.university_id).ifBlank { sanitizeDisplayLabel(dto.user_code) },
         facultyEn = institutionName,
         facultyAr = institutionName,
         departmentEn = deptName.ifBlank { role.displayNameEn },
@@ -96,10 +95,7 @@ fun SguBackendMapper.mapDirectoryUser(dto: DirectoryUserDto, institutionName: St
 
 internal fun SguBackendMapper.selectPrimaryRole(roles: List<AuthRoleDto>): AuthRoleDto? {
     if (roles.isEmpty()) return null
-    val priority = listOf(
-        "super_admin", "university_admin", "campus_admin", "faculty_admin", "dean", "admin",
-        "instructor", "teaching_assistant", "student"
-    )
+    val priority = listOf("admin", "instructor", "student")
     return roles.minByOrNull { role ->
         val idx = priority.indexOf(role.slug.trim().lowercase())
         if (idx >= 0) idx else Int.MAX_VALUE

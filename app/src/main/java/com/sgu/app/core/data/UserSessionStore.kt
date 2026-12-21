@@ -27,11 +27,6 @@ data class UserSessionSnapshot(
 sealed interface SessionLifecycleSignal {
     val authGeneration: Long
 
-    data class RequireTwoFactorChallenge(
-        val challengeToken: String,
-        override val authGeneration: Long,
-    ) : SessionLifecycleSignal
-
     data class RequestLogout(
         val allDevices: Boolean = false,
         val bannerEn: String? = null,

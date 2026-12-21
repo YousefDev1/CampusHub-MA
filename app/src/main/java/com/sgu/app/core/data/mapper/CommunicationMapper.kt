@@ -5,6 +5,7 @@ import com.sgu.app.core.data.mapper.MapperUtils.extractDate
 import com.sgu.app.core.data.mapper.MapperUtils.extractTime
 import com.sgu.app.core.data.mapper.MapperUtils.fallbackId
 import com.sgu.app.core.data.mapper.MapperUtils.formatTimestamp
+import com.sgu.app.core.data.mapper.MapperUtils.sanitizeDisplayLabel
 import com.sgu.app.core.network.*
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -14,7 +15,13 @@ import kotlinx.serialization.json.contentOrNull
 fun SguBackendMapper.mapAnnouncement(dto: AnnouncementDto, usersById: Map<String, User> = emptyMap()): Announcement {
     val resolvedId = dto.effectiveId ?: fallbackId("ann", dto.title, dto.created_at)
     val authorUser = dto.author_id?.let { usersById[it] }
-    val authorLabel = authorUser?.nameEn ?: dto.author_id?.let { "#$it" }.orEmpty()
+    val authorEn = sanitizeDisplayLabel(dto.author_name)
+        .ifBlank { authorUser?.nameEn.orEmpty() }
+        .ifBlank { "Campus Administration" }
+    val authorAr = sanitizeDisplayLabel(dto.author_name_ar)
+        .ifBlank { sanitizeDisplayLabel(dto.author_name) }
+        .ifBlank { authorUser?.nameAr.orEmpty() }
+        .ifBlank { "إدارة الجامعة" }
     val mappedScope = when (dto.scope?.trim()?.lowercase()) {
         "faculty" -> AnnouncementScope.FACULTY
         "department" -> AnnouncementScope.DEPARTMENT
@@ -29,9 +36,9 @@ fun SguBackendMapper.mapAnnouncement(dto: AnnouncementDto, usersById: Map<String
         bodyEn = dto.body,
         bodyAr = dto.body_ar?.takeIf { it.isNotBlank() } ?: dto.body,
         scope = mappedScope,
-        courseCode = dto.course_code?.takeIf { it.isNotBlank() } ?: dto.course_offering_id?.takeIf { it.isNotBlank() },
-        authorEn = authorLabel,
-        authorAr = authorUser?.nameAr ?: authorLabel,
+        courseCode = sanitizeDisplayLabel(dto.course_code).takeIf { it.isNotBlank() },
+        authorEn = authorEn,
+        authorAr = authorAr,
         authorRole = authorUser?.role ?: UserRole.ADMIN,
         timestamp = formatTimestamp(dto.published_at ?: dto.created_at ?: dto.updated_at),
         isPinned = dto.is_pinned,
@@ -69,7 +76,7 @@ fun SguBackendMapper.mapEvent(dto: EventDto): SguEvent {
         isRegistered = dto.is_registered,
         capacity = dto.capacity ?: 0,
         isCheckedIn = dto.is_checked_in,
-        ticketCode = dto.my_registration_id.orEmpty(),
+        ticketCode = "",
     )
 }
 

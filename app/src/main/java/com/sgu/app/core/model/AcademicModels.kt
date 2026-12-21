@@ -79,7 +79,8 @@ data class EnrollmentRecord(
     val credits: Int,
     val statusEn: String,
     val statusAr: String,
-    val enrolledAt: String
+    val enrolledAt: String,
+    val hasGrades: Boolean = false
 )
 
 @Immutable
@@ -94,6 +95,8 @@ data class GradeItem(
     val assessmentNameAr: String,
     val score: Double,
     val maxScore: Double,
+    val courseworkScore: Double = 0.0,
+    val finalScore: Double = 0.0,
     val weightPercentage: Int,
     val letterGrade: String,
     val status: GradeStatus,

@@ -8,6 +8,7 @@ import com.sgu.app.core.data.mapper.MapperUtils.fallbackId
 import com.sgu.app.core.data.mapper.MapperUtils.formatStatusLabel
 import com.sgu.app.core.data.mapper.MapperUtils.formatTimestamp
 import com.sgu.app.core.data.mapper.MapperUtils.mapEnrollmentStatusAr
+import com.sgu.app.core.data.mapper.MapperUtils.sanitizeDisplayLabel
 import com.sgu.app.core.network.*
 import kotlin.math.roundToInt
 
@@ -72,9 +73,9 @@ fun SguBackendMapper.mapCourse(
 
     return Course(
         id = dto.effectiveId,
-        code = dto.code.ifBlank { dto.effectiveId },
-        nameEn = dto.title.ifBlank { dto.code },
-        nameAr = dto.title.ifBlank { dto.code },
+        code = sanitizeDisplayLabel(dto.code),
+        nameEn = dto.title.ifBlank { sanitizeDisplayLabel(dto.code) },
+        nameAr = dto.title.ifBlank { sanitizeDisplayLabel(dto.code) },
         credits = dto.credits.roundToInt(),
         instructorEn = instructorName,
         instructorAr = instructorName,
@@ -115,7 +116,14 @@ internal fun SguBackendMapper.buildCourseScheduleSummary(sessions: List<ClassSes
 
 fun SguBackendMapper.mapCourseMaterial(dto: CourseMaterialDto, courseId: String): CourseMaterial {
     val resolvedUrl = dto.download_url?.takeIf { it.isNotBlank() } ?: dto.external_url.orEmpty()
-    val isLink = dto.external_url?.isNotBlank() == true && dto.download_url.isNullOrBlank()
+    val isLink = dto.external_url?.isNotBlank() == true && dto.media_file_id.isNullOrBlank()
+    val formattedSize = dto.size_bytes?.takeIf { it > 0 }?.let { bytes ->
+        when {
+            bytes >= 1_048_576L -> String.format(java.util.Locale.US, "%.1f MB", bytes / 1_048_576.0)
+            bytes >= 1_024L -> "${(bytes / 1_024L).coerceAtLeast(1)} KB"
+            else -> "$bytes B"
+        }
+    }.orEmpty()
     return CourseMaterial(
         id = dto.id,
         courseId = courseId,
@@ -124,17 +132,17 @@ fun SguBackendMapper.mapCourseMaterial(dto: CourseMaterialDto, courseId: String)
         typeEn = when {
             !dto.is_published -> "Draft"
             isLink -> "Link"
-            else -> "File"
+            else -> dto.file_name?.substringAfterLast('.', "")?.uppercase()?.takeIf { it.length in 2..5 } ?: "File"
         },
         typeAr = when {
             !dto.is_published -> "مسودة"
             isLink -> "رابط"
-            else -> "ملف"
+            else -> dto.file_name?.substringAfterLast('.', "")?.uppercase()?.takeIf { it.length in 2..5 } ?: "ملف"
         },
-        fileSize = "",
+        fileSize = formattedSize,
         uploadedAt = formatTimestamp(dto.created_at),
-        uploadedByEn = "",
-        uploadedByAr = "",
+        uploadedByEn = dto.file_name.orEmpty(),
+        uploadedByAr = dto.file_name.orEmpty(),
         weekNumber = 1,
         isDownloaded = false,
         downloadUrl = resolvedUrl,
@@ -155,15 +163,23 @@ fun SguBackendMapper.mapEnrollment(
     val course = offering?.course_id?.let { coursesById[it] }
         ?: dto.course_offering_id?.let { coursesById[it] }
 
-    val courseId = course?.effectiveId ?: dto.course_offering_id ?: dto.effectiveId
-    val courseCode = course?.code?.takeIf { it.isNotBlank() } ?: dto.course_offering_id.orEmpty()
-    val courseTitle = course?.title?.takeIf { it.isNotBlank() }.orEmpty()
+    val courseId = dto.course_id?.takeIf { it.isNotBlank() }
+        ?: course?.effectiveId
+        ?: dto.course_offering_id
+        ?: dto.effectiveId
+    val courseCode = sanitizeDisplayLabel(dto.course_code)
+        .ifBlank { sanitizeDisplayLabel(course?.code) }
+    val courseTitle = sanitizeDisplayLabel(dto.course_name)
+        .ifBlank { course?.title?.takeIf { it.isNotBlank() }.orEmpty() }
     val statusRaw = dto.status?.takeIf { it.isNotBlank() }.orEmpty()
     val termName = offering?.term_id?.let { termsById[it]?.name }.orEmpty()
     val resolvedStudent = resolveStudentIdentity(
         rawStudentId = dto.student_id,
         currentUser = currentUser,
         usersById = usersById,
+        dtoStudentName = dto.student_name,
+        dtoStudentNameAr = dto.student_name_ar,
+        dtoStudentNumber = dto.student_number,
     )
 
     return EnrollmentRecord(
@@ -181,6 +197,7 @@ fun SguBackendMapper.mapEnrollment(
         statusEn = formatStatusLabel(statusRaw),
         statusAr = mapEnrollmentStatusAr(statusRaw),
         enrolledAt = formatTimestamp(dto.enrolled_at ?: dto.created_at),
+        hasGrades = dto.has_grades,
     )
 }
 
@@ -203,31 +220,43 @@ fun SguBackendMapper.mapGrade(
     val course = offering?.course_id?.let { coursesById[it] }
         ?: offeringId?.let { coursesById[it] }
 
-    val score = dto.numeric_score ?: dto.total_score ?: 0.0
+    val coursework = dto.coursework_score ?: 0.0
+    val finalExam = dto.final_score ?: 0.0
+    val score = dto.numeric_score ?: dto.total_score ?: (coursework + finalExam)
     val resolvedMaxScore = dto.max_score?.takeIf { it > 0.0 } ?: 100.0
     val resolvedWeight = (dto.weight_percentage ?: dto.weight)?.roundToInt()?.coerceIn(0, 100) ?: 0
     val pct = if (resolvedMaxScore > 0.0) (score / resolvedMaxScore) * 100.0 else score
     val letter = dto.letter_grade?.takeIf { it.isNotBlank() }
         ?: SguRepository.scoreToLetterGrade(pct)
     val assessmentLabel = dto.component_type?.takeIf { it.isNotBlank() }?.let { formatStatusLabel(it) }
-        ?: course?.title?.takeIf { it.isNotBlank() }.orEmpty()
-    val termName = offering?.term_id?.let { termsById[it]?.name }.orEmpty()
+        ?: sanitizeDisplayLabel(dto.course_name).ifBlank { course?.title?.takeIf { it.isNotBlank() }.orEmpty() }
+    val termName = sanitizeDisplayLabel(dto.term_name)
+        .ifBlank { offering?.term_id?.let { termsById[it]?.name }.orEmpty() }
     val resolvedStudent = resolveStudentIdentity(
         rawStudentId = dto.student_id?.takeIf { it.isNotBlank() } ?: enrollment?.student_id,
         currentUser = currentUser,
         usersById = usersById,
+        dtoStudentName = dto.student_name,
+        dtoStudentNameAr = dto.student_name_ar,
+        dtoStudentNumber = dto.student_number,
     )
+    val resolvedCourseCode = sanitizeDisplayLabel(dto.course_code)
+        .ifBlank { sanitizeDisplayLabel(course?.code) }
+    val resolvedCourseTitle = sanitizeDisplayLabel(dto.course_name)
+        .ifBlank { course?.title?.takeIf { it.isNotBlank() }.orEmpty() }
 
     return GradeItem(
         id = dto.effectiveId,
         courseId = course?.effectiveId ?: offeringId ?: dto.effectiveId,
-        courseCode = course?.code?.takeIf { it.isNotBlank() } ?: offeringId.orEmpty(),
-        courseNameEn = course?.title?.takeIf { it.isNotBlank() }.orEmpty(),
-        courseNameAr = course?.title?.takeIf { it.isNotBlank() }.orEmpty(),
+        courseCode = resolvedCourseCode,
+        courseNameEn = resolvedCourseTitle,
+        courseNameAr = resolvedCourseTitle,
         assessmentNameEn = assessmentLabel,
         assessmentNameAr = assessmentLabel,
         score = score,
         maxScore = resolvedMaxScore,
+        courseworkScore = coursework,
+        finalScore = finalExam,
         weightPercentage = resolvedWeight,
         letterGrade = letter,
         status = mapGradeStatus(dto.status),
@@ -270,8 +299,8 @@ fun SguBackendMapper.mapStudentGradeRow(
         assessmentNameEn = grade.assessmentNameEn,
         assessmentNameAr = grade.assessmentNameAr,
         midtermScore = 0.0,
-        courseworkScore = 0.0,
-        finalScore = grade.score,
+        courseworkScore = grade.courseworkScore,
+        finalScore = if (grade.finalScore > 0.0 || grade.courseworkScore > 0.0) grade.finalScore else grade.score,
         totalScore = grade.score,
         maxScore = grade.maxScore,
         letterGrade = grade.letterGrade,

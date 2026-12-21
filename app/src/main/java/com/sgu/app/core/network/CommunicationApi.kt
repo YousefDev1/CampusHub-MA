@@ -39,7 +39,7 @@ suspend fun SguApiClient.getAnnouncements(
         put("page", page.toString())
         put("per_page", perPage.toString())
         if (!priority.isNullOrBlank()) put("priority", priority)
-        if (!courseId.isNullOrBlank()) put("course_id", courseId)
+        if (!courseId.isNullOrBlank()) put("courseId", courseId)
     }
     return executeJson(
         method = "GET",
@@ -144,14 +144,14 @@ suspend fun SguApiClient.registerForEvent(
     idempotencyKey: String = newIdempotencyKey(),
 ): ApiResult<EventRegistrationDto> = executeJson(
     method = "POST",
-    path = "/events/$eventPublicId/register",
-    jsonBody = "{}",
+    path = "/events/$eventPublicId/rsvp",
+    jsonBody = """{"status":"going"}""",
     idempotencyKey = idempotencyKey,
     deserializer = ApiResponse.serializer(EventRegistrationDto.serializer()),
 ).map { it.data }
 
 suspend fun SguApiClient.unregisterEvent(eventId: String): ApiResult<Unit> =
-    executeUnit(method = "DELETE", path = "/events/$eventId/register")
+    executeUnit(method = "POST", path = "/events/$eventId/rsvp", jsonBody = """{"status":"not_going"}""")
 
 
 // -----------------------------------------------------------------------

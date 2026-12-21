@@ -27,8 +27,6 @@ internal data class UnauthorizedRenewal(
 internal fun SguApiClient.resetSessionLocked() {
     tokenStorage.clear()
     sessionGeneration++
-    lastDeltaEtag = null
-    lastDeltaResponse = null
 }
 
 internal fun SguApiClient.expireSessionLocked(expectedToken: String?, expectedGeneration: Long) {
@@ -178,9 +176,6 @@ internal fun <T> SguApiClient.handleUnauthorizedAndRetry(
                     304,
                     retryResponse.header("x-request-id") ?: retryResponse.header("X-Request-Id"),
                 )
-            }
-            retryResponse.header("ETag")?.takeIf { url.encodedPath.endsWith("/sync/delta") }?.let {
-                lastDeltaEtag = it
             }
             parseResponse(retryResponse, onSuccess)
         }

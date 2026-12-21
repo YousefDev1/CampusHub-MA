@@ -18,6 +18,8 @@ import kotlinx.serialization.json.JsonNull
 data class DirectoryUserDto(
     val id: FlexibleId,
     val public_id: String? = null,
+    val user_code: String? = null,
+    val university_id: String? = null,
     val name: String = "",
     val name_ar: String? = null,
     val email: String = "",
@@ -121,47 +123,6 @@ data class AnalyticsDto(
 data class RoleDashboardDto(
     val institution_id: FlexibleId? = null,
 )
-
-// ---------------------------------------------------------------------------
-// Delta Synchronization (`/sync/delta`)
-// ---------------------------------------------------------------------------
-
-@Serializable
-data class DeltaSyncEntitiesDto(
-    val enrollments: List<EnrollmentDto> = emptyList(),
-    val timetable_events: List<ClassSessionDto> = emptyList(),
-    val announcements: List<AnnouncementDto> = emptyList(),
-    val notifications: List<NotificationDto> = emptyList(),
-)
-
-object PhpDeltaSyncEntitiesSerializer : KSerializer<DeltaSyncEntitiesDto> {
-    private val delegate = DeltaSyncEntitiesDto.serializer()
-    override val descriptor: SerialDescriptor = delegate.descriptor
-
-    override fun serialize(encoder: Encoder, value: DeltaSyncEntitiesDto) {
-        encoder.encodeSerializableValue(delegate, value)
-    }
-
-    override fun deserialize(decoder: Decoder): DeltaSyncEntitiesDto {
-        val jsonDecoder = decoder as? JsonDecoder ?: return decoder.decodeSerializableValue(delegate)
-        val element = jsonDecoder.decodeJsonElement()
-        if (element is JsonNull || element is JsonArray) return DeltaSyncEntitiesDto()
-        return jsonDecoder.json.decodeFromJsonElement(delegate, element)
-    }
-}
-
-@Serializable
-data class DeltaSyncResponseData(
-    val since: String? = null,
-    val server_time: String? = null,
-    @Serializable(with = PhpDeltaSyncEntitiesSerializer::class)
-    val entities: DeltaSyncEntitiesDto = DeltaSyncEntitiesDto(),
-    val sync_timestamp: String? = null,
-    val deletions: JsonElement? = null,
-) {
-    val effectiveSyncTimestamp: String?
-        get() = server_time ?: sync_timestamp
-}
 
 @Serializable
 data class DeleteNotificationResponseDto(
