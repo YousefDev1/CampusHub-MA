@@ -1,14 +1,20 @@
 package com.sgu.app.navigation
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FactCheck
+import androidx.compose.material.icons.automirrored.outlined.FactCheck
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Grade
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.Grade
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.sgu.app.core.model.UserRole
 
@@ -32,14 +38,18 @@ sealed interface SguRoute {
     // ------------------------------------------------------------------------
     data object StudentHome : SguRoute
     data object InstructorHome : SguRoute
+    data object InstructorCourses : SguRoute
+    data object InstructorGrades : SguRoute
     data object AdminDashboard : SguRoute
+    data object AdminUsers : SguRoute
+    data object AdminCourses : SguRoute
+    data object AdminEnrollments : SguRoute
     data object RoleManage : SguRoute
 
     // ------------------------------------------------------------------------
-    // Module C – Profile, Settings & Security
+    // Module C – Profile & Settings
     // ------------------------------------------------------------------------
     data object Profile : SguRoute
-    data object EditProfile : SguRoute
 
     // ------------------------------------------------------------------------
     // Module D – Student Courses & Materials
@@ -113,9 +123,18 @@ fun bottomNavTabsForRole(role: UserRole): List<SguNavTab> = when (role) {
         SguNavTab(SguRoute.CoursesList, "Academics", "الدراسة", Icons.Filled.School, Icons.Outlined.School),
         SguNavTab(SguRoute.Profile, "Profile", "حسابي", Icons.Filled.Person, Icons.Outlined.Person)
     )
-    else -> listOf(
-        SguNavTab(SguRoute.RoleManage, "Workspace", "الإدارة", Icons.Filled.Tune, Icons.Outlined.Tune),
-        SguNavTab(homeRouteForRole(role), "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
+    UserRole.ADMIN -> listOf(
+        SguNavTab(SguRoute.AdminDashboard, "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
+        SguNavTab(SguRoute.AdminUsers, "Users", "المستخدمون", Icons.Filled.ManageAccounts, Icons.Outlined.ManageAccounts),
+        SguNavTab(SguRoute.AdminCourses, "Courses", "المقررات", Icons.Filled.School, Icons.Outlined.School),
+        SguNavTab(SguRoute.AdminEnrollments, "Enroll", "التسجيلات", Icons.AutoMirrored.Filled.FactCheck, Icons.AutoMirrored.Outlined.FactCheck),
+        SguNavTab(SguRoute.Profile, "Profile", "حسابي", Icons.Filled.Person, Icons.Outlined.Person)
+    )
+    UserRole.TEACHING_ASSISTANT -> listOf(
+        SguNavTab(SguRoute.InstructorHome, "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
+        SguNavTab(SguRoute.InstructorCourses, "Courses", "المقررات", Icons.Filled.School, Icons.Outlined.School),
+        SguNavTab(SguRoute.InstructorGrades, "Grades", "الدرجات", Icons.Filled.Grade, Icons.Outlined.Grade),
+        SguNavTab(SguRoute.AnnouncementsFeed, "Notices", "الإعلانات", Icons.Filled.Campaign, Icons.Outlined.Campaign),
         SguNavTab(SguRoute.Profile, "Profile", "حسابي", Icons.Filled.Person, Icons.Outlined.Person)
     )
 }
@@ -131,7 +150,6 @@ object SguRbac {
 
         // Personal account & campus read-only info (all roles)
         SguRoute.Profile,
-        SguRoute.EditProfile,
         SguRoute.NotificationsCenter,
         SguRoute.AnnouncementsFeed,
         is SguRoute.AnnouncementDetail,
@@ -155,8 +173,13 @@ object SguRbac {
         SguRoute.Timetable -> true
 
         // Role-specific dashboards & operational workspaces
-        SguRoute.InstructorHome -> role == UserRole.TEACHING_ASSISTANT
-        SguRoute.AdminDashboard -> role == UserRole.ADMIN
+        SguRoute.InstructorHome,
+        SguRoute.InstructorCourses,
+        SguRoute.InstructorGrades -> role == UserRole.TEACHING_ASSISTANT
+        SguRoute.AdminDashboard,
+        SguRoute.AdminUsers,
+        SguRoute.AdminCourses,
+        SguRoute.AdminEnrollments -> role == UserRole.ADMIN
         SguRoute.RoleManage -> role != UserRole.STUDENT
     }
 

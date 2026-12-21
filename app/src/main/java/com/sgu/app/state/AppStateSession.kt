@@ -14,7 +14,7 @@ import java.io.File
 
 /**
  * Session lifecycle helpers extracted from auth UI flows:
- * splash completion, session restoration, logout, 2FA local session reset, and expiry handling.
+ * splash completion, session restoration, logout, and expiry handling.
  */
 fun SguAppState.finishSplash() {
     _uiState.update {
@@ -37,20 +37,9 @@ fun SguAppState.logout(allDevices: Boolean = false) {
         val prevLogout = pendingLogoutJob
         pendingLogoutJob = viewModelScope.launch {
             prevLogout?.join()
-            runCatching { service.logout(allDevices, devicePublicId = deviceIdToUnregister) }
+            runCatching { service.logout(devicePublicId = deviceIdToUnregister) }
         }
     }
-}
-
-internal fun SguAppState.clearLocalSessionForTwoFactorChallenge(challengeToken: String) {
-    resetLocalAuthState(
-        clearTokens = true,
-        challengeToken = challengeToken,
-        route = SguRoute.Login,
-        backStack = listOf(SguRoute.Welcome, SguRoute.Login),
-        bannerEn = "Password updated. Enter your 2FA code to sign in.",
-        bannerAr = "تم تحديث كلمة المرور. أدخل رمز التحقق الثنائي لإتمام الدخول.",
-    )
 }
 
 fun SguAppState.restoreSession() {
@@ -215,7 +204,6 @@ fun SguAppState.onSessionExpired() {
 
 private fun SguAppState.resetLocalAuthState(
     clearTokens: Boolean = false,
-    challengeToken: String? = null,
     route: SguRoute = SguRoute.Welcome,
     backStack: List<SguRoute> = listOf(SguRoute.Welcome),
     bannerEn: String? = null,
@@ -252,7 +240,6 @@ private fun SguAppState.resetLocalAuthState(
                 syncWarnings = emptyList(),
                 screenErrorEn = null,
                 screenErrorAr = null,
-                pendingTwoFactorChallengeToken = challengeToken,
                 authError = null,
                 currentRoute = route,
                 backStack = backStack,

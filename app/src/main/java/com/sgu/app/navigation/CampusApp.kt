@@ -56,6 +56,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -81,7 +84,6 @@ import com.sgu.app.features.academic.MyCoursesScreen
 import com.sgu.app.features.announcements.AnnouncementDetailScreen
 import com.sgu.app.features.announcements.AnnouncementEditorScreen
 import com.sgu.app.features.announcements.AnnouncementsFeedScreen
-import com.sgu.app.features.profile.EditProfileScreen
 import com.sgu.app.features.profile.ProfileScreen
 import com.sgu.app.features.auth.RegisterScreen
 import com.sgu.app.features.auth.SplashScreen
@@ -208,18 +210,24 @@ fun SguApp(
             }
         }
 
-        LaunchedEffect(bannerMessage, activeRoute) {
+        LaunchedEffect(bannerMessage) {
+            if (bannerMessage.isNullOrBlank()) return@LaunchedEffect
             val isInlineHandledRoute = activeRoute == SguRoute.RoleManage ||
+                activeRoute == SguRoute.AdminUsers ||
+                activeRoute == SguRoute.AdminCourses ||
+                activeRoute == SguRoute.AdminEnrollments ||
+                activeRoute == SguRoute.InstructorCourses ||
+                activeRoute == SguRoute.InstructorGrades ||
                 activeRoute == SguRoute.Welcome ||
                 activeRoute == SguRoute.Login ||
-                activeRoute == SguRoute.Register ||
-                activeRoute == SguRoute.EditProfile
-            if (!bannerMessage.isNullOrBlank() && !isInlineHandledRoute) {
+                activeRoute == SguRoute.Register
+            // Clear immediately so navigating to another screen never replays an old banner.
+            appState.clearBannerMessage()
+            if (!isInlineHandledRoute) {
                 snackbarHostState.showSnackbar(
                     message = bannerMessage,
                     duration = SnackbarDuration.Short
                 )
-                appState.clearBannerMessage()
             }
         }
 
@@ -412,6 +420,7 @@ fun SguApp(
                                             HorizontalPager(
                                                 state = pagerState,
                                                 beyondViewportPageCount = (tabs.size - 1).coerceIn(1, 4),
+                                                userScrollEnabled = false,
                                                 modifier = Modifier.fillMaxSize()
                                             ) { page ->
                                                 val pageRoute = tabs.getOrNull(page)?.route ?: activeRoute
@@ -429,29 +438,43 @@ fun SguApp(
                                             }
                                         }
                                         else -> {
-                                            Crossfade(
-                                                targetState = activeRoute,
-                                                animationSpec = tween(durationMillis = 110),
-                                                label = "sguRouteCrossfade"
-                                            ) { targetRoute ->
-                                                if (isPostLoginRoute) {
-                                                    SguPullToRefreshBox(
-                                                        isRefreshing = uiState.isManualRefreshing,
-                                                        onRefresh = { appState.refreshCurrentScreen() },
-                                                        modifier = Modifier.fillMaxSize()
-                                                    ) {
+                                            val navController = rememberNavController()
+                                            val routeKey = routeNavKey(activeRoute)
+                                            val initialKey = remember { routeKey }
+                                            LaunchedEffect(routeKey) {
+                                                val target = "screen/$routeKey"
+                                                if (navController.currentBackStackEntry?.arguments?.getString("key") != routeKey) {
+                                                    navController.navigate(target) {
+                                                        popUpTo(navController.graph.startDestinationId) { inclusive = false }
+                                                        launchSingleTop = true
+                                                    }
+                                                }
+                                            }
+                                            NavHost(
+                                                navController = navController,
+                                                startDestination = "screen/$initialKey",
+                                                modifier = Modifier.fillMaxSize()
+                                            ) {
+                                                composable("screen/{key}") {
+                                                    if (isPostLoginRoute) {
+                                                        SguPullToRefreshBox(
+                                                            isRefreshing = uiState.isManualRefreshing,
+                                                            onRefresh = { appState.refreshCurrentScreen() },
+                                                            modifier = Modifier.fillMaxSize()
+                                                        ) {
+                                                            SguRouteContent(
+                                                                route = activeRoute,
+                                                                uiState = uiState,
+                                                                appState = appState
+                                                            )
+                                                        }
+                                                    } else {
                                                         SguRouteContent(
-                                                            route = targetRoute,
+                                                            route = activeRoute,
                                                             uiState = uiState,
                                                             appState = appState
                                                         )
                                                     }
-                                                } else {
-                                                    SguRouteContent(
-                                                        route = targetRoute,
-                                                        uiState = uiState,
-                                                        appState = appState
-                                                    )
                                                 }
                                             }
                                         }
@@ -552,6 +575,17 @@ fun SguApp(
 private fun badgeCountForTab(route: SguRoute, uiState: SguUiState): Int =
     if (route == SguRoute.StudentHome) uiState.unreadNotificationsCount else 0
 
+private fun routeNavKey(route: SguRoute): String = when (route) {
+    is SguRoute.CourseDetail -> "course_detail_${route.courseId}"
+    is SguRoute.CourseGradesDetail -> "course_grades_${route.courseId}"
+    is SguRoute.GradesCategoryDetail -> "grades_category_${route.categoryKey}"
+    is SguRoute.AnnouncementDetail -> "announcement_${route.announcementId}"
+    is SguRoute.AnnouncementEditor -> "announcement_editor_${route.announcementId ?: "new"}"
+    is SguRoute.EventDetail -> "event_${route.eventId}"
+    is SguRoute.EventEditor -> "event_editor_${route.eventId ?: "new"}"
+    else -> route::class.simpleName ?: "screen"
+}
+
 @Composable
 private fun SguRouteContent(
     route: SguRoute,
@@ -583,12 +617,16 @@ private fun SguRouteContent(
             RoleDashboardScreen(appState = appState, uiState = uiState)
         }
         SguRoute.RoleManage -> RoleCrudWorkspaceScreen(appState = appState, uiState = uiState)
+        SguRoute.AdminUsers -> RoleCrudWorkspaceScreen(appState = appState, uiState = uiState, fixedSectionTab = 0)
+        SguRoute.AdminCourses -> RoleCrudWorkspaceScreen(appState = appState, uiState = uiState, fixedSectionTab = 1)
+        SguRoute.AdminEnrollments -> RoleCrudWorkspaceScreen(appState = appState, uiState = uiState, fixedSectionTab = 2)
+        SguRoute.InstructorGrades -> RoleCrudWorkspaceScreen(appState = appState, uiState = uiState, fixedSectionTab = 0)
+        SguRoute.InstructorCourses -> RoleCrudWorkspaceScreen(appState = appState, uiState = uiState, fixedSectionTab = 1)
 
         // --------------------------------------------------------------------
         // Module C – Profile, Settings & Security
         // --------------------------------------------------------------------
         SguRoute.Profile -> ProfileScreen(appState = appState)
-        SguRoute.EditProfile -> EditProfileScreen(appState = appState)
 
         // --------------------------------------------------------------------
         // Module D – Courses & Materials

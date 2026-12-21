@@ -112,6 +112,11 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                 }
             }
             SguRoute.InstructorHome,
+            SguRoute.InstructorCourses,
+            SguRoute.InstructorGrades,
+            SguRoute.AdminUsers,
+            SguRoute.AdminCourses,
+            SguRoute.AdminEnrollments,
             SguRoute.RoleManage -> {
                 viewModelScope.launch {
                     beginSync(showManualSpinner)
@@ -404,59 +409,6 @@ internal fun SguAppState.execRefreshFromBackend() {
                 }
             } finally {
                 finishSync(showManualSpinner = true)
-            }
-        }
-    }
-
-internal fun SguAppState.execSyncDelta() {
-        runDeltaSync(silent = false)
-    }
-
-internal fun SguAppState.runDeltaSync(silent: Boolean) {
-        val service = if (silent) (syncService ?: return) else (requireBackendService() ?: return)
-        if (isCurrentlyOffline()) {
-            if (!silent) {
-                setBanner(
-                    en = "No internet connection. Check your network and try again.",
-                    ar = "لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى.",
-                    isError = true,
-                )
-                _uiState.update { it.copy(isOffline = true, isSyncing = false, isManualRefreshing = false) }
-            }
-            return
-        }
-        val opGeneration = authSessionGeneration.get()
-        val showManualSpinner = !silent
-        viewModelScope.launch {
-            beginSync(showManualSpinner)
-            if (!silent) {
-                _uiState.update { it.copy(screenErrorEn = null, screenErrorAr = null) }
-            }
-            try {
-                when (val result = service.syncDelta(repository.current())) {
-                    is ApiResult.Success -> {
-                        if (authSessionGeneration.get() != opGeneration) return@launch
-                        val snap = updateDataSnapshot(
-                            updateUi = { it, mergedSnap ->
-                                it.copy(
-                                    data = mergedSnap,
-                                    isOffline = false,
-                                    screenErrorEn = null,
-                                    screenErrorAr = null
-                                )
-                            }
-                        ) { result.data }
-                        persistCachedSnapshot(snap, expectedGeneration = opGeneration)
-                    }
-                    is ApiResult.HttpError, is ApiResult.NetworkError -> {
-                        if (authSessionGeneration.get() != opGeneration) return@launch
-                        if (!silent) {
-                            handleBackendFailure(result)
-                        }
-                    }
-                }
-            } finally {
-                finishSync(showManualSpinner)
             }
         }
     }

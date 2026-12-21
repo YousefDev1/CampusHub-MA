@@ -235,8 +235,6 @@ class SguAppState @JvmOverloads constructor(
             userSessionStore.signals.collect { signal ->
                 if (signal.authGeneration != authSessionGeneration.get()) return@collect
                 when (signal) {
-                    is SessionLifecycleSignal.RequireTwoFactorChallenge ->
-                        clearLocalSessionForTwoFactorChallenge(signal.challengeToken)
                     is SessionLifecycleSignal.RequestLogout -> {
                         logout(signal.allDevices)
                         if (signal.bannerEn != null && signal.bannerAr != null) {
@@ -280,7 +278,6 @@ class SguAppState @JvmOverloads constructor(
                                     backStack = if (home != null) listOf(home) else ui.backStack,
                                     permissionDeniedRoute = if (home != null) null else ui.permissionDeniedRoute,
                                     authError = if (signal.navigateToHome) null else ui.authError,
-                                    pendingTwoFactorChallengeToken = if (signal.navigateToHome) null else ui.pendingTwoFactorChallengeToken,
                                     isOffline = false,
                                     screenErrorEn = null,
                                     screenErrorAr = null,
@@ -297,14 +294,9 @@ class SguAppState @JvmOverloads constructor(
         if (syncService != null) {
             restoreSession()
             viewModelScope.launch {
-                SguServerUpdateBus.updates.collect { eventType ->
+                SguServerUpdateBus.updates.collect { _ ->
                     if (_uiState.value.isAuthenticated && !_uiState.value.isOffline) {
-                        runDeltaSync(silent = true)
-                        if (eventType.contains("notif", ignoreCase = true) &&
-                            _uiState.value.currentRoute == SguRoute.NotificationsCenter
-                        ) {
-                            refreshCurrentScreen(silent = true)
-                        }
+                        refreshCurrentScreen(silent = true)
                     }
                 }
             }
@@ -355,6 +347,9 @@ class SguAppState @JvmOverloads constructor(
                 permissionDeniedRoute = null,
                 screenErrorEn = null,
                 screenErrorAr = null,
+                lastBannerMessageEn = null,
+                lastBannerMessageAr = null,
+                isBannerError = false,
             )
         }
         ensureRouteDataLoaded(route)
@@ -389,6 +384,9 @@ class SguAppState @JvmOverloads constructor(
                 permissionDeniedRoute = null,
                 screenErrorEn = null,
                 screenErrorAr = null,
+                lastBannerMessageEn = null,
+                lastBannerMessageAr = null,
+                isBannerError = false,
             )
         }
         ensureRouteDataLoaded(route)
@@ -406,6 +404,9 @@ class SguAppState @JvmOverloads constructor(
                 permissionDeniedRoute = null,
                 screenErrorEn = null,
                 screenErrorAr = null,
+                lastBannerMessageEn = null,
+                lastBannerMessageAr = null,
+                isBannerError = false,
             )
         }
         return true
@@ -413,6 +414,15 @@ class SguAppState @JvmOverloads constructor(
 
     fun clearPermissionDenied() {
         _uiState.update { it.copy(permissionDeniedRoute = null) }
+    }
+
+    fun setRoleManageTab(tabIndex: Int) {
+        _uiState.update { it.copy(roleManageTab = tabIndex.coerceAtLeast(0)) }
+    }
+
+    fun openRoleManageTab(tabIndex: Int): Boolean {
+        _uiState.update { it.copy(roleManageTab = tabIndex.coerceAtLeast(0)) }
+        return selectBottomTab(SguRoute.RoleManage)
     }
 
     // ========================================================================
@@ -483,7 +493,6 @@ class SguAppState @JvmOverloads constructor(
                             isBannerError = false,
                         )
                     }
-                    runDeltaSync(silent = true)
                     refreshCurrentScreen(silent = true)
                 } else {
                     _uiState.update {
@@ -665,7 +674,12 @@ class SguAppState @JvmOverloads constructor(
         SguRoute.EventsList,
         is SguRoute.EventDetail -> "events"
         SguRoute.AdminDashboard -> "admin_home"
+        SguRoute.AdminUsers,
+        SguRoute.AdminCourses,
+        SguRoute.AdminEnrollments -> "role_manage"
         SguRoute.InstructorHome -> "instructor_home"
+        SguRoute.InstructorCourses,
+        SguRoute.InstructorGrades -> "role_manage"
         SguRoute.RoleManage -> "role_manage"
         else -> null
     }
@@ -685,7 +699,12 @@ class SguAppState @JvmOverloads constructor(
         SguRoute.EventsList,
         is SguRoute.EventDetail -> data.events.isEmpty()
         SguRoute.AdminDashboard -> data.analyticsSummary == null && data.faculties.isEmpty()
+        SguRoute.AdminUsers -> data.users.isEmpty()
+        SguRoute.AdminCourses -> data.courses.isEmpty()
+        SguRoute.AdminEnrollments -> data.enrollmentRecords.isEmpty()
         SguRoute.InstructorHome -> data.courses.isEmpty() && data.studentGradeRows.isEmpty()
+        SguRoute.InstructorCourses -> data.courses.isEmpty()
+        SguRoute.InstructorGrades -> data.courses.isEmpty() && data.studentGradeRows.isEmpty()
         SguRoute.RoleManage -> when (role) {
             UserRole.ADMIN -> data.users.isEmpty() && data.faculties.isEmpty() && data.announcements.isEmpty()
             UserRole.TEACHING_ASSISTANT -> data.courses.isEmpty() && data.studentGradeRows.isEmpty()
@@ -732,7 +751,6 @@ class SguAppState @JvmOverloads constructor(
 
     fun refreshCurrentScreen(silent: Boolean = false) = execRefreshCurrentScreen(silent)
     fun refreshFromBackend() = execRefreshFromBackend()
-    fun syncDelta() = execSyncDelta()
 
 
     /**
