@@ -13,13 +13,13 @@ use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 final class EnrollmentController extends BaseApiController
 {
     public function __construct(
         private readonly EnrollmentService $enrollmentService,
-    ) {
-    }
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -29,7 +29,7 @@ final class EnrollmentController extends BaseApiController
             ->with(['courseOffering.course', 'courseSection', 'student.user'])
             ->where('institution_id', $user->institution_id);
 
-        if (! $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'registrar', 'instructor', 'teaching_assistant', 'department_head', 'academic_advisor')) {
+        if (! $user->hasRole('admin', 'instructor')) {
             $studentId = Student::query()
                 ->where('user_id', $user->id)
                 ->value('id');
@@ -39,21 +39,11 @@ final class EnrollmentController extends BaseApiController
                 $query->whereRaw('1=0');
             }
         } elseif (app(InstructorScopeService::class)->isRestrictedInstructor($user)) {
-            $scopeService = app(InstructorScopeService::class);
-            if ($user->hasRole('teaching_assistant') && ! $user->hasRole('instructor')) {
-                $sectionIds = $scopeService->assignedSectionIds($user);
-                if ($sectionIds !== []) {
-                    $query->whereIn('course_section_id', $sectionIds);
-                } else {
-                    $query->whereRaw('1=0');
-                }
+            $offeringIds = app(InstructorScopeService::class)->assignedOfferingIds($user);
+            if ($offeringIds !== []) {
+                $query->whereIn('course_offering_id', $offeringIds);
             } else {
-                $offeringIds = $scopeService->assignedOfferingIds($user);
-                if ($offeringIds !== []) {
-                    $query->whereIn('course_offering_id', $offeringIds);
-                } else {
-                    $query->whereRaw('1=0');
-                }
+                $query->whereRaw('1=0');
             }
         }
 
@@ -71,12 +61,12 @@ final class EnrollmentController extends BaseApiController
     {
         $data = $request->validated();
         $user = $request->user();
-        if ($user && $user->institution_id && ! $user->hasRole('super_admin') && (int) $data['institution_id'] !== (int) $user->institution_id) {
+        if ($user && $user->institution_id && (int) $data['institution_id'] !== (int) $user->institution_id) {
             abort(403, 'Cross-institution enrollment denied.');
         }
 
-        $isStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'academic_advisor');
-        if ($user && ! $isStaff) {
+        $isAdmin = $user && $user->hasRole('admin');
+        if ($user && ! $isAdmin) {
             $ownStudentId = Student::query()->where('user_id', $user->id)->value('id');
             if (! $ownStudentId || (int) $data['student_id'] !== (int) $ownStudentId) {
                 return $this->error('Students can only enroll themselves.', 403, 'FORBIDDEN');
@@ -98,16 +88,28 @@ final class EnrollmentController extends BaseApiController
     {
         $user = $request->user();
         $enrollment = Enrollment::query()
-            ->when($user?->institution_id && ! $user->hasRole('super_admin'), fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->when($user?->institution_id, fn ($q) => $q->where('institution_id', $user->institution_id))
             ->where(fn ($q) => $q->where('public_id', $id)->orWhere('id', is_numeric($id) ? (int) $id : 0))
             ->firstOrFail();
 
-        $isStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'academic_advisor');
-        if ($user && ! $isStaff) {
+        $isAdmin = $user && $user->hasRole('admin');
+        if ($user && ! $isAdmin) {
             $ownStudentId = Student::query()->where('user_id', $user->id)->value('id');
             if (! $ownStudentId || (int) $enrollment->student_id !== (int) $ownStudentId) {
                 return $this->error('Students can only drop their own enrollments.', 403, 'FORBIDDEN');
             }
+        }
+
+        $hasGrades = DB::table('student_course_grades')
+            ->where('enrollment_id', $enrollment->id)
+            ->whereNull('deleted_at')
+            ->exists();
+        if ($hasGrades) {
+            return $this->error(
+                'Cannot remove a student who already has recorded grades in this course.',
+                409,
+                'ENROLLMENT_HAS_GRADES',
+            );
         }
 
         $this->enrollmentService->drop($enrollment, $user?->id);

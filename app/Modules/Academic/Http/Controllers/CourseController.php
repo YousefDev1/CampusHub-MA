@@ -20,14 +20,25 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 final class CourseController extends BaseApiController
 {
     public function index(Request $request): JsonResponse
     {
+        $user = $request->user();
         $perPage = min(100, max(1, $request->integer('per_page', 15)));
         $query = Course::query()->with('department');
+
+        $scope = app(InstructorScopeService::class);
+        if ($user && $scope->isRestrictedInstructor($user)) {
+            $offeringIds = $scope->assignedOfferingIds($user);
+            $courseIds = $offeringIds !== []
+                ? CourseOffering::query()->whereIn('id', $offeringIds)->distinct()->pluck('course_id')->all()
+                : [];
+            $query->whereIn('id', $courseIds !== [] ? $courseIds : [0]);
+        }
 
         if ($request->filled('q')) {
             $search = trim($request->string('q')->toString());
@@ -72,9 +83,10 @@ final class CourseController extends BaseApiController
 
     public function destroy(Course $course): JsonResponse
     {
+        $course->forceFill(['is_active' => false])->save();
         $course->delete();
 
-        return $this->success(['message' => 'Course deleted successfully.']);
+        return $this->success(['message' => 'Course archived successfully.']);
     }
 
     public function materials(Request $request, string $course): JsonResponse
@@ -82,9 +94,16 @@ final class CourseController extends BaseApiController
         $user = $request->user();
         $offeringIds = $this->resolveOfferingIds($course);
 
-        $isAcademicStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'teaching_assistant');
+        $isAcademicStaff = $user && $user->hasRole('admin', 'instructor');
+        $scope = app(InstructorScopeService::class);
 
-        if (! $isAcademicStaff) {
+        if ($user && $scope->isRestrictedInstructor($user)) {
+            $assignedIds = $scope->assignedOfferingIds($user);
+            $offeringIds = array_values(array_intersect($offeringIds, $assignedIds));
+            if ($offeringIds === []) {
+                return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+            }
+        } elseif (! $isAcademicStaff) {
             $enrolledOfferingIds = $this->enrolledOfferingIdsForStudent($user, $offeringIds);
             if ($enrolledOfferingIds === []) {
                 return $this->error('You are not enrolled in this course offering.', 403, 'PERMISSION_DENIED');
@@ -96,6 +115,7 @@ final class CourseController extends BaseApiController
             ->where('institution_id', $user->institution_id)
             ->whereIn('course_offering_id', $offeringIds)
             ->when(! $isAcademicStaff, fn ($q) => $q->where('is_published', true))
+            ->when($request->filled('q'), fn ($q) => $q->where('title', 'like', '%'.trim($request->string('q')->toString()).'%'))
             ->latest('id')
             ->get();
 
@@ -115,15 +135,24 @@ final class CourseController extends BaseApiController
             if ($media) {
                 try {
                     $storage = Storage::disk($media->disk);
-                    $directUrl = in_array($media->disk, ['s3', 'r2'], true) && method_exists($storage, 'temporaryUrl')
-                        ? $storage->temporaryUrl($media->object_key, now()->addMinutes(15))
-                        : $storage->url($media->object_key);
+                    if (in_array($media->disk, ['s3', 'r2'], true) && method_exists($storage, 'temporaryUrl')) {
+                        $directUrl = $storage->temporaryUrl($media->object_key, now()->addMinutes(30));
+                    } elseif ($media->disk === 'local') {
+                        $directUrl = URL::temporarySignedRoute(
+                            'media.signed-download',
+                            now()->addMinutes(30),
+                            ['mediaId' => $media->public_id]
+                        );
+                    } else {
+                        $directUrl = $storage->url($media->object_key);
+                    }
                 } catch (\Throwable) {
                     $directUrl = null;
                 }
             }
 
             $fallbackUrl = url("/api/v1/courses/{$course}/materials/{$m->public_id}/download");
+            $externalUrl = property_exists($m, 'external_url') ? $m->external_url : null;
 
             return [
                 'id' => $m->public_id,
@@ -134,8 +163,9 @@ final class CourseController extends BaseApiController
                 'mime_type' => $media?->mime_type,
                 'size_bytes' => $media?->size_bytes,
                 'title' => $m->title,
+                'external_url' => $externalUrl,
                 'is_published' => (bool) $m->is_published,
-                'download_url' => $directUrl ?? $fallbackUrl,
+                'download_url' => $directUrl ?? ($externalUrl ?: $fallbackUrl),
                 'download_endpoint' => $fallbackUrl,
                 'created_at' => $this->formatIso8601Zulu($m->created_at),
             ];
@@ -182,11 +212,14 @@ final class CourseController extends BaseApiController
             }
         }
 
+        $externalUrl = ! empty($validated['external_url']) ? trim((string) $validated['external_url']) : null;
+
         $id = DB::table('course_materials')->insertGetId([
             'public_id' => (string) Str::ulid(),
             'institution_id' => $user->institution_id,
             'course_offering_id' => $offering->id,
             'media_file_id' => $mediaFileId,
+            'external_url' => $externalUrl,
             'title' => $validated['title'],
             'is_published' => $validated['is_published'] ?? true,
             'created_at' => now(),
@@ -194,14 +227,39 @@ final class CourseController extends BaseApiController
         ]);
 
         $material = DB::table('course_materials')->where('id', $id)->first();
+        $media = $mediaFileId ? MediaFile::query()->where('institution_id', $user->institution_id)->find($mediaFileId) : null;
+        $signedDownloadUrl = null;
+        if ($media) {
+            try {
+                $storage = Storage::disk($media->disk);
+                if (in_array($media->disk, ['s3', 'r2'], true) && method_exists($storage, 'temporaryUrl')) {
+                    $signedDownloadUrl = $storage->temporaryUrl($media->object_key, now()->addMinutes(30));
+                } elseif ($media->disk === 'local') {
+                    $signedDownloadUrl = URL::temporarySignedRoute(
+                        'media.signed-download',
+                        now()->addMinutes(30),
+                        ['mediaId' => $media->public_id]
+                    );
+                } else {
+                    $signedDownloadUrl = $storage->url($media->object_key);
+                }
+            } catch (\Throwable) {
+                $signedDownloadUrl = null;
+            }
+        }
 
         return $this->created([
             'id' => $material->public_id,
             'course_offering_id' => $material->course_offering_id,
             'media_file_id' => $material->media_file_id,
+            'media_public_id' => $media?->public_id,
+            'file_name' => $media?->original_name,
+            'mime_type' => $media?->mime_type,
+            'size_bytes' => $media?->size_bytes,
+            'external_url' => $material->external_url ?? null,
             'title' => $material->title,
             'is_published' => (bool) $material->is_published,
-            'download_url' => url("/api/v1/courses/{$course}/materials/{$material->public_id}/download"),
+            'download_url' => $signedDownloadUrl ?? ($material->external_url ?? null) ?: url("/api/v1/courses/{$course}/materials/{$material->public_id}/download"),
             'created_at' => $this->formatIso8601Zulu($material->created_at),
         ]);
     }
@@ -210,9 +268,16 @@ final class CourseController extends BaseApiController
     {
         $user = $request->user();
         $offeringIds = $this->resolveOfferingIds($course);
-        $isAcademicStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'teaching_assistant');
+        $isAcademicStaff = $user && $user->hasRole('admin', 'instructor');
+        $scope = app(InstructorScopeService::class);
 
-        if (! $isAcademicStaff) {
+        if ($user && $scope->isRestrictedInstructor($user)) {
+            $assignedIds = $scope->assignedOfferingIds($user);
+            $offeringIds = array_values(array_intersect($offeringIds, $assignedIds));
+            if ($offeringIds === []) {
+                return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
+            }
+        } elseif (! $isAcademicStaff) {
             $enrolledOfferingIds = $this->enrolledOfferingIdsForStudent($user, $offeringIds);
             if ($enrolledOfferingIds === []) {
                 return $this->error('You are not enrolled in this course offering.', 403, 'PERMISSION_DENIED');
@@ -231,16 +296,24 @@ final class CourseController extends BaseApiController
             return $this->error('Material not found.', 404, 'MATERIAL_NOT_FOUND');
         }
 
-        $downloadUrl = null;
+        $downloadUrl = property_exists($row, 'external_url') && $row->external_url ? $row->external_url : null;
         if ($row->media_file_id) {
             $media = MediaFile::query()
                 ->where('institution_id', $user->institution_id)
                 ->find($row->media_file_id);
             if ($media) {
                 $storage = Storage::disk($media->disk);
-                $downloadUrl = in_array($media->disk, ['s3', 'r2'], true) && method_exists($storage, 'temporaryUrl')
-                    ? $storage->temporaryUrl($media->object_key, now()->addMinutes(5))
-                    : $storage->url($media->object_key);
+                if (in_array($media->disk, ['s3', 'r2'], true) && method_exists($storage, 'temporaryUrl')) {
+                    $downloadUrl = $storage->temporaryUrl($media->object_key, now()->addMinutes(15));
+                } elseif ($media->disk === 'local') {
+                    $downloadUrl = URL::temporarySignedRoute(
+                        'media.signed-download',
+                        now()->addMinutes(15),
+                        ['mediaId' => $media->public_id]
+                    );
+                } else {
+                    $downloadUrl = $storage->url($media->object_key);
+                }
             }
         }
 

@@ -12,17 +12,14 @@ use App\Modules\Identity\Domain\Models\Institution;
 use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Domain\Traits\HasPublicId;
 use App\Shared\Domain\Traits\ScopedToInstitution;
-use App\Shared\EventSourcing\RecordsDomainEvents;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Enrollment extends Model
 {
     use HasFactory;
     use SoftDeletes;
     use HasPublicId;
-    use RecordsDomainEvents;
     use ScopedToInstitution;
 
     protected $fillable = [
@@ -59,11 +56,6 @@ class Enrollment extends Model
     public function courseSection(): BelongsTo
     {
         return $this->belongsTo(CourseSection::class);
-    }
-
-    public function statusHistory(): HasMany
-    {
-        return $this->hasMany(EnrollmentStatusHistory::class);
     }
 
     protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory

@@ -13,7 +13,7 @@ use App\Modules\Identity\Domain\Models\User;
 final class InstructorScopeService
 {
     /**
-     * Returns true when the user is an instructor or teaching assistant without broader administrative roles.
+     * Returns true when the user is an instructor without admin privileges.
      */
     public function isRestrictedInstructor(?User $user): bool
     {
@@ -21,11 +21,11 @@ final class InstructorScopeService
             return false;
         }
 
-        if ($user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'academic_advisor')) {
+        if ($user->hasRole('admin')) {
             return false;
         }
 
-        return $user->hasRole('instructor', 'teaching_assistant');
+        return $user->hasRole('instructor');
     }
 
     /**

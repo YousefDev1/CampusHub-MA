@@ -31,10 +31,12 @@ class RecordGradeRequest extends BaseFormRequest
             'course_offering_id' => ['required', 'integer', 'exists:course_offerings,id'],
             'student_id' => ['required', 'integer', 'exists:students,id'],
             'grading_scheme_id' => ['nullable', 'integer', 'exists:grading_schemes,id'],
-            'numeric_score' => ['required', 'numeric', 'min:0', 'max:100'],
+            'coursework_score' => ['nullable', 'numeric', 'min:0', 'max:40'],
+            'final_score' => ['nullable', 'numeric', 'min:0', 'max:60'],
+            'numeric_score' => ['required_without_all:coursework_score,final_score', 'nullable', 'numeric', 'min:0', 'max:100'],
             'letter_grade' => ['nullable', 'string', 'max:10'],
             'grade_points' => ['nullable', 'numeric', 'min:0', 'max:10'],
-            'status' => ['sometimes', 'string', 'in:draft,approved'],
+            'status' => ['sometimes', 'string', 'in:draft,submitted,approved,published'],
             'reason' => ['nullable', 'string', 'max:500'],
         ];
     }

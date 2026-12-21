@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Academic\Http\Requests;
 
 use App\Shared\Http\Requests\BaseFormRequest;
+use Illuminate\Validation\Rule;
 
 final class StoreCourseRequest extends BaseFormRequest
 {
@@ -35,9 +36,15 @@ final class StoreCourseRequest extends BaseFormRequest
         return [
             'institution_id' => ['required', 'integer', 'exists:institutions,id'],
             'department_id' => ['required', 'integer', $this->scopedExists('departments')],
-            'code' => ['required', 'string', 'max:64'],
-            'title' => ['required', 'string', 'max:255'],
-            'credits' => ['required', 'numeric', 'min:0', 'max:99.99'],
+            'code' => [
+                'required',
+                'string',
+                'min:2',
+                'max:64',
+                Rule::unique('courses', 'code')->where('institution_id', $this->input('institution_id')),
+            ],
+            'title' => ['required', 'string', 'min:2', 'max:255'],
+            'credits' => ['required', 'numeric', 'min:1', 'max:12'],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }
