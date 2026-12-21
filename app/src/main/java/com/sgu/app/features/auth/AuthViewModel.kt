@@ -73,6 +73,23 @@ class AuthViewModel @Inject constructor(
         _uiState.update { it.copy(authError = null) }
     }
 
+    fun loadPublicCatalogIfNeeded() {
+        val service = syncService ?: return
+        if (snapshotStore.current().faculties.isNotEmpty()) return
+        viewModelScope.launch {
+            val res = service.fetchPublicOrganizationCatalog()
+            if (res is ApiResult.Success) {
+                val (facs, deps) = res.data
+                snapshotStore.update { data ->
+                    data.copy(
+                        faculties = facs.ifEmpty { data.faculties },
+                        departments = deps.ifEmpty { data.departments },
+                    )
+                }
+            }
+        }
+    }
+
     fun loginWithCredentials(
         identifier: String,
         password: String,

@@ -33,11 +33,13 @@ internal fun AdminSimpleCrudContent(
     // 0=Users, 1=Courses, 2=Enrollments, 3=Announcements
     val selectedTab = (fixedSectionTab ?: uiState.roleManageTab).coerceIn(0, 3)
     var userRoleFilter by remember { mutableIntStateOf(0) }
+    var courseArchiveTab by remember { mutableIntStateOf(0) } // 0=Active, 1=Archived
+    var courseFacultyFilterId by remember { mutableStateOf("ALL") }
     var enrollmentCourseFilterId by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var visibleUsersCount by remember(query, userRoleFilter) { mutableIntStateOf(10) }
-    var visibleCoursesCount by remember(query) { mutableIntStateOf(6) }
-    var visibleEnrCoursesCount by remember(query) { mutableIntStateOf(6) }
+    var visibleCoursesCount by remember(query, courseArchiveTab, courseFacultyFilterId) { mutableIntStateOf(8) }
+    var visibleEnrCoursesCount by remember(query, courseFacultyFilterId) { mutableIntStateOf(8) }
     var visibleEnrollmentsCount by remember(enrollmentCourseFilterId, query) { mutableIntStateOf(10) }
     var visibleNoticesCount by remember(query) { mutableIntStateOf(10) }
 
@@ -47,6 +49,7 @@ internal fun AdminSimpleCrudContent(
     var editingCourse by remember { mutableStateOf<Course?>(null) }
     var showEnrollmentSheet by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<DeleteTarget?>(null) }
+    var pendingRestoreCourse by remember { mutableStateOf<Course?>(null) }
     var pendingUserToggle by remember { mutableStateOf<User?>(null) }
 
     LaunchedEffect(uiState.usersHasMore) {
@@ -80,11 +83,39 @@ internal fun AdminSimpleCrudContent(
             roleMatches && textMatches
         }
     }
-    val filteredCourses = remember(uiState.data.courses, query) {
+    val departmentFacultyById = remember(uiState.data.departments) {
+        uiState.data.departments.associate { it.id to it.facultyId }
+    }
+    val activeCoursesByFaculty = remember(uiState.data.courses, courseFacultyFilterId, departmentFacultyById) {
+        if (courseFacultyFilterId == "ALL") uiState.data.courses
+        else uiState.data.courses.filter { c ->
+            val fid = c.facultyId.ifBlank { departmentFacultyById[c.departmentId].orEmpty() }
+            fid == courseFacultyFilterId
+        }
+    }
+    val archivedCoursesByFaculty = remember(uiState.data.archivedCourses, courseFacultyFilterId, departmentFacultyById) {
+        if (courseFacultyFilterId == "ALL") uiState.data.archivedCourses
+        else uiState.data.archivedCourses.filter { c ->
+            val fid = c.facultyId.ifBlank { departmentFacultyById[c.departmentId].orEmpty() }
+            fid == courseFacultyFilterId
+        }
+    }
+    val filteredCourses = remember(activeCoursesByFaculty, archivedCoursesByFaculty, courseArchiveTab, query) {
+        val source = if (courseArchiveTab == 1) archivedCoursesByFaculty else activeCoursesByFaculty
         val trimmed = query.trim()
         val q = trimmed.lowercase()
-        if (q.isEmpty()) uiState.data.courses
-        else uiState.data.courses.filter {
+        if (q.isEmpty()) source
+        else source.filter {
+            it.code.lowercase().contains(q) ||
+                it.nameEn.lowercase().contains(q) ||
+                it.nameAr.contains(trimmed)
+        }
+    }
+    val filteredEnrollmentCourses = remember(activeCoursesByFaculty, query) {
+        val trimmed = query.trim()
+        val q = trimmed.lowercase()
+        if (q.isEmpty()) activeCoursesByFaculty
+        else activeCoursesByFaculty.filter {
             it.code.lowercase().contains(q) ||
                 it.nameEn.lowercase().contains(q) ||
                 it.nameAr.contains(trimmed)
@@ -121,7 +152,7 @@ internal fun AdminSimpleCrudContent(
 
     val canAdd =
         !uiState.isOffline && !adminUiState.isMutating &&
-            (selectedTab == 0 || selectedTab == 1 || (selectedTab == 2 && selectedEnrollmentCourse != null))
+            (selectedTab == 0 || (selectedTab == 1 && courseArchiveTab == 0) || (selectedTab == 2 && selectedEnrollmentCourse != null))
 
     val topBarTitle = when {
         selectedTab == 2 && selectedEnrollmentCourse != null -> selectedEnrollmentCourse.code
@@ -222,6 +253,32 @@ internal fun AdminSimpleCrudContent(
                     ),
                     selectedIndex = userRoleFilter,
                     onSelected = { userRoleFilter = it },
+                )
+            }
+        }
+        if (selectedTab == 1) {
+            item(key = "course_archive_tabs") {
+                SguSegmentedControl(
+                    options = listOf(
+                        bi("Active (${activeCoursesByFaculty.size})", "النشطة (${activeCoursesByFaculty.size})"),
+                        bi("Archived (${archivedCoursesByFaculty.size})", "المؤرشفة (${archivedCoursesByFaculty.size})"),
+                    ),
+                    selectedIndex = courseArchiveTab,
+                    onOptionSelected = { courseArchiveTab = it; query = "" },
+                )
+            }
+        }
+        if ((selectedTab == 1 || (selectedTab == 2 && selectedEnrollmentCourse == null)) && uiState.data.faculties.isNotEmpty()) {
+            item(key = "faculty_filters") {
+                val facOptions = listOf("ALL" to bi("All Faculties", "كل الكليات")) +
+                    uiState.data.faculties.map { it.id to it.code.ifBlank { it.nameEn } }
+                val selectedIdx = facOptions.indexOfFirst { it.first == courseFacultyFilterId }.coerceAtLeast(0)
+                SguFilterChipRow(
+                    options = facOptions.map { it.second },
+                    selectedIndex = selectedIdx,
+                    onSelected = { idx ->
+                        courseFacultyFilterId = facOptions.getOrNull(idx)?.first ?: "ALL"
+                    },
                 )
             }
         }
@@ -335,49 +392,85 @@ internal fun AdminSimpleCrudContent(
                 if (filteredCourses.isEmpty()) {
                     item(key = "empty_crs") {
                         when {
-                            uiState.data.courses.isEmpty() && uiState.isInitialOrRouteLoading -> Unit
+                            courseArchiveTab == 0 && uiState.data.courses.isEmpty() && uiState.isInitialOrRouteLoading -> Unit
                             uiState.isOffline && query.isBlank() -> OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
                             else -> EmptyStateView(
-                                title = bi("No courses found", "لا توجد مقررات"),
-                                description = bi("Pull down to refresh.", "اسحب للأسفل للتحديث."),
+                                title = if (courseArchiveTab == 1) {
+                                    bi("No archived courses", "لا توجد مقررات مؤرشفة")
+                                } else {
+                                    bi("No courses found", "لا توجد مقررات")
+                                },
+                                description = if (courseArchiveTab == 1) {
+                                    bi("Archived (soft-deleted) courses will appear here so you can restore them anytime.", "تظهر هنا المقررات المؤرشفة (المحذوفة مؤقتاً) لتتمكن من استعادتها في أي وقت.")
+                                } else {
+                                    bi("Pull down to refresh or tap + to add a course.", "اسحب للأسفل للتحديث أو اضغط + لإضافة مقرر.")
+                                },
                             )
                         }
                     }
                 } else {
                     val pagedCourses = filteredCourses.take(visibleCoursesCount)
                     val rows = pagedCourses.chunked(2)
-                    items(rows, key = { row -> "adm_crs_" + row.joinToString("_") { it.id } }) { pair ->
+                    items(rows, key = { row -> "adm_crs_" + courseArchiveTab + "_" + row.joinToString("_") { it.id } }) { pair ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
                         ) {
                             pair.forEach { course ->
+                                val deptLabel = (if (uiState.isArabic) course.departmentAr else course.departmentEn)
+                                    .ifBlank { course.facultyCode }
+                                val sub = listOf(deptLabel, "${course.credits} ${bi("cr", "س")}")
+                                    .filter { it.isNotBlank() }
+                                    .joinToString(" • ")
                                 CourseGridCard(
                                     code = course.code,
                                     title = if (uiState.isArabic) course.nameAr else course.nameEn,
-                                    subtitle = "${if (uiState.isArabic) course.departmentAr else course.departmentEn} • ${course.credits} ${bi("cr", "س")}",
-                                    onClick = { appState.navigateTo(SguRoute.CourseDetail(course.id)) },
+                                    subtitle = sub,
+                                    badge = if (courseArchiveTab == 1) bi("Archived", "مؤرشف") else null,
+                                    onClick = {
+                                        if (courseArchiveTab == 0) {
+                                            appState.navigateTo(SguRoute.CourseDetail(course.id))
+                                        } else {
+                                            pendingRestoreCourse = course
+                                        }
+                                    },
                                     modifier = Modifier.weight(1f),
                                     topEndActions = {
-                                        IconButton(
-                                            onClick = { editingCourse = course; showCourseSheet = true },
-                                            enabled = !adminUiState.isMutating,
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Edit,
-                                                contentDescription = bi("Edit course", "تعديل المقرر"),
-                                                tint = Color.White,
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = { pendingDelete = DeleteTarget(DeleteKind.COURSE, course.id, course.code) },
-                                            enabled = !adminUiState.isMutating,
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Archive,
-                                                contentDescription = bi("Archive course", "أرشفة المقرر"),
-                                                tint = Color.White.copy(alpha = 0.9f),
-                                            )
+                                        if (courseArchiveTab == 1) {
+                                            TextButton(
+                                                onClick = { pendingRestoreCourse = course },
+                                                enabled = !adminUiState.isMutating,
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                            ) {
+                                                Text(
+                                                    text = bi("Restore", "استعادة"),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = SguSurfaceTheme.colors.iconAccent,
+                                                )
+                                            }
+                                        } else {
+                                            TextButton(
+                                                onClick = { editingCourse = course; showCourseSheet = true },
+                                                enabled = !adminUiState.isMutating,
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                            ) {
+                                                Text(
+                                                    text = bi("Edit", "تعديل"),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = SguSurfaceTheme.colors.textPrimary,
+                                                )
+                                            }
+                                            TextButton(
+                                                onClick = { pendingDelete = DeleteTarget(DeleteKind.COURSE, course.id, course.code) },
+                                                enabled = !adminUiState.isMutating,
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                            ) {
+                                                Text(
+                                                    text = bi("Archive", "أرشفة"),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.error,
+                                                )
+                                            }
                                         }
                                     },
                                 )
@@ -392,7 +485,7 @@ internal fun AdminSimpleCrudContent(
                             shownCount = pagedCourses.size,
                             totalCount = filteredCourses.size,
                             hasMore = pagedCourses.size < filteredCourses.size,
-                            onLoadMore = { visibleCoursesCount += 6 },
+                            onLoadMore = { visibleCoursesCount += 8 },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -400,7 +493,7 @@ internal fun AdminSimpleCrudContent(
             }
             2 -> {
                 if (selectedEnrollmentCourse == null) {
-                    if (filteredCourses.isEmpty()) {
+                    if (filteredEnrollmentCourses.isEmpty()) {
                         item(key = "empty_enr_courses") {
                             when {
                                 uiState.data.courses.isEmpty() && uiState.isInitialOrRouteLoading -> Unit
@@ -412,7 +505,7 @@ internal fun AdminSimpleCrudContent(
                             }
                         }
                     } else {
-                        val pagedEnrCourses = filteredCourses.take(visibleEnrCoursesCount)
+                        val pagedEnrCourses = filteredEnrollmentCourses.take(visibleEnrCoursesCount)
                         val rows = pagedEnrCourses.chunked(2)
                         items(rows, key = { row -> "enr_crs_" + row.joinToString("_") { it.id } }) { pair ->
                             Row(
@@ -445,9 +538,9 @@ internal fun AdminSimpleCrudContent(
                         item(key = "enr_courses_pagination") {
                             PaginationFooter(
                                 shownCount = pagedEnrCourses.size,
-                                totalCount = filteredCourses.size,
-                                hasMore = pagedEnrCourses.size < filteredCourses.size,
-                                onLoadMore = { visibleEnrCoursesCount += 6 },
+                                totalCount = filteredEnrollmentCourses.size,
+                                hasMore = pagedEnrCourses.size < filteredEnrollmentCourses.size,
+                                onLoadMore = { visibleEnrCoursesCount += 8 },
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -612,6 +705,7 @@ internal fun AdminSimpleCrudContent(
     if (showCourseSheet) {
         AdminCourseFormSheet(
             editing = editingCourse,
+            faculties = uiState.data.faculties,
             departments = uiState.data.departments,
             isArabic = uiState.isArabic,
             isMutating = adminUiState.isMutating,
@@ -644,7 +738,7 @@ internal fun AdminSimpleCrudContent(
         }
         AdminEnrollmentFormSheet(
             students = studentUsers,
-            courses = uiState.data.courses,
+            courses = activeCoursesByFaculty.ifEmpty { uiState.data.courses },
             initialCourse = selectedEnrollmentCourse,
             existingEnrollments = uiState.data.enrollmentRecords,
             isArabic = uiState.isArabic,
@@ -652,10 +746,26 @@ internal fun AdminSimpleCrudContent(
             onDismiss = { if (!adminUiState.isMutating) showEnrollmentSheet = false },
             onSubmit = { student, course ->
                 adminViewModel.createEnrollment(
-                    studentId = student.id,
+                    studentId = student.studentNumericId.ifBlank { student.id },
                     courseOfferingId = course.offeringId.ifBlank { course.id },
                 ) { ok -> if (ok) showEnrollmentSheet = false }
             },
+        )
+    }
+
+    pendingRestoreCourse?.let { course ->
+        SguConfirmationDialog(
+            title = bi("Restore course?", "استعادة المقرر؟"),
+            message = bi(
+                "Restore \"${course.code} — ${course.nameEn}\" back to active courses?",
+                "هل تريد استعادة مقرر \"${course.code} — ${course.nameAr}\" إلى المقررات النشطة؟",
+            ),
+            confirmLabel = bi("Restore", "استعادة"),
+            onConfirm = {
+                pendingRestoreCourse = null
+                adminViewModel.restoreCourse(course.id)
+            },
+            onDismiss = { pendingRestoreCourse = null },
         )
     }
 
@@ -856,6 +966,7 @@ private fun AdminUserFormSheet(
 @Composable
 private fun AdminCourseFormSheet(
     editing: Course?,
+    faculties: List<FacultyItem>,
     departments: List<DepartmentItem>,
     isArabic: Boolean,
     isMutating: Boolean,
@@ -863,10 +974,28 @@ private fun AdminCourseFormSheet(
     onSubmit: (CourseFormData) -> Unit,
 ) {
     val isCreate = editing == null
-    var code by remember { mutableStateOf(editing?.code.orEmpty()) }
-    var title by remember { mutableStateOf(editing?.let { if (isArabic) it.nameAr else it.nameEn }.orEmpty()) }
-    var credits by remember { mutableStateOf(editing?.credits?.toString().orEmpty()) }
-    var department by remember { mutableStateOf<DepartmentItem?>(null) }
+    var code by remember(editing) { mutableStateOf(editing?.code.orEmpty()) }
+    var title by remember(editing) { mutableStateOf(editing?.let { if (isArabic) it.nameAr else it.nameEn }.orEmpty()) }
+    var credits by remember(editing) { mutableStateOf(editing?.credits?.toString().orEmpty()) }
+    val initialDept = remember(editing, departments) {
+        editing?.let { ed ->
+            departments.firstOrNull { it.id == ed.departmentId || it.nameEn.equals(ed.departmentEn, ignoreCase = true) }
+        } ?: departments.firstOrNull()
+    }
+    var selectedFaculty by remember(editing, faculties, initialDept) {
+        val fid = editing?.facultyId?.takeIf { it.isNotBlank() } ?: initialDept?.facultyId
+        mutableStateOf(faculties.firstOrNull { it.id == fid } ?: faculties.firstOrNull())
+    }
+    val filteredDepartments = remember(departments, selectedFaculty) {
+        val fid = selectedFaculty?.id
+        if (fid.isNullOrBlank()) departments
+        else departments.filter { it.facultyId == fid }.ifEmpty { departments }
+    }
+    var department by remember(editing, selectedFaculty, filteredDepartments) {
+        mutableStateOf(
+            initialDept?.takeIf { it in filteredDepartments } ?: filteredDepartments.firstOrNull()
+        )
+    }
     var formError by remember { mutableStateOf<String?>(null) }
 
     val errCode = bi("Enter a valid course code (2–20 characters).", "أدخل كود المقرر (من 2 إلى 20 حرفاً).")
@@ -902,15 +1031,31 @@ private fun AdminCourseFormSheet(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             enabled = !isMutating,
         )
+        if (faculties.isNotEmpty()) {
+            Spacer(Modifier.height(SguSpacing.sm))
+            SguDropdownField(
+                label = bi("Faculty", "الكلية"),
+                options = faculties,
+                selectedOption = selectedFaculty,
+                onOptionSelected = { fac ->
+                    selectedFaculty = fac
+                    department = departments.firstOrNull { it.facultyId == fac.id }
+                    formError = null
+                },
+                optionLabel = { if (isArabic) it.nameAr else it.nameEn },
+                enabled = !isMutating,
+                placeholder = bi("Select a faculty", "اختر الكلية"),
+            )
+        }
         Spacer(Modifier.height(SguSpacing.sm))
         SguDropdownField(
             label = bi("Department", "القسم"),
-            options = departments,
+            options = filteredDepartments,
             selectedOption = department,
             onOptionSelected = { department = it; formError = null },
             optionLabel = { if (isArabic) it.nameAr else it.nameEn },
             enabled = !isMutating,
-            placeholder = if (departments.isEmpty()) {
+            placeholder = if (filteredDepartments.isEmpty()) {
                 bi("No departments", "لا توجد أقسام")
             } else {
                 bi("Select a department", "اختر القسم")
@@ -1046,6 +1191,7 @@ private fun AdminEnrollmentFormSheet(
                         student.nameEn.lowercase() in enrolledStudentKeysForCourse
                     val subtitle = buildString {
                         if (student.universityId.isNotBlank()) append("${student.universityId} • ")
+                        if (student.facultyEn.isNotBlank()) append("${student.facultyEn} • ")
                         append(student.email)
                     }
                     SguEntityCard(

@@ -86,6 +86,8 @@ class AcademicViewModel @Inject constructor(
     fun loadCourseDetailsIfNeeded(courseId: String) {
         if (isOffline()) return
         val course = snapshotStore.current().courses.firstOrNull { it.id == courseId } ?: return
+        val isStudent = userSessionStore.state.value.currentUser.role == UserRole.STUDENT
+        if (isStudent && !course.isEnrolled) return
         val offeringId = course.offeringId.ifBlank { course.id }
         executor.launch(
             scope = viewModelScope,
@@ -182,6 +184,7 @@ class AcademicViewModel @Inject constructor(
                             )
                         }
                         setBanner("Course added to your schedule.", "تم تسجيل المقرر في جدولك.")
+                        loadCourseDetailsIfNeeded(courseId)
                     }
                     else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
                 }
@@ -582,6 +585,127 @@ class AcademicViewModel @Inject constructor(
                             )
                         }
                         setBanner("Grade unpublished and moved to draft.", "تم إلغاء نشر الدرجة وتحويلها لمسودة.")
+                        onComplete(true)
+                    }
+                    else -> {
+                        if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                        onComplete(false)
+                    }
+                }
+            } finally {
+                _uiState.update { it.copy(isMutating = false) }
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Timetable CRUD (Admin)
+    // -----------------------------------------------------------------------
+
+    fun createTimetableSlot(
+        courseId: String,
+        roomId: String,
+        instructorId: String?,
+        dayOfWeek: Int,
+        startsAt: String,
+        endsAt: String,
+        onComplete: (Boolean, String?) -> Unit = { _, _ -> },
+    ) {
+        executor.launch(
+            scope = viewModelScope,
+            actionKey = "create_tt_${courseId}_${dayOfWeek}_$startsAt",
+            isOffline = ::isOffline,
+            currentGeneration = userSessionStore::currentGeneration,
+            onOffline = { setOfflineBanner(); onComplete(false, "Offline") },
+            onDuplicate = { onComplete(false, null) },
+        ) { opGeneration ->
+            _uiState.update { it.copy(isMutating = true) }
+            try {
+                when (val res = syncService!!.createTimetableSlot(courseId, roomId, instructorId, dayOfWeek, startsAt, endsAt)) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
+                        val created = res.data
+                        snapshotStore.update { data ->
+                            data.copy(timetable = listOf(created) + data.timetable.filterNot { it.id == created.id })
+                        }
+                        setBanner("Class session scheduled.", "تمت إضافة موعد المحاضرة بنجاح.")
+                        onComplete(true, null)
+                    }
+                    else -> {
+                        val err = SguErrorFormatter.formatFailure(res)?.first
+                        if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                        onComplete(false, err)
+                    }
+                }
+            } finally {
+                _uiState.update { it.copy(isMutating = false) }
+            }
+        }
+    }
+
+    fun updateTimetableSlot(
+        sessionId: String,
+        courseId: String?,
+        roomId: String?,
+        instructorId: String?,
+        dayOfWeek: Int?,
+        startsAt: String?,
+        endsAt: String?,
+        onComplete: (Boolean, String?) -> Unit = { _, _ -> },
+    ) {
+        executor.launch(
+            scope = viewModelScope,
+            actionKey = "update_tt_$sessionId",
+            isOffline = ::isOffline,
+            currentGeneration = userSessionStore::currentGeneration,
+            onOffline = { setOfflineBanner(); onComplete(false, "Offline") },
+            onDuplicate = { onComplete(false, null) },
+        ) { opGeneration ->
+            _uiState.update { it.copy(isMutating = true) }
+            try {
+                when (val res = syncService!!.updateTimetableSlot(sessionId, courseId, roomId, instructorId, dayOfWeek, startsAt, endsAt)) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
+                        val updated = res.data
+                        snapshotStore.update { data ->
+                            data.copy(timetable = data.timetable.map { if (it.id == sessionId) updated else it })
+                        }
+                        setBanner("Class session updated.", "تم تحديث موعد المحاضرة بنجاح.")
+                        onComplete(true, null)
+                    }
+                    else -> {
+                        val err = SguErrorFormatter.formatFailure(res)?.first
+                        if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                        onComplete(false, err)
+                    }
+                }
+            } finally {
+                _uiState.update { it.copy(isMutating = false) }
+            }
+        }
+    }
+
+    fun deleteTimetableSlot(
+        sessionId: String,
+        onComplete: (Boolean) -> Unit = {},
+    ) {
+        executor.launch(
+            scope = viewModelScope,
+            actionKey = "delete_tt_$sessionId",
+            isOffline = ::isOffline,
+            currentGeneration = userSessionStore::currentGeneration,
+            onOffline = { setOfflineBanner(); onComplete(false) },
+            onDuplicate = { onComplete(false) },
+        ) { opGeneration ->
+            _uiState.update { it.copy(isMutating = true) }
+            try {
+                when (val res = syncService!!.deleteTimetableSlot(sessionId)) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
+                        snapshotStore.update { data ->
+                            data.copy(timetable = data.timetable.filterNot { it.id == sessionId })
+                        }
+                        setBanner("Class session removed.", "تم حذف موعد المحاضرة.")
                         onComplete(true)
                     }
                     else -> {

@@ -27,8 +27,17 @@ private data class RoleKpiMetric(
     val onClick: (() -> Unit)? = null,
 )
 
+private data class QuickDestination(
+    val titleEn: String,
+    val titleAr: String,
+    val subtitleEn: String,
+    val subtitleAr: String,
+    val onClick: () -> Unit,
+)
+
 /**
- * Lightweight, KPI-focused Home Dashboard shared by Admin and Instructor roles.
+ * Clean KPI-focused Home Dashboard shared by Admin and Instructor roles
+ * with direct 1-tap navigation to every core tool.
  */
 @Composable
 fun RoleDashboardScreen(
@@ -52,7 +61,7 @@ fun RoleDashboardScreen(
             val totalEnrollments = stats?.totalEnrollments ?: data.enrollmentRecords.size
             listOf(
                 RoleKpiMetric("Total Users", "إجمالي المستخدمين", totalUsers.toString(), Icons.Filled.ManageAccounts, primary) { appState.selectBottomTab(SguRoute.AdminUsers) },
-                RoleKpiMetric("Courses", "المقررات", totalCourses.toString(), Icons.Filled.School, semantic.success) { appState.selectBottomTab(SguRoute.AdminCourses) },
+                RoleKpiMetric("Active Courses", "المقررات النشطة", totalCourses.toString(), Icons.Filled.School, semantic.success) { appState.selectBottomTab(SguRoute.AdminCourses) },
                 RoleKpiMetric("Enrollments", "التسجيلات", totalEnrollments.toString(), Icons.AutoMirrored.Filled.FactCheck, primary) { appState.selectBottomTab(SguRoute.AdminEnrollments) },
                 RoleKpiMetric("Announcements", "الإعلانات", publishedNotices.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) }
             )
@@ -65,12 +74,97 @@ fun RoleDashboardScreen(
         UserRole.STUDENT -> emptyList()
     }
 
+    val destinations = when (role) {
+        UserRole.ADMIN -> listOf(
+            QuickDestination(
+                titleEn = "Timetable Management",
+                titleAr = "إدارة الجدول الدراسي",
+                subtitleEn = "Schedule slots by faculty & detect room/time conflicts",
+                subtitleAr = "إضافة وتعديل وحذف المواعيد حسب الكلية مع فحص التعارضات",
+                onClick = { appState.navigateTo(SguRoute.Timetable) },
+            ),
+            QuickDestination(
+                titleEn = "Courses & Archive",
+                titleAr = "المقررات والأرشيف",
+                subtitleEn = "Add, edit, soft-delete or restore archived courses (${data.archivedCourses.size})",
+                subtitleAr = "إدارة المقررات النشطة واستعادة المقررات المؤرشفة (${data.archivedCourses.size})",
+                onClick = { appState.selectBottomTab(SguRoute.AdminCourses) },
+            ),
+            QuickDestination(
+                titleEn = "Student Enrollments",
+                titleAr = "تسجيل الطلاب بالمقررات",
+                subtitleEn = "Enroll or drop students per course & faculty",
+                subtitleAr = "إضافة وإزالة الطلاب حسب المقرر والكلية",
+                onClick = { appState.selectBottomTab(SguRoute.AdminEnrollments) },
+            ),
+            QuickDestination(
+                titleEn = "Users & Access",
+                titleAr = "المستخدمون والصلاحيات",
+                subtitleEn = "Manage students, instructors, and suspend/activate accounts",
+                subtitleAr = "إدارة الطلاب والمعيدين وإيقاف أو تفعيل الحسابات",
+                onClick = { appState.selectBottomTab(SguRoute.AdminUsers) },
+            ),
+            QuickDestination(
+                titleEn = "Announcements",
+                titleAr = "الإعلانات",
+                subtitleEn = "Publish, pin & filter announcements",
+                subtitleAr = "نشر وتثبيت وتصفية الإعلانات",
+                onClick = { appState.navigateTo(SguRoute.AnnouncementsFeed) },
+            ),
+            QuickDestination(
+                titleEn = "Campus Events",
+                titleAr = "الفعاليات الجامعية",
+                subtitleEn = "Create & manage events and RSVPs",
+                subtitleAr = "إنشاء وإدارة الفعاليات والحضور",
+                onClick = { appState.navigateTo(SguRoute.EventsList) },
+            ),
+        )
+        UserRole.TEACHING_ASSISTANT -> listOf(
+            QuickDestination(
+                titleEn = "My Courses & Materials",
+                titleAr = "مقرراتي والمحتوى",
+                subtitleEn = "Upload files, links & manage assigned courses",
+                subtitleAr = "رفع الملفات والروابط وإدارة المقررات المسندة",
+                onClick = { appState.selectBottomTab(SguRoute.InstructorCourses) },
+            ),
+            QuickDestination(
+                titleEn = "Coursework Grades",
+                titleAr = "رصد أعمال السنة",
+                subtitleEn = "Enter coursework scores (0–40) & publish",
+                subtitleAr = "إدخال درجات أعمال السنة (0–40) ونشرها",
+                onClick = { appState.selectBottomTab(SguRoute.InstructorGrades) },
+            ),
+            QuickDestination(
+                titleEn = "Teaching Timetable",
+                titleAr = "جدول المحاضرات",
+                subtitleEn = "View your weekly teaching schedule offline",
+                subtitleAr = "عرض جدولك الأسبوعي بدون إنترنت",
+                onClick = { appState.navigateTo(SguRoute.Timetable) },
+            ),
+            QuickDestination(
+                titleEn = "Announcements",
+                titleAr = "الإعلانات",
+                subtitleEn = "Post notices for your courses, department or faculty",
+                subtitleAr = "نشر إعلانات لمقرراتك أو قسمك أو كليتك",
+                onClick = { appState.selectBottomTab(SguRoute.AnnouncementsFeed) },
+            ),
+            QuickDestination(
+                titleEn = "Campus Events",
+                titleAr = "الفعاليات الجامعية",
+                subtitleEn = "Browse or create campus events",
+                subtitleAr = "تصفح أو إنشاء الفعاليات الجامعية",
+                onClick = { appState.navigateTo(SguRoute.EventsList) },
+            ),
+        )
+        UserRole.STUDENT -> emptyList()
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
             SguTopBar(
-                title = bi("Welcome, ${user.nameEn}", "مرحباً، ${user.displayName(true)}"),
+                title = user.displayName(uiState.isArabic),
                 subtitle = bi(role.displayNameEn, role.displayNameAr),
                 actions = {
                     IconButton(onClick = { appState.refreshCurrentScreen() }) {
@@ -101,7 +195,7 @@ fun RoleDashboardScreen(
     ) {
         item(key = "kpi_title") {
             Text(
-                text = bi("Key Statistics", "أهم الإحصائيات"),
+                text = bi("Overview", "نظرة عامة"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -115,40 +209,12 @@ fun RoleDashboardScreen(
 
         item(key = "kpi_grid") {
             if (!isInitialLoading && kpis.size == 3) {
-            Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
-                ) {
-                    kpis.take(2).forEach { metric ->
-                        SguStatTileCard(
-                            icon = metric.icon,
-                            value = metric.value,
-                            label = bi(metric.labelEn, metric.labelAr),
-                            tint = metric.tint,
-                            modifier = Modifier.weight(1f),
-                            onClick = metric.onClick
-                        )
-                    }
-                }
-                val third = kpis[2]
-                SguStatTileCard(
-                    icon = third.icon,
-                    value = third.value,
-                    label = bi(third.labelEn, third.labelAr),
-                    tint = third.tint,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = third.onClick
-                )
-            }
-            } else {
-            Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
-                kpis.chunked(2).forEach { rowItems ->
+                Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
                     ) {
-                        rowItems.forEach { metric ->
+                        kpis.take(2).forEach { metric ->
                             SguStatTileCard(
                                 icon = metric.icon,
                                 value = metric.value,
@@ -158,54 +224,58 @@ fun RoleDashboardScreen(
                                 onClick = metric.onClick
                             )
                         }
-                        if (rowItems.size == 1) {
-                            Spacer(modifier = Modifier.weight(1f))
+                    }
+                    val third = kpis[2]
+                    SguStatTileCard(
+                        icon = third.icon,
+                        value = third.value,
+                        label = bi(third.labelEn, third.labelAr),
+                        tint = third.tint,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = third.onClick
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
+                    kpis.chunked(2).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
+                        ) {
+                            rowItems.forEach { metric ->
+                                SguStatTileCard(
+                                    icon = metric.icon,
+                                    value = metric.value,
+                                    label = bi(metric.labelEn, metric.labelAr),
+                                    tint = metric.tint,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = metric.onClick
+                                )
+                            }
+                            if (rowItems.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
                         }
                     }
                 }
             }
-            }
         }
 
-        item(key = "quick_actions") {
-            SguSurfaceCard(variant = SguCardVariant.Outlined) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(SguSpacing.md),
-                    verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)
-                ) {
-                    Text(
-                        text = bi("Quick Operations", "عمليات سريعة"),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = bi(
-                            "Pull down anywhere to refresh data manually from the server.",
-                            "اسحب الشاشة للأسفل في أي وقت لتحديث البيانات يدوياً من الخادم."
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    SguPrimaryButton(
-                        text = if (role == UserRole.ADMIN) {
-                            bi("Manage Users", "إدارة المستخدمين")
-                        } else {
-                            bi("Open Gradebook", "فتح سجل الدرجات")
-                        },
-                        onClick = {
-                            if (role == UserRole.ADMIN) {
-                                appState.selectBottomTab(SguRoute.AdminUsers)
-                            } else {
-                                appState.selectBottomTab(SguRoute.InstructorGrades)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
+        item(key = "quick_nav_title") {
+            Text(
+                text = bi("Quick Navigation", "الوصول السريع للأقسام"),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        items(destinations.size, key = { destinations[it].titleEn }) { index ->
+            val dest = destinations[index]
+            SguEntityCard(
+                title = bi(dest.titleEn, dest.titleAr),
+                subtitle = bi(dest.subtitleEn, dest.subtitleAr),
+                onClick = dest.onClick,
+            )
         }
     }
     }

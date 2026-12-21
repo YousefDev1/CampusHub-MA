@@ -2,16 +2,12 @@ package com.sgu.app.features.academic
 
 import java.util.Locale
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -25,8 +21,6 @@ private data class AcademicMenuTile(
     val titleAr: String,
     val subtitleEn: String,
     val subtitleAr: String,
-    val icon: ImageVector,
-    val accentColor: Color,
     val route: SguRoute
 )
 
@@ -39,33 +33,28 @@ fun CoursesListScreen(
     val isArabic = uiState.isArabic
     val user = uiState.currentUser
     val classesCount = uiState.data.timetable.size
+    val enrolledCount = uiState.data.courses.count { it.isEnrolled }
 
     val menuItems = listOf(
         AcademicMenuTile(
-            titleEn = "My Courses",
+            titleEn = "Courses",
             titleAr = "المقررات",
-            subtitleEn = "${uiState.data.courses.size} courses available",
-            subtitleAr = "${uiState.data.courses.size} مقرر متاح",
-            icon = Icons.Default.School,
-            accentColor = Color(0xFF7C3AED),
+            subtitleEn = if (enrolledCount > 0) "$enrolledCount enrolled · ${uiState.data.courses.size} faculty" else "${uiState.data.courses.size} faculty courses",
+            subtitleAr = if (enrolledCount > 0) "$enrolledCount مسجل · ${uiState.data.courses.size} بالكلية" else "${uiState.data.courses.size} مقرر بالكلية",
             route = SguRoute.MyCourses
         ),
         AcademicMenuTile(
             titleEn = "Timetable",
             titleAr = "الجدول الدراسي",
-            subtitleEn = if (classesCount > 0) "$classesCount classes" else "Weekly class schedule",
-            subtitleAr = if (classesCount > 0) "$classesCount محاضرة" else "الجدول الأسبوعي للمحاضرات",
-            icon = Icons.Default.CalendarMonth,
-            accentColor = Color(0xFF2563EB),
+            subtitleEn = if (classesCount > 0) "$classesCount classes" else "Weekly schedule",
+            subtitleAr = if (classesCount > 0) "$classesCount محاضرة" else "الجدول الأسبوعي",
             route = SguRoute.Timetable
         ),
         AcademicMenuTile(
             titleEn = "Grades",
             titleAr = "الدرجات",
-            subtitleEn = user.gpa?.let { "GPA ${String.format(Locale.US, "%.2f", it)} · Term results" } ?: "Midterm, practical & terms",
-            subtitleAr = user.gpa?.let { "المعدل ${String.format(Locale.US, "%.2f", it)} · نتائج الفصول" } ?: "الميدتيرم والعملي ودرجات الفصول",
-            icon = Icons.Default.Grade,
-            accentColor = Color(0xFF059669),
+            subtitleEn = user.gpa?.let { "GPA ${String.format(Locale.US, "%.2f", it)}" } ?: "Coursework & term results",
+            subtitleAr = user.gpa?.let { "المعدل ${String.format(Locale.US, "%.2f", it)}" } ?: "أعمال السنة والنتائج",
             route = SguRoute.GradesOverview
         )
     )
@@ -76,7 +65,8 @@ fun CoursesListScreen(
         topBar = {
             SguTopBar(
                 title = bi("Academics", "الشؤون الأكاديمية", isArabic = isArabic),
-                subtitle = bi("Grades, timetable & study tools", "الدرجات والجدول والأدوات الدراسية", isArabic = isArabic)
+                subtitle = user.facultyEn.takeIf { it.isNotBlank() }
+                    ?: bi("Courses, timetable & grades", "المقررات والجدول والدرجات", isArabic = isArabic)
             )
         }
     ) { innerPadding ->
@@ -126,44 +116,28 @@ private fun AcademicMenuGridCard(
     SguSurfaceCard(
         modifier = Modifier
             .fillMaxWidth()
-            .height(112.dp),
+            .heightIn(min = 92.dp),
         variant = SguCardVariant.Outlined,
         onClick = onClick
     ) {
         Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .background(surfaceColors.iconAccent.copy(alpha = 0.09f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = item.icon,
-                    contentDescription = null,
-                    tint = surfaceColors.iconAccent,
-                    modifier = Modifier.size(21.dp)
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = if (isArabic) item.titleAr else item.titleEn,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = surfaceColors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = if (isArabic) item.subtitleAr else item.subtitleEn,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = SguSurfaceTheme.colors.textSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                text = if (isArabic) item.titleAr else item.titleEn,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = surfaceColors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = if (isArabic) item.subtitleAr else item.subtitleEn,
+                style = MaterialTheme.typography.bodySmall,
+                color = surfaceColors.textSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

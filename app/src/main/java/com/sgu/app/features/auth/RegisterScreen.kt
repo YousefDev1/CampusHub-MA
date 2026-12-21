@@ -32,6 +32,7 @@ fun RegisterScreen(
 ) {
     val uiState by appState.uiState.collectAsStateWithLifecycle()
     val authUiState by authViewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { authViewModel.loadPublicCatalogIfNeeded() }
     val faculties = uiState.data.faculties
     val allDepartments = uiState.data.departments
 
@@ -39,11 +40,11 @@ fun RegisterScreen(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
-    var selectedFacultyId by remember { mutableStateOf(faculties.firstOrNull()?.id) }
+    var selectedFacultyId by remember(faculties) { mutableStateOf(faculties.firstOrNull()?.id) }
     val matchingDepartments = remember(selectedFacultyId, allDepartments) {
         allDepartments.filter { it.facultyId == selectedFacultyId }.ifEmpty { allDepartments }
     }
-    var selectedDepartmentId by remember(selectedFacultyId) {
+    var selectedDepartmentId by remember(selectedFacultyId, matchingDepartments) {
         mutableStateOf(matchingDepartments.firstOrNull()?.id)
     }
     var attemptedSubmit by remember { mutableStateOf(false) }

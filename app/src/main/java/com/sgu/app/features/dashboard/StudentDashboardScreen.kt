@@ -294,11 +294,6 @@ private fun StudentIdentityHeader(
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = bi("Welcome back,", "مرحباً بعودتك،"),
-                style = MaterialTheme.typography.labelMedium,
-                color = SguSurfaceTheme.colors.textSecondary
-            )
-            Text(
                 text = userName,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 color = SguSurfaceTheme.colors.textPrimary,

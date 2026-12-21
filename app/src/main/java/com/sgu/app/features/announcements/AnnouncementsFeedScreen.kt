@@ -41,9 +41,36 @@ fun AnnouncementsFeedScreen(
         mutableIntStateOf(10)
     }
 
+    val user = uiState.currentUser
+    val departmentFacultyById = remember(uiState.data.departments) {
+        uiState.data.departments.associate { it.id to it.facultyId }
+    }
+    val departmentFacultyByName = remember(uiState.data.departments) {
+        uiState.data.departments.associate { it.nameEn.lowercase() to it.facultyId }
+    }
+    val userFacultyId = remember(user, uiState.data.faculties, departmentFacultyById, departmentFacultyByName) {
+        user.facultyId.takeIf { it.isNotBlank() }
+            ?: user.departmentId.takeIf { it.isNotBlank() }?.let { departmentFacultyById[it] }
+            ?: uiState.data.faculties.firstOrNull {
+                it.nameEn.equals(user.facultyEn, ignoreCase = true) ||
+                    it.code.equals(user.facultyEn, ignoreCase = true)
+            }?.id
+            ?: departmentFacultyByName[user.departmentEn.lowercase()]
+    }
+    val scopedCourseOptions = remember(uiState.data.courses, user.role, userFacultyId, departmentFacultyById) {
+        if (user.role == UserRole.ADMIN || userFacultyId.isNullOrBlank()) {
+            uiState.data.courses
+        } else {
+            uiState.data.courses.filter { c ->
+                val cFacId = c.facultyId.ifBlank { departmentFacultyById[c.departmentId].orEmpty() }
+                cFacId.isBlank() || cFacId == userFacultyId
+            }
+        }
+    }
+
     val selectedCourseId = announcementsUiState.selectedCourseId
-    val selectedCourse = remember(uiState.data.courses, selectedCourseId) {
-        uiState.data.courses.firstOrNull { it.id == selectedCourseId }
+    val selectedCourse = remember(scopedCourseOptions, selectedCourseId) {
+        scopedCourseOptions.firstOrNull { it.id == selectedCourseId }
     }
 
     val scopes: List<AnnouncementScope?> = listOf(
@@ -199,10 +226,10 @@ fun AnnouncementsFeedScreen(
                                     placeholder = bi("Search announcements...", "ابحث في الإعلانات...")
                                 )
 
-                                if (uiState.data.courses.isNotEmpty()) {
+                                if (scopedCourseOptions.isNotEmpty()) {
                                     SguDropdownField(
                                         label = bi("Filter by course", "تصفية حسب المقرر"),
-                                        options = listOf("") + uiState.data.courses.map { it.id },
+                                        options = listOf("") + scopedCourseOptions.map { it.id },
                                         selectedOption = selectedCourseId ?: "",
                                         onOptionSelected = { id ->
                                             announcementsViewModel.selectCourseFilter(id.ifBlank { null })
@@ -211,7 +238,7 @@ fun AnnouncementsFeedScreen(
                                             if (id.isBlank()) {
                                                 bi("All courses", "جميع المقررات", isArabic)
                                             } else {
-                                                uiState.data.courses.firstOrNull { it.id == id }
+                                                scopedCourseOptions.firstOrNull { it.id == id }
                                                     ?.let { "${it.code} · ${bi(it.nameEn, it.nameAr, isArabic)}" }
                                                     ?: id
                                             }

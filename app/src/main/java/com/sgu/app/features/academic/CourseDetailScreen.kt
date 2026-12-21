@@ -211,6 +211,34 @@ fun CourseDetailScreen(
                         }
                     }
 
+                    val isEnrolledStudent = uiState.currentUser.role != UserRole.STUDENT || course.isEnrolled
+                    if (!isEnrolledStudent) {
+                        item(key = "enroll_prompt_card") {
+                            SguSurfaceCard(variant = SguCardVariant.Outlined) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(SguSpacing.sm),
+                                ) {
+                                    Text(
+                                        text = bi(
+                                            "You are not enrolled in this course yet. Enroll now to access materials and schedule.",
+                                            "أنت غير مسجّل في هذا المقرر بعد. سجّل الآن للوصول إلى المحتوى والجدول."
+                                        ),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = surfaceColors.textSecondary,
+                                    )
+                                    SguPrimaryButton(
+                                        text = bi("Enroll in course", "تسجيل في المقرر"),
+                                        onClick = { academicViewModel.enrollInCourse(course.id) },
+                                        enabled = !uiState.isOffline && !academicUiState.isMutating,
+                                        loading = academicUiState.isMutating,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     item(key = "course_tabs") {
                         SguSegmentedControl(
                             options = listOf(

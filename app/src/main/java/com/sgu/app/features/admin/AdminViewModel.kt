@@ -325,9 +325,37 @@ class AdminViewModel @Inject constructor(
                 is ApiResult.Success -> {
                     if (userSessionStore.currentGeneration() != opGeneration) return@runMutation true
                     snapshotStore.update { data ->
-                        data.copy(courses = data.courses.filterNot { it.id == courseId })
+                        val target = data.courses.firstOrNull { it.id == courseId }?.copy(isArchived = true)
+                        data.copy(
+                            courses = data.courses.filterNot { it.id == courseId },
+                            archivedCourses = if (target != null) {
+                                MapperUtils.upsertById(data.archivedCourses, listOf(target), prependNew = true) { it.id }
+                            } else data.archivedCourses,
+                        )
                     }
-                    reportSuccess("Course deleted.", "تم حذف المقرر.")
+                    reportSuccess("Course archived.", "تم أرشفة المقرر.")
+                    true
+                }
+                else -> {
+                    if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                    false
+                }
+            }
+        }
+
+    fun restoreCourse(courseId: String, onComplete: (Boolean) -> Unit = {}) =
+        runMutation("restore_course_$courseId", onComplete) { opGeneration ->
+            when (val res = syncService!!.restoreCourse(courseId)) {
+                is ApiResult.Success -> {
+                    if (userSessionStore.currentGeneration() != opGeneration) return@runMutation true
+                    val restored = res.data.copy(isArchived = false)
+                    snapshotStore.update { data ->
+                        data.copy(
+                            archivedCourses = data.archivedCourses.filterNot { it.id == courseId },
+                            courses = MapperUtils.upsertById(data.courses, listOf(restored), prependNew = true) { it.id },
+                        )
+                    }
+                    reportSuccess("Course restored.", "تمت استعادة المقرر.")
                     true
                 }
                 else -> {
