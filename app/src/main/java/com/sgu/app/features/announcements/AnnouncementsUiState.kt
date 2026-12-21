@@ -10,6 +10,7 @@ data class AnnouncementsUiState(
     val announcementsPage: Int = 1,
     val announcementsHasMore: Boolean = true,
     val isLoadingMoreAnnouncements: Boolean = false,
+    val selectedCourseId: String? = null,
     override val bannerMessageEn: String? = null,
     override val bannerMessageAr: String? = null,
     override val isBannerError: Boolean = false,

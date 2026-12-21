@@ -31,6 +31,7 @@ suspend fun SguApiClient.markAllNotificationsRead(): ApiResult<Unit> = executeUn
 
 suspend fun SguApiClient.getAnnouncements(
     priority: String? = null,
+    courseId: String? = null,
     page: Int = 1,
     perPage: Int = 20,
 ): ApiResult<PaginatedApiResponse<AnnouncementDto>> {
@@ -38,6 +39,7 @@ suspend fun SguApiClient.getAnnouncements(
         put("page", page.toString())
         put("per_page", perPage.toString())
         if (!priority.isNullOrBlank()) put("priority", priority)
+        if (!courseId.isNullOrBlank()) put("course_id", courseId)
     }
     return executeJson(
         method = "GET",
@@ -51,6 +53,80 @@ suspend fun SguApiClient.markAnnouncementRead(id: String): ApiResult<Unit> = exe
     method = "POST",
     path = "/announcements/$id/read",
     jsonBody = "{}",
+)
+
+// -----------------------------------------------------------------------
+// Announcements authoring (`POST/PATCH/DELETE /announcements/*`)
+// -----------------------------------------------------------------------
+
+suspend fun SguApiClient.createAnnouncement(
+    request: CreateAnnouncementRequest,
+    idempotencyKey: String = newIdempotencyKey(),
+): ApiResult<AnnouncementDto> = executeJson(
+    method = "POST",
+    path = "/announcements",
+    jsonBody = json.encodeToString(CreateAnnouncementRequest.serializer(), request),
+    idempotencyKey = idempotencyKey,
+    deserializer = ApiResponse.serializer(AnnouncementDto.serializer()),
+).map { it.data }
+
+suspend fun SguApiClient.publishAnnouncement(id: String): ApiResult<AnnouncementDto> = executeJson(
+    method = "POST",
+    path = "/announcements/$id/publish",
+    jsonBody = "{}",
+    deserializer = ApiResponse.serializer(AnnouncementDto.serializer()),
+).map { it.data }
+
+suspend fun SguApiClient.editAnnouncement(
+    id: String,
+    request: UpdateAnnouncementRequest,
+): ApiResult<AnnouncementDto> = executeJson(
+    method = "PATCH",
+    path = "/announcements/$id",
+    jsonBody = json.encodeToString(UpdateAnnouncementRequest.serializer(), request),
+    deserializer = ApiResponse.serializer(AnnouncementDto.serializer()),
+).map { it.data }
+
+suspend fun SguApiClient.deleteAnnouncement(id: String): ApiResult<Unit> = executeUnit(
+    method = "DELETE",
+    path = "/announcements/$id",
+)
+
+suspend fun SguApiClient.togglePinAnnouncement(id: String): ApiResult<TogglePinResponseDto> = executeJson(
+    method = "POST",
+    path = "/announcements/$id/pin",
+    jsonBody = "{}",
+    deserializer = ApiResponse.serializer(TogglePinResponseDto.serializer()),
+).map { it.data }
+
+// -----------------------------------------------------------------------
+// Events authoring (`POST/PATCH/DELETE /events/*`)
+// -----------------------------------------------------------------------
+
+suspend fun SguApiClient.createEvent(
+    request: CreateEventRequest,
+    idempotencyKey: String = newIdempotencyKey(),
+): ApiResult<EventDto> = executeJson(
+    method = "POST",
+    path = "/events",
+    jsonBody = json.encodeToString(CreateEventRequest.serializer(), request),
+    idempotencyKey = idempotencyKey,
+    deserializer = ApiResponse.serializer(EventDto.serializer()),
+).map { it.data }
+
+suspend fun SguApiClient.updateEvent(
+    id: String,
+    request: UpdateEventRequest,
+): ApiResult<EventDto> = executeJson(
+    method = "PATCH",
+    path = "/events/$id",
+    jsonBody = json.encodeToString(UpdateEventRequest.serializer(), request),
+    deserializer = ApiResponse.serializer(EventDto.serializer()),
+).map { it.data }
+
+suspend fun SguApiClient.deleteEvent(id: String): ApiResult<Unit> = executeUnit(
+    method = "DELETE",
+    path = "/events/$id",
 )
 
 suspend fun SguApiClient.getEvents(

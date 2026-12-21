@@ -14,9 +14,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -25,6 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.core.designsystem.components.cards.SguAvatar
 import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
+import com.sgu.app.core.designsystem.components.feedback.SguConfirmationDialog
 import com.sgu.app.core.designsystem.components.feedback.SguDetailSkeleton
 import com.sgu.app.core.designsystem.components.feedback.SguTagChip
 import com.sgu.app.core.designsystem.components.navigation.SguTopBar
@@ -43,6 +49,8 @@ import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.SguSurfaceTone
 import com.sgu.app.core.designsystem.theme.SguTheme
 import com.sgu.app.core.designsystem.theme.bi
+import com.sgu.app.core.model.canPostOfficialAnnouncements
+import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.SguAppState
 
 @Composable
@@ -55,6 +63,9 @@ fun AnnouncementDetailScreen(
     val uiState by appState.uiState.collectAsState()
     val announcement = uiState.data.announcements.firstOrNull { it.id == announcementId }
     val surfaceColors = SguSurfaceTheme.colors
+    val canAuthor = uiState.currentUser.role.canPostOfficialAnnouncements
+
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(announcementId, announcement?.isRead) {
         if (announcement != null && !announcement.isRead) {
@@ -69,10 +80,58 @@ fun AnnouncementDetailScreen(
             SguTopBar(
                 title = bi("Announcement details", "تفاصيل الإعلان"),
                 onBack = { appState.navigateBack() },
-                backContentDescription = bi("Navigate back", "العودة")
+                backContentDescription = bi("Navigate back", "العودة"),
+                actions = {
+                    if (canAuthor && announcement != null) {
+                        IconButton(onClick = { announcementsViewModel.togglePinAnnouncement(announcementId) }) {
+                            Icon(
+                                imageVector = Icons.Filled.PushPin,
+                                contentDescription = if (announcement.isPinned) {
+                                    bi("Unpin announcement", "إلغاء تثبيت الإعلان")
+                                } else {
+                                    bi("Pin announcement", "تثبيت الإعلان")
+                                }
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                appState.navigateTo(SguRoute.AnnouncementEditor(announcementId))
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = bi("Edit announcement", "تعديل الإعلان")
+                            )
+                        }
+                        IconButton(onClick = { showDeleteDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Filled.Delete,
+                                contentDescription = bi("Delete announcement", "حذف الإعلان")
+                            )
+                        }
+                    }
+                }
             )
         }
     ) { innerPadding ->
+        if (showDeleteDialog) {
+            SguConfirmationDialog(
+                title = bi("Delete announcement?", "حذف الإعلان؟"),
+                message = bi(
+                    "This notice will be permanently removed for all users.",
+                    "سيتم حذف هذا الإعلان نهائياً لجميع المستخدمين."
+                ),
+                confirmLabel = bi("Delete", "حذف"),
+                isDestructive = true,
+                onConfirm = {
+                    showDeleteDialog = false
+                    announcementsViewModel.deleteAnnouncement(announcementId) { ok ->
+                        if (ok) appState.navigateBack()
+                    }
+                },
+                onDismiss = { showDeleteDialog = false }
+            )
+        }
         if (announcement == null && uiState.isInitialOrRouteLoading) {
             SguDetailSkeleton(
                 modifier = Modifier

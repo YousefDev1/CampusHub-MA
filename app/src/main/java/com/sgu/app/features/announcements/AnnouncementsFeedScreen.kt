@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Domain
@@ -61,6 +62,7 @@ import com.sgu.app.core.designsystem.components.feedback.OfflineBanner
 import com.sgu.app.core.designsystem.components.feedback.OfflineStateView
 import com.sgu.app.core.designsystem.components.feedback.SguTagChip
 import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
+import com.sgu.app.core.designsystem.components.inputs.SguDropdownField
 import com.sgu.app.core.designsystem.components.inputs.SguSearchBar
 import com.sgu.app.core.designsystem.components.navigation.SguTopBar
 import com.sgu.app.core.designsystem.components.surfaces.SguCard
@@ -72,6 +74,7 @@ import com.sgu.app.core.designsystem.theme.SguTheme
 import com.sgu.app.core.designsystem.theme.bi
 import com.sgu.app.core.model.Announcement
 import com.sgu.app.core.model.AnnouncementScope
+import com.sgu.app.core.model.canPostOfficialAnnouncements
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.SguAppState
 
@@ -83,10 +86,16 @@ fun AnnouncementsFeedScreen(
 ) {
     val uiState by appState.uiState.collectAsState()
     val isArabic = uiState.isArabic
+    val announcementsUiState by announcementsViewModel.uiState.collectAsState()
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedScopeIndex by rememberSaveable { mutableIntStateOf(0) }
     var selectedCategoryIndex by rememberSaveable { mutableIntStateOf(0) }
+
+    val selectedCourseId = announcementsUiState.selectedCourseId
+    val selectedCourse = remember(uiState.data.courses, selectedCourseId) {
+        uiState.data.courses.firstOrNull { it.id == selectedCourseId }
+    }
 
     val scopes: List<AnnouncementScope?> = listOf(
         null,
@@ -101,12 +110,14 @@ fun AnnouncementsFeedScreen(
         uiState.data.announcements,
         searchQuery,
         selectedScope,
-        selectedCategoryIndex
+        selectedCategoryIndex,
+        selectedCourse
     ) {
         val q = searchQuery.trim().lowercase()
         uiState.data.announcements
             .filter { item ->
                 val matchesScope = selectedScope == null || item.scope == selectedScope
+                val matchesCourse = selectedCourse == null || item.courseCode == selectedCourse.code
                 val matchesCategory = when (selectedCategoryIndex) {
                     1 -> item.isPinned
                     2 -> !item.isRead
@@ -121,7 +132,7 @@ fun AnnouncementsFeedScreen(
                     item.authorEn.lowercase().contains(q) ||
                     item.authorAr.lowercase().contains(q) ||
                     (item.courseCode?.lowercase()?.contains(q) == true)
-                matchesScope && matchesCategory && matchesQuery
+                matchesScope && matchesCourse && matchesCategory && matchesQuery
             }
             .sortedWith(compareByDescending<Announcement> { it.isPinned }.thenBy { it.isRead })
     }
@@ -141,7 +152,20 @@ fun AnnouncementsFeedScreen(
                 onBack = if (uiState.backStack.size > 1) {
                     { appState.navigateBack() }
                 } else null,
-                backContentDescription = bi("Navigate back", "العودة")
+                backContentDescription = bi("Navigate back", "العودة"),
+                actions = {
+                    if (uiState.currentUser.role.canPostOfficialAnnouncements) {
+                        IconButton(
+                            onClick = { appState.navigateTo(SguRoute.AnnouncementEditor()) },
+                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = bi("Create announcement", "إضافة إعلان")
+                            )
+                        }
+                    }
+                }
             )
         }
     ) { innerPadding ->
@@ -244,6 +268,26 @@ fun AnnouncementsFeedScreen(
                                         )
                                     )
 
+                                    SguDropdownField(
+                                        label = bi("Filter by course", "تصفية حسب المقرر"),
+                                        options = listOf("") + uiState.data.courses.map { it.id },
+                                        selectedOption = selectedCourseId ?: "",
+                                        onOptionSelected = { id ->
+                                            announcementsViewModel.selectCourseFilter(id.ifBlank { null })
+                                        },
+                                        optionLabel = { id ->
+                                            if (id.isBlank()) {
+                                                bi("All courses", "جميع المقررات", isArabic)
+                                            } else {
+                                                uiState.data.courses.firstOrNull { it.id == id }
+                                                    ?.let { "${it.code} · ${bi(it.nameEn, it.nameAr, isArabic)}" }
+                                                    ?: id
+                                            }
+                                        },
+                                        placeholder = bi("Choose a course", "اختر المقرر"),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -334,6 +378,7 @@ fun AnnouncementsFeedScreen(
                                             searchQuery = ""
                                             selectedScopeIndex = 0
                                             selectedCategoryIndex = 0
+                                            announcementsViewModel.selectCourseFilter(null)
                                         }
                                     )
                                 }

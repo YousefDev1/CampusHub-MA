@@ -4,9 +4,15 @@ import com.sgu.app.core.common.SguFeatureViewModel
 import com.sgu.app.core.data.SguRemoteSyncService
 import com.sgu.app.core.data.SguSnapshotStore
 import com.sgu.app.core.data.UserSessionStore
+import com.sgu.app.core.data.createAndPublishAnnouncement
+import com.sgu.app.core.data.deleteAnnouncement
+import com.sgu.app.core.data.editAnnouncement
 import com.sgu.app.core.data.getAnnouncementsPage
 import com.sgu.app.core.data.markAnnouncementRead
+import com.sgu.app.core.data.togglePinAnnouncement
 import com.sgu.app.core.data.mapper.MapperUtils
+import com.sgu.app.core.model.AnnouncementScope
+import com.sgu.app.core.model.canPostOfficialAnnouncements
 import com.sgu.app.core.network.ApiResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.update
@@ -26,6 +32,30 @@ class AnnouncementsViewModel @Inject constructor(
 
     fun syncAnnouncementsPagination(hasMore: Boolean) {
         _uiState.update { it.copy(announcementsPage = 1, announcementsHasMore = hasMore) }
+    }
+
+    /**
+     * Restricts the announcement feed to a single course. Passing `null` clears
+     * the filter. Resets pagination so the next fetch starts from page 1.
+     */
+    fun selectCourseFilter(courseId: String?) {
+        _uiState.update {
+            it.copy(
+                selectedCourseId = courseId,
+                announcementsPage = 1,
+                announcementsHasMore = true,
+            )
+        }
+    }
+
+    /**
+     * Backend filter value for the selected course: the course-offering id when
+     * known, otherwise the course id. `null` when no course filter is active.
+     */
+    private fun apiCourseIdFilter(): String? {
+        val id = _uiState.value.selectedCourseId ?: return null
+        val course = snapshotStore.current().courses.firstOrNull { it.id == id }
+        return course?.offeringId?.takeIf { it.isNotBlank() } ?: id
     }
 
     fun markAnnouncementRead(announcementId: String) {
@@ -54,7 +84,7 @@ class AnnouncementsViewModel @Inject constructor(
             isLoading = state.isLoadingMoreAnnouncements,
             hasMore = state.announcementsHasMore,
             setLoading = { s, loading -> s.copy(isLoadingMoreAnnouncements = loading) },
-            fetch = { it.getAnnouncementsPage(page = nextPage, perPage = 25) },
+            fetch = { it.getAnnouncementsPage(page = nextPage, perPage = 25, courseId = apiCourseIdFilter()) },
             reduceData = { data, (items, _) ->
                 data.copy(announcements = MapperUtils.upsertById(data.announcements, items) { it.id })
             },
@@ -63,4 +93,174 @@ class AnnouncementsViewModel @Inject constructor(
             },
         )
     }
+
+    // -----------------------------------------------------------------------
+    // Authoring (Instructor / Admin)
+    // -----------------------------------------------------------------------
+
+    fun createAnnouncement(
+        titleEn: String,
+        titleAr: String,
+        bodyEn: String,
+        bodyAr: String,
+        scope: AnnouncementScope,
+        courseId: String?,
+        priority: String,
+        onComplete: (Boolean) -> Unit,
+    ) {
+        if (!currentRoleCanAuthor()) {
+            setBanner(
+                en = "You do not have permission to publish announcements.",
+                ar = "لا تملك صلاحية نشر الإعلانات.",
+                isError = true,
+            )
+            onComplete(false)
+            return
+        }
+        launchGuardedAction(actionKey = "create_announcement") { service, opGeneration ->
+            when (val res = service.createAndPublishAnnouncement(
+                title = titleEn.ifBlank { titleAr },
+                body = bodyEn.ifBlank { bodyAr },
+                priority = priority,
+                publishImmediately = true,
+                titleAr = titleAr.takeIf { it.isNotBlank() },
+                bodyAr = bodyAr.takeIf { it.isNotBlank() },
+                scope = scope.apiValue,
+                courseOfferingId = courseId?.takeIf { it.isNotBlank() },
+            )) {
+                is ApiResult.Success -> {
+                    if (userSessionStore.currentGeneration() != opGeneration) return@launchGuardedAction
+                    updateDataSnapshot(
+                        bannerEn = "Announcement published.",
+                        bannerAr = "تم نشر الإعلان.",
+                    ) { data ->
+                        data.copy(announcements = MapperUtils.upsertById(data.announcements, listOf(res.data), prependNew = true) { it.id })
+                    }
+                    onComplete(true)
+                }
+                else -> {
+                    if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                    onComplete(false)
+                }
+            }
+        }
+    }
+
+    fun editAnnouncement(
+        announcementId: String,
+        titleEn: String,
+        titleAr: String,
+        bodyEn: String,
+        bodyAr: String,
+        scope: AnnouncementScope,
+        onComplete: (Boolean) -> Unit,
+    ) {
+        if (!currentRoleCanAuthor()) {
+            setBanner(
+                en = "You do not have permission to edit announcements.",
+                ar = "لا تملك صلاحية تعديل الإعلانات.",
+                isError = true,
+            )
+            onComplete(false)
+            return
+        }
+        launchGuardedAction(actionKey = "edit_announcement_$announcementId") { service, opGeneration ->
+            when (val res = service.editAnnouncement(
+                id = announcementId,
+                title = titleEn.ifBlank { titleAr },
+                body = bodyEn.ifBlank { bodyAr },
+                priority = null,
+                titleAr = titleAr.takeIf { it.isNotBlank() },
+                bodyAr = bodyAr.takeIf { it.isNotBlank() },
+                scope = scope.apiValue,
+            )) {
+                is ApiResult.Success -> {
+                    if (userSessionStore.currentGeneration() != opGeneration) return@launchGuardedAction
+                    updateDataSnapshot(
+                        bannerEn = "Announcement updated.",
+                        bannerAr = "تم تحديث الإعلان.",
+                    ) { data ->
+                        data.copy(
+                            announcements = data.announcements.map {
+                                if (it.id == announcementId) res.data else it
+                            }
+                        )
+                    }
+                    onComplete(true)
+                }
+                else -> {
+                    if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                    onComplete(false)
+                }
+            }
+        }
+    }
+
+    fun deleteAnnouncement(announcementId: String, onComplete: (Boolean) -> Unit = {}) {
+        if (!currentRoleCanAuthor()) {
+            setBanner(
+                en = "You do not have permission to delete announcements.",
+                ar = "لا تملك صلاحية حذف الإعلانات.",
+                isError = true,
+            )
+            onComplete(false)
+            return
+        }
+        launchGuardedAction(actionKey = "delete_announcement_$announcementId") { service, opGeneration ->
+            when (val res = service.deleteAnnouncement(announcementId)) {
+                is ApiResult.Success -> {
+                    if (userSessionStore.currentGeneration() != opGeneration) return@launchGuardedAction
+                    updateDataSnapshot(
+                        bannerEn = "Announcement deleted.",
+                        bannerAr = "تم حذف الإعلان.",
+                    ) { data ->
+                        data.copy(announcements = data.announcements.filterNot { it.id == announcementId })
+                    }
+                    onComplete(true)
+                }
+                else -> {
+                    if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                    onComplete(false)
+                }
+            }
+        }
+    }
+
+    fun togglePinAnnouncement(announcementId: String) {
+        if (!currentRoleCanAuthor()) {
+            setBanner(
+                en = "You do not have permission to pin announcements.",
+                ar = "لا تملك صلاحية تثبيت الإعلانات.",
+                isError = true,
+            )
+            return
+        }
+        launchGuardedAction(actionKey = "pin_announcement_$announcementId", showLoading = false) { service, opGeneration ->
+            when (val res = service.togglePinAnnouncement(announcementId)) {
+                is ApiResult.Success -> {
+                    if (userSessionStore.currentGeneration() != opGeneration) return@launchGuardedAction
+                    val pinned = res.data.is_pinned
+                    updateDataSnapshot { data ->
+                        data.copy(
+                            announcements = data.announcements.map {
+                                if (it.id == announcementId) it.copy(isPinned = pinned) else it
+                            }
+                        )
+                    }
+                }
+                else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+            }
+        }
+    }
+
+    private fun currentRoleCanAuthor(): Boolean =
+        userSessionStore.state.value.currentUser.role.canPostOfficialAnnouncements
+
+    private val AnnouncementScope.apiValue: String
+        get() = when (this) {
+            AnnouncementScope.UNIVERSITY -> "university"
+            AnnouncementScope.FACULTY -> "faculty"
+            AnnouncementScope.DEPARTMENT -> "department"
+            AnnouncementScope.COURSE -> "course"
+        }
 }
