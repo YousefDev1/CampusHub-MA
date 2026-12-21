@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Organization\Domain\Models;
+
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+use App\Modules\Identity\Domain\Models\Institution;
+use App\Shared\Domain\Traits\HasPublicId;
+use App\Shared\Domain\Traits\ScopedToInstitution;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Department extends Model
+{
+    use SoftDeletes;
+    use HasPublicId;
+    use ScopedToInstitution;
+
+    protected $fillable = [
+        'public_id',
+        'institution_id',
+        'faculty_id',
+        'name',
+        'code',
+        'phone',
+        'email',
+        'office_location',
+        'head_name',
+        'is_active',
+    ];
+
+    protected $casts = [
+        'is_active' => 'boolean',
+    ];
+
+    public function institution(): BelongsTo
+    {
+        return $this->belongsTo(Institution::class);
+    }
+
+    public function faculty(): BelongsTo
+    {
+        return $this->belongsTo(Faculty::class);
+    }
+
+    public function programs(): HasMany
+    {
+        return $this->hasMany(Program::class);
+    }
+
+}
