@@ -35,7 +35,6 @@ import com.sgu.app.core.designsystem.components.cards.SguSurfaceCard
 import com.sgu.app.core.designsystem.components.cards.SguCardVariant
 import com.sgu.app.core.designsystem.components.feedback.SguStateScaffold
 import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
-import com.sgu.app.core.designsystem.components.feedback.GradeStatusBadge
 import com.sgu.app.core.designsystem.components.surfaces.SguCard
 import com.sgu.app.core.designsystem.components.navigation.SguTopBar
 import com.sgu.app.core.designsystem.theme.SguSpacing
@@ -158,17 +157,10 @@ fun CourseGradesDetailScreen(
                             }
                             Spacer(modifier = Modifier.height(SguSpacing.sm))
                             Text(
-                                text = if (totalWeight > 0) {
-                                    bi(
-                                        "Evaluated weight: $totalWeight% of total course grade · ${String.format(Locale.US, "%.1f", totalScore)} / ${String.format(Locale.US, "%.0f", totalMax)} pts",
-                                        "الوزن المُقيّم: $totalWeight% من إجمالي المقرر · ${String.format(Locale.US, "%.1f", totalScore)} / ${String.format(Locale.US, "%.0f", totalMax)} درجة"
-                                    )
-                                } else {
-                                    bi(
-                                        "Total score: ${String.format(Locale.US, "%.1f", totalScore)} / ${String.format(Locale.US, "%.0f", totalMax)} pts",
-                                        "إجمالي الدرجات: ${String.format(Locale.US, "%.1f", totalScore)} / ${String.format(Locale.US, "%.0f", totalMax)} درجة"
-                                    )
-                                },
+                                text = bi(
+                                    "Total: ${String.format(Locale.US, "%.1f", totalScore)} / ${String.format(Locale.US, "%.0f", totalMax)} pts",
+                                    "الإجمالي: ${String.format(Locale.US, "%.1f", totalScore)} / ${String.format(Locale.US, "%.0f", totalMax)} درجة"
+                                ),
                                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                 color = surfaceColors.textSecondary
                             )
@@ -177,7 +169,7 @@ fun CourseGradesDetailScreen(
 
                     item(key = "assessments_section_title") {
                         Text(
-                            text = bi("Assessment weights & scores", "الأوزان والدرجات التفصيلية"),
+                            text = bi("Detailed scores", "الدرجات التفصيلية"),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -200,28 +192,16 @@ fun CourseGradesDetailScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.weight(1f)
                                 )
-                                GradeStatusBadge(status = grade.status, isArabic = isArabic)
                             }
                             Spacer(modifier = Modifier.height(SguSpacing.sm))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = bi("Weight: ${grade.weightPercentage}%", "الوزن: ${grade.weightPercentage}%"),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                    color = MaterialTheme.colorScheme.secondary
-                                )
-                                Text(
-                                    text = "${String.format(Locale.US, "%.1f", grade.score)} / ${String.format(Locale.US, "%.0f", grade.maxScore)} (${grade.letterGrade})",
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
+                            Text(
+                                text = "${String.format(Locale.US, "%.1f", grade.score)} / ${String.format(Locale.US, "%.0f", grade.maxScore)} (${grade.letterGrade})",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = MaterialTheme.colorScheme.primary
+                            )
                             Spacer(modifier = Modifier.height(SguSpacing.xs))
                             LinearProgressIndicator(
                                 progress = { ratio },

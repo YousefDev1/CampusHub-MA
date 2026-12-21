@@ -14,11 +14,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Grade
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -64,6 +66,15 @@ fun CoursesListScreen(
 
     val menuItems = listOf(
         AcademicMenuTile(
+            titleEn = "My Courses",
+            titleAr = "المقررات",
+            subtitleEn = "${uiState.data.courses.size} courses available",
+            subtitleAr = "${uiState.data.courses.size} مقرر متاح",
+            icon = Icons.Default.School,
+            accentColor = Color(0xFF7C3AED),
+            route = SguRoute.MyCourses
+        ),
+        AcademicMenuTile(
             titleEn = "Timetable",
             titleAr = "الجدول الدراسي",
             subtitleEn = if (classesCount > 0) "$classesCount classes" else "Weekly class schedule",
@@ -107,11 +118,22 @@ fun CoursesListScreen(
             horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
             verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)
         ) {
-            items(menuItems, key = { it.titleEn }) { item ->
+            items(menuItems.take(2), key = { it.titleEn }) { item ->
                 AcademicMenuGridCard(
                     item = item,
                     isArabic = isArabic,
                     onClick = { appState.navigateTo(item.route) }
+                )
+            }
+            item(
+                key = "grades_full_width",
+                span = { GridItemSpan(maxLineSpan) }
+            ) {
+                val gradesItem = menuItems[2]
+                AcademicMenuGridCard(
+                    item = gradesItem,
+                    isArabic = isArabic,
+                    onClick = { appState.navigateTo(gradesItem.route) }
                 )
             }
         }

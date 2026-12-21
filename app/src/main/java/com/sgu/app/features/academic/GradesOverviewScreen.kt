@@ -17,8 +17,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Grade
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -44,6 +46,7 @@ import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.*
 import com.sgu.app.state.SguUiState
 import com.sgu.app.core.designsystem.components.cards.SguBannerStyle
+import com.sgu.app.core.designsystem.components.cards.SguEntityCard
 import com.sgu.app.core.designsystem.components.feedback.SguStateScaffold
 import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
 import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
@@ -374,80 +377,67 @@ fun GradesOverviewScreen(
                     )
                 }
 
-                // 2. Midterm & Practical Grades Section
-                item(key = "midterm_practical_section") {
-                    Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
-                        Text(
-                            text = bi("Midterm & Practical", "درجات الميدتيرم والعملي"),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        SguCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            tone = SguSurfaceTone.Regular,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
-                        ) {
-                            if (unifiedModel.midtermAndPractical.isEmpty() && uiState.isInitialOrRouteLoading) {
-                                SkeletonCardList(count = 2)
-                            } else if (unifiedModel.midtermAndPractical.isEmpty()) {
-                                Text(
-                                    text = bi(
-                                        "No midterm or practical grades published yet.",
-                                        "لا توجد درجات ميدتيرم أو عملي منشورة حالياً."
-                                    ),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = SguSurfaceTheme.colors.textSecondary,
-                                    modifier = Modifier.padding(vertical = 6.dp)
-                                )
-                            } else {
-                                unifiedModel.midtermAndPractical.forEachIndexed { idx, item ->
-                                    if (idx > 0) {
-                                        HorizontalDivider(
-                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                                            modifier = Modifier.padding(vertical = 8.dp)
-                                        )
-                                    }
-                                    MidtermPracticalItemRow(
-                                        item = item,
-                                        isArabic = isArabic,
-                                        onClick = if (item.courseId.isNotBlank()) {
-                                            { appState.navigateTo(SguRoute.CourseGradesDetail(item.courseId)) }
-                                        } else null
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                // 2. Grade categories – tap a category to open its grade list.
+                val hasCategories = unifiedModel.midtermAndPractical.isNotEmpty() ||
+                    unifiedModel.termGroups.isNotEmpty()
 
-                // 3. Term-by-Term Sections
-                if (unifiedModel.termGroups.isEmpty() && uiState.isInitialOrRouteLoading) {
-                    item(key = "terms_loading") {
+                if (!hasCategories && uiState.isInitialOrRouteLoading) {
+                    item(key = "categories_loading") {
                         SkeletonCardList(count = 3)
                     }
-                } else if (unifiedModel.termGroups.isEmpty()) {
-                    item(key = "terms_empty") {
+                } else if (!hasCategories) {
+                    item(key = "categories_empty") {
                         EmptyStateView(
-                            title = bi("No term grades yet", "لا توجد درجات فصول منشورة بعد"),
+                            title = bi("No grades yet", "لا توجد درجات بعد"),
                             description = bi(
-                                "Finalized semester grades will appear organized by term here.",
-                                "ستظهر درجات كل تيرم منظمة هنا بعد اعتمادها ونشرها."
+                                "Published grades will appear organized by section and term here.",
+                                "ستظهر الدرجات هنا منظمة حسب القسم والتيرم بعد نشرها."
                             ),
                             icon = Icons.Default.Grade
                         )
                     }
                 } else {
+                    if (unifiedModel.midtermAndPractical.isNotEmpty()) {
+                        item(key = "category_midterm") {
+                            GradesCategoryCard(
+                                title = bi("Midterm & Practical", "درجات الميدتيرم والعملي"),
+                                subtitle = bi(
+                                    "${unifiedModel.midtermAndPractical.size} graded items",
+                                    "${unifiedModel.midtermAndPractical.size} عنصر مُقيّم"
+                                ),
+                                trailingText = null,
+                                onClick = {
+                                    appState.navigateTo(SguRoute.GradesCategoryDetail(GRADES_MIDTERM_KEY))
+                                }
+                            )
+                        }
+                    }
                     items(
                         items = unifiedModel.termGroups,
-                        key = { "term_${it.termKey}" }
+                        key = { "category_${it.termKey}" }
                     ) { group ->
-                        TermGradesSection(
-                            group = group,
-                            isArabic = isArabic,
-                            onCourseClick = { courseId ->
-                                if (courseId.isNotBlank()) {
-                                    appState.navigateTo(SguRoute.CourseGradesDetail(courseId))
-                                }
+                        val rawTitle = if (isArabic) group.termAr else group.termEn
+                        val cardTitle = if (isArabic) {
+                            if (rawTitle.startsWith("درجات")) rawTitle else "درجات $rawTitle"
+                        } else {
+                            rawTitle
+                        }
+                        GradesCategoryCard(
+                            title = cardTitle,
+                            subtitle = bi(
+                                "${group.courses.size} courses · ${group.totalCredits} cr",
+                                "${group.courses.size} مقررات · ${group.totalCredits} ساعات"
+                            ),
+                            trailingText = group.termGpa?.let {
+                                bi(
+                                    "GPA ${String.format(Locale.US, "%.2f", it)}",
+                                    "المعدل ${String.format(Locale.US, "%.2f", it)}"
+                                )
+                            },
+                            onClick = {
+                                appState.navigateTo(
+                                    SguRoute.GradesCategoryDetail(gradesTermCategoryKey(group.termKey))
+                                )
                             }
                         )
                     }
@@ -605,132 +595,265 @@ private fun MidtermPracticalItemRow(
     }
 }
 
+internal const val GRADES_MIDTERM_KEY = "midterm"
+internal const val GRADES_TERM_PREFIX = "term::"
+
+internal fun gradesTermCategoryKey(termKey: String): String = GRADES_TERM_PREFIX + termKey
+
+/**
+ * Tappable category card used on the Grades overview. Pressing it opens the
+ * category's full grade list ([GradesCategoryDetailScreen]).
+ */
 @Composable
-private fun TermGradesSection(
+private fun GradesCategoryCard(
+    title: String,
+    subtitle: String,
+    trailingText: String?,
+    onClick: () -> Unit
+) {
+    SguEntityCard(
+        title = title,
+        subtitle = subtitle,
+        onClick = onClick,
+        trailing = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (trailingText != null) {
+                    Text(
+                        text = trailingText,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = SguSurfaceTheme.colors.textSecondary
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun TermCoursesCard(
     group: TermGradesGroup,
     isArabic: Boolean,
     onCourseClick: (String) -> Unit
 ) {
     val surfaceColors = SguSurfaceTheme.colors
-    val rawTitle = if (isArabic) group.termAr else group.termEn
-    val sectionTitle = if (isArabic) {
-        if (rawTitle.startsWith("درجات")) rawTitle else "درجات $rawTitle"
-    } else {
-        rawTitle
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = sectionTitle,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = bi("${group.totalCredits} cr", "${group.totalCredits} س"),
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+    SguCard(
+        modifier = Modifier.fillMaxWidth(),
+        tone = SguSurfaceTone.Regular,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        group.courses.forEachIndexed { idx, row ->
+            if (idx > 0) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    modifier = Modifier.padding(vertical = 8.dp)
                 )
-                if (group.termGpa != null) {
-                    Surface(
-                        shape = SguSurfaceShapes.pill,
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Text(
-                            text = bi(
-                                "GPA ${String.format(Locale.US, "%.2f", group.termGpa)}",
-                                "المعدل ${String.format(Locale.US, "%.2f", group.termGpa)}"
-                            ),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RectangleShape)
+                    .then(
+                        if (row.courseId.isNotBlank()) {
+                            Modifier.clickable { onCourseClick(row.courseId) }
+                        } else Modifier
+                    )
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = if (isArabic) row.courseNameAr else row.courseNameEn,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = surfaceColors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val meta = buildString {
+                        if (row.courseCode.isNotBlank()) append(row.courseCode).append(" · ")
+                        append(bi("${row.credits} cr", "${row.credits} ساعات"))
+                        row.score?.let { sc ->
+                            append(" · ").append(formatScore(sc)).append("%")
+                        }
                     }
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = surfaceColors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Surface(
+                    shape = RectangleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer
+                ) {
+                    Text(
+                        text = row.letterGrade,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum",
+                            textDirection = TextDirection.Ltr
+                        ),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
                 }
             }
         }
+    }
+}
 
-        SguCard(
-            modifier = Modifier.fillMaxWidth(),
-            tone = SguSurfaceTone.Regular,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+/**
+ * Grade detail for a single category selected on the Grades overview.
+ * [categoryKey] is either [GRADES_MIDTERM_KEY] or a key produced by
+ * [gradesTermCategoryKey]. Each course row opens [SguRoute.CourseGradesDetail].
+ */
+@Composable
+fun GradesCategoryDetailScreen(
+    categoryKey: String,
+    uiState: SguUiState,
+    appState: SguAppState,
+    modifier: Modifier = Modifier
+) {
+    val isArabic = uiState.isArabic
+    val user = uiState.currentUser
+    val currentTermLabel = uiState.data.currentTermLabel.trim()
+
+    val unifiedModel = remember(
+        uiState.visibleGradesForCurrentUser,
+        uiState.data.transcriptEntries,
+        uiState.data.studentGradeRows,
+        uiState.data.courses,
+        currentTermLabel,
+        user.role
+    ) {
+        buildUnifiedGradesView(
+            visibleGrades = uiState.visibleGradesForCurrentUser,
+            transcriptEntries = uiState.data.transcriptEntries,
+            studentGradeRows = uiState.data.studentGradeRows,
+            courses = uiState.data.courses,
+            currentTermLabel = currentTermLabel,
+            isStudent = user.role == UserRole.STUDENT
+        )
+    }
+
+    val isMidterm = categoryKey == GRADES_MIDTERM_KEY
+    val termGroup = if (categoryKey.startsWith(GRADES_TERM_PREFIX)) {
+        val key = categoryKey.removePrefix(GRADES_TERM_PREFIX)
+        unifiedModel.termGroups.firstOrNull { it.termKey == key }
+    } else {
+        null
+    }
+
+    val headerTitle = when {
+        isMidterm -> bi("Midterm & Practical", "درجات الميدتيرم والعملي")
+        termGroup != null -> {
+            val raw = if (isArabic) termGroup.termAr else termGroup.termEn
+            if (isArabic) {
+                if (raw.startsWith("درجات")) raw else "درجات $raw"
+            } else {
+                raw
+            }
+        }
+        else -> bi("Grades", "الدرجات")
+    }
+
+    val hasContent = if (isMidterm) unifiedModel.midtermAndPractical.isNotEmpty() else termGroup != null
+
+    fun openCourse(courseId: String) {
+        if (courseId.isNotBlank()) {
+            appState.navigateTo(SguRoute.CourseGradesDetail(courseId))
+        }
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        topBar = {
+            SguTopBar(
+                title = headerTitle,
+                onBack = { appState.navigateBack() },
+                backContentDescription = bi("Back", "رجوع")
+            )
+        }
+    ) { innerPadding ->
+        SguStateScaffold(
+            isLoading = uiState.isInitialOrRouteLoading && !hasContent,
+            isOffline = uiState.isOffline && !hasContent,
+            errorMessage = if (!hasContent) {
+                if (isArabic) uiState.screenErrorAr else uiState.screenErrorEn
+            } else null,
+            isEmpty = !hasContent && !uiState.isInitialOrRouteLoading && !uiState.isOffline,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            emptyTitle = bi("No grades in this section", "لا توجد درجات في هذا القسم"),
+            emptyDescription = bi(
+                "Grades will appear here once released.",
+                "ستظهر الدرجات هنا بمجرد نشرها."
+            ),
+            onRetry = { appState.refreshCurrentScreen() }
         ) {
-            group.courses.forEachIndexed { idx, row ->
-                if (idx > 0) {
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RectangleShape)
-                        .then(
-                            if (row.courseId.isNotBlank()) {
-                                Modifier.clickable { onCourseClick(row.courseId) }
-                            } else Modifier
-                        )
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = if (isArabic) row.courseNameAr else row.courseNameEn,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = surfaceColors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        val meta = buildString {
-                            if (row.courseCode.isNotBlank()) append(row.courseCode).append(" · ")
-                            append(bi("${row.credits} cr", "${row.credits} ساعات"))
-                            row.score?.let { sc ->
-                                append(" · ").append(formatScore(sc)).append("%")
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    horizontal = SguSpacing.screenHorizontal,
+                    vertical = SguSpacing.md
+                ),
+                verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)
+            ) {
+                if (isMidterm) {
+                    item(key = "midterm_rows") {
+                        SguCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            tone = SguSurfaceTone.Regular,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                        ) {
+                            unifiedModel.midtermAndPractical.forEachIndexed { idx, item ->
+                                if (idx > 0) {
+                                    HorizontalDivider(
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                                        modifier = Modifier.padding(vertical = 8.dp)
+                                    )
+                                }
+                                MidtermPracticalItemRow(
+                                    item = item,
+                                    isArabic = isArabic,
+                                    onClick = if (item.courseId.isNotBlank()) {
+                                        { openCourse(item.courseId) }
+                                    } else null
+                                )
                             }
                         }
-                        Text(
-                            text = meta,
-                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                            color = surfaceColors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                    }
+                } else if (termGroup != null) {
+                    item(key = "term_rows") {
+                        TermCoursesCard(
+                            group = termGroup,
+                            isArabic = isArabic,
+                            onCourseClick = ::openCourse
                         )
                     }
+                }
 
-                    Surface(
-                        shape = RectangleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer
-                    ) {
-                        Text(
-                            text = row.letterGrade,
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontFeatureSettings = "tnum",
-                                textDirection = TextDirection.Ltr
-                            ),
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
+                item(key = "category_bottom_spacer") {
+                    Spacer(modifier = Modifier.navigationBarsPadding())
                 }
             }
         }
