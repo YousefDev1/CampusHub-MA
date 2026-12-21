@@ -106,6 +106,8 @@ class AnnouncementsViewModel @Inject constructor(
         scope: AnnouncementScope,
         courseId: String?,
         priority: String,
+        facultyId: String? = null,
+        departmentId: String? = null,
         onComplete: (Boolean) -> Unit,
     ) {
         if (!currentRoleCanAuthor()) {
@@ -117,6 +119,9 @@ class AnnouncementsViewModel @Inject constructor(
             onComplete(false)
             return
         }
+        val resolvedOfferingId = courseId?.takeIf { it.isNotBlank() }?.let { cid ->
+            snapshotStore.current().courses.firstOrNull { it.id == cid }?.offeringId?.takeIf { it.isNotBlank() } ?: cid
+        }
         launchGuardedAction(actionKey = "create_announcement") { service, opGeneration ->
             when (val res = service.createAndPublishAnnouncement(
                 title = titleEn.ifBlank { titleAr },
@@ -126,7 +131,9 @@ class AnnouncementsViewModel @Inject constructor(
                 titleAr = titleAr.takeIf { it.isNotBlank() },
                 bodyAr = bodyAr.takeIf { it.isNotBlank() },
                 scope = scope.apiValue,
-                courseOfferingId = courseId?.takeIf { it.isNotBlank() },
+                courseOfferingId = resolvedOfferingId,
+                facultyId = facultyId?.takeIf { it.isNotBlank() },
+                departmentId = departmentId?.takeIf { it.isNotBlank() },
             )) {
                 is ApiResult.Success -> {
                     if (userSessionStore.currentGeneration() != opGeneration) return@launchGuardedAction

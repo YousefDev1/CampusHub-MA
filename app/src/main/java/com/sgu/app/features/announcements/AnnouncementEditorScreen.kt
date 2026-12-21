@@ -79,6 +79,8 @@ fun AnnouncementEditorScreen(
         bi("Urgent", "عاجل")
     )
     val courses = uiState.data.courses
+    val faculties = uiState.data.faculties
+    val departments = uiState.data.departments
 
     var titleEn by rememberSaveable(announcementId) { mutableStateOf(existing?.titleEn.orEmpty()) }
     var titleAr by rememberSaveable(announcementId) { mutableStateOf(existing?.titleAr.orEmpty()) }
@@ -90,6 +92,12 @@ fun AnnouncementEditorScreen(
     var priorityIndex by rememberSaveable(announcementId) { mutableIntStateOf(0) }
     var selectedCourseId by rememberSaveable(announcementId) {
         mutableStateOf(existing?.courseCode?.let { code -> courses.firstOrNull { it.code == code }?.id })
+    }
+    var selectedFacultyId by rememberSaveable(announcementId) {
+        mutableStateOf(faculties.firstOrNull()?.id)
+    }
+    var selectedDepartmentId by rememberSaveable(announcementId) {
+        mutableStateOf(departments.firstOrNull()?.id)
     }
     var attemptedSubmit by remember { mutableStateOf(false) }
 
@@ -103,14 +111,24 @@ fun AnnouncementEditorScreen(
     val courseError = if (attemptedSubmit && selectedScope == AnnouncementScope.COURSE && selectedCourseId == null) {
         bi("Choose the course this announcement targets.", "اختر المقرر الذي يستهدفه الإعلان.")
     } else null
+    val facultyError = if (attemptedSubmit && selectedScope == AnnouncementScope.FACULTY && selectedFacultyId == null && faculties.isNotEmpty()) {
+        bi("Choose the faculty this announcement targets.", "اختر الكلية التي يستهدفها الإعلان.")
+    } else null
+    val deptError = if (attemptedSubmit && selectedScope == AnnouncementScope.DEPARTMENT && selectedDepartmentId == null && departments.isNotEmpty()) {
+        bi("Choose the department this announcement targets.", "اختر القسم الذي يستهدفه الإعلان.")
+    } else null
 
     val selectedCourse = courses.firstOrNull { it.id == selectedCourseId }
+    val selectedFaculty = faculties.firstOrNull { it.id == selectedFacultyId }
+    val selectedDepartment = departments.firstOrNull { it.id == selectedDepartmentId }
 
     fun submit() {
         attemptedSubmit = true
         val valid = (titleEn.isNotBlank() || titleAr.isNotBlank()) &&
             (bodyEn.isNotBlank() || bodyAr.isNotBlank()) &&
-            (selectedScope != AnnouncementScope.COURSE || selectedCourseId != null)
+            (selectedScope != AnnouncementScope.COURSE || selectedCourseId != null) &&
+            (selectedScope != AnnouncementScope.FACULTY || selectedFacultyId != null || faculties.isEmpty()) &&
+            (selectedScope != AnnouncementScope.DEPARTMENT || selectedDepartmentId != null || departments.isEmpty())
         if (!valid) return
         val onDone: (Boolean) -> Unit = { ok -> if (ok) appState.navigateBack() }
         if (isEditMode && announcementId != null) {
@@ -132,6 +150,8 @@ fun AnnouncementEditorScreen(
                 scope = selectedScope,
                 courseId = if (selectedScope == AnnouncementScope.COURSE) selectedCourseId else null,
                 priority = priorities[priorityIndex],
+                facultyId = if (selectedScope == AnnouncementScope.FACULTY) selectedFacultyId else null,
+                departmentId = if (selectedScope == AnnouncementScope.DEPARTMENT) selectedDepartmentId else null,
                 onComplete = onDone,
             )
         }
@@ -257,6 +277,28 @@ fun AnnouncementEditorScreen(
                         optionLabel = { "${it.code} · ${bi(it.nameEn, it.nameAr, isArabic)}" },
                         placeholder = bi("Choose a course", "اختر المقرر"),
                         errorText = courseError,
+                    )
+                } else if (selectedScope == AnnouncementScope.FACULTY && faculties.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    SguDropdownField(
+                        label = bi("Faculty", "الكلية"),
+                        options = faculties,
+                        selectedOption = selectedFaculty,
+                        onOptionSelected = { selectedFacultyId = it.id },
+                        optionLabel = { bi(it.nameEn, it.nameAr, isArabic) },
+                        placeholder = bi("Choose a faculty", "اختر الكلية"),
+                        errorText = facultyError,
+                    )
+                } else if (selectedScope == AnnouncementScope.DEPARTMENT && departments.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    SguDropdownField(
+                        label = bi("Department", "القسم"),
+                        options = departments,
+                        selectedOption = selectedDepartment,
+                        onOptionSelected = { selectedDepartmentId = it.id },
+                        optionLabel = { bi(it.nameEn, it.nameAr, isArabic) },
+                        placeholder = bi("Choose a department", "اختر القسم"),
+                        errorText = deptError,
                     )
                 }
             }

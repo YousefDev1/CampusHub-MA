@@ -84,28 +84,56 @@ fun EventEditorScreen(
     }
     var attemptedSubmit by remember { mutableStateOf(false) }
 
-    val datePattern = remember { Regex("""\d{4}-\d{2}-\d{2}""") }
-    val timePattern = remember { Regex("""\d{2}:\d{2}""") }
+    val datePattern = remember { Regex("""^(\d{4})-(\d{2})-(\d{2})$""") }
+    val timePattern = remember { Regex("""^(\d{2}):(\d{2})$""") }
 
-    val titleError = if (attemptedSubmit && titleEn.isBlank() && titleAr.isBlank()) {
-        bi("Enter the event title.", "أدخل عنوان الفعالية.")
+    fun isValidDate(raw: String): Boolean {
+        val m = datePattern.matchEntire(raw.trim()) ?: return false
+        val month = m.groupValues[2].toIntOrNull() ?: return false
+        val day = m.groupValues[3].toIntOrNull() ?: return false
+        return month in 1..12 && day in 1..31
+    }
+
+    fun parseMinutes(raw: String): Int? {
+        val m = timePattern.matchEntire(raw.trim()) ?: return null
+        val h = m.groupValues[1].toIntOrNull() ?: return null
+        val min = m.groupValues[2].toIntOrNull() ?: return null
+        if (h !in 0..23 || min !in 0..59) return null
+        return h * 60 + min
+    }
+
+    val startMins = parseMinutes(startTime)
+    val endMins = if (endTime.isBlank()) null else parseMinutes(endTime)
+    val capInt = if (capacity.isBlank()) null else capacity.trim().toIntOrNull()
+    val capacityValid = capacity.isBlank() || (capInt != null && capInt in 1..10000)
+
+    val titleError = if (attemptedSubmit && titleEn.trim().length < 2 && titleAr.trim().length < 2) {
+        bi("Enter the event title (at least 2 characters).", "أدخل عنوان الفعالية (حرفين على الأقل).")
     } else null
-    val dateError = if (attemptedSubmit && !datePattern.matches(date.trim())) {
-        bi("Enter the date as YYYY-MM-DD.", "أدخل التاريخ بصيغة YYYY-MM-DD.")
+    val dateError = if (attemptedSubmit && !isValidDate(date)) {
+        bi("Enter a valid date (YYYY-MM-DD).", "أدخل تاريخاً صحيحاً بصيغة YYYY-MM-DD.")
     } else null
-    val startTimeError = if (attemptedSubmit && !timePattern.matches(startTime.trim())) {
-        bi("Enter the start time as HH:MM.", "أدخل وقت البداية بصيغة HH:MM.")
+    val startTimeError = if (attemptedSubmit && startMins == null) {
+        bi("Enter a valid start time (HH:MM, 00:00–23:59).", "أدخل وقت بداية صحيحاً بصيغة HH:MM.")
     } else null
-    val endTimeError = if (attemptedSubmit && endTime.isNotBlank() && !timePattern.matches(endTime.trim())) {
-        bi("Enter the end time as HH:MM.", "أدخل وقت النهاية بصيغة HH:MM.")
+    val endTimeError = if (attemptedSubmit && endTime.isNotBlank()) {
+        when {
+            endMins == null -> bi("Enter a valid end time (HH:MM, 00:00–23:59).", "أدخل وقت نهاية صحيحاً بصيغة HH:MM.")
+            startMins != null && endMins <= startMins -> bi("End time must be after start time.", "يجب أن يكون وقت النهاية بعد وقت البداية.")
+            else -> null
+        }
+    } else null
+    val capacityError = if (attemptedSubmit && !capacityValid) {
+        bi("Enter a valid capacity between 1 and 10,000.", "أدخل سعة صحيحة بين 1 و 10000.")
     } else null
 
     fun submit() {
         attemptedSubmit = true
-        val valid = (titleEn.isNotBlank() || titleAr.isNotBlank()) &&
-            datePattern.matches(date.trim()) &&
-            timePattern.matches(startTime.trim()) &&
-            (endTime.isBlank() || timePattern.matches(endTime.trim()))
+        val valid = (titleEn.trim().length >= 2 || titleAr.trim().length >= 2) &&
+            isValidDate(date) &&
+            startMins != null &&
+            (endTime.isBlank() || (endMins != null && endMins > startMins)) &&
+            capacityValid
         if (!valid) return
         val cleanDate = date.trim()
         val startsAt = "${cleanDate}T${startTime.trim()}:00"
@@ -276,10 +304,11 @@ fun EventEditorScreen(
                 Spacer(modifier = Modifier.height(10.dp))
                 SguTextField(
                     value = capacity,
-                    onValueChange = { capacity = it },
+                    onValueChange = { capacity = it.filter { ch -> ch.isDigit() } },
                     label = bi("Capacity (optional)", "السعة (اختياري)"),
                     placeholder = bi("Seats available", "عدد المقاعد"),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    errorText = capacityError,
                 )
             }
 

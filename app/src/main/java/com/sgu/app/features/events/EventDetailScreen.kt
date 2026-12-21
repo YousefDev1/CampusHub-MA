@@ -237,23 +237,23 @@ fun EventDetailScreen(
 
                 if (isStudent) {
                 SguSectionContainer(
-                    title = bi("Registration & pass", "التسجيل والتذكرة الرقمية"),
+                    title = bi("RSVP", "تأكيد الحضور"),
                     subtitle = if (event.isRegistered) {
                         bi(
-                            "Pass ${event.ticketCode} is active for your account",
-                            "التذكرة ${event.ticketCode} فعالة لحسابك"
+                            "Status: Going",
+                            "الحالة: سأحضر"
                         )
                     } else {
                         bi(
-                            "Reserve your spot to receive an instant QR event pass",
-                            "احجز مقعدك للحصول على تذكرة دخول رقمية فورية"
+                            "Status: Not Going — tap below to RSVP",
+                            "الحالة: غير مسجل — اضغط للتأكيد"
                         )
                     },
                     tone = SguSurfaceTone.Hero
                 ) {
                     if (!event.isRegistered) {
                         SguPrimaryButton(
-                            text = bi("Register for event", "تأكيد التسجيل في الفعالية"),
+                            text = bi("Going", "سأحضر"),
                             loading = eventsUiState.isMutating,
                             enabled = !eventsUiState.isMutating,
                             onClick = { eventsViewModel.toggleEventRsvp(event.id) },
@@ -269,7 +269,7 @@ fun EventDetailScreen(
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             SguOutlinedButton(
-                                text = bi("Cancel RSVP", "إلغاء التسجيل"),
+                                text = bi("Not Going", "لن أحضر"),
                                 enabled = !eventsUiState.isMutating,
                                 onClick = { showCancelRsvpDialog = true },
                                 modifier = Modifier.fillMaxWidth()
@@ -337,8 +337,8 @@ fun EventDetailScreen(
         SguConfirmationDialog(
             title = bi("Cancel registration?", "إلغاء التسجيل في الفعالية؟"),
             message = bi(
-                "Your reserved seat and pass ${event.ticketCode} for \"${event.titleEn}\" will be released.",
-                "سيتم إلغاء مقعدك المحجوز والتذكرة ${event.ticketCode} لفعالية \"${event.titleAr}\"."
+                "Your reserved seat for \"${event.titleEn}\" will be released.",
+                "سيتم إلغاء حجز مقعدك في فعالية \"${event.titleAr}\"."
             ),
             confirmLabel = bi("Cancel registration", "إلغاء التسجيل"),
             dismissLabel = bi("Keep seat", "الاحتفاظ بالمقعد"),
