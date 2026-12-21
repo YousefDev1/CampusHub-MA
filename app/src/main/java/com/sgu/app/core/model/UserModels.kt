@@ -15,6 +15,22 @@ enum class UserRole(
     fun displayName(isArabic: Boolean): String = if (isArabic) displayNameAr else displayNameEn
 }
 
+/** Non-student roles that may publish / edit official announcements. */
+val UserRole.canPostOfficialAnnouncements: Boolean
+    get() = this == UserRole.TEACHING_ASSISTANT || this == UserRole.ADMIN
+
+/** Non-student roles that may create, update and delete campus events. */
+val UserRole.canManageEvents: Boolean
+    get() = this == UserRole.TEACHING_ASSISTANT || this == UserRole.ADMIN
+
+/** Non-student roles that may upload course materials. */
+val UserRole.canManageCourseMaterials: Boolean
+    get() = this == UserRole.TEACHING_ASSISTANT || this == UserRole.ADMIN
+
+/** Non-student roles that may enter and update course grades. */
+val UserRole.canEnterGrades: Boolean
+    get() = this == UserRole.TEACHING_ASSISTANT || this == UserRole.ADMIN
+
 @Immutable
 @Serializable
 data class User(

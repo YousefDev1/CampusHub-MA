@@ -34,6 +34,30 @@ data class DirectoryUserDto(
 }
 
 @Serializable
+data class CreateUserRequest(
+    val name: String,
+    val email: String,
+    val password: String,
+    val name_ar: String? = null,
+    val phone: String? = null,
+    val role_slug: String? = null,
+    val status: String? = null,
+)
+
+@Serializable
+data class UpdateUserRequest(
+    val name: String? = null,
+    val name_ar: String? = null,
+    val phone: String? = null,
+    val status: String? = null,
+)
+
+@Serializable
+data class AssignRoleRequest(
+    val role_slug: String,
+)
+
+@Serializable
 data class FacultyDto(
     val id: FlexibleId,
     val institution_id: FlexibleId? = null,

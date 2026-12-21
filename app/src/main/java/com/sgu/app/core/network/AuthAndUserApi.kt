@@ -76,6 +76,27 @@ suspend fun SguApiClient.completeTwoFactorLogin(
     return result
 }
 
+suspend fun SguApiClient.register(request: RegisterRequest): ApiResult<LoginResponseData> {
+    val result = executeJson(
+        method = "POST",
+        path = "/auth/register",
+        jsonBody = json.encodeToString(RegisterRequest.serializer(), request),
+        requiresAuth = false,
+        deserializer = ApiResponse.serializer(LoginResponseData.serializer()),
+    ).map { it.data }
+
+    if (result is ApiResult.Success &&
+        !result.data.access_token.isNullOrBlank() &&
+        !result.data.refresh_token.isNullOrBlank()
+    ) {
+        synchronized(refreshLock) {
+            tokenStorage.saveTokens(result.data.access_token, result.data.refresh_token)
+            sessionGeneration++
+        }
+    }
+    return result
+}
+
 suspend fun SguApiClient.forgotPassword(email: String): ApiResult<Unit> = executeUnit(
     method = "POST",
     path = "/auth/forgot-password",
@@ -208,4 +229,43 @@ suspend fun SguApiClient.getUsers(
     path = "/users",
     queryParams = mapOf("page" to page.toString(), "per_page" to perPage.toString()),
     deserializer = PaginatedApiResponse.serializer(DirectoryUserDto.serializer()),
+)
+
+suspend fun SguApiClient.createUser(
+    request: CreateUserRequest,
+    idempotencyKey: String = newIdempotencyKey(),
+): ApiResult<DirectoryUserDto> = executeJson(
+    method = "POST",
+    path = "/users",
+    jsonBody = json.encodeToString(CreateUserRequest.serializer(), request),
+    idempotencyKey = idempotencyKey,
+    deserializer = ApiResponse.serializer(DirectoryUserDto.serializer()),
+).map { it.data }
+
+suspend fun SguApiClient.updateUser(
+    userId: String,
+    request: UpdateUserRequest,
+    idempotencyKey: String = newIdempotencyKey(),
+): ApiResult<DirectoryUserDto> = executeJson(
+    method = "PATCH",
+    path = "/users/$userId",
+    jsonBody = json.encodeToString(UpdateUserRequest.serializer(), request),
+    idempotencyKey = idempotencyKey,
+    deserializer = ApiResponse.serializer(DirectoryUserDto.serializer()),
+).map { it.data }
+
+suspend fun SguApiClient.deleteUser(userId: String): ApiResult<Unit> = executeUnit(
+    method = "DELETE",
+    path = "/users/$userId",
+)
+
+suspend fun SguApiClient.assignUserRole(
+    userId: String,
+    request: AssignRoleRequest,
+    idempotencyKey: String = newIdempotencyKey(),
+): ApiResult<Unit> = executeUnit(
+    method = "POST",
+    path = "/users/$userId/roles",
+    jsonBody = json.encodeToString(AssignRoleRequest.serializer(), request),
+    idempotencyKey = idempotencyKey,
 )

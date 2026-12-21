@@ -131,6 +131,8 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                                                     usersHasMore = bundle.usersHasMore,
                                                     announcementsPage = 1,
                                                     announcementsHasMore = bundle.announcementsHasMore,
+                                                    enrollmentsPage = 1,
+                                                    enrollmentsHasMore = bundle.enrollmentsHasMore,
                                                     isOffline = false,
                                                 )
                                             }
@@ -141,6 +143,7 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                                                 departments = if (bundle.hasDepartments) bundle.departments else data.departments,
                                                 courses = if (bundle.hasCourses) bundle.courses else data.courses,
                                                 announcements = if (bundle.hasAnnouncements) bundle.announcements else data.announcements,
+                                                enrollmentRecords = if (bundle.hasEnrollments) bundle.enrollments else data.enrollmentRecords,
                                             )
                                         }
                                         persistCachedSnapshot(snap, expectedGeneration = opGeneration)

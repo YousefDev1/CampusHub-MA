@@ -8,7 +8,17 @@ import com.sgu.app.core.data.mapper.MapperUtils
 import com.sgu.app.core.data.SguRemoteSyncService
 import com.sgu.app.core.data.SguSnapshotStore
 import com.sgu.app.core.data.UserSessionStore
+import com.sgu.app.core.data.adminCreateEnrollment
+import com.sgu.app.core.data.assignUserRole
+import com.sgu.app.core.data.createCourse
+import com.sgu.app.core.data.createUser
+import com.sgu.app.core.data.deleteCourse
+import com.sgu.app.core.data.deleteEnrollment
+import com.sgu.app.core.data.deleteUser
+import com.sgu.app.core.data.getEnrollmentsPage
 import com.sgu.app.core.data.getUsersPage
+import com.sgu.app.core.data.updateCourse
+import com.sgu.app.core.data.updateUser
 import com.sgu.app.core.network.ApiResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,8 +29,9 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * View-only feature ViewModel for System Administration directory & pagination.
- * Administrative write operations are intentionally performed on the web portal.
+ * Feature ViewModel for System Administration directory management.
+ * Supports viewing/pagination plus create, update, delete operations for
+ * users, courses and enrollments.
  */
 @HiltViewModel
 class AdminViewModel @Inject constructor(
@@ -70,6 +81,10 @@ class AdminViewModel @Inject constructor(
         _uiState.update { it.copy(usersPage = 1, usersHasMore = hasMore) }
     }
 
+    fun syncEnrollmentsPagination(hasMore: Boolean) {
+        _uiState.update { it.copy(enrollmentsPage = 1, enrollmentsHasMore = hasMore) }
+    }
+
     private fun setOfflineBanner() {
         setBanner(
             en = if (syncService == null) "Backend service unavailable." else "No internet connection. Check your network and try again.",
@@ -82,6 +97,42 @@ class AdminViewModel @Inject constructor(
         val (en, ar) = SguErrorFormatter.formatFailure(res) ?: return
         setBanner(en, ar, isError = true)
     }
+
+    private fun reportSuccess(en: String, ar: String) {
+        setBanner(en, ar, isError = false)
+    }
+
+    /**
+     * Shared guarded mutation pipeline: offline pre-flight, in-flight dedup,
+     * session-generation guard and [isMutating] toggling.
+     * [onComplete] receives whether the operation succeeded.
+     */
+    private fun runMutation(
+        actionKey: String,
+        onComplete: (Boolean) -> Unit = {},
+        block: suspend (opGeneration: Long) -> Boolean,
+    ) {
+        executor.launch(
+            scope = viewModelScope,
+            actionKey = actionKey,
+            isOffline = ::isOffline,
+            currentGeneration = userSessionStore::currentGeneration,
+            onOffline = { setOfflineBanner(); onComplete(false) },
+            onDuplicate = { onComplete(false) },
+        ) { opGeneration ->
+            _uiState.update { it.copy(isMutating = true) }
+            val ok = try {
+                block(opGeneration)
+            } finally {
+                _uiState.update { it.copy(isMutating = false) }
+            }
+            onComplete(ok)
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Users
+    // -----------------------------------------------------------------------
 
     fun loadMoreUsers() {
         val state = _uiState.value
@@ -112,4 +163,264 @@ class AdminViewModel @Inject constructor(
             }
         }
     }
+
+    fun createUser(
+        name: String,
+        email: String,
+        password: String,
+        nameAr: String? = null,
+        phone: String? = null,
+        roleSlug: String? = null,
+        onComplete: (Boolean) -> Unit = {},
+    ) = runMutation("create_user_$email", onComplete) { opGeneration ->
+        when (val res = syncService!!.createUser(
+            name = name,
+            email = email,
+            password = password,
+            nameAr = nameAr,
+            phone = phone,
+            roleSlug = roleSlug,
+        )) {
+            is ApiResult.Success -> {
+                if (userSessionStore.currentGeneration() != opGeneration) return@runMutation true
+                val created = res.data
+                snapshotStore.update { data ->
+                    data.copy(users = MapperUtils.upsertById(data.users, listOf(created)) { it.id })
+                }
+                reportSuccess("User created.", "تم إنشاء المستخدم.")
+                true
+            }
+            else -> {
+                if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                false
+            }
+        }
+    }
+
+    fun updateUser(
+        userId: String,
+        name: String? = null,
+        nameAr: String? = null,
+        phone: String? = null,
+        status: String? = null,
+        onComplete: (Boolean) -> Unit = {},
+    ) = runMutation("update_user_$userId", onComplete) { opGeneration ->
+        when (val res = syncService!!.updateUser(
+            userId = userId,
+            name = name,
+            nameAr = nameAr,
+            phone = phone,
+            status = status,
+        )) {
+            is ApiResult.Success -> {
+                if (userSessionStore.currentGeneration() != opGeneration) return@runMutation true
+                val updated = res.data
+                snapshotStore.update { data ->
+                    data.copy(users = MapperUtils.upsertById(data.users, listOf(updated)) { it.id })
+                }
+                reportSuccess("User updated.", "تم تحديث المستخدم.")
+                true
+            }
+            else -> {
+                if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                false
+            }
+        }
+    }
+
+    fun deleteUser(userId: String, onComplete: (Boolean) -> Unit = {}) =
+        runMutation("delete_user_$userId", onComplete) { opGeneration ->
+            when (val res = syncService!!.deleteUser(userId)) {
+                is ApiResult.Success -> {
+                    if (userSessionStore.currentGeneration() != opGeneration) return@runMutation true
+                    snapshotStore.update { data ->
+                        data.copy(users = data.users.filterNot { it.id == userId })
+                    }
+                    reportSuccess("User deleted.", "تم حذف المستخدم.")
+                    true
+                }
+                else -> {
+                    if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                    false
+                }
+            }
+        }
+
+    fun assignUserRole(userId: String, roleSlug: String, onComplete: (Boolean) -> Unit = {}) =
+        runMutation("assign_role_${userId}_$roleSlug", onComplete) { opGeneration ->
+            when (val res = syncService!!.assignUserRole(userId, roleSlug)) {
+                is ApiResult.Success -> {
+                    if (userSessionStore.currentGeneration() != opGeneration) return@runMutation true
+                    reportSuccess("Role assigned.", "تم تعيين الدور.")
+                    true
+                }
+                else -> {
+                    if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                    false
+                }
+            }
+        }
+
+    // -----------------------------------------------------------------------
+    // Courses
+    // -----------------------------------------------------------------------
+
+    fun createCourse(
+        code: String,
+        title: String,
+        credits: Double = 0.0,
+        departmentId: String? = null,
+        onComplete: (Boolean) -> Unit = {},
+    ) = runMutation("create_course_$code", onComplete) { opGeneration ->
+        when (val res = syncService!!.createCourse(
+            code = code,
+            title = title,
+            credits = credits,
+            departmentId = departmentId,
+        )) {
+            is ApiResult.Success -> {
+                if (userSessionStore.currentGeneration() != opGeneration) return@runMutation true
+                val created = res.data
+                snapshotStore.update { data ->
+                    data.copy(courses = MapperUtils.upsertById(data.courses, listOf(created)) { it.id })
+                }
+                reportSuccess("Course created.", "تم إنشاء المقرر.")
+                true
+            }
+            else -> {
+                if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                false
+            }
+        }
+    }
+
+    fun updateCourse(
+        courseId: String,
+        code: String? = null,
+        title: String? = null,
+        credits: Double? = null,
+        departmentId: String? = null,
+        onComplete: (Boolean) -> Unit = {},
+    ) = runMutation("update_course_$courseId", onComplete) { opGeneration ->
+        when (val res = syncService!!.updateCourse(
+            courseId = courseId,
+            code = code,
+            title = title,
+            credits = credits,
+            departmentId = departmentId,
+        )) {
+            is ApiResult.Success -> {
+                if (userSessionStore.currentGeneration() != opGeneration) return@runMutation true
+                val updated = res.data
+                snapshotStore.update { data ->
+                    data.copy(courses = MapperUtils.upsertById(data.courses, listOf(updated)) { it.id })
+                }
+                reportSuccess("Course updated.", "تم تحديث المقرر.")
+                true
+            }
+            else -> {
+                if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                false
+            }
+        }
+    }
+
+    fun deleteCourse(courseId: String, onComplete: (Boolean) -> Unit = {}) =
+        runMutation("delete_course_$courseId", onComplete) { opGeneration ->
+            when (val res = syncService!!.deleteCourse(courseId)) {
+                is ApiResult.Success -> {
+                    if (userSessionStore.currentGeneration() != opGeneration) return@runMutation true
+                    snapshotStore.update { data ->
+                        data.copy(courses = data.courses.filterNot { it.id == courseId })
+                    }
+                    reportSuccess("Course deleted.", "تم حذف المقرر.")
+                    true
+                }
+                else -> {
+                    if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                    false
+                }
+            }
+        }
+
+    // -----------------------------------------------------------------------
+    // Enrollments
+    // -----------------------------------------------------------------------
+
+    fun loadMoreEnrollments() {
+        val state = _uiState.value
+        if (state.isLoadingMoreEnrollments || !state.enrollmentsHasMore) return
+        val nextPage = state.enrollmentsPage + 1
+        executor.launch(
+            scope = viewModelScope,
+            actionKey = "load_more_enrollments_$nextPage",
+            isOffline = ::isOffline,
+            currentGeneration = userSessionStore::currentGeneration,
+            onOffline = ::setOfflineBanner,
+        ) { opGeneration ->
+            _uiState.update { it.copy(isLoadingMoreEnrollments = true) }
+            try {
+                when (val res = syncService!!.getEnrollmentsPage(page = nextPage, perPage = 50)) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
+                        val (items, hasMore) = res.data
+                        snapshotStore.update { data ->
+                            data.copy(enrollmentRecords = MapperUtils.upsertById(data.enrollmentRecords, items) { it.id })
+                        }
+                        _uiState.update { it.copy(enrollmentsPage = nextPage, enrollmentsHasMore = hasMore, isLoadingMoreEnrollments = false) }
+                    }
+                    else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                }
+            } finally {
+                _uiState.update { it.copy(isLoadingMoreEnrollments = false) }
+            }
+        }
+    }
+
+    fun createEnrollment(
+        studentId: String,
+        courseOfferingId: String,
+        institutionId: String? = null,
+        courseSectionId: String? = null,
+        onComplete: (Boolean) -> Unit = {},
+    ) = runMutation("create_enrollment_${studentId}_$courseOfferingId", onComplete) { opGeneration ->
+        when (val res = syncService!!.adminCreateEnrollment(
+            studentId = studentId,
+            courseOfferingId = courseOfferingId,
+            institutionId = institutionId,
+            courseSectionId = courseSectionId,
+        )) {
+            is ApiResult.Success -> {
+                if (userSessionStore.currentGeneration() != opGeneration) return@runMutation true
+                val created = res.data
+                snapshotStore.update { data ->
+                    data.copy(enrollmentRecords = MapperUtils.upsertById(data.enrollmentRecords, listOf(created)) { it.id })
+                }
+                reportSuccess("Enrollment created.", "تم إنشاء التسجيل.")
+                true
+            }
+            else -> {
+                if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                false
+            }
+        }
+    }
+
+    fun deleteEnrollment(enrollmentId: String, onComplete: (Boolean) -> Unit = {}) =
+        runMutation("delete_enrollment_$enrollmentId", onComplete) { opGeneration ->
+            when (val res = syncService!!.deleteEnrollment(enrollmentId)) {
+                is ApiResult.Success -> {
+                    if (userSessionStore.currentGeneration() != opGeneration) return@runMutation true
+                    snapshotStore.update { data ->
+                        data.copy(enrollmentRecords = data.enrollmentRecords.filterNot { it.id == enrollmentId })
+                    }
+                    reportSuccess("Enrollment removed.", "تم حذف التسجيل.")
+                    true
+                }
+                else -> {
+                    if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                    false
+                }
+            }
+        }
 }
