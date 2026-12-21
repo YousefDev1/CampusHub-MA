@@ -7,6 +7,7 @@ namespace App\Modules\Academic\Http\Controllers;
 use App\Modules\Academic\Application\Services\InstructorScopeService;
 use App\Modules\Academic\Domain\Models\CourseOffering;
 use App\Modules\Academic\Http\Resources\CourseOfferingResource;
+use App\Modules\Identity\Domain\Models\Student;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,12 +18,21 @@ final class OfferingController extends BaseApiController
     {
         $user = $request->user();
         $perPage = min(100, max(1, $request->integer('per_page', 15)));
-        $query = CourseOffering::query()->with(['course', 'term']);
+        $query = CourseOffering::query()->with(['course.department.faculty', 'term']);
 
         $scope = app(InstructorScopeService::class);
         if ($user && $scope->isRestrictedInstructor($user)) {
             $offeringIds = $scope->assignedOfferingIds($user);
             $query->whereIn('id', $offeringIds !== [] ? $offeringIds : [0]);
+        } elseif ($user && ! $user->hasRole('admin', 'instructor')) {
+            $student = Student::query()->with('department')->where('user_id', $user->id)->first();
+            $facultyId = $student?->department?->faculty_id;
+            if ($facultyId !== null) {
+                $query->whereHas('course.department', fn ($q) => $q->where('faculty_id', $facultyId));
+            } elseif ($student !== null) {
+                $offeringIds = $student->enrollments()->pluck('course_offering_id')->all();
+                $query->whereIn('id', $offeringIds !== [] ? $offeringIds : [0]);
+            }
         }
 
         $offerings = $query->latest('id')->paginate($perPage);

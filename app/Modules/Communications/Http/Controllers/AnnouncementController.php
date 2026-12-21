@@ -10,6 +10,7 @@ use App\Modules\Communications\Domain\Models\Announcement;
 use App\Modules\Communications\Http\Requests\StoreAnnouncementRequest;
 use App\Modules\Communications\Http\Requests\UpdateAnnouncementRequest;
 use App\Modules\Communications\Http\Resources\AnnouncementResource;
+use App\Modules\Identity\Domain\Models\Student;
 use App\Modules\Identity\Domain\Models\User;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
@@ -85,6 +86,8 @@ class AnnouncementController extends BaseApiController
                     $sub->orWhereHas('audiences', fn ($aq) => $aq->where('target_type', 'department')->whereIn('target_id', $deptIds));
                 }
             });
+        } elseif ($user && ! $user->hasRole('admin')) {
+            $this->applyStudentAnnouncementScope($query, $user);
         }
 
         if ($user !== null) {
@@ -137,6 +140,8 @@ class AnnouncementController extends BaseApiController
                     $sub->orWhereHas('audiences', fn ($aq) => $aq->where('target_type', 'department')->whereIn('target_id', $deptIds));
                 }
             });
+        } elseif ($user && ! $user->hasRole('admin')) {
+            $this->applyStudentAnnouncementScope($query, $user);
         }
 
         if ($user !== null) {
@@ -326,5 +331,51 @@ class AnnouncementController extends BaseApiController
         }
 
         return 'Invalid announcement scope for instructor.';
+    }
+
+    private function applyStudentAnnouncementScope(\Illuminate\Database\Eloquent\Builder $query, User $user): void
+    {
+        $student = Student::query()->with('department')->where('user_id', $user->id)->first();
+        if (! $student) {
+            $query->whereIn('scope', ['institution', 'university']);
+
+            return;
+        }
+
+        $deptId = $student->department_id;
+        $facultyId = $student->department?->faculty_id;
+        $enrolledOfferingIds = DB::table('enrollments')
+            ->where('student_id', $student->id)
+            ->where('status', '!=', 'dropped')
+            ->pluck('course_offering_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
+
+        $facultyCourseOfferingIds = [];
+        if ($facultyId !== null) {
+            $facultyCourseOfferingIds = DB::table('course_offerings')
+                ->join('courses', 'courses.id', '=', 'course_offerings.course_id')
+                ->join('departments', 'departments.id', '=', 'courses.department_id')
+                ->where('departments.faculty_id', $facultyId)
+                ->pluck('course_offerings.id')
+                ->map(static fn ($id): int => (int) $id)
+                ->all();
+        }
+
+        $allowedOfferingIds = array_values(array_unique(array_merge($enrolledOfferingIds, $facultyCourseOfferingIds)));
+
+        $query->where(function ($sub) use ($allowedOfferingIds, $facultyId, $deptId): void {
+            $sub->whereIn('scope', ['institution', 'university']);
+
+            if ($allowedOfferingIds !== []) {
+                $sub->orWhereIn('course_offering_id', $allowedOfferingIds);
+            }
+            if ($facultyId !== null) {
+                $sub->orWhereHas('audiences', fn ($aq) => $aq->where('target_type', 'faculty')->where('target_id', $facultyId));
+            }
+            if ($deptId !== null) {
+                $sub->orWhereHas('audiences', fn ($aq) => $aq->where('target_type', 'department')->where('target_id', $deptId));
+            }
+        });
     }
 }

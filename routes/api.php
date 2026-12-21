@@ -38,6 +38,10 @@ Route::get('/media/{mediaId}/file', [MediaController::class, 'streamSigned'])
     ->middleware('signed')
     ->name('media.signed-download');
 
+// Public read-only university catalog for student registration
+Route::apiResource('faculties', FacultyController::class)->only(['index', 'show']);
+Route::apiResource('departments', DepartmentController::class)->only(['index', 'show']);
+
 // Authenticated Routes (RS256 JWT)
 Route::middleware(['jwt.auth'])->group(function (): void {
     // Member 1: Profile & Session
@@ -63,8 +67,6 @@ Route::middleware(['jwt.auth'])->group(function (): void {
     Route::delete('/media/{mediaId}', [MediaController::class, 'destroy']);
 
     // Organization reference lookups (read-only)
-    Route::apiResource('faculties', FacultyController::class)->only(['index', 'show']);
-    Route::apiResource('departments', DepartmentController::class)->only(['index', 'show']);
     Route::apiResource('programs', ProgramController::class)->only(['index', 'show']);
     Route::apiResource('terms', TermController::class)->only(['index', 'show']);
     Route::apiResource('rooms', RoomController::class)->only(['index', 'show']);
@@ -89,6 +91,11 @@ Route::middleware(['jwt.auth'])->group(function (): void {
 
     // Member 3: Timetable & Events
     Route::get('/timetable', [TimetableController::class, 'index']);
+    Route::middleware('role:admin')->group(function (): void {
+        Route::post('/timetable', [TimetableController::class, 'store']);
+        Route::match(['put', 'patch'], '/timetable/{session}', [TimetableController::class, 'update']);
+        Route::delete('/timetable/{session}', [TimetableController::class, 'destroy']);
+    });
 
     Route::get('/me/events', [EventController::class, 'myEvents']);
     Route::get('/events', [EventController::class, 'index']);
@@ -145,6 +152,7 @@ Route::middleware(['jwt.auth'])->group(function (): void {
         Route::get('/courses/{course}', [CourseController::class, 'show']);
         Route::match(['put', 'patch'], '/courses/{course}', [CourseController::class, 'update']);
         Route::delete('/courses/{course}', [CourseController::class, 'destroy']);
+        Route::post('/courses/{course}/restore', [CourseController::class, 'restore']);
 
         Route::get('/enrollments', [EnrollmentController::class, 'index']);
         Route::post('/enrollments', [EnrollmentController::class, 'store'])->middleware('idempotency');

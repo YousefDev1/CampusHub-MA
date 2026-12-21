@@ -7,12 +7,14 @@ namespace App\Modules\Academic\Http\Controllers;
 use App\Modules\Academic\Application\Services\InstructorScopeService;
 use App\Modules\Academic\Domain\Models\Course;
 use App\Modules\Academic\Domain\Models\CourseOffering;
+use App\Modules\Academic\Domain\Models\CourseSection;
 use App\Modules\Academic\Domain\Models\Enrollment;
 use App\Modules\Academic\Http\Requests\StoreCourseMaterialRequest;
 use App\Modules\Academic\Http\Requests\StoreCourseRequest;
 use App\Modules\Academic\Http\Requests\UpdateCourseRequest;
 use App\Modules\Academic\Http\Resources\CourseResource;
 use App\Modules\Identity\Domain\Models\Student;
+use App\Modules\Organization\Domain\Models\Term;
 use App\Shared\Http\Controllers\BaseApiController;
 use App\Shared\Infrastructure\Models\MediaFile;
 use Illuminate\Http\JsonResponse;
@@ -29,7 +31,13 @@ final class CourseController extends BaseApiController
     {
         $user = $request->user();
         $perPage = min(100, max(1, $request->integer('per_page', 15)));
-        $query = Course::query()->with('department');
+        $isAdmin = $user && $user->hasRole('admin');
+        $archivedFilter = strtolower($request->string('status')->toString());
+        $wantsArchived = $isAdmin && ($request->boolean('archived') || $archivedFilter === 'archived' || $request->string('trashed')->toString() === 'only');
+
+        $query = Course::query()
+            ->when($wantsArchived, fn ($q) => $q->onlyTrashed())
+            ->with(['department.faculty', 'offerings']);
 
         $scope = app(InstructorScopeService::class);
         if ($user && $scope->isRestrictedInstructor($user)) {
@@ -38,6 +46,35 @@ final class CourseController extends BaseApiController
                 ? CourseOffering::query()->whereIn('id', $offeringIds)->distinct()->pluck('course_id')->all()
                 : [];
             $query->whereIn('id', $courseIds !== [] ? $courseIds : [0]);
+        } elseif ($user && ! $isAdmin) {
+            // Isolate students to courses within their own faculty
+            $student = Student::query()->with('department')->where('user_id', $user->id)->first();
+            $facultyId = $student?->department?->faculty_id;
+            if ($facultyId !== null) {
+                $query->whereHas('department', fn ($q) => $q->where('faculty_id', $facultyId));
+            } elseif ($student !== null) {
+                $enrolledOfferingIds = $student->enrollments()
+                    ->where('status', '!=', 'dropped')
+                    ->pluck('course_offering_id')
+                    ->all();
+                if ($enrolledOfferingIds !== []) {
+                    $courseIds = CourseOffering::query()->whereIn('id', $enrolledOfferingIds)->pluck('course_id')->all();
+                    $query->whereIn('id', $courseIds);
+                } else {
+                    $query->whereRaw('1 = 0');
+                }
+            }
+        }
+
+        if ($request->filled('faculty_id')) {
+            $fid = trim((string) $request->query('faculty_id'));
+            $query->whereHas('department.faculty', function ($fq) use ($fid): void {
+                if (is_numeric($fid)) {
+                    $fq->where('id', (int) $fid);
+                } else {
+                    $fq->where('public_id', $fid)->orWhere('code', $fid);
+                }
+            });
         }
 
         if ($request->filled('q')) {
@@ -48,7 +85,7 @@ final class CourseController extends BaseApiController
             });
         }
 
-        $courses = $query->paginate($perPage);
+        $courses = $query->latest('id')->paginate($perPage);
 
         return $this->paginated($courses, CourseResource::class);
     }
@@ -61,15 +98,42 @@ final class CourseController extends BaseApiController
             abort(403, 'Cross-institution access denied.');
         }
 
-        $course = Course::query()->create($data);
-        $course->loadMissing('department');
+        $course = DB::transaction(function () use ($data): Course {
+            $course = Course::query()->create($data);
+            $termId = Term::query()
+                ->where('institution_id', $course->institution_id)
+                ->orderByDesc('is_current')
+                ->latest('id')
+                ->value('id');
+            if ($termId !== null) {
+                $offering = CourseOffering::query()->create([
+                    'institution_id' => $course->institution_id,
+                    'course_id' => $course->id,
+                    'term_id' => $termId,
+                    'capacity' => 60,
+                    'enrolled_count' => 0,
+                    'status' => 'open',
+                ]);
+                CourseSection::query()->create([
+                    'institution_id' => $course->institution_id,
+                    'course_offering_id' => $offering->id,
+                    'section_code' => 'S1',
+                    'capacity' => 60,
+                    'enrolled_count' => 0,
+                ]);
+            }
+
+            return $course;
+        });
+
+        $course->loadMissing(['department.faculty', 'offerings']);
 
         return $this->created(CourseResource::make($course));
     }
 
     public function show(Course $course): JsonResponse
     {
-        $course->loadMissing('department');
+        $course->loadMissing(['department.faculty', 'offerings']);
 
         return $this->success(CourseResource::make($course));
     }
@@ -78,7 +142,7 @@ final class CourseController extends BaseApiController
     {
         $course->fill($request->validated())->save();
 
-        return $this->success(CourseResource::make($course->fresh(['department'])));
+        return $this->success(CourseResource::make($course->fresh(['department.faculty', 'offerings'])));
     }
 
     public function destroy(Course $course): JsonResponse
@@ -87,6 +151,21 @@ final class CourseController extends BaseApiController
         $course->delete();
 
         return $this->success(['message' => 'Course archived successfully.']);
+    }
+
+    public function restore(Request $request, string $course): JsonResponse
+    {
+        $user = $request->user();
+        $model = Course::onlyTrashed()
+            ->when($user?->institution_id, fn ($q) => $q->where('institution_id', $user->institution_id))
+            ->where(fn ($q) => $q->where('public_id', $course)->orWhere('id', is_numeric($course) ? (int) $course : 0))
+            ->firstOrFail();
+
+        $model->restore();
+        $model->forceFill(['is_active' => true])->save();
+        $model->loadMissing(['department.faculty', 'offerings']);
+
+        return $this->success(CourseResource::make($model));
     }
 
     public function materials(Request $request, string $course): JsonResponse

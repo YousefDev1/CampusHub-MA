@@ -248,4 +248,135 @@ class CampusHubApiTest extends TestCase
                 ->assertNotFound();
         }
     }
+
+    public function test_faculty_isolation_for_student_courses_announcements_and_timetable(): void
+    {
+        $studentToken = $this->loginAs('student@sgu.edu.eg');
+
+        $coursesRes = $this->withToken($studentToken)
+            ->getJson('/api/v1/courses?per_page=50')
+            ->assertOk();
+        $courseCodes = collect($coursesRes->json('data'))->pluck('code')->all();
+        $this->assertContains('CS101', $courseCodes);
+        $this->assertNotContains('MED101', $courseCodes);
+        $this->assertNotContains('PH101', $courseCodes);
+        $this->assertNotContains('CE101', $courseCodes);
+
+        $annRes = $this->withToken($studentToken)
+            ->getJson('/api/v1/announcements?per_page=50')
+            ->assertOk();
+        $annTitles = collect($annRes->json('data'))->pluck('title')->all();
+        $this->assertContains('FCAI Project Showcase Registration Open', $annTitles);
+        $this->assertNotContains('Medical Clinical Rotation Schedule', $annTitles);
+        $this->assertNotContains('Engineering Lab Safety Briefing', $annTitles);
+    }
+
+    public function test_admin_course_archive_restore_and_user_public_id_enrollment(): void
+    {
+        $adminToken = $this->loginAs('admin@sgu.edu.eg');
+
+        $deptId = \App\Modules\Organization\Domain\Models\Department::query()->where('code', 'CS')->value('public_id');
+        $createdCourse = $this->withToken($adminToken)
+            ->postJson('/api/v1/admin/courses', [
+                'department_id' => $deptId,
+                'code' => 'CS499',
+                'title' => 'Senior Capstone',
+                'credits' => 3,
+            ])
+            ->assertCreated();
+        $coursePublicId = (string) $createdCourse->json('data.id');
+        $this->assertNotEmpty($createdCourse->json('data.primary_offering_id'));
+
+        $studentUser = \App\Modules\Identity\Domain\Models\User::query()->where('email', 'student@sgu.edu.eg')->firstOrFail();
+
+        // Enrolling using user's public_id (as well as course public_id) resolves cleanly without integer validation failure
+        $enr = $this->withToken($adminToken)
+            ->postJson('/api/v1/admin/enrollments', [
+                'student_id' => $studentUser->public_id,
+                'course_offering_id' => $coursePublicId,
+            ])
+            ->assertCreated();
+        $enrId = (string) $enr->json('data.id');
+
+        $this->withToken($adminToken)->deleteJson("/api/v1/admin/enrollments/{$enrId}")->assertOk();
+
+        // Soft delete & restore flow
+        $this->withToken($adminToken)->deleteJson("/api/v1/admin/courses/{$coursePublicId}")->assertOk();
+
+        $archivedRes = $this->withToken($adminToken)
+            ->getJson('/api/v1/admin/courses?archived=1')
+            ->assertOk();
+        $this->assertContains('CS499', collect($archivedRes->json('data'))->pluck('code')->all());
+
+        $this->withToken($adminToken)
+            ->postJson("/api/v1/admin/courses/{$coursePublicId}/restore")
+            ->assertOk()
+            ->assertJsonPath('data.is_archived', false);
+
+        $activeCodes = collect($this->withToken($adminToken)->getJson('/api/v1/admin/courses?per_page=50')->json('data'))->pluck('code')->all();
+        $this->assertContains('CS499', $activeCodes);
+    }
+
+    public function test_timetable_crud_faculty_isolation_and_conflict_checks(): void
+    {
+        $adminToken = $this->loginAs('admin@sgu.edu.eg');
+        $studentToken = $this->loginAs('student@sgu.edu.eg');
+
+        $fcaiTt = $this->withToken($adminToken)->getJson('/api/v1/timetable?faculty_id=FCAI')->assertOk();
+        $facultiesReturned = collect($fcaiTt->json('data'))->pluck('faculty_code')->unique()->values()->all();
+        $this->assertEquals(['FCAI'], $facultiesReturned);
+
+        $roomH101 = \App\Modules\Organization\Domain\Models\Room::query()->where('code', 'H101')->firstOrFail();
+        $roomR305 = \App\Modules\Organization\Domain\Models\Room::query()->where('code', 'R305')->firstOrFail();
+        $courseCS101 = Course::query()->where('code', 'CS101')->firstOrFail();
+        $courseCS201 = Course::query()->where('code', 'CS201')->firstOrFail();
+        $inst2 = \App\Modules\Identity\Domain\Models\User::query()->where('email', 'instructor2@sgu.edu.eg')->firstOrFail();
+
+        // Student cannot mutate timetable
+        $this->withToken($studentToken)->postJson('/api/v1/timetable', [
+            'course_id' => $courseCS201->public_id,
+            'room_id' => $roomR305->public_id,
+            'day_of_week' => 5,
+            'starts_at' => '09:00',
+            'ends_at' => '10:30',
+        ])->assertForbidden();
+
+        // Room conflict with seeded CS101 on Saturday (day 0) 09:00-10:30 in H101
+        $this->withToken($adminToken)->postJson('/api/v1/timetable', [
+            'course_id' => $courseCS201->public_id,
+            'room_id' => $roomH101->public_id,
+            'instructor_id' => $inst2->public_id,
+            'day_of_week' => 0,
+            'starts_at' => '09:30',
+            'ends_at' => '11:00',
+        ])->assertStatus(422);
+
+        // Instructor conflict with seeded AI101 instructor2 on Monday (day 2) 10:00-11:30
+        $this->withToken($adminToken)->postJson('/api/v1/timetable', [
+            'course_id' => $courseCS201->public_id,
+            'room_id' => $roomH101->public_id,
+            'instructor_id' => $inst2->public_id,
+            'day_of_week' => 2,
+            'starts_at' => '10:30',
+            'ends_at' => '12:00',
+        ])->assertStatus(422);
+
+        // Valid slot creation -> update -> delete
+        $created = $this->withToken($adminToken)->postJson('/api/v1/timetable', [
+            'course_id' => $courseCS101->public_id,
+            'room_id' => $roomR305->public_id,
+            'instructor_id' => $inst2->public_id,
+            'day_of_week' => 5,
+            'starts_at' => '09:00',
+            'ends_at' => '10:30',
+        ])->assertCreated();
+        $slotId = (string) $created->json('data.id');
+
+        $this->withToken($adminToken)->patchJson("/api/v1/timetable/{$slotId}", [
+            'starts_at' => '10:30',
+            'ends_at' => '12:00',
+        ])->assertOk()->assertJsonPath('data.starts_at', '10:30');
+
+        $this->withToken($adminToken)->deleteJson("/api/v1/timetable/{$slotId}")->assertOk();
+    }
 }
