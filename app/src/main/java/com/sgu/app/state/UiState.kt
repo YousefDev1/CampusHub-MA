@@ -15,7 +15,6 @@ data class SguUiState(
     val backStack: List<SguRoute> = listOf(SguRoute.Splash),
     val roleManageTab: Int = 0,
     val permissionDeniedRoute: SguRoute? = null,
-    val isDarkTheme: Boolean = false,
     val isArabic: Boolean = false,
     val data: SguDataSnapshot = SguDataSnapshot(),
     val lastBannerMessageEn: String? = null,
@@ -48,8 +47,8 @@ data class SguUiState(
 
     /**
      * True while authentication restore, global load, or online route sync is active.
-     * Combine with an empty data predicate so screens show animated shimmer skeletons
-     * instead of flashing empty-state placeholders during initial fetch.
+     * Combine with an empty data predicate so screens avoid flashing empty-state
+     * placeholders before the initial fetch settles.
      */
     val isInitialOrRouteLoading: Boolean
         get() = isLoading || isRestoringSession || (isSyncing && !isOffline)

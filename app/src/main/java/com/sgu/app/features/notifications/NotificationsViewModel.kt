@@ -1,19 +1,32 @@
 package com.sgu.app.features.notifications
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.viewModelScope
-import com.sgu.app.core.common.SguFeatureViewModel
-import com.sgu.app.core.data.SguRemoteSyncService
-import com.sgu.app.core.data.SguSnapshotStore
-import com.sgu.app.core.data.UserSessionStore
-import com.sgu.app.core.data.deleteNotification
-import com.sgu.app.core.data.getNotificationsPage
-import com.sgu.app.core.data.markAllNotificationsRead
-import com.sgu.app.core.data.markNotificationRead
+import com.sgu.app.core.common.*
+import com.sgu.app.core.data.*
 import com.sgu.app.core.data.mapper.MapperUtils
 import com.sgu.app.core.network.ApiResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+@Immutable
+data class NotificationsUiState(
+    override val isMutating: Boolean = false,
+    override val isOffline: Boolean = false,
+    val notificationsPage: Int = 1,
+    val notificationsHasMore: Boolean = true,
+    val isLoadingMoreNotifications: Boolean = false,
+    override val bannerMessageEn: String? = null,
+    override val bannerMessageAr: String? = null,
+    override val isBannerError: Boolean = false,
+) : SguFeatureUiState<NotificationsUiState> {
+    override fun reset(isOffline: Boolean) = NotificationsUiState(isOffline = isOffline)
+    override fun withOffline(isOffline: Boolean) = copy(isOffline = isOffline)
+    override fun withBanner(en: String?, ar: String?, isError: Boolean) =
+        copy(bannerMessageEn = en, bannerMessageAr = ar, isBannerError = isError)
+    override fun withMutating(isMutating: Boolean) = copy(isMutating = isMutating)
+}
 
 private const val NOTIFICATIONS_PAGE_SIZE = 50
 

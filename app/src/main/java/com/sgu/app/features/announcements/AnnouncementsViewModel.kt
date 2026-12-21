@@ -1,22 +1,33 @@
 package com.sgu.app.features.announcements
 
-import com.sgu.app.core.common.SguFeatureViewModel
-import com.sgu.app.core.data.SguRemoteSyncService
-import com.sgu.app.core.data.SguSnapshotStore
-import com.sgu.app.core.data.UserSessionStore
-import com.sgu.app.core.data.createAndPublishAnnouncement
-import com.sgu.app.core.data.deleteAnnouncement
-import com.sgu.app.core.data.editAnnouncement
-import com.sgu.app.core.data.getAnnouncementsPage
-import com.sgu.app.core.data.markAnnouncementRead
-import com.sgu.app.core.data.togglePinAnnouncement
+import androidx.compose.runtime.Immutable
+import com.sgu.app.core.common.*
+import com.sgu.app.core.data.*
 import com.sgu.app.core.data.mapper.MapperUtils
-import com.sgu.app.core.model.AnnouncementScope
-import com.sgu.app.core.model.canPostOfficialAnnouncements
+import com.sgu.app.core.model.*
 import com.sgu.app.core.network.ApiResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.update
 import javax.inject.Inject
+
+@Immutable
+data class AnnouncementsUiState(
+    override val isMutating: Boolean = false,
+    override val isOffline: Boolean = false,
+    val announcementsPage: Int = 1,
+    val announcementsHasMore: Boolean = true,
+    val isLoadingMoreAnnouncements: Boolean = false,
+    val selectedCourseId: String? = null,
+    override val bannerMessageEn: String? = null,
+    override val bannerMessageAr: String? = null,
+    override val isBannerError: Boolean = false,
+) : SguFeatureUiState<AnnouncementsUiState> {
+    override fun reset(isOffline: Boolean) = AnnouncementsUiState(isOffline = isOffline)
+    override fun withOffline(isOffline: Boolean) = copy(isOffline = isOffline)
+    override fun withBanner(en: String?, ar: String?, isError: Boolean) =
+        copy(bannerMessageEn = en, bannerMessageAr = ar, isBannerError = isError)
+    override fun withMutating(isMutating: Boolean) = copy(isMutating = isMutating)
+}
 
 @HiltViewModel
 class AnnouncementsViewModel @Inject constructor(

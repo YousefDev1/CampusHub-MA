@@ -1,14 +1,13 @@
 package com.sgu.app.core.data.mapper
 
+import com.sgu.app.core.model.*
+import com.sgu.app.core.network.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.*
 import kotlin.math.abs
 
 /**
@@ -231,3 +230,24 @@ object MapperUtils {
         return "$prefix-$hash"
     }
 }
+
+fun ProgramDto.toDomain(): AcademicProgram = AcademicProgram(
+    id = id,
+    institutionId = institution_id,
+    departmentId = department_id,
+    name = name,
+    code = code,
+    degreeType = degree_type,
+    totalCredits = total_credits,
+    isActive = is_active,
+)
+
+fun TermDto.toDomain(): AcademicTerm = AcademicTerm(
+    id = id,
+    institutionId = institution_id,
+    name = name,
+    code = code,
+    startsOn = starts_on,
+    endsOn = ends_on,
+    isCurrent = is_current,
+)

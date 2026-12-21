@@ -1,31 +1,30 @@
 package com.sgu.app.features.profile
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import com.sgu.app.core.data.SguRemoteSyncService
-import com.sgu.app.core.data.SguSnapshotStore
-import com.sgu.app.core.data.UserSessionStore
-import com.sgu.app.core.data.getMediaDownloadUrl
-import com.sgu.app.core.data.uploadMediaToR2
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.*
+import com.sgu.app.core.data.*
 import com.sgu.app.core.model.User
-import com.sgu.app.core.network.ApiResult
-import com.sgu.app.core.network.AppPreferencesStorage
+import com.sgu.app.core.network.*
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
-/**
- * Focused feature ViewModel (ProfileViewModel) sharing ProfileUiState and UserSessionStore.
- *
- * Shares [UserSessionStore] and [SguSnapshotStore] as the single source of truth with
- * [com.sgu.app.state.SguAppState], eliminating split-brain state across screens.
- */
+/** Immutable UI state for the Profile feature. */
+@Immutable
+data class ProfileUiState(
+    val user: User = User.empty(),
+    val isSavingProfile: Boolean = false,
+    val isUploadingAvatar: Boolean = false,
+    val isOffline: Boolean = false,
+    val bannerMessageEn: String? = null,
+    val bannerMessageAr: String? = null,
+    val isBannerError: Boolean = false,
+)
+
+/** Focused feature ViewModel sharing ProfileUiState and UserSessionStore. */
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val syncService: SguRemoteSyncService,

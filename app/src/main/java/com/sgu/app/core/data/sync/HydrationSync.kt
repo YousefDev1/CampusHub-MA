@@ -4,15 +4,10 @@ import com.sgu.app.core.data.mapper.MapperUtils
 import com.sgu.app.core.data.mapper.toDomain
 import com.sgu.app.core.model.*
 import com.sgu.app.core.network.*
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.*
 
 
 internal data class AcademicRawBundle(

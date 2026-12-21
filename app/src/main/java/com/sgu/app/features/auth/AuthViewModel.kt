@@ -1,22 +1,10 @@
 package com.sgu.app.features.auth
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import com.sgu.app.core.data.SessionLifecycleSignal
-import com.sgu.app.core.data.SguRemoteSyncService
-import com.sgu.app.core.data.SguRepository
-import com.sgu.app.core.data.SguSnapshotStore
-import com.sgu.app.core.data.SyncHydrationResult
-import com.sgu.app.core.data.UserSessionStore
-import com.sgu.app.core.data.getMediaDownloadUrl
-import com.sgu.app.core.network.ApiResult
-import com.sgu.app.core.network.AppPreferencesStorage
-import com.sgu.app.core.network.InMemoryAppPreferences
+import androidx.lifecycle.*
+import com.sgu.app.core.data.*
+import com.sgu.app.core.network.*
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject

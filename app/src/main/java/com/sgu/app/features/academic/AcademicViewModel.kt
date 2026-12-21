@@ -1,30 +1,40 @@
 package com.sgu.app.features.academic
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.*
+import com.sgu.app.core.common.*
 import com.sgu.app.core.data.*
-import com.sgu.app.core.data.SguSnapshotStore
-import com.sgu.app.core.data.UserSessionStore
-import com.sgu.app.core.common.GuardedMutationExecutor
-import com.sgu.app.core.common.SguErrorFormatter
-import com.sgu.app.core.common.SguTimeFormatters
-import com.sgu.app.core.model.GradeStatus
-import com.sgu.app.core.model.StudentGradeRow
-import com.sgu.app.core.model.canEnterGrades
-import com.sgu.app.core.model.canManageCourseMaterials
+import com.sgu.app.core.model.*
 import com.sgu.app.core.network.ApiResult
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@Immutable
+data class AcademicUiState(
+    val isMutating: Boolean = false,
+    val isOffline: Boolean = false,
+    val bannerMessageEn: String? = null,
+    val bannerMessageAr: String? = null,
+    val isBannerError: Boolean = false,
+    val loadingCourseDetailIds: Set<String> = emptySet(),
+    val rosterByCourse: Map<String, List<GradeRosterEntry>> = emptyMap(),
+    val loadingRosterCourseIds: Set<String> = emptySet(),
+)
+
+@Immutable
+data class GradeRosterEntry(
+    val studentId: String,
+    val nameEn: String,
+    val nameAr: String,
+    val enrollmentId: String,
+    val studentNumber: String = "",
+    val email: String = "",
+)
+
 /**
- * Authoritative feature ViewModel for Academic mutations: course enrollment/drop,
- * material download URLs, assignment submissions, attendance sessions/excuses,
- * and the grade workflow (draft -> submitted -> approved -> published).
+ * Authoritative feature ViewModel for Academic mutations.
  */
 @HiltViewModel
 class AcademicViewModel @Inject constructor(

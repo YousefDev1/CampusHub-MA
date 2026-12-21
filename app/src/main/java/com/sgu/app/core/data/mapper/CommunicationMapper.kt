@@ -7,9 +7,7 @@ import com.sgu.app.core.data.mapper.MapperUtils.fallbackId
 import com.sgu.app.core.data.mapper.MapperUtils.formatTimestamp
 import com.sgu.app.core.data.mapper.MapperUtils.sanitizeDisplayLabel
 import com.sgu.app.core.network.*
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.*
 
 
 fun SguBackendMapper.mapAnnouncement(dto: AnnouncementDto, usersById: Map<String, User> = emptyMap()): Announcement {

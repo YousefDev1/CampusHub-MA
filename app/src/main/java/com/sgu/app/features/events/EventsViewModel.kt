@@ -1,23 +1,31 @@
 package com.sgu.app.features.events
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.viewModelScope
-import com.sgu.app.core.common.SguFeatureViewModel
-import com.sgu.app.core.data.SguRemoteSyncService
-import com.sgu.app.core.data.SguSnapshotStore
-import com.sgu.app.core.data.UserSessionStore
-import com.sgu.app.core.data.createEvent
-import com.sgu.app.core.data.deleteEvent
-import com.sgu.app.core.data.editEvent
+import com.sgu.app.core.common.*
+import com.sgu.app.core.data.*
 import com.sgu.app.core.data.mapper.MapperUtils
-import com.sgu.app.core.data.registerEvent
-import com.sgu.app.core.data.unregisterEvent
-import com.sgu.app.core.model.UserRole
-import com.sgu.app.core.model.canManageEvents
+import com.sgu.app.core.model.*
 import com.sgu.app.core.network.ApiResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+@Immutable
+data class EventsUiState(
+    override val isMutating: Boolean = false,
+    override val isOffline: Boolean = false,
+    override val bannerMessageEn: String? = null,
+    override val bannerMessageAr: String? = null,
+    override val isBannerError: Boolean = false,
+) : SguFeatureUiState<EventsUiState> {
+    override fun reset(isOffline: Boolean) = EventsUiState(isOffline = isOffline)
+    override fun withOffline(isOffline: Boolean) = copy(isOffline = isOffline)
+    override fun withBanner(en: String?, ar: String?, isError: Boolean) =
+        copy(bannerMessageEn = en, bannerMessageAr = ar, isBannerError = isError)
+    override fun withMutating(isMutating: Boolean) = copy(isMutating = isMutating)
+}
 
 @HiltViewModel
 class EventsViewModel @Inject constructor(

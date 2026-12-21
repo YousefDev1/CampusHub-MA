@@ -2,8 +2,7 @@ package com.sgu.app.core.data
 
 import com.sgu.app.core.model.*
 import com.sgu.app.core.network.*
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.*
 
 
 suspend fun SguRemoteSyncService.registerEvent(eventPublicId: String): ApiResult<EventRegistrationDto> =

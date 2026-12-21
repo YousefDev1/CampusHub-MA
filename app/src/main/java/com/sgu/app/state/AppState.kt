@@ -1,34 +1,15 @@
 package com.sgu.app.state
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import com.sgu.app.core.data.SguDataSnapshot
-import com.sgu.app.core.data.SguRemoteSyncService
-import com.sgu.app.core.data.SguRepository
-import com.sgu.app.core.data.SessionLifecycleSignal
-import com.sgu.app.core.data.SguSnapshotCacheCodec
-import com.sgu.app.core.data.TimetableCache
-import com.sgu.app.core.data.UserSessionStore
+import androidx.lifecycle.*
+import com.sgu.app.core.data.*
 import com.sgu.app.core.di.SessionExpiryNotifier
 import com.sgu.app.core.model.*
-import com.sgu.app.core.network.ApiResult
-import com.sgu.app.core.network.AppPreferencesStorage
-import com.sgu.app.core.network.InMemoryAppPreferences
+import com.sgu.app.core.network.*
 import com.sgu.app.core.notifications.SguServerUpdateBus
-import com.sgu.app.navigation.SguRbac
-import com.sgu.app.navigation.SguRoute
-import com.sgu.app.navigation.homeRouteForRole
+import com.sgu.app.navigation.*
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -187,7 +168,6 @@ class SguAppState @JvmOverloads constructor(
             currentRoute = initialHome ?: SguRoute.Splash,
             backStack = listOf(initialHome ?: SguRoute.Splash),
             isArabic = appPreferences.getIsArabic() ?: false,
-            isDarkTheme = appPreferences.getIsDarkTheme() ?: false,
             isRestoringSession = initialHasToken && initialCachedUser == null,
             isLoading = initialHasToken && initialCachedUser == null,
             isSyncing = initialCachedUser != null
@@ -426,14 +406,9 @@ class SguAppState @JvmOverloads constructor(
     }
 
     // ========================================================================
-    // Theme & Locale
+    // Locale
     // ========================================================================
 
-    fun toggleDarkTheme() {
-        val next = !_uiState.value.isDarkTheme
-        appPreferences.setIsDarkTheme(next)
-        _uiState.update { it.copy(isDarkTheme = next) }
-    }
 
     fun setArabic(isArabic: Boolean) {
         appPreferences.setIsArabic(isArabic)
@@ -786,5 +761,36 @@ class SguAppState @JvmOverloads constructor(
             studentGradeRows = if (failed("/grades")) incoming.studentGradeRows.ifEmpty { existing.studentGradeRows } else incoming.studentGradeRows,
             analyticsSummary = incoming.analyticsSummary ?: if (failed("/analytics")) existing.analyticsSummary else null,
         )
+    }
+}
+
+fun SguAppState.registerPushToken(
+    pushToken: String,
+    deviceUuid: String = sessionDeviceId,
+    deviceName: String = "SGU Android",
+) {
+    if (deviceUuid.isNotBlank()) sessionDeviceId = deviceUuid
+    val service = syncService ?: return
+    if (!_uiState.value.isAuthenticated || pushToken.isBlank()) return
+    val resolvedUuid = deviceUuid.ifBlank { sessionDeviceId }
+    viewModelScope.launch {
+        var res = runCatching {
+            service.registerPushDevice(deviceUuid = resolvedUuid, deviceName = deviceName, pushToken = pushToken)
+        }.getOrNull()
+        if (res !is com.sgu.app.core.network.ApiResult.Success) {
+            kotlinx.coroutines.delay(2000L)
+            res = runCatching {
+                service.registerPushDevice(deviceUuid = resolvedUuid, deviceName = deviceName, pushToken = pushToken)
+            }.getOrNull()
+        }
+        when (res) {
+            is com.sgu.app.core.network.ApiResult.Success ->
+                android.util.Log.d("SGU_FCM", "Registered FCM device on /devices: ${res.data.public_id ?: res.data.id}")
+            is com.sgu.app.core.network.ApiResult.HttpError ->
+                android.util.Log.w("SGU_FCM", "POST /devices failed (${res.statusCode}): ${res.message}")
+            is com.sgu.app.core.network.ApiResult.NetworkError ->
+                android.util.Log.w("SGU_FCM", "POST /devices network error: ${res.message}")
+            null -> Unit
+        }
     }
 }

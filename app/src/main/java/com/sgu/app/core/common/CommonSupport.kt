@@ -2,10 +2,12 @@ package com.sgu.app.core.common
 
 import com.sgu.app.core.data.mapper.MapperUtils
 import com.sgu.app.core.network.ApiResult
+import kotlinx.coroutines.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.ConcurrentHashMap
 
 object SguTimeFormatters {
     private val ISO_FRACTION_REGEX = Regex("\\.\\d+")
@@ -63,5 +65,39 @@ object SguErrorFormatter {
             ApiResult.sanitizeUserMessage(res.message, "Unable to connect. Please check your internet connection.") to
                 "تعذر الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى."
         is ApiResult.Success -> null
+    }
+}
+
+class GuardedMutationExecutor {
+    private val inFlightKeys = ConcurrentHashMap.newKeySet<String>()
+
+    fun isInFlight(actionKey: String): Boolean = inFlightKeys.contains(actionKey)
+
+    fun launch(
+        scope: CoroutineScope,
+        actionKey: String,
+        isOffline: () -> Boolean,
+        currentGeneration: () -> Long,
+        onOffline: () -> Unit,
+        onDuplicate: () -> Unit = {},
+        block: suspend (opGeneration: Long) -> Unit,
+    ): Boolean {
+        if (isOffline()) {
+            onOffline()
+            return false
+        }
+        if (!inFlightKeys.add(actionKey)) {
+            onDuplicate()
+            return false
+        }
+        val opGeneration = currentGeneration()
+        scope.launch {
+            try {
+                block(opGeneration)
+            } finally {
+                inFlightKeys.remove(actionKey)
+            }
+        }
+        return true
     }
 }

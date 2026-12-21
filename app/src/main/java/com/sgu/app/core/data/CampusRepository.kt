@@ -5,9 +5,7 @@ import androidx.compose.runtime.Immutable
 import com.sgu.app.core.domain.academic.AcademicGradingRules
 import com.sgu.app.core.model.*
 import kotlinx.serialization.Serializable
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.*
 
 /**
  * Immutable data snapshot backing [SguRepository] and [com.sgu.app.state.SguAppState].
@@ -39,6 +37,12 @@ data class SguDataSnapshot(
     val institutionNumericId: String = "",
     val studentNumericId: String = "",
 )
+
+/** Offline cache contract for the weekly timetable. */
+interface TimetableCache {
+    suspend fun loadTimetable(): List<TimetableEntry>
+    suspend fun replaceTimetable(entries: List<TimetableEntry>)
+}
 
 /**
  * Abstraction for in-memory snapshot state, enabling test fakes and decoupled ViewModels.

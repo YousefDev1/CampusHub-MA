@@ -5,10 +5,8 @@ import com.sgu.app.core.data.*
 import com.sgu.app.core.model.*
 import com.sgu.app.core.network.ApiResult
 import com.sgu.app.navigation.SguRoute
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
         if (!silent && _uiState.value.isManualRefreshing) return

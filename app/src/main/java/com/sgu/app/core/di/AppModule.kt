@@ -2,32 +2,19 @@ package com.sgu.app.core.di
 
 import android.content.Context
 import androidx.room.Room
-import com.sgu.app.core.data.SguRepository
-import com.sgu.app.core.data.SguSnapshotStore
 import com.sgu.app.core.data.*
-import com.sgu.app.core.data.TimetableCache
 import com.sgu.app.core.data.local.RoomTimetableCache
 import com.sgu.app.core.data.local.SguDatabase
 import com.sgu.app.core.data.local.TimetableSlotDao
-import com.sgu.app.core.data.UserSessionStore
-import com.sgu.app.core.network.AppPreferencesStorage
 import com.sgu.app.core.network.*
-import com.sgu.app.core.network.EncryptedTokenStorage
-import com.sgu.app.core.network.NetworkMonitor
-import com.sgu.app.core.network.SharedPreferencesAppPreferences
-import com.sgu.app.core.network.TokenStorage
 import com.sgu.app.core.notifications.SguPushTokenManager
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
 import javax.inject.Qualifier
 import javax.inject.Singleton
 

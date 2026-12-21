@@ -1,16 +1,9 @@
 package com.sgu.app.core.common
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import com.sgu.app.core.data.SguDataSnapshot
-import com.sgu.app.core.data.SguRemoteSyncService
-import com.sgu.app.core.data.SguSnapshotStore
-import com.sgu.app.core.data.UserSessionStore
+import androidx.lifecycle.*
+import com.sgu.app.core.data.*
 import com.sgu.app.core.network.ApiResult
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 /**

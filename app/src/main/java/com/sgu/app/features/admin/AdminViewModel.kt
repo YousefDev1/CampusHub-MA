@@ -1,38 +1,32 @@
 package com.sgu.app.features.admin
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
-import com.sgu.app.core.common.GuardedMutationExecutor
-import com.sgu.app.core.common.SguErrorFormatter
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.*
+import com.sgu.app.core.common.*
+import com.sgu.app.core.data.*
 import com.sgu.app.core.data.mapper.MapperUtils
-import com.sgu.app.core.data.SguRemoteSyncService
-import com.sgu.app.core.data.SguSnapshotStore
-import com.sgu.app.core.data.UserSessionStore
-import com.sgu.app.core.data.adminCreateEnrollment
-import com.sgu.app.core.data.assignUserRole
-import com.sgu.app.core.data.createCourse
-import com.sgu.app.core.data.createUser
-import com.sgu.app.core.data.deleteCourse
-import com.sgu.app.core.data.deleteEnrollment
-import com.sgu.app.core.data.deleteUser
-import com.sgu.app.core.data.getEnrollmentsPage
-import com.sgu.app.core.data.getUsersPage
-import com.sgu.app.core.data.updateCourse
-import com.sgu.app.core.data.updateUser
 import com.sgu.app.core.network.ApiResult
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/**
- * Feature ViewModel for System Administration directory management.
- * Supports viewing/pagination plus create, update, delete operations for
- * users, courses and enrollments.
- */
+@Immutable
+data class AdminUiState(
+    val isMutating: Boolean = false,
+    val usersPage: Int = 1,
+    val usersHasMore: Boolean = true,
+    val isLoadingMoreUsers: Boolean = false,
+    val enrollmentsPage: Int = 1,
+    val enrollmentsHasMore: Boolean = true,
+    val isLoadingMoreEnrollments: Boolean = false,
+    val isOffline: Boolean = false,
+    val bannerMessageEn: String? = null,
+    val bannerMessageAr: String? = null,
+    val isBannerError: Boolean = false,
+)
+
+/** Feature ViewModel for System Administration directory management. */
 @HiltViewModel
 class AdminViewModel @Inject constructor(
     private val syncService: SguRemoteSyncService?,

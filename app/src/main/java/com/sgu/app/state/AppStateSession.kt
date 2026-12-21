@@ -1,13 +1,10 @@
 package com.sgu.app.state
 
 import androidx.lifecycle.viewModelScope
-import com.sgu.app.core.data.SguDataSnapshot
-import com.sgu.app.core.data.getMediaDownloadUrl
+import com.sgu.app.core.data.*
 import com.sgu.app.core.model.User
 import com.sgu.app.core.network.ApiResult
-import com.sgu.app.navigation.SguRbac
-import com.sgu.app.navigation.SguRoute
-import com.sgu.app.navigation.homeRouteForRole
+import com.sgu.app.navigation.*
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
