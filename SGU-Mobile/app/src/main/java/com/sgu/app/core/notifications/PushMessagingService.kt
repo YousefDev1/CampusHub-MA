@@ -17,6 +17,7 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.sgu.app.MainActivity
 import com.sgu.app.R
+import com.sgu.app.core.model.NotificationItem
 import com.sgu.app.navigation.SguRoute
 import kotlinx.coroutines.flow.*
 import java.util.UUID
@@ -115,8 +116,51 @@ class SguFirebaseMessagingService : FirebaseMessagingService() {
 
     companion object {
         const val CHANNEL_ID = "sgu_campus_notifications"
-        private const val CHANNEL_NAME = "SGU Campus Notifications"
-        private const val CHANNEL_DESC = "Messages, grades, announcements, and campus alerts"
+        private const val CHANNEL_NAME = "Campus Hub Notifications"
+        private const val CHANNEL_DESC = "Announcements, grades, events, and campus alerts"
+
+        fun showSystemNotification(
+            context: Context,
+            notificationId: Int,
+            title: String,
+            body: String,
+            extras: Map<String, String> = emptyMap(),
+        ) {
+            ensureNotificationChannel(context)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                return
+            }
+
+            val launchIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                extras.forEach { (k, v) -> putExtra(k, v) }
+            }
+            val pendingIntent = PendingIntent.getActivity(
+                context,
+                notificationId and 0xFFFFFF,
+                launchIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+
+            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_sgu_notification)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent)
+                .build()
+
+            runCatching {
+                NotificationManagerCompat.from(context).notify(notificationId, notification)
+            }
+        }
 
         fun ensureNotificationChannel(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -253,5 +297,66 @@ object SguServerUpdateBus {
 
     fun notifyUpdate(eventType: String) {
         _updates.tryEmit(eventType)
+    }
+}
+
+/**
+ * Posts local Android system notifications whenever new unread server notifications
+ * arrive (works reliably even when FCM server credentials are not configured).
+ * First sync for a user seeds known IDs so historical notifications never spam on login.
+ */
+object CampusLocalNotifier {
+    private const val PREFS_NAME = "campus_local_notif_prefs"
+
+    fun notifyNewServerNotifications(
+        context: Context,
+        userId: String,
+        notifications: List<NotificationItem>,
+    ) {
+        if (userId.isBlank() || notifications.isEmpty()) return
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val initKey = "initialized_$userId"
+        val seenKey = "seen_ids_$userId"
+
+        val currentIds = notifications.map { it.id }.filter { it.isNotBlank() }.toSet()
+        if (!prefs.getBoolean(initKey, false)) {
+            prefs.edit()
+                .putBoolean(initKey, true)
+                .putStringSet(seenKey, currentIds)
+                .apply()
+            return
+        }
+
+        val seen = prefs.getStringSet(seenKey, emptySet())?.toMutableSet() ?: mutableSetOf()
+        val freshUnread = notifications.filter { !it.isRead && it.id.isNotBlank() && it.id !in seen }
+        if (freshUnread.isEmpty()) return
+
+        freshUnread.take(3).forEach { item ->
+            val title = item.titleEn.ifBlank { "Campus Hub" }
+            val body = item.bodyEn.ifBlank { title }
+            val cat = item.category.lowercase()
+            val extras = buildMap {
+                put("type", cat)
+                item.actionRoute?.takeIf { it.isNotBlank() }?.let { target ->
+                    when {
+                        cat.contains("announcement") -> put("announcement_id", target)
+                        cat.contains("event") -> put("event_id", target)
+                        cat.contains("course") -> put("course_id", target)
+                        else -> Unit
+                    }
+                }
+            }
+            SguFirebaseMessagingService.showSystemNotification(
+                context = context,
+                notificationId = item.id.hashCode() and 0x7FFFFFFF,
+                title = title,
+                body = body,
+                extras = extras,
+            )
+        }
+
+        seen.addAll(currentIds)
+        val trimmed = if (seen.size > 200) seen.toList().takeLast(200).toSet() else seen
+        prefs.edit().putStringSet(seenKey, trimmed).apply()
     }
 }

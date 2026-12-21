@@ -75,7 +75,7 @@ internal fun InAppMaterialViewerDialog(
         if (download.isFailure) {
             state = ViewerContentState.Error(
                 messageEn = "Could not load file inside the app. Try opening externally.",
-                messageAr = "تعذّر فتح الملف داخل التطبيق. يمكنك فتحه خارجياً.",
+                messageAr = "",
             )
             return@LaunchedEffect
         }
@@ -150,7 +150,7 @@ internal fun InAppMaterialViewerDialog(
                         IconButton(onClick = onDismiss) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = bi("Close", "إغلاق", isArabic = isArabic),
+                                contentDescription = "Close",
                             )
                         }
                     },
@@ -158,7 +158,7 @@ internal fun InAppMaterialViewerDialog(
                         IconButton(onClick = onOpenExternally) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                contentDescription = bi("Open externally", "فتح خارجياً", isArabic = isArabic),
+                                contentDescription = "Open externally",
                             )
                         }
                     },
@@ -174,7 +174,7 @@ internal fun InAppMaterialViewerDialog(
                 when (val current = state) {
                     ViewerContentState.Loading -> {
                         Text(
-                            text = bi("Opening inside app...", "جارٍ الفتح داخل التطبيق...", isArabic = isArabic),
+                            text = "Opening inside app...",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.align(Alignment.Center),
@@ -202,11 +202,7 @@ internal fun InAppMaterialViewerDialog(
                                             modifier = Modifier.fillMaxWidth(),
                                         )
                                         Text(
-                                            text = bi(
-                                                "Page ${idx + 1} of ${current.pages.size}",
-                                                "صفحة ${idx + 1} من ${current.pages.size}",
-                                                isArabic = isArabic,
-                                            ),
+                                            text = "Page ${idx + 1} of ${current.pages.size}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = Color(0xFF475569),
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -266,7 +262,7 @@ internal fun InAppMaterialViewerDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             SguPrimaryButton(
-                                text = bi("Open externally", "فتح خارجياً", isArabic = isArabic),
+                                text = "Open externally",
                                 onClick = onOpenExternally,
                             )
                         }

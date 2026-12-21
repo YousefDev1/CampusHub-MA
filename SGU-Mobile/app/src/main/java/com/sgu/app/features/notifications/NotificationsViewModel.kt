@@ -67,7 +67,7 @@ class NotificationsViewModel @Inject constructor(
                 is ApiResult.Success -> {
                     updateDataSnapshot(
                         bannerEn = "All notifications marked as read.",
-                        bannerAr = "تم تحديد جميع الإشعارات كمقروءة.",
+                        bannerAr = "",
                     ) { data ->
                         data.copy(notifications = data.notifications.map { it.copy(isRead = true) })
                     }
@@ -84,7 +84,7 @@ class NotificationsViewModel @Inject constructor(
                 is ApiResult.Success -> {
                     updateDataSnapshot(
                         bannerEn = "Notification deleted.",
-                        bannerAr = "تم حذف الإشعار.",
+                        bannerAr = "",
                     ) { snap ->
                         snap.copy(notifications = snap.notifications.filterNot { it.id == notificationId })
                     }

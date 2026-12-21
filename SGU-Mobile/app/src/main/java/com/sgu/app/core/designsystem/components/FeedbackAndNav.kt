@@ -86,10 +86,10 @@ fun GradeStatusBadge(
     isArabic: Boolean = LocalIsArabic.current,
 ) {
     val (mappedStatus, label) = when (status) {
-        GradeStatus.DRAFT -> SguStatus.Draft to bi("Draft", "مسودة", isArabic)
-        GradeStatus.SUBMITTED -> SguStatus.Submitted to bi("Submitted", "مُقدّم", isArabic)
-        GradeStatus.APPROVED -> SguStatus.Approved to bi("Approved", "معتمد", isArabic)
-        GradeStatus.PUBLISHED -> SguStatus.Published to bi("Published", "منشور", isArabic)
+        GradeStatus.DRAFT -> SguStatus.Draft to "Draft"
+        GradeStatus.SUBMITTED -> SguStatus.Submitted to "Submitted"
+        GradeStatus.APPROVED -> SguStatus.Approved to "Approved"
+        GradeStatus.PUBLISHED -> SguStatus.Published to "Published"
     }
     StatusBadge(status = mappedStatus, label = label, modifier = modifier)
 }
@@ -111,13 +111,13 @@ fun PaginationFooter(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = bi("Showing $shownCount of $totalCount", "عرض $shownCount من أصل $totalCount"),
+            text = "Showing $shownCount of $totalCount",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (hasMore) {
             SguOutlinedButton(
-                text = bi("Load more", "عرض المزيد"),
+                text = "Load more",
                 onClick = onLoadMore,
                 enabled = !isLoadingMore,
             )
@@ -139,10 +139,10 @@ fun EmptyStateView(
 
 @Composable
 fun ErrorStateView(
-    title: String = bi("Something went wrong", "حدث خطأ ما", LocalIsArabic.current),
-    description: String = bi("Unable to complete your request.", "تعذر إكمال الطلب.", LocalIsArabic.current),
+    title: String = "Something went wrong",
+    description: String = "Unable to complete your request.",
     modifier: Modifier = Modifier,
-    retryLabel: String = bi("Retry", "إعادة المحاولة", LocalIsArabic.current),
+    retryLabel: String = "Retry",
     onRetry: (() -> Unit)? = null,
 ) {
     StateMessageLayout(
@@ -159,10 +159,10 @@ fun ErrorStateView(
 
 @Composable
 fun OfflineStateView(
-    title: String = bi("No internet connection", "لا يوجد اتصال بالإنترنت", LocalIsArabic.current),
-    description: String = bi("Check your connection and try again.", "تحقق من اتصال الإنترنت وحاول مرة أخرى.", LocalIsArabic.current),
+    title: String = "No internet connection",
+    description: String = "Check your connection and try again.",
     modifier: Modifier = Modifier,
-    retryLabel: String = bi("Retry", "إعادة المحاولة", LocalIsArabic.current),
+    retryLabel: String = "Retry",
     onRetry: (() -> Unit)? = null,
 ) {
     StateMessageLayout(
@@ -179,8 +179,8 @@ fun OfflineStateView(
 
 @Composable
 fun PermissionDeniedView(
-    title: String = bi("Access restricted", "الوصول مقيد", LocalIsArabic.current),
-    description: String = bi("You don't have permission to view this content.", "ليس لديك صلاحية لعرض هذا المحتوى.", LocalIsArabic.current),
+    title: String = "Access restricted",
+    description: String = "You don't have permission to view this content.",
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
@@ -202,7 +202,7 @@ fun SguConfirmationDialog(
     confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    dismissLabel: String = bi("Cancel", "إلغاء", LocalIsArabic.current),
+    dismissLabel: String = "Cancel",
     isDestructive: Boolean = false,
 ) {
     val surfaceColors = SguSurfaceTheme.colors
@@ -266,7 +266,7 @@ private fun StateMessageLayout(
 
 @Composable
 fun OfflineBanner(
-    message: String = bi("You're offline. Showing cached data.", "أنت غير متصل. يتم عرض البيانات المحفوظة.", LocalIsArabic.current),
+    message: String = "You're offline. Showing cached data.",
     modifier: Modifier = Modifier,
 ) {
     val extended = SguTheme.extendedColors
@@ -323,22 +323,22 @@ fun SguStateScaffold(
     errorMessage: String?,
     isEmpty: Boolean,
     modifier: Modifier = Modifier,
-    emptyTitle: String = bi("Nothing here yet", "لا يوجد شيء هنا بعد", LocalIsArabic.current),
-    emptyDescription: String = bi("Items will appear here once synced from the server.", "ستظهر العناصر هنا بمجرد المزامنة.", LocalIsArabic.current),
+    emptyTitle: String = "Nothing here yet",
+    emptyDescription: String = "Items will appear here once synced from the server.",
     onRetry: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     Box(modifier = modifier) {
         when {
             isOffline -> OfflineStateView(
-                description = errorMessage ?: bi("Check your connection and try again.", "تحقق من اتصالك بالإنترنت.", LocalIsArabic.current),
+                description = errorMessage ?: "Check your connection and try again.",
                 onRetry = onRetry,
             )
             !errorMessage.isNullOrBlank() && !isLoading -> ErrorStateView(description = errorMessage, onRetry = onRetry)
             isEmpty && !isLoading -> EmptyStateView(
                 title = emptyTitle,
                 description = emptyDescription,
-                actionLabel = if (onRetry != null) bi("Refresh", "تحديث", LocalIsArabic.current) else null,
+                actionLabel = if (onRetry != null) "Refresh" else null,
                 onAction = onRetry,
             )
             else -> content()
@@ -361,7 +361,7 @@ fun SguTopBar(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
-    backContentDescription: String = bi("Back", "رجوع"),
+    backContentDescription: String = "Back",
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val surface = SguSurfaceTheme.colors

@@ -47,21 +47,21 @@ fun EventDetailScreen(
         containerColor = Color.Transparent,
         topBar = {
             SguTopBar(
-                title = bi("Event details", "تفاصيل الفعالية"),
+                title = "Event details",
                 onBack = { appState.navigateBack() },
-                backContentDescription = bi("Navigate back", "العودة"),
+                backContentDescription = "Navigate back",
                 actions = {
                     if (canManage && event != null) {
                         IconButton(onClick = { appState.navigateTo(SguRoute.EventEditor(eventId)) }) {
                             Icon(
                                 imageVector = Icons.Filled.Edit,
-                                contentDescription = bi("Edit event", "تعديل الفعالية")
+                                contentDescription = "Edit event"
                             )
                         }
                         IconButton(onClick = { showDeleteDialog = true }) {
                             Icon(
                                 imageVector = Icons.Filled.Delete,
-                                contentDescription = bi("Delete event", "حذف الفعالية")
+                                contentDescription = "Delete event"
                             )
                         }
                     }
@@ -77,12 +77,9 @@ fun EventDetailScreen(
             )
         } else if (event == null) {
             EmptyStateView(
-                title = bi("Event not found", "الفعالية غير موجودة"),
-                description = bi(
-                    "This event may have ended or been removed.",
-                    "ربما انتهت هذه الفعالية أو تم حذفها."
-                ),
-                actionLabel = bi("Back to events", "العودة للفعاليات"),
+                title = "Event not found",
+                description = "This event may have ended or been removed.",
+                actionLabel = "Back to events",
                 onAction = { appState.navigateBack() },
                 modifier = Modifier
                     .fillMaxSize()
@@ -104,7 +101,7 @@ fun EventDetailScreen(
                 if (!bannerText.isNullOrBlank()) {
                     EventInlineBanner(
                         message = bannerText,
-                        dismissDescription = bi("Dismiss message", "إغلاق التنبيه"),
+                        dismissDescription = "Dismiss message",
                         onDismiss = { appState.clearBannerMessage() },
                         isError = uiState.isBannerError
                     )
@@ -155,15 +152,9 @@ fun EventDetailScreen(
                         SimpleMetaRow(
                             icon = Icons.Filled.Groups,
                             value = if (event.capacity > 0) {
-                                bi(
-                                    "${event.attendeesCount} / ${event.capacity} going",
-                                    "${event.attendeesCount} / ${event.capacity} حاضر"
-                                )
+                                "${event.attendeesCount} / ${event.capacity} going"
                             } else {
-                                bi(
-                                    "${event.attendeesCount} going",
-                                    "${event.attendeesCount} حاضر"
-                                )
+                                "${event.attendeesCount} going"
                             }
                         )
                     }
@@ -183,7 +174,7 @@ fun EventDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = bi("Are you going?", "هل ستحضر؟"),
+                            text = "Are you going?",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = surfaceColors.textPrimary
                         )
@@ -193,7 +184,7 @@ fun EventDetailScreen(
                         ) {
                             if (event.isRegistered) {
                                 SguPrimaryButton(
-                                    text = bi("Going", "سأحضر"),
+                                    text = "Going",
                                     onClick = {},
                                     enabled = !eventsUiState.isMutating,
                                     leadingIcon = {
@@ -206,7 +197,7 @@ fun EventDetailScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 SguOutlinedButton(
-                                    text = bi("Not Going", "لن أحضر"),
+                                    text = "Not Going",
                                     onClick = { eventsViewModel.setEventRsvp(event.id, going = false) },
                                     enabled = !eventsUiState.isMutating,
                                     loading = eventsUiState.isMutating,
@@ -214,7 +205,7 @@ fun EventDetailScreen(
                                 )
                             } else {
                                 SguPrimaryButton(
-                                    text = bi("Going", "سأحضر"),
+                                    text = "Going",
                                     onClick = { eventsViewModel.setEventRsvp(event.id, going = true) },
                                     enabled = !eventsUiState.isMutating,
                                     loading = eventsUiState.isMutating,
@@ -228,7 +219,7 @@ fun EventDetailScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 SguOutlinedButton(
-                                    text = bi("Not Going", "لن أحضر"),
+                                    text = "Not Going",
                                     onClick = {},
                                     enabled = false,
                                     leadingIcon = {
@@ -260,7 +251,7 @@ fun EventDetailScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = bi("About", "عن الفعالية"),
+                                text = "About",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = surfaceColors.textPrimary
                             )
@@ -287,7 +278,7 @@ fun EventDetailScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = bi("Schedule", "البرنامج"),
+                                text = "Schedule",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = surfaceColors.textPrimary
                             )
@@ -309,13 +300,10 @@ fun EventDetailScreen(
 
     if (showDeleteDialog && event != null) {
         SguConfirmationDialog(
-            title = bi("Delete event?", "حذف الفعالية؟"),
-            message = bi(
-                "\"${event.titleEn}\" will be permanently removed.",
-                "سيتم حذف فعالية \"${event.titleAr}\" نهائياً."
-            ),
-            confirmLabel = bi("Delete", "حذف"),
-            dismissLabel = bi("Cancel", "إلغاء"),
+            title = "Delete event?",
+            message = "\"${event.titleEn}\" will be permanently removed.",
+            confirmLabel = "Delete",
+            dismissLabel = "Cancel",
             isDestructive = true,
             onConfirm = {
                 showDeleteDialog = false

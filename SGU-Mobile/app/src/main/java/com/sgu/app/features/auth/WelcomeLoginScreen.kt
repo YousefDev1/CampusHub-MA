@@ -47,14 +47,14 @@ fun WelcomeLoginScreen(
 
     val identifierError = when {
         !attemptedSubmit -> null
-        identifier.isBlank() -> bi("Enter your email or university code.", "أدخل البريد الإلكتروني أو الكود الجامعي.")
-        identifier.trim().length < 2 -> bi("Enter at least 2 characters.", "أدخل حرفين على الأقل.")
+        identifier.isBlank() -> "Enter your email or university code."
+        identifier.trim().length < 2 -> "Enter at least 2 characters."
         else -> null
     }
     val passwordError = when {
         !attemptedSubmit -> null
-        password.isBlank() -> bi("Enter your password.", "أدخل كلمة المرور.")
-        password.length < 4 -> bi("Password must be at least 4 characters.", "كلمة المرور يجب أن تكون 4 أحرف على الأقل.")
+        password.isBlank() -> "Enter your password."
+        password.length < 4 -> "Password must be at least 4 characters."
         else -> null
     }
 
@@ -84,15 +84,7 @@ fun WelcomeLoginScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    QuickUtilityControls(
-                        isArabic = uiState.isArabic,
-                        onToggleLanguage = appState::toggleLanguage,
-                        modifier = Modifier.align(Alignment.CenterEnd),
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
                 Surface(
                     shape = RoundedCornerShape(18.dp),
@@ -102,7 +94,7 @@ fun WelcomeLoginScreen(
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.salheya_logo),
-                        contentDescription = bi("University Logo", "شعار الجامعة"),
+                        contentDescription = "University Logo",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxSize()
@@ -115,13 +107,13 @@ fun WelcomeLoginScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = bi("Sign in", "تسجيل الدخول"),
+                        text = "Sign in",
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onBackground,
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        text = bi("Campus Hub · University Portal", "بوابة الجامعة الذكية"),
+                        text = "Campus Hub · University Portal",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -130,7 +122,7 @@ fun WelcomeLoginScreen(
 
                 if (isOffline) {
                     InlineFeedbackBanner(
-                        message = bi("No internet connection.", "لا يوجد اتصال بالإنترنت."),
+                        message = "No internet connection.",
                         isError = true,
                     )
                 } else if (!authError.isNullOrBlank()) {
@@ -158,7 +150,7 @@ fun WelcomeLoginScreen(
                                 identifier = it
                                 authViewModel.clearAuthError()
                             },
-                            label = bi("Email or University ID", "البريد أو الكود الجامعي"),
+                            label = "Email or University ID",
                             placeholder = "student@sgu.edu.eg",
                             errorText = identifierError,
                             leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
@@ -174,17 +166,17 @@ fun WelcomeLoginScreen(
                                 password = it
                                 authViewModel.clearAuthError()
                             },
-                            label = bi("Password", "كلمة المرور"),
+                            label = "Password",
                             placeholder = "••••••••",
                             errorText = passwordError,
-                            showLabel = bi("Show", "إظهار"),
-                            hideLabel = bi("Hide", "إخفاء"),
+                            showLabel = "Show",
+                            hideLabel = "Hide",
                         )
 
                         Spacer(modifier = Modifier.height(4.dp))
 
                         SguPrimaryButton(
-                            text = if (isLoading) bi("Signing in...", "جاري الدخول...") else bi("Sign in", "تسجيل الدخول"),
+                            text = if (isLoading) "Signing in..." else "Sign in",
                             onClick = ::attemptSignIn,
                             enabled = !isLoading,
                             loading = isLoading,
@@ -198,7 +190,7 @@ fun WelcomeLoginScreen(
                     enabled = !isLoading,
                 ) {
                     Text(
-                        text = bi("Don't have an account? Register", "ليس لديك حساب؟ إنشاء حساب جديد"),
+                        text = "Don't have an account? Register",
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }

@@ -142,13 +142,13 @@ fun GradesOverviewScreen(
         containerColor = Color.Transparent,
         topBar = {
             SguTopBar(
-                title = bi("Grades", "الدرجات"),
+                title = "Grades",
                 subtitle = currentTermLabel.takeIf { it.isNotBlank() }
-                    ?: bi("Academic record", "السجل الأكاديمي"),
+                    ?: "Academic record",
                 onBack = if (uiState.backStack.size > 1) {
                     { appState.navigateBack() }
                 } else null,
-                backContentDescription = bi("Back", "رجوع")
+                backContentDescription = "Back"
             )
         }
     ) { innerPadding ->
@@ -162,11 +162,8 @@ fun GradesOverviewScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            emptyTitle = bi("No grades published yet", "لا توجد درجات منشورة بعد"),
-            emptyDescription = bi(
-                "Published grades will appear here.",
-                "ستظهر درجاتك المنشورة هنا."
-            ),
+            emptyTitle = "No grades published yet",
+            emptyDescription = "Published grades will appear here.",
             onRetry = { appState.refreshCurrentScreen() }
         ) {
             LazyColumn(
@@ -195,16 +192,16 @@ fun GradesOverviewScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 GradeSummaryStat(
-                                    label = bi("GPA", "المعدل"),
+                                    label = "GPA",
                                     value = computedGpa?.let { String.format(Locale.US, "%.2f", it) } ?: "—",
                                     highlight = true
                                 )
                                 GradeSummaryStat(
-                                    label = bi("Courses", "المقررات"),
+                                    label = "Courses",
                                     value = gradeItems.size.toString()
                                 )
                                 GradeSummaryStat(
-                                    label = bi("Credits", "الساعات"),
+                                    label = "Credits",
                                     value = totalCredits.toString()
                                 )
                             }
@@ -216,11 +213,8 @@ fun GradesOverviewScreen(
                 } else if (gradeItems.isEmpty()) {
                     item(key = "grades_empty") {
                         EmptyStateView(
-                            title = bi("No grades released yet", "لا توجد درجات منشورة بعد"),
-                            description = bi(
-                                "Published coursework and final grades will appear here.",
-                                "ستظهر درجات أعمال السنة والامتحان النهائي هنا فور نشرها."
-                            ),
+                            title = "No grades released yet",
+                            description = "Published coursework and final grades will appear here.",
                             icon = Icons.Default.Grade
                         )
                     }
@@ -287,18 +281,9 @@ private fun SimpleGradeCard(
     val totText = formatCompactGrade(item.totalScore)
 
     val breakdown = when {
-        item.courseworkScore > 0.0 && item.finalScore > 0.0 -> bi(
-            "Coursework: $cwText/40 · Final: $fnText/60 · Total: $totText/100",
-            "أعمال السنة: $cwText/40 · النهائي: $fnText/60 · الإجمالي: $totText/100"
-        )
-        item.courseworkScore > 0.0 -> bi(
-            "Coursework: $cwText / 40",
-            "أعمال السنة: $cwText / 40"
-        )
-        else -> bi(
-            "Total: $totText / 100",
-            "الإجمالي: $totText / 100"
-        )
+        item.courseworkScore > 0.0 && item.finalScore > 0.0 -> "Coursework: $cwText/40 · Final: $fnText/60 · Total: $totText/100"
+        item.courseworkScore > 0.0 -> "Coursework: $cwText / 40"
+        else -> "Total: $totText / 100"
     }
 
     Surface(

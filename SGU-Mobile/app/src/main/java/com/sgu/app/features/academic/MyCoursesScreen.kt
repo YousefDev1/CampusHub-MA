@@ -3,6 +3,8 @@ package com.sgu.app.features.academic
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,8 +18,7 @@ import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.*
 
 /**
- * Clean, icon-free Courses screen featuring both My Courses and Available Courses
- * strictly isolated to the user's faculty.
+ * Courses screen featuring My Courses and Available Courses strictly isolated to the user's faculty.
  */
 @Composable
 fun MyCoursesScreen(
@@ -25,7 +26,6 @@ fun MyCoursesScreen(
     appState: SguAppState,
     modifier: Modifier = Modifier,
 ) {
-    val isArabic = uiState.isArabic
     val user = uiState.currentUser
     var selectedScopeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = My Courses, 1 = Available
     var query by rememberSaveable { mutableStateOf("") }
@@ -62,44 +62,38 @@ fun MyCoursesScreen(
 
     val departments = remember(baseCourses) {
         baseCourses
-            .mapNotNull { c ->
-                val en = c.departmentEn.trim()
-                val ar = c.departmentAr.trim().ifBlank { en }
-                if (en.isBlank()) null else en to ar
-            }
-            .distinctBy { it.first }
+            .mapNotNull { c -> c.departmentEn.trim().takeIf { it.isNotBlank() } }
+            .distinct()
     }
 
     val filteredCourses = remember(baseCourses, query, selectedDept) {
-        val trimmed = query.trim()
-        val q = trimmed.lowercase()
+        val q = query.trim().lowercase()
         baseCourses.filter { course ->
             val matchesDept = selectedDept == "ALL" ||
                 course.departmentEn.equals(selectedDept, ignoreCase = true)
             val matchesQuery = q.isEmpty() ||
                 course.code.lowercase().contains(q) ||
                 course.nameEn.lowercase().contains(q) ||
-                course.nameAr.contains(trimmed) ||
-                course.departmentEn.lowercase().contains(q) ||
-                course.departmentAr.contains(trimmed)
+                course.departmentEn.lowercase().contains(q)
             matchesDept && matchesQuery
         }
     }
+
+    val isTopLevelTab = uiState.currentUser.role == UserRole.STUDENT
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         topBar = {
             SguTopBar(
-                title = bi("Courses", "المقررات", isArabic = isArabic),
-                subtitle = user.facultyEn.takeIf { it.isNotBlank() }
-                    ?: bi("${enrolledCourses.size} enrolled", "${enrolledCourses.size} مقرر مسجّل", isArabic = isArabic),
-                onBack = if (uiState.backStack.size > 1) {
+                title = "Courses",
+                subtitle = user.facultyEn.takeIf { it.isNotBlank() } ?: "${enrolledCourses.size} enrolled",
+                onBack = if (!isTopLevelTab && uiState.backStack.size > 1) {
                     { appState.navigateBack() }
                 } else null,
-                backContentDescription = bi("Back", "رجوع"),
+                backContentDescription = "Back",
             )
-        }
+        },
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
@@ -120,8 +114,8 @@ fun MyCoursesScreen(
                 item(key = "courses_scope_tabs") {
                     SguSegmentedControl(
                         options = listOf(
-                            bi("My Courses (${enrolledCourses.size})", "مقرراتي (${enrolledCourses.size})"),
-                            bi("Available (${availableCourses.size})", "المتاحة (${availableCourses.size})"),
+                            "My Courses (${enrolledCourses.size})",
+                            "Available (${availableCourses.size})",
                         ),
                         selectedIndex = selectedScopeTab,
                         onOptionSelected = { selectedScopeTab = it; selectedDept = "ALL" },
@@ -132,7 +126,7 @@ fun MyCoursesScreen(
                 SguSearchBar(
                     query = query,
                     onQueryChange = { query = it },
-                    placeholder = bi("Search courses...", "ابحث في المقررات..."),
+                    placeholder = "Search courses...",
                 )
             }
             if (departments.size > 1) {
@@ -146,23 +140,13 @@ fun MyCoursesScreen(
                         FilterChip(
                             selected = selectedDept == "ALL",
                             onClick = { selectedDept = "ALL" },
-                            label = {
-                                Text(
-                                    text = bi("All", "الكل"),
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                            },
+                            label = { Text("All", style = MaterialTheme.typography.labelMedium) },
                         )
-                        departments.forEach { (en, ar) ->
+                        departments.forEach { dept ->
                             FilterChip(
-                                selected = selectedDept == en,
-                                onClick = { selectedDept = en },
-                                label = {
-                                    Text(
-                                        text = if (isArabic) ar else en,
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                },
+                                selected = selectedDept == dept,
+                                onClick = { selectedDept = dept },
+                                label = { Text(dept, style = MaterialTheme.typography.labelMedium) },
                             )
                         }
                     }
@@ -179,18 +163,16 @@ fun MyCoursesScreen(
                 filteredCourses.isEmpty() -> {
                     item(key = "empty") {
                         EmptyStateView(
-                            title = bi("No courses found", "لا توجد مقررات"),
+                            title = "No courses found",
                             description = when {
                                 query.isNotBlank() || selectedDept != "ALL" ->
-                                    bi("Try a different search or filter.", "جرّب كلمة بحث أو تصفية أخرى.")
+                                    "Try a different search or filter."
                                 selectedScopeTab == 0 ->
-                                    bi("You are not enrolled in any course yet.", "لم تسجّل في أي مقرر حتى الآن.")
+                                    "You are not enrolled in any course yet."
                                 else ->
-                                    bi("No additional courses are available in your faculty.", "لا توجد مقررات إضافية متاحة في كليتك حالياً.")
+                                    "No additional courses are available in your faculty."
                             },
-                            actionLabel = if (query.isNotBlank() || selectedDept != "ALL") {
-                                bi("Reset", "إعادة تعيين")
-                            } else null,
+                            actionLabel = if (query.isNotBlank() || selectedDept != "ALL") "Reset" else null,
                             onAction = if (query.isNotBlank() || selectedDept != "ALL") {
                                 { query = ""; selectedDept = "ALL" }
                             } else null,
@@ -206,13 +188,13 @@ fun MyCoursesScreen(
                             horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
                         ) {
                             pair.forEach { course ->
-                                val deptLabel = (if (isArabic) course.departmentAr else course.departmentEn)
-                                    .ifBlank { bi("${course.credits} credits", "${course.credits} ساعات", isArabic = isArabic) }
+                                val deptLabel = course.departmentEn.ifBlank { "${course.credits} credits" }
                                 CourseGridCard(
                                     code = course.code,
-                                    title = if (isArabic) course.nameAr else course.nameEn,
+                                    title = course.nameEn,
                                     subtitle = deptLabel,
-                                    badge = bi("${course.credits} cr", "${course.credits} س", isArabic = isArabic),
+                                    badge = "${course.credits} cr",
+                                    icon = Icons.Rounded.MenuBook,
                                     onClick = { appState.navigateTo(SguRoute.CourseDetail(course.id)) },
                                     modifier = Modifier.weight(1f),
                                 )

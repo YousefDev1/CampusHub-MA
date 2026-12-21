@@ -58,9 +58,9 @@ fun AnnouncementEditorScreen(
     }
     val priorities = listOf("normal", "high", "urgent")
     val priorityOptions = listOf(
-        bi("Normal", "عادي"),
-        bi("Important", "مهم"),
-        bi("Urgent", "عاجل")
+        "Normal",
+        "Important",
+        "Urgent"
     )
     val courses = uiState.data.courses
     val faculties = uiState.data.faculties
@@ -92,19 +92,19 @@ fun AnnouncementEditorScreen(
 
     val selectedScope = scopes.getOrElse(scopeIndex) { defaultScope }
     val titleError = if (attemptedSubmit && title.isBlank()) {
-        bi("Enter an announcement title.", "أدخل عنوان الإعلان.")
+        "Enter an announcement title."
     } else null
     val bodyError = if (attemptedSubmit && body.isBlank()) {
-        bi("Enter the announcement message.", "أدخل نص الإعلان.")
+        "Enter the announcement message."
     } else null
     val courseError = if (attemptedSubmit && selectedScope == AnnouncementScope.COURSE && selectedCourseId == null) {
-        bi("Choose a course.", "اختر المقرر.")
+        "Choose a course."
     } else null
     val facultyError = if (attemptedSubmit && selectedScope == AnnouncementScope.FACULTY && selectedFacultyId == null && faculties.isNotEmpty()) {
-        bi("Choose a faculty.", "اختر الكلية.")
+        "Choose a faculty."
     } else null
     val deptError = if (attemptedSubmit && selectedScope == AnnouncementScope.DEPARTMENT && selectedDepartmentId == null && departments.isNotEmpty()) {
-        bi("Choose a department.", "اختر القسم.")
+        "Choose a department."
     } else null
 
     val selectedCourse = courses.firstOrNull { it.id == selectedCourseId }
@@ -153,22 +153,22 @@ fun AnnouncementEditorScreen(
         containerColor = Color.Transparent,
         topBar = {
             SguTopBar(
-                title = if (isEditMode) bi("Edit announcement", "تعديل الإعلان") else bi("New announcement", "إعلان جديد"),
+                title = if (isEditMode) "Edit announcement" else "New announcement",
                 subtitle = if (isAdmin) {
-                    bi("University, faculty, department, or course", "للجامعة أو الكلية أو القسم أو المقرر")
+                    "University, faculty, department, or course"
                 } else {
-                    bi("Your courses, department, or faculty", "لمقرراتك أو قسمك أو كليتك فقط")
+                    "Your courses, department, or faculty"
                 },
                 onBack = { appState.navigateBack() },
-                backContentDescription = bi("Navigate back", "العودة"),
+                backContentDescription = "Navigate back",
             )
         }
     ) { innerPadding ->
         if (!canAuthor) {
             EmptyStateView(
-                title = bi("Authoring restricted", "النشر مقيد"),
-                description = bi("Only instructors and admins can publish announcements.", "فقط المحاضرون والإدارة يمكنهم نشر الإعلانات."),
-                actionLabel = bi("Go back", "العودة"),
+                title = "Authoring restricted",
+                description = "Only instructors and admins can publish announcements.",
+                actionLabel = "Go back",
                 onAction = { appState.navigateBack() },
                 modifier = Modifier.fillMaxSize().padding(innerPadding)
             )
@@ -177,9 +177,9 @@ fun AnnouncementEditorScreen(
 
         if (isEditMode && existing == null) {
             EmptyStateView(
-                title = bi("Announcement unavailable", "الإعلان غير متاح"),
-                description = bi("This notice may have been removed.", "ربما تم حذف هذا الإعلان."),
-                actionLabel = bi("Back", "العودة"),
+                title = "Announcement unavailable",
+                description = "This notice may have been removed.",
+                actionLabel = "Back",
                 onAction = { appState.navigateBack() },
                 modifier = Modifier.fillMaxSize().padding(innerPadding)
             )
@@ -207,55 +207,55 @@ fun AnnouncementEditorScreen(
                     SguTextField(
                         value = title,
                         onValueChange = { title = it },
-                        label = bi("Title", "العنوان"),
-                        placeholder = bi("Announcement title...", "اكتب عنوان الإعلان..."),
+                        label = "Title",
+                        placeholder = "Announcement title...",
                         errorText = titleError,
                     )
                     SguTextField(
                         value = body,
                         onValueChange = { body = it },
-                        label = bi("Message", "نص الإعلان"),
-                        placeholder = bi("Write your announcement...", "اكتب تفاصيل الإعلان..."),
+                        label = "Message",
+                        placeholder = "Write your announcement...",
                         errorText = bodyError,
                         singleLine = false,
                         maxLines = 6,
                     )
                     SguDropdownField(
-                        label = bi("Audience", "الجمهور المستهدف"),
+                        label = "Audience",
                         options = scopes,
                         selectedOption = selectedScope,
                         onOptionSelected = { scopeIndex = scopes.indexOf(it) },
                         optionLabel = { bi(it.labelEn, it.labelAr, isArabic) },
-                        placeholder = bi("Choose audience", "اختر الجمهور"),
+                        placeholder = "Choose audience",
                     )
                     if (selectedScope == AnnouncementScope.COURSE) {
                         SguDropdownField(
-                            label = bi("Course", "المقرر"),
+                            label = "Course",
                             options = courses,
                             selectedOption = selectedCourse,
                             onOptionSelected = { selectedCourseId = it.id },
                             optionLabel = { "${it.code} · ${bi(it.nameEn, it.nameAr, isArabic)}" },
-                            placeholder = bi("Choose a course", "اختر المقرر"),
+                            placeholder = "Choose a course",
                             errorText = courseError,
                         )
                     } else if (selectedScope == AnnouncementScope.FACULTY && faculties.isNotEmpty()) {
                         SguDropdownField(
-                            label = bi("Faculty", "الكلية"),
+                            label = "Faculty",
                             options = faculties,
                             selectedOption = selectedFaculty,
                             onOptionSelected = { selectedFacultyId = it.id },
                             optionLabel = { bi(it.nameEn, it.nameAr, isArabic) },
-                            placeholder = bi("Choose a faculty", "اختر الكلية"),
+                            placeholder = "Choose a faculty",
                             errorText = facultyError,
                         )
                     } else if (selectedScope == AnnouncementScope.DEPARTMENT && departments.isNotEmpty()) {
                         SguDropdownField(
-                            label = bi("Department", "القسم"),
+                            label = "Department",
                             options = departments,
                             selectedOption = selectedDepartment,
                             onOptionSelected = { selectedDepartmentId = it.id },
                             optionLabel = { bi(it.nameEn, it.nameAr, isArabic) },
-                            placeholder = bi("Choose a department", "اختر القسم"),
+                            placeholder = "Choose a department",
                             errorText = deptError,
                         )
                     }
@@ -275,13 +275,13 @@ fun AnnouncementEditorScreen(
                 horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
             ) {
                 SguOutlinedButton(
-                    text = bi("Cancel", "إلغاء"),
+                    text = "Cancel",
                     onClick = { appState.navigateBack() },
                     enabled = !annUiState.isMutating,
                     modifier = Modifier.weight(1f),
                 )
                 SguPrimaryButton(
-                    text = if (isEditMode) bi("Save", "حفظ") else bi("Publish", "نشر"),
+                    text = if (isEditMode) "Save" else "Publish",
                     onClick = ::submit,
                     enabled = !annUiState.isMutating,
                     loading = annUiState.isMutating,

@@ -64,7 +64,7 @@ class EventsViewModel @Inject constructor(
                             val ticketId = res.data.id.orEmpty()
                             updateDataSnapshot(
                                 bannerEn = "RSVP confirmed. Digital pass ready.",
-                                bannerAr = "تم تأكيد التسجيل والتذكرة الرقمية جاهزة.",
+                                bannerAr = "",
                             ) { data ->
                                 data.copy(
                                     events = data.events.map { ev ->
@@ -87,7 +87,7 @@ class EventsViewModel @Inject constructor(
                             if (userSessionStore.currentGeneration() != opGeneration) return@launch
                             updateDataSnapshot(
                                 bannerEn = "Registration cancelled.",
-                                bannerAr = "تم إلغاء التسجيل.",
+                                bannerAr = "",
                             ) { data ->
                                 data.copy(
                                     events = data.events.map { ev ->
@@ -127,7 +127,7 @@ class EventsViewModel @Inject constructor(
         if (!currentRoleCanManageEvents()) {
             setBanner(
                 en = "You do not have permission to create events.",
-                ar = "لا تملك صلاحية إنشاء الفعاليات.",
+                ar = "",
                 isError = true,
             )
             onComplete(false)
@@ -148,7 +148,7 @@ class EventsViewModel @Inject constructor(
                     if (userSessionStore.currentGeneration() != opGeneration) return@launchGuardedAction
                     updateDataSnapshot(
                         bannerEn = "Event created.",
-                        bannerAr = "تم إنشاء الفعالية.",
+                        bannerAr = "",
                     ) { data ->
                         data.copy(events = MapperUtils.upsertById(data.events, listOf(res.data), prependNew = true) { it.id })
                     }
@@ -175,7 +175,7 @@ class EventsViewModel @Inject constructor(
         if (!currentRoleCanManageEvents()) {
             setBanner(
                 en = "You do not have permission to edit events.",
-                ar = "لا تملك صلاحية تعديل الفعاليات.",
+                ar = "",
                 isError = true,
             )
             onComplete(false)
@@ -197,7 +197,7 @@ class EventsViewModel @Inject constructor(
                     if (userSessionStore.currentGeneration() != opGeneration) return@launchGuardedAction
                     updateDataSnapshot(
                         bannerEn = "Event updated.",
-                        bannerAr = "تم تحديث الفعالية.",
+                        bannerAr = "",
                     ) { data ->
                         data.copy(
                             events = data.events.map { if (it.id == eventId) res.data else it }
@@ -217,7 +217,7 @@ class EventsViewModel @Inject constructor(
         if (!currentRoleCanManageEvents()) {
             setBanner(
                 en = "You do not have permission to delete events.",
-                ar = "لا تملك صلاحية حذف الفعاليات.",
+                ar = "",
                 isError = true,
             )
             onComplete(false)
@@ -229,7 +229,7 @@ class EventsViewModel @Inject constructor(
                     if (userSessionStore.currentGeneration() != opGeneration) return@launchGuardedAction
                     updateDataSnapshot(
                         bannerEn = "Event deleted.",
-                        bannerAr = "تم حذف الفعالية.",
+                        bannerAr = "",
                     ) { data ->
                         data.copy(events = data.events.filterNot { it.id == eventId })
                     }

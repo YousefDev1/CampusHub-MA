@@ -27,10 +27,10 @@ enum class NotificationCategoryFilter(
     val labelEn: String,
     val labelAr: String
 ) {
-    ALL("All", "الكل"),
-    ACADEMIC("Notices", "الإعلانات"),
-    GRADES("Grades", "الدرجات"),
-    TIMETABLE("Schedule", "الجدول"),
+    ALL("All", "All"),
+    ACADEMIC("Notices", "Notices"),
+    GRADES("Grades", "Grades"),
+    TIMETABLE("Schedule", "Schedule"),
 }
 
 fun resolveNotificationRoute(actionRoute: String?, role: UserRole): SguRoute = when (actionRoute?.lowercase()) {
@@ -107,10 +107,10 @@ fun NotificationsCenterScreen(
 
     pendingDeleteItem?.let { target ->
         SguConfirmationDialog(
-            title = bi("Delete notification?", "حذف الإشعار؟"),
-            message = bi("Remove this notification?", "هل تريد حذف هذا الإشعار؟"),
-            confirmLabel = bi("Delete", "حذف"),
-            dismissLabel = bi("Cancel", "إلغاء"),
+            title = "Delete notification?",
+            message = "Remove this notification?",
+            confirmLabel = "Delete",
+            dismissLabel = "Cancel",
             isDestructive = true,
             onConfirm = {
                 notificationsViewModel.deleteNotification(target.id)
@@ -125,21 +125,21 @@ fun NotificationsCenterScreen(
         containerColor = Color.Transparent,
         topBar = {
             SguTopBar(
-                title = bi("Notifications", "الإشعارات"),
+                title = "Notifications",
                 subtitle = if (unreadCount > 0) {
-                    bi("$unreadCount unread", "$unreadCount غير مقروء")
+                    "$unreadCount unread"
                 } else {
-                    bi("All caught up", "تمت قراءة الكل")
+                    "All caught up"
                 },
                 onBack = onBack,
-                backContentDescription = bi("Go back", "العودة"),
+                backContentDescription = "Go back",
                 actions = {
                     if (unreadCount > 0) {
                         SguIconButton(
                             onClick = { notificationsViewModel.markAllNotificationsRead() },
                             icon = Icons.Default.DoneAll,
                             tint = SguSurfaceTheme.colors.iconAccent,
-                            contentDescription = bi("Mark all as read", "تحديد الكل كمقروء")
+                            contentDescription = "Mark all as read"
                         )
                     }
                 }
@@ -152,11 +152,8 @@ fun NotificationsCenterScreen(
             isOffline = uiState.isOffline && allNotifications.isEmpty(),
             errorMessage = if (allNotifications.isEmpty()) notifScreenError else null,
             isEmpty = allNotifications.isEmpty(),
-            emptyTitle = bi("No notifications yet", "لا توجد إشعارات حالياً"),
-            emptyDescription = bi(
-                "New announcements, grades, and schedule alerts will appear here.",
-                "ستظهر هنا تنبيهات الإعلانات والدرجات والجدول الدراسي."
-            ),
+            emptyTitle = "No notifications yet",
+            emptyDescription = "New announcements, grades, and schedule alerts will appear here.",
             onRetry = { appState.refreshCurrentScreen() },
             modifier = Modifier
                 .fillMaxSize()
@@ -180,7 +177,7 @@ fun NotificationsCenterScreen(
                     SguSearchBar(
                         query = searchQuery,
                         onQueryChange = { searchQuery = it },
-                        placeholder = bi("Search notifications...", "ابحث في الإشعارات...")
+                        placeholder = "Search notifications..."
                     )
                 }
 
@@ -209,10 +206,10 @@ fun NotificationsCenterScreen(
                 if (filteredNotifications.isEmpty()) {
                     item(key = "notif_empty_filtered") {
                         EmptyStateView(
-                            title = bi("No matching notifications", "لا توجد إشعارات مطابقة"),
-                            description = bi("Try another filter or keyword.", "جرّب تصفية أو كلمة أخرى."),
+                            title = "No matching notifications",
+                            description = "Try another filter or keyword.",
                             icon = Icons.Default.NotificationsNone,
-                            actionLabel = bi("Show all", "عرض الكل"),
+                            actionLabel = "Show all",
                             onAction = {
                                 searchQuery = ""
                                 selectedFilter = NotificationCategoryFilter.ALL
@@ -354,7 +351,7 @@ private fun SimpleNotificationCard(
             ) {
                 Icon(
                     imageVector = Icons.Default.DeleteOutline,
-                    contentDescription = bi("Delete", "حذف"),
+                    contentDescription = "Delete",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )

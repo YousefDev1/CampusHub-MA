@@ -76,9 +76,9 @@ val LightColorScheme = lightColorScheme(
 
 @Composable
 @ReadOnlyComposable
-fun bi(en: String, ar: String): String = if (LocalIsArabic.current) ar else en
+fun bi(en: String, ar: String = en): String = en
 
-fun bi(en: String, ar: String, isArabic: Boolean): String = if (isArabic) ar else en
+fun bi(en: String, ar: String = en, isArabic: Boolean = false): String = en
 
 object SguTheme {
     val extendedColors: SguExtendedColors
@@ -98,20 +98,20 @@ object SguTheme {
 }
 
 /**
- * Light-only Material 3 theme for Campus Hub with Arabic (RTL) / English (LTR) support.
+ * Light-only English Material 3 theme for Campus Hub.
  */
 @Composable
 fun SguTheme(
     isArabic: Boolean = false,
-    layoutDirection: LayoutDirection = if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
+    layoutDirection: LayoutDirection = LayoutDirection.Ltr,
     content: @Composable () -> Unit,
 ) {
     CompositionLocalProvider(
         LocalSguExtendedColors provides LightExtendedColors,
         LocalSguSurfaceColors provides LightSguSurfaceColors,
         LocalSguSpacing provides SguSpacing,
-        LocalIsArabic provides isArabic,
-        LocalLayoutDirection provides layoutDirection,
+        LocalIsArabic provides false,
+        LocalLayoutDirection provides LayoutDirection.Ltr,
     ) {
         MaterialTheme(
             colorScheme = LightColorScheme,

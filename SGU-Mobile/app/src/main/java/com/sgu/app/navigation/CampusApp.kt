@@ -36,7 +36,9 @@ import androidx.compose.ui.unit.*
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import androidx.core.view.WindowCompat
@@ -89,9 +91,7 @@ fun SguApp(
         else -> uiState.currentRoute
     }
 
-    SguTheme(
-        isArabic = uiState.isArabic
-    ) {
+    SguTheme {
         val view = LocalView.current
         val isPostLoginRoute = !SguRbac.isAuthRoute(activeRoute)
         val backgroundArgb = (
@@ -117,11 +117,7 @@ fun SguApp(
             }
         }
 
-        val bannerMessage = if (uiState.isArabic) {
-            uiState.lastBannerMessageAr ?: uiState.lastBannerMessageEn
-        } else {
-            uiState.lastBannerMessageEn ?: uiState.lastBannerMessageAr
-        }
+        val bannerMessage = uiState.lastBannerMessageEn
 
         val pendingDeepLink by SguNotificationDeepLinkRouter.pendingRoute.collectAsState()
         LaunchedEffect(pendingDeepLink, uiState.isAuthenticated) {
@@ -137,6 +133,26 @@ fun SguApp(
                 SguPushTokenManager.fetchFcmToken(appContext) { token, deviceUuid, deviceName ->
                     appState.registerPushToken(token, deviceUuid, deviceName)
                 }
+            }
+        }
+
+        // Post local Android system notifications when new unread server notifications arrive
+        LaunchedEffect(uiState.isAuthenticated, uiState.currentUser.id, uiState.data.notifications) {
+            if (uiState.isAuthenticated && uiState.currentUser.id.isNotBlank()) {
+                CampusLocalNotifier.notifyNewServerNotifications(
+                    context = appContext,
+                    userId = uiState.currentUser.id,
+                    notifications = uiState.data.notifications,
+                )
+            }
+        }
+
+        // Lightweight foreground notification sync so new & updated announcements fire promptly
+        LaunchedEffect(uiState.isAuthenticated, uiState.currentUser.id) {
+            if (!uiState.isAuthenticated) return@LaunchedEffect
+            while (isActive) {
+                delay(25_000L)
+                appState.syncNotificationsSilently()
             }
         }
 
@@ -312,12 +328,9 @@ fun SguApp(
                                     when {
                                         isBlocked -> {
                                             PermissionDeniedView(
-                                                title = bi("Access restricted", "الوصول مقيد"),
-                                                description = bi(
-                                                    "Your current role (${role.displayNameEn}) does not have permission to open this area.",
-                                                    "دورك الحالي (${role.displayNameAr}) لا يملك صلاحية فتح هذا القسم."
-                                                ),
-                                                actionLabel = bi("Return to dashboard", "العودة للوحة الرئيسية"),
+                                                title = "Access restricted",
+                                                description = "Your current role (${role.displayNameEn}) does not have permission to open this area.",
+                                                actionLabel = "Return to dashboard",
                                                 onAction = {
                                                     appState.clearPermissionDenied()
                                                     if (uiState.isAuthenticated) {
@@ -432,7 +445,7 @@ fun SguApp(
                                     shadowElevation = 4.dp
                                 ) {
                                     Text(
-                                        text = bi("Offline mode • Showing cached data", "وضع عدم الاتصال • عرض البيانات المحفوظة"),
+                                        text = "Offline mode • Showing cached data",
                                         style = MaterialTheme.typography.labelMedium,
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                                     )
@@ -470,7 +483,7 @@ fun SguApp(
                                 SguNavigationBar(
                                     items = tabs.map { tab ->
                                         SguNavItem(
-                                            label = tab.label(uiState.isArabic),
+                                            label = tab.label,
                                             icon = tab.unselectedIcon,
                                             selectedIcon = tab.selectedIcon,
                                             badgeCount = if (tab.showBadge) {

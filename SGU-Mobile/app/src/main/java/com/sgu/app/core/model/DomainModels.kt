@@ -8,10 +8,10 @@ enum class AnnouncementScope(
     val labelEn: String,
     val labelAr: String
 ) {
-    UNIVERSITY("University", "الجامعة"),
-    FACULTY("Faculty", "الكلية"),
-    DEPARTMENT("Department", "القسم"),
-    COURSE("Course", "المقرر")
+    UNIVERSITY("University", "University"),
+    FACULTY("Faculty", "Faculty"),
+    DEPARTMENT("Department", "Department"),
+    COURSE("Course", "Course")
 }
 
 @Immutable

@@ -47,9 +47,9 @@ fun AnnouncementDetailScreen(
         containerColor = Color.Transparent,
         topBar = {
             SguTopBar(
-                title = bi("Announcement", "الإعلان"),
+                title = "Announcement",
                 onBack = { appState.navigateBack() },
-                backContentDescription = bi("Navigate back", "العودة"),
+                backContentDescription = "Navigate back",
                 actions = {
                     if (canAuthor && announcement != null) {
                         if (isAdmin) {
@@ -57,9 +57,9 @@ fun AnnouncementDetailScreen(
                                 Icon(
                                     imageVector = Icons.Filled.PushPin,
                                     contentDescription = if (announcement.isPinned) {
-                                        bi("Unpin", "إلغاء التثبيت")
+                                        "Unpin"
                                     } else {
-                                        bi("Pin", "تثبيت")
+                                        "Pin"
                                     }
                                 )
                             }
@@ -67,13 +67,13 @@ fun AnnouncementDetailScreen(
                         IconButton(onClick = { appState.navigateTo(SguRoute.AnnouncementEditor(announcementId)) }) {
                             Icon(
                                 imageVector = Icons.Filled.Edit,
-                                contentDescription = bi("Edit announcement", "تعديل الإعلان")
+                                contentDescription = "Edit announcement"
                             )
                         }
                         IconButton(onClick = { showDeleteDialog = true }) {
                             Icon(
                                 imageVector = Icons.Filled.Delete,
-                                contentDescription = bi("Delete announcement", "حذف الإعلان")
+                                contentDescription = "Delete announcement"
                             )
                         }
                     }
@@ -83,12 +83,9 @@ fun AnnouncementDetailScreen(
     ) { innerPadding ->
         if (showDeleteDialog) {
             SguConfirmationDialog(
-                title = bi("Delete announcement?", "حذف الإعلان؟"),
-                message = bi(
-                    "This announcement will be permanently removed.",
-                    "سيتم حذف هذا الإعلان نهائياً."
-                ),
-                confirmLabel = bi("Delete", "حذف"),
+                title = "Delete announcement?",
+                message = "This announcement will be permanently removed.",
+                confirmLabel = "Delete",
                 isDestructive = true,
                 onConfirm = {
                     showDeleteDialog = false
@@ -108,9 +105,9 @@ fun AnnouncementDetailScreen(
             )
         } else if (announcement == null) {
             EmptyStateView(
-                title = bi("Announcement unavailable", "الإعلان غير متاح"),
-                description = bi("This notice may have been removed.", "ربما تم حذف هذا الإعلان."),
-                actionLabel = bi("Back", "العودة"),
+                title = "Announcement unavailable",
+                description = "This notice may have been removed.",
+                actionLabel = "Back",
                 onAction = { appState.navigateBack() },
                 modifier = Modifier
                     .fillMaxSize()
@@ -148,14 +145,14 @@ fun AnnouncementDetailScreen(
                             ScopePill(scope = announcement.scope, courseCode = announcement.courseCode)
                             if (announcement.isPinned) {
                                 SguTagChip(
-                                    text = bi("Pinned", "مثبت"),
+                                    text = "Pinned",
                                     containerColor = extended.warningContainer,
                                     contentColor = extended.onWarningContainer
                                 )
                             }
                             if (announcement.isRead) {
                                 SguTagChip(
-                                    text = bi("Read", "مقروء"),
+                                    text = "Read",
                                     containerColor = extended.successContainer,
                                     contentColor = extended.onSuccessContainer
                                 )

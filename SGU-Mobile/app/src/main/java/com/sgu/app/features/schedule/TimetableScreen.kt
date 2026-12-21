@@ -118,7 +118,7 @@ fun TimetableScreen(
         isAdmin && activeFaculty != null ->
             "${activeFaculty.code} · ${if (isArabic) activeFaculty.nameAr else activeFaculty.nameEn}"
         user.facultyEn.isNotBlank() -> user.facultyEn
-        else -> uiState.data.currentTermLabel.ifBlank { bi("Weekly schedule", "الجدول الأسبوعي") }
+        else -> uiState.data.currentTermLabel.ifBlank { "Weekly schedule" }
     }
 
     Scaffold(
@@ -126,12 +126,12 @@ fun TimetableScreen(
         containerColor = Color.Transparent,
         topBar = {
             SguTopBar(
-                title = bi("Timetable", "الجدول الدراسي"),
+                title = "Timetable",
                 subtitle = subtitleText,
-                onBack = if (uiState.backStack.size > 1) {
+                onBack = if (uiState.currentUser.role != UserRole.STUDENT && uiState.backStack.size > 1) {
                     { appState.navigateBack() }
                 } else null,
-                backContentDescription = bi("Back", "رجوع"),
+                backContentDescription = "Back",
                 actions = {
                     if (isAdmin && !uiState.isOffline) {
                         IconButton(
@@ -140,7 +140,7 @@ fun TimetableScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Add,
-                                contentDescription = bi("Add class slot", "إضافة موعد محاضرة"),
+                                contentDescription = "Add class slot",
                             )
                         }
                     }
@@ -158,8 +158,8 @@ fun TimetableScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            emptyTitle = bi("No schedule available", "لا توجد جداول متاحة"),
-            emptyDescription = bi("Your weekly classes will appear here.", "ستظهر محاضراتك الأسبوعية هنا."),
+            emptyTitle = "No schedule available",
+            emptyDescription = "Your weekly classes will appear here.",
             onRetry = { appState.refreshCurrentScreen() }
         ) {
             LazyColumn(
@@ -191,10 +191,7 @@ fun TimetableScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = bi(
-                                        "Offline mode · Showing saved schedule",
-                                        "وضع عدم الاتصال · عرض الجدول المحفوظ على الجهاز"
-                                    ),
+                                    text = "Offline mode · Showing saved schedule",
                                     style = MaterialTheme.typography.labelMedium
                                 )
                             }
@@ -205,7 +202,7 @@ fun TimetableScreen(
                 if (isAdmin && faculties.isNotEmpty()) {
                     item(key = "faculty_isolation_tabs") {
                         val facOptions = faculties.map { it.id to it.code.ifBlank { it.nameEn } } +
-                            ("ALL" to bi("All Faculties", "كل الكليات"))
+                            ("ALL" to "All Faculties")
                         val selectedIdx = facOptions.indexOfFirst { it.first == selectedFacultyId }.coerceAtLeast(0)
                         SguFilterChipRow(
                             options = facOptions.map { it.second },
@@ -221,11 +218,11 @@ fun TimetableScreen(
                 } else if (groupedDays.isEmpty()) {
                     item(key = "timetable_empty") {
                         EmptyStateView(
-                            title = bi("No scheduled classes", "لا توجد محاضرات مجدولة"),
+                            title = "No scheduled classes",
                             description = if (isAdmin) {
-                                bi("Tap + above to add a class session for this faculty.", "اضغط زر + بالأعلى لإضافة موعد محاضرة لهذه الكلية.")
+                                "Tap + above to add a class session for this faculty."
                             } else {
-                                bi("Your weekly classes will appear here once enrolled.", "ستظهر محاضراتك الأسبوعية هنا بعد التسجيل في المقررات.")
+                                "Your weekly classes will appear here once enrolled."
                             },
                             icon = Icons.Default.CalendarMonth
                         )
@@ -243,7 +240,7 @@ fun TimetableScreen(
                                 onClick = { selectedDayOrder = -1 },
                                 label = {
                                     Text(
-                                        text = bi("All", "الكل"),
+                                        text = "All",
                                         style = MaterialTheme.typography.labelMedium
                                     )
                                 }
@@ -278,10 +275,7 @@ fun TimetableScreen(
                                     color = MaterialTheme.colorScheme.onBackground
                                 )
                                 Text(
-                                    text = bi(
-                                        "${day.entries.size} classes",
-                                        "${day.entries.size} محاضرات"
-                                    ),
+                                    text = "${day.entries.size} classes",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -311,7 +305,7 @@ fun TimetableScreen(
     selectedLecture?.let { entry ->
         SguBottomSheet(
             onDismissRequest = { selectedLecture = null },
-            title = bi("Class details", "تفاصيل المحاضرة")
+            title = "Class details"
         ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
@@ -338,10 +332,7 @@ fun TimetableScreen(
             Spacer(modifier = Modifier.height(SguSpacing.md))
             TimetableMetaRow(
                 icon = Icons.Default.Schedule,
-                label = bi(
-                    "${entry.dayOfWeekEn} · ${entry.startTime} – ${entry.endTime}",
-                    "${entry.dayOfWeekAr} · ${entry.startTime} – ${entry.endTime}"
-                )
+                label = "${entry.dayOfWeekEn} · ${entry.startTime} – ${entry.endTime}"
             )
             val locLabel = formatLocation(entry, isArabic)
             if (locLabel.isNotBlank()) {
@@ -355,7 +346,7 @@ fun TimetableScreen(
             }
             Spacer(modifier = Modifier.height(SguSpacing.lg))
             SguPrimaryButton(
-                text = bi("Open course", "فتح المقرر"),
+                text = "Open course",
                 onClick = {
                     selectedLecture = null
                     appState.navigateTo(SguRoute.CourseDetail(entry.courseId))
@@ -369,7 +360,7 @@ fun TimetableScreen(
                     horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
                 ) {
                     SguOutlinedButton(
-                        text = bi("Edit slot", "تعديل الموعد"),
+                        text = "Edit slot",
                         onClick = {
                             selectedLecture = null
                             editingSlot = entry
@@ -378,7 +369,7 @@ fun TimetableScreen(
                         modifier = Modifier.weight(1f),
                     )
                     SguOutlinedButton(
-                        text = bi("Delete", "حذف"),
+                        text = "Delete",
                         onClick = {
                             selectedLecture = null
                             pendingDeleteSlot = entry
@@ -448,12 +439,9 @@ fun TimetableScreen(
 
     pendingDeleteSlot?.let { slot ->
         SguConfirmationDialog(
-            title = bi("Delete class slot?", "حذف موعد المحاضرة؟"),
-            message = bi(
-                "Remove ${slot.courseCode} (${slot.dayOfWeekEn} ${slot.startTime}–${slot.endTime}) from timetable?",
-                "هل تريد حذف موعد ${slot.courseCode} (${slot.dayOfWeekAr} ${slot.startTime}–${slot.endTime}) من الجدول؟",
-            ),
-            confirmLabel = bi("Delete", "حذف"),
+            title = "Delete class slot?",
+            message = "Remove ${slot.courseCode} (${slot.dayOfWeekEn} ${slot.startTime}–${slot.endTime}) from timetable?",
+            confirmLabel = "Delete",
             isDestructive = true,
             onConfirm = {
                 val id = slot.id
@@ -523,12 +511,12 @@ private fun TimetableSlotEditorSheet(
     }
 
     val days = listOf(
-        0 to bi("Saturday", "السبت"),
-        1 to bi("Sunday", "الأحد"),
-        2 to bi("Monday", "الاثنين"),
-        3 to bi("Tuesday", "الثلاثاء"),
-        4 to bi("Wednesday", "الأربعاء"),
-        5 to bi("Thursday", "الخميس"),
+        0 to "Saturday",
+        1 to "Sunday",
+        2 to "Monday",
+        3 to "Tuesday",
+        4 to "Wednesday",
+        5 to "Thursday",
     )
     var selectedDay by remember(editing) {
         mutableIntStateOf(editing?.dayIndex?.takeIf { it in 0..5 } ?: 0)
@@ -559,7 +547,7 @@ private fun TimetableSlotEditorSheet(
         isArabic,
     ) {
         if (endsAt <= startsAt) {
-            return@remember bi("End time must be after start time.", "وقت الانتهاء يجب أن يكون بعد وقت البداية.", isArabic)
+            return@remember "End time must be after start time."
         }
         existingSlots.firstNotNullOfOrNull { other ->
             if (editing != null && other.id == editing.id) return@firstNotNullOfOrNull null
@@ -584,21 +572,9 @@ private fun TimetableSlotEditorSheet(
                 )
 
             when {
-                roomConflict -> bi(
-                    "Room conflict: ${selectedRoom!!.roomCode} is booked by ${other.courseCode} ($oStart–$oEnd).",
-                    "تعارض قاعة: ${selectedRoom!!.roomCode} محجوزة لمقرر ${other.courseCode} ($oStart–$oEnd).",
-                    isArabic,
-                )
-                instConflict -> bi(
-                    "Instructor conflict: ${selectedInstructor!!.displayName(false)} teaches ${other.courseCode} ($oStart–$oEnd).",
-                    "تعارض محاضر: ${selectedInstructor!!.displayName(true)} لديه ${other.courseCode} ($oStart–$oEnd).",
-                    isArabic,
-                )
-                courseConflict -> bi(
-                    "Course conflict: ${selectedCourse!!.code} already has a slot at $oStart–$oEnd.",
-                    "تعارض مقرر: ${selectedCourse!!.code} مجدول بالفعل في $oStart–$oEnd.",
-                    isArabic,
-                )
+                roomConflict -> "Room conflict: ${selectedRoom!!.roomCode} is booked by ${other.courseCode} ($oStart–$oEnd)."
+                instConflict -> "Instructor conflict: ${selectedInstructor!!.displayName(false)} teaches ${other.courseCode} ($oStart–$oEnd)."
+                courseConflict -> "Course conflict: ${selectedCourse!!.code} already has a slot at $oStart–$oEnd."
                 else -> null
             }
         }
@@ -606,11 +582,11 @@ private fun TimetableSlotEditorSheet(
 
     SguBottomSheet(
         onDismissRequest = { if (!isMutating) onDismiss() },
-        title = if (editing == null) bi("Add Class Slot", "إضافة موعد محاضرة") else bi("Edit Class Slot", "تعديل موعد المحاضرة"),
+        title = if (editing == null) "Add Class Slot" else "Edit Class Slot",
     ) {
         if (faculties.isNotEmpty()) {
             SguDropdownField(
-                label = bi("Faculty", "الكلية"),
+                label = "Faculty",
                 options = faculties,
                 selectedOption = selectedFaculty,
                 onOptionSelected = { fac ->
@@ -630,42 +606,42 @@ private fun TimetableSlotEditorSheet(
         }
 
         SguDropdownField(
-            label = bi("Course", "المقرر"),
+            label = "Course",
             options = facultyCourses,
             selectedOption = selectedCourse,
             onOptionSelected = { selectedCourse = it; serverError = null },
             optionLabel = { "${it.code} · ${if (isArabic) it.nameAr else it.nameEn}" },
             enabled = !isMutating,
-            placeholder = bi("Select a course", "اختر المقرر"),
+            placeholder = "Select a course",
         )
         Spacer(Modifier.height(SguSpacing.sm))
 
         SguDropdownField(
-            label = bi("Room", "القاعة / المعمل"),
+            label = "Room",
             options = rooms,
             selectedOption = selectedRoom,
             onOptionSelected = { selectedRoom = it; serverError = null },
             optionLabel = { "${it.roomCode} · ${it.buildingEn} (${it.capacity})" },
             enabled = !isMutating,
-            placeholder = bi("Select a room", "اختر القاعة"),
+            placeholder = "Select a room",
         )
         Spacer(Modifier.height(SguSpacing.sm))
 
         if (instructors.isNotEmpty()) {
             SguDropdownField(
-                label = bi("Instructor", "المحاضر"),
+                label = "Instructor",
                 options = instructors,
                 selectedOption = selectedInstructor,
                 onOptionSelected = { selectedInstructor = it; serverError = null },
                 optionLabel = { it.displayName(isArabic) },
                 enabled = !isMutating,
-                placeholder = bi("Select an instructor (optional)", "اختر المحاضر (اختياري)"),
+                placeholder = "Select an instructor (optional)",
             )
             Spacer(Modifier.height(SguSpacing.sm))
         }
 
         SguDropdownField(
-            label = bi("Day", "اليوم"),
+            label = "Day",
             options = days,
             selectedOption = days.firstOrNull { it.first == selectedDay } ?: days.first(),
             onOptionSelected = { selectedDay = it.first; serverError = null },
@@ -679,7 +655,7 @@ private fun TimetableSlotEditorSheet(
             horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
         ) {
             SguDropdownField(
-                label = bi("Start time", "وقت البداية"),
+                label = "Start time",
                 options = timeSlots,
                 selectedOption = startsAt,
                 onOptionSelected = { startsAt = it; serverError = null },
@@ -688,7 +664,7 @@ private fun TimetableSlotEditorSheet(
                 modifier = Modifier.weight(1f),
             )
             SguDropdownField(
-                label = bi("End time", "وقت النهاية"),
+                label = "End time",
                 options = timeSlots,
                 selectedOption = endsAt,
                 onOptionSelected = { endsAt = it; serverError = null },
@@ -711,7 +687,7 @@ private fun TimetableSlotEditorSheet(
 
         Spacer(Modifier.height(SguSpacing.md))
         SguPrimaryButton(
-            text = if (editing == null) bi("Schedule Class", "إضافة للجدول") else bi("Save Changes", "حفظ التعديلات"),
+            text = if (editing == null) "Schedule Class" else "Save Changes",
             onClick = {
                 val course = selectedCourse ?: return@SguPrimaryButton
                 val room = selectedRoom ?: return@SguPrimaryButton

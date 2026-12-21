@@ -56,12 +56,6 @@ fun SplashScreen(
                 .padding(innerPadding)
                 .padding(SguSpacing.screenHorizontal),
         ) {
-            QuickUtilityControls(
-                isArabic = uiState.isArabic,
-                onToggleLanguage = appState::toggleLanguage,
-                modifier = Modifier.align(Alignment.TopEnd),
-            )
-
             Column(
                 modifier = Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -75,7 +69,7 @@ fun SplashScreen(
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.salheya_logo),
-                        contentDescription = bi("University Logo", "شعار الجامعة"),
+                        contentDescription = "University Logo",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxSize()
@@ -84,14 +78,14 @@ fun SplashScreen(
                 }
 
                 Text(
-                    text = bi("Campus Hub", "بوابة الجامعة"),
+                    text = "Campus Hub",
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onBackground,
                     textAlign = TextAlign.Center,
                 )
 
                 Text(
-                    text = bi("El Saleheya El Gadida University", "جامعة الصالحية الجديدة"),
+                    text = "El Saleheya El Gadida University",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -100,7 +94,7 @@ fun SplashScreen(
             }
 
             SguPrimaryButton(
-                text = bi("Continue", "المتابعة"),
+                text = "Continue",
                 onClick = { proceedOnce() },
                 modifier = Modifier
                     .fillMaxWidth()

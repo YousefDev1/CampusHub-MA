@@ -85,23 +85,23 @@ fun EventEditorScreen(
     val capacityValid = capacity.isBlank() || (capInt != null && capInt in 1..10000)
 
     val titleError = if (attemptedSubmit && titleEn.trim().length < 2 && titleAr.trim().length < 2) {
-        bi("Enter the event title (at least 2 characters).", "أدخل عنوان الفعالية (حرفين على الأقل).")
+        "Enter the event title (at least 2 characters)."
     } else null
     val dateError = if (attemptedSubmit && !isValidDate(date)) {
-        bi("Enter a valid date (YYYY-MM-DD).", "أدخل تاريخاً صحيحاً بصيغة YYYY-MM-DD.")
+        "Enter a valid date (YYYY-MM-DD)."
     } else null
     val startTimeError = if (attemptedSubmit && startMins == null) {
-        bi("Enter a valid start time (HH:MM, 00:00–23:59).", "أدخل وقت بداية صحيحاً بصيغة HH:MM.")
+        "Enter a valid start time (HH:MM, 00:00–23:59)."
     } else null
     val endTimeError = if (attemptedSubmit && endTime.isNotBlank()) {
         when {
-            endMins == null -> bi("Enter a valid end time (HH:MM, 00:00–23:59).", "أدخل وقت نهاية صحيحاً بصيغة HH:MM.")
-            startMins != null && endMins <= startMins -> bi("End time must be after start time.", "يجب أن يكون وقت النهاية بعد وقت البداية.")
+            endMins == null -> "Enter a valid end time (HH:MM, 00:00–23:59)."
+            startMins != null && endMins <= startMins -> "End time must be after start time."
             else -> null
         }
     } else null
     val capacityError = if (attemptedSubmit && !capacityValid) {
-        bi("Enter a valid capacity between 1 and 10,000.", "أدخل سعة صحيحة بين 1 و 10000.")
+        "Enter a valid capacity between 1 and 10,000."
     } else null
 
     fun submit() {
@@ -147,24 +147,21 @@ fun EventEditorScreen(
         topBar = {
             SguTopBar(
                 title = if (isEditMode) {
-                    bi("Edit event", "تعديل الفعالية")
+                    "Edit event"
                 } else {
-                    bi("New event", "فعالية جديدة")
+                    "New event"
                 },
-                subtitle = bi("Instructor & admin authoring", "إنشاء الفعاليات للمدرّسين والإدارة"),
+                subtitle = "Instructor & admin authoring",
                 onBack = { appState.navigateBack() },
-                backContentDescription = bi("Navigate back", "العودة"),
+                backContentDescription = "Navigate back",
             )
         }
     ) { innerPadding ->
         if (!canManage) {
             EmptyStateView(
-                title = bi("Authoring restricted", "النشر مقيد"),
-                description = bi(
-                    "Only instructors and administrators can manage campus events.",
-                    "فقط المدرّسون والإدارة يمكنهم إدارة فعاليات الجامعة."
-                ),
-                actionLabel = bi("Go back", "العودة"),
+                title = "Authoring restricted",
+                description = "Only instructors and administrators can manage campus events.",
+                actionLabel = "Go back",
                 onAction = { appState.navigateBack() },
                 modifier = Modifier
                     .fillMaxSize()
@@ -175,12 +172,9 @@ fun EventEditorScreen(
 
         if (isEditMode && existing == null) {
             EmptyStateView(
-                title = bi("Event unavailable", "الفعالية غير متاحة"),
-                description = bi(
-                    "This event may have been removed or archived.",
-                    "ربما تم حذف هذه الفعالية أو أرشفتها."
-                ),
-                actionLabel = bi("Back to events", "العودة إلى الفعاليات"),
+                title = "Event unavailable",
+                description = "This event may have been removed or archived.",
+                actionLabel = "Back to events",
                 onAction = { appState.navigateBack() },
                 modifier = Modifier
                     .fillMaxSize()
@@ -198,35 +192,32 @@ fun EventEditorScreen(
             verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
         ) {
             Text(
-                text = bi(
-                    "Publish a campus event with its schedule and capacity.",
-                    "انشر فعالية جامعية مع موعدها وسعتها الاستيعابية."
-                ),
+                text = "Publish a campus event with its schedule and capacity.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = surfaceColors.textSecondary
             )
 
-            SguSectionContainer(title = bi("Details", "البيانات")) {
+            SguSectionContainer(title = "Details") {
                 SguTextField(
                     value = titleEn,
                     onValueChange = { titleEn = it },
-                    label = bi("Title (English)", "العنوان (بالإنجليزية)"),
-                    placeholder = bi("Event title", "عنوان الفعالية"),
+                    label = "Title (English)",
+                    placeholder = "Event title",
                     errorText = titleError,
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 SguTextField(
                     value = titleAr,
                     onValueChange = { titleAr = it },
-                    label = bi("Title (Arabic)", "العنوان (بالعربية)"),
-                    placeholder = bi("عنوان الفعالية", "عنوان الفعالية"),
+                    label = "Title (Arabic)",
+                    placeholder = "Event title",
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 SguTextField(
                     value = descriptionEn,
                     onValueChange = { descriptionEn = it },
-                    label = bi("Description (English)", "الوصف (بالإنجليزية)"),
-                    placeholder = bi("Describe the event...", "اكتب وصف الفعالية..."),
+                    label = "Description (English)",
+                    placeholder = "Describe the event...",
                     singleLine = false,
                     maxLines = 4,
                 )
@@ -234,8 +225,8 @@ fun EventEditorScreen(
                 SguTextField(
                     value = descriptionAr,
                     onValueChange = { descriptionAr = it },
-                    label = bi("Description (Arabic)", "الوصف (بالعربية)"),
-                    placeholder = bi("اكتب وصف الفعالية...", "اكتب وصف الفعالية..."),
+                    label = "Description (Arabic)",
+                    placeholder = "Write event description...",
                     singleLine = false,
                     maxLines = 4,
                 )
@@ -243,16 +234,16 @@ fun EventEditorScreen(
                 SguTextField(
                     value = location,
                     onValueChange = { location = it },
-                    label = bi("Location", "الموقع"),
-                    placeholder = bi("Hall, building, or online link", "القاعة أو المبنى أو رابط إلكتروني"),
+                    label = "Location",
+                    placeholder = "Hall, building, or online link",
                 )
             }
 
-            SguSectionContainer(title = bi("Schedule", "الموعد")) {
+            SguSectionContainer(title = "Schedule") {
                 SguTextField(
                     value = date,
                     onValueChange = { date = it },
-                    label = bi("Date (YYYY-MM-DD)", "التاريخ (YYYY-MM-DD)"),
+                    label = "Date (YYYY-MM-DD)",
                     placeholder = "2026-03-15",
                     errorText = dateError,
                 )
@@ -264,7 +255,7 @@ fun EventEditorScreen(
                     SguTextField(
                         value = startTime,
                         onValueChange = { startTime = it },
-                        label = bi("Start (HH:MM)", "البداية (HH:MM)"),
+                        label = "Start (HH:MM)",
                         placeholder = "09:00",
                         errorText = startTimeError,
                         modifier = Modifier.weight(1f),
@@ -272,7 +263,7 @@ fun EventEditorScreen(
                     SguTextField(
                         value = endTime,
                         onValueChange = { endTime = it },
-                        label = bi("End (HH:MM)", "النهاية (HH:MM)"),
+                        label = "End (HH:MM)",
                         placeholder = "11:00",
                         errorText = endTimeError,
                         modifier = Modifier.weight(1f),
@@ -282,8 +273,8 @@ fun EventEditorScreen(
                 SguTextField(
                     value = capacity,
                     onValueChange = { capacity = it.filter { ch -> ch.isDigit() } },
-                    label = bi("Capacity (optional)", "السعة (اختياري)"),
-                    placeholder = bi("Seats available", "عدد المقاعد"),
+                    label = "Capacity (optional)",
+                    placeholder = "Seats available",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     errorText = capacityError,
                 )
@@ -294,16 +285,16 @@ fun EventEditorScreen(
                 horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
             ) {
                 SguOutlinedButton(
-                    text = bi("Cancel", "إلغاء"),
+                    text = "Cancel",
                     onClick = { appState.navigateBack() },
                     enabled = !eventsUiState.isMutating,
                     modifier = Modifier.weight(1f),
                 )
                 SguPrimaryButton(
                     text = if (isEditMode) {
-                        bi("Save changes", "حفظ التعديلات")
+                        "Save changes"
                     } else {
-                        bi("Create event", "إنشاء الفعالية")
+                        "Create event"
                     },
                     onClick = ::submit,
                     enabled = !eventsUiState.isMutating,

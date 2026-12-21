@@ -19,7 +19,7 @@ fun SguBackendMapper.mapAnnouncement(dto: AnnouncementDto, usersById: Map<String
     val authorAr = sanitizeDisplayLabel(dto.author_name_ar)
         .ifBlank { sanitizeDisplayLabel(dto.author_name) }
         .ifBlank { authorUser?.nameAr.orEmpty() }
-        .ifBlank { "إدارة الجامعة" }
+        .ifBlank { "University Administration" }
     val mappedScope = when (dto.scope?.trim()?.lowercase()) {
         "faculty" -> AnnouncementScope.FACULTY
         "department" -> AnnouncementScope.DEPARTMENT

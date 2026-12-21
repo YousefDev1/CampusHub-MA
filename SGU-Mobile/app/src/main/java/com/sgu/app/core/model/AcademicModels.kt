@@ -8,10 +8,10 @@ enum class GradeStatus(
     val labelEn: String,
     val labelAr: String
 ) {
-    DRAFT("Draft", "مسودة"),
-    SUBMITTED("Submitted", "مُرسل"),
-    APPROVED("Approved", "مُعتمد"),
-    PUBLISHED("Published", "منشور")
+    DRAFT("Draft", "Draft"),
+    SUBMITTED("Submitted", "Submitted"),
+    APPROVED("Approved", "Approved"),
+    PUBLISHED("Published", "Published")
 }
 
 @Immutable

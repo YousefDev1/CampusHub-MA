@@ -85,14 +85,11 @@ sealed interface SguRoute {
  */
 data class SguNavTab(
     val route: SguRoute,
-    val labelEn: String,
-    val labelAr: String,
+    val label: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
     val showBadge: Boolean = false
-) {
-    fun label(isArabic: Boolean): String = if (isArabic) labelAr else labelEn
-}
+)
 
 /**
  * Returns the landing Home route for a given [UserRole].
@@ -104,28 +101,32 @@ fun homeRouteForRole(role: UserRole): SguRoute = when (role) {
 }
 
 /**
- * Every role gets a 3-tab navigation bar: Student (Home, Academics, Profile);
- * non-student roles (Workspace, Home, Profile).
+ * Clean 5-tab role-based bottom navigation bar:
+ * - Student: Home, Courses, Schedule, Notices, Profile (Grades & Events live in Home Quick Access).
+ * - Admin: Home, Users, Courses, Enroll, Profile.
+ * - Instructor: Home, Courses, Grades, Notices, Profile.
  */
 fun bottomNavTabsForRole(role: UserRole): List<SguNavTab> = when (role) {
     UserRole.STUDENT -> listOf(
-        SguNavTab(SguRoute.StudentHome, "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home, showBadge = true),
-        SguNavTab(SguRoute.CoursesList, "Academics", "الدراسة", Icons.Filled.School, Icons.Outlined.School),
-        SguNavTab(SguRoute.Profile, "Profile", "حسابي", Icons.Filled.Person, Icons.Outlined.Person)
+        SguNavTab(SguRoute.StudentHome, "Home", Icons.Filled.Home, Icons.Outlined.Home, showBadge = true),
+        SguNavTab(SguRoute.MyCourses, "Courses", Icons.Filled.MenuBook, Icons.Outlined.MenuBook),
+        SguNavTab(SguRoute.Timetable, "Schedule", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
+        SguNavTab(SguRoute.AnnouncementsFeed, "Notices", Icons.Filled.Campaign, Icons.Outlined.Campaign),
+        SguNavTab(SguRoute.Profile, "Profile", Icons.Filled.Person, Icons.Outlined.Person)
     )
     UserRole.ADMIN -> listOf(
-        SguNavTab(SguRoute.AdminDashboard, "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
-        SguNavTab(SguRoute.AdminUsers, "Users", "المستخدمون", Icons.Filled.ManageAccounts, Icons.Outlined.ManageAccounts),
-        SguNavTab(SguRoute.AdminCourses, "Courses", "المقررات", Icons.Filled.School, Icons.Outlined.School),
-        SguNavTab(SguRoute.AdminEnrollments, "Enroll", "التسجيلات", Icons.AutoMirrored.Filled.FactCheck, Icons.AutoMirrored.Outlined.FactCheck),
-        SguNavTab(SguRoute.Profile, "Profile", "حسابي", Icons.Filled.Person, Icons.Outlined.Person)
+        SguNavTab(SguRoute.AdminDashboard, "Home", Icons.Filled.Home, Icons.Outlined.Home),
+        SguNavTab(SguRoute.AdminUsers, "Users", Icons.Filled.ManageAccounts, Icons.Outlined.ManageAccounts),
+        SguNavTab(SguRoute.AdminCourses, "Courses", Icons.Filled.School, Icons.Outlined.School),
+        SguNavTab(SguRoute.AdminEnrollments, "Enroll", Icons.AutoMirrored.Filled.FactCheck, Icons.AutoMirrored.Outlined.FactCheck),
+        SguNavTab(SguRoute.Profile, "Profile", Icons.Filled.Person, Icons.Outlined.Person)
     )
     UserRole.TEACHING_ASSISTANT -> listOf(
-        SguNavTab(SguRoute.InstructorHome, "Home", "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
-        SguNavTab(SguRoute.InstructorCourses, "Courses", "المقررات", Icons.Filled.School, Icons.Outlined.School),
-        SguNavTab(SguRoute.InstructorGrades, "Grades", "الدرجات", Icons.Filled.Grade, Icons.Outlined.Grade),
-        SguNavTab(SguRoute.AnnouncementsFeed, "Notices", "الإعلانات", Icons.Filled.Campaign, Icons.Outlined.Campaign),
-        SguNavTab(SguRoute.Profile, "Profile", "حسابي", Icons.Filled.Person, Icons.Outlined.Person)
+        SguNavTab(SguRoute.InstructorHome, "Home", Icons.Filled.Home, Icons.Outlined.Home),
+        SguNavTab(SguRoute.InstructorCourses, "Courses", Icons.Filled.School, Icons.Outlined.School),
+        SguNavTab(SguRoute.InstructorGrades, "Grades", Icons.Filled.Grade, Icons.Outlined.Grade),
+        SguNavTab(SguRoute.AnnouncementsFeed, "Notices", Icons.Filled.Campaign, Icons.Outlined.Campaign),
+        SguNavTab(SguRoute.Profile, "Profile", Icons.Filled.Person, Icons.Outlined.Person)
     )
 }
 

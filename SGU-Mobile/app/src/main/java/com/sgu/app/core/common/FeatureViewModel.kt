@@ -72,7 +72,7 @@ abstract class SguFeatureViewModel<S : SguFeatureUiState<S>>(
     protected fun setOfflineBanner() {
         setBanner(
             en = if (syncService == null) "Backend service unavailable." else "No internet connection. Check your network and try again.",
-            ar = if (syncService == null) "خدمة الخادم غير متاحة." else "لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى.",
+            ar = if (syncService == null) "" else "",
             isError = true,
         )
     }

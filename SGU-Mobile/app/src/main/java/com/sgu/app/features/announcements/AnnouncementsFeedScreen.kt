@@ -112,16 +112,16 @@ fun AnnouncementsFeedScreen(
         containerColor = Color.Transparent,
         topBar = {
             SguTopBar(
-                title = bi("Announcements", "الإعلانات"),
+                title = "Announcements",
                 subtitle = if (unreadCount > 0) {
-                    bi("$unreadCount unread", "$unreadCount غير مقروء")
+                    "$unreadCount unread"
                 } else {
-                    bi("All caught up", "تمت قراءة الكل")
+                    "All caught up"
                 },
-                onBack = if (uiState.backStack.size > 1) {
+                onBack = if (uiState.currentUser.role == UserRole.ADMIN && uiState.backStack.size > 1) {
                     { appState.navigateBack() }
                 } else null,
-                backContentDescription = bi("Navigate back", "العودة"),
+                backContentDescription = "Navigate back",
                 actions = {
                     if (uiState.currentUser.role.canPostOfficialAnnouncements) {
                         IconButton(
@@ -130,7 +130,7 @@ fun AnnouncementsFeedScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Add,
-                                contentDescription = bi("Create announcement", "إضافة إعلان")
+                                contentDescription = "Create announcement"
                             )
                         }
                     }
@@ -146,7 +146,7 @@ fun AnnouncementsFeedScreen(
             if (!bannerText.isNullOrBlank()) {
                 AnnouncementFeedbackBanner(
                     message = bannerText,
-                    dismissDescription = bi("Dismiss message", "إغلاق التنبيه"),
+                    dismissDescription = "Dismiss message",
                     onDismiss = { appState.clearBannerMessage() },
                     isError = uiState.isBannerError,
                     modifier = Modifier.padding(
@@ -165,19 +165,16 @@ fun AnnouncementsFeedScreen(
                 uiState.isOffline && announcements.isEmpty() -> {
                     Column(modifier = Modifier.fillMaxSize()) {
                         OfflineBanner(
-                            message = bi(
-                                "You are offline. Reconnect to view announcements.",
-                                "أنت غير متصل بالإنترنت. أعد الاتصال لعرض الإعلانات."
-                            ),
+                            message = "You are offline. Reconnect to view announcements.",
                             modifier = Modifier.padding(
                                 horizontal = SguSpacing.screenHorizontal,
                                 vertical = SguSpacing.sm
                             )
                         )
                         OfflineStateView(
-                            title = bi("No network connection", "لا يوجد اتصال بالشبكة"),
-                            description = bi("Reconnect to load announcements.", "أعد الاتصال لتحميل الإعلانات."),
-                            retryLabel = bi("Reconnect", "إعادة الاتصال"),
+                            title = "No network connection",
+                            description = "Reconnect to load announcements.",
+                            retryLabel = "Reconnect",
                             onRetry = { appState.refreshCurrentScreen() },
                             modifier = Modifier.weight(1f)
                         )
@@ -186,9 +183,9 @@ fun AnnouncementsFeedScreen(
 
                 !annError.isNullOrBlank() && announcements.isEmpty() -> {
                     ErrorStateView(
-                        title = bi("Unable to load announcements", "تعذر تحميل الإعلانات"),
+                        title = "Unable to load announcements",
                         description = annError,
-                        retryLabel = bi("Try again", "إعادة المحاولة"),
+                        retryLabel = "Try again",
                         onRetry = { appState.refreshCurrentScreen() },
                         modifier = Modifier.fillMaxSize()
                     )
@@ -196,12 +193,9 @@ fun AnnouncementsFeedScreen(
 
                 announcements.isEmpty() -> {
                     EmptyStateView(
-                        title = bi("No announcements yet", "لا توجد إعلانات حالياً"),
-                        description = bi(
-                            "University, faculty, and course notices will appear here.",
-                            "ستظهر هنا إعلانات الجامعة والكلية والمقررات."
-                        ),
-                        actionLabel = bi("Refresh", "تحديث"),
+                        title = "No announcements yet",
+                        description = "University, faculty, and course notices will appear here.",
+                        actionLabel = "Refresh",
                         onAction = { appState.refreshCurrentScreen() },
                         modifier = Modifier.fillMaxSize()
                     )
@@ -223,12 +217,12 @@ fun AnnouncementsFeedScreen(
                                 SguSearchBar(
                                     query = searchQuery,
                                     onQueryChange = { searchQuery = it },
-                                    placeholder = bi("Search announcements...", "ابحث في الإعلانات...")
+                                    placeholder = "Search announcements..."
                                 )
 
                                 if (scopedCourseOptions.isNotEmpty()) {
                                     SguDropdownField(
-                                        label = bi("Filter by course", "تصفية حسب المقرر"),
+                                        label = "Filter by course",
                                         options = listOf("") + scopedCourseOptions.map { it.id },
                                         selectedOption = selectedCourseId ?: "",
                                         onOptionSelected = { id ->
@@ -236,14 +230,14 @@ fun AnnouncementsFeedScreen(
                                         },
                                         optionLabel = { id ->
                                             if (id.isBlank()) {
-                                                bi("All courses", "جميع المقررات", isArabic)
+                                                "All courses"
                                             } else {
                                                 scopedCourseOptions.firstOrNull { it.id == id }
                                                     ?.let { "${it.code} · ${bi(it.nameEn, it.nameAr, isArabic)}" }
                                                     ?: id
                                             }
                                         },
-                                        placeholder = bi("All courses", "جميع المقررات"),
+                                        placeholder = "All courses",
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                 }
@@ -255,7 +249,7 @@ fun AnnouncementsFeedScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     scopes.forEachIndexed { index, scope ->
-                                        val label = scope?.let { bi(it.labelEn, it.labelAr) } ?: bi("All", "الكل")
+                                        val label = scope?.let { bi(it.labelEn, it.labelAr) } ?: "All"
                                         FilterChip(
                                             selected = selectedScopeIndex == index,
                                             onClick = { selectedScopeIndex = index },
@@ -271,9 +265,9 @@ fun AnnouncementsFeedScreen(
                         if (filteredAnnouncements.isEmpty()) {
                             item(key = "no_results") {
                                 EmptyStateView(
-                                    title = bi("No matching announcements", "لا توجد إعلانات مطابقة"),
-                                    description = bi("Try another keyword or clear filters.", "جرّب كلمة أخرى أو امسح التصفية."),
-                                    actionLabel = bi("Reset", "إعادة تعيين"),
+                                    title = "No matching announcements",
+                                    description = "Try another keyword or clear filters.",
+                                    actionLabel = "Reset",
                                     onAction = {
                                         searchQuery = ""
                                         selectedScopeIndex = 0
@@ -358,7 +352,7 @@ private fun SimpleAnnouncementCard(
                     if (announcement.isPinned) {
                         Icon(
                             imageVector = Icons.Filled.PushPin,
-                            contentDescription = bi("Pinned", "مثبت"),
+                            contentDescription = "Pinned",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(15.dp)
                         )

@@ -28,12 +28,13 @@ import com.sgu.app.core.designsystem.components.*
 import com.sgu.app.core.designsystem.theme.*
 import com.sgu.app.features.auth.InlineFeedbackBanner
 import com.sgu.app.state.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal val SAFE_USER_ID_REGEX = Regex("[^A-Za-z0-9_-]")
 
 /**
- * Clean, minimal Profile & Edit Profile screen with form validation, language/theme toggles, and sign out.
+ * Clean, English-only Profile & Edit Profile screen with form validation, short-lived save toast, and sign out.
  */
 @Composable
 fun ProfileScreen(
@@ -41,7 +42,6 @@ fun ProfileScreen(
     modifier: Modifier = Modifier,
     profileViewModel: ProfileViewModel = viewModel(),
 ) {
-    val uiState by appState.uiState.collectAsStateWithLifecycle()
     val profileUiState by profileViewModel.uiState.collectAsStateWithLifecycle()
     val user = profileUiState.user
     val surfaceColors = SguSurfaceTheme.colors
@@ -62,15 +62,15 @@ fun ProfileScreen(
                     uri = uri,
                     userId = user.id,
                     profileViewModel = profileViewModel,
-                    isArabic = uiState.isArabic,
+                    isArabic = false,
                 )
                 if (err != null) avatarError = err
             }
         }
     }
 
-    val initialName = if (uiState.isArabic) user.nameAr.ifBlank { user.nameEn } else user.nameEn.ifBlank { user.nameAr }
-    val initialBio = if (uiState.isArabic) user.bioAr.ifBlank { user.bioEn } else user.bioEn.ifBlank { user.bioAr }
+    val initialName = user.nameEn.ifBlank { user.nameAr }
+    val initialBio = user.bioEn.ifBlank { user.bioAr }
 
     var name by remember(user.id, initialName) { mutableStateOf(initialName) }
     var phone by remember(user.id, user.phone) { mutableStateOf(user.phone) }
@@ -78,19 +78,35 @@ fun ProfileScreen(
     var attemptedSave by remember { mutableStateOf(false) }
     var savedBanner by remember { mutableStateOf(false) }
 
+    // Auto-dismiss profile saved feedback quickly (~1.8s)
+    val feedbackMsg = profileUiState.bannerMessageEn
+    LaunchedEffect(feedbackMsg, savedBanner, profileUiState.isBannerError) {
+        if (!feedbackMsg.isNullOrBlank() || savedBanner) {
+            delay(if (profileUiState.isBannerError) 3000L else 1800L)
+            savedBanner = false
+            profileViewModel.clearBanner()
+        }
+    }
+    LaunchedEffect(avatarError) {
+        if (!avatarError.isNullOrBlank()) {
+            delay(3000L)
+            avatarError = null
+        }
+    }
+
     val nameError = if (attemptedSave && name.trim().length < 2) {
-        bi("Name must be at least 2 characters.", "الاسم يجب أن يكون حرفين على الأقل.")
+        "Name must be at least 2 characters."
     } else null
     val phoneError = if (attemptedSave && phone.isNotBlank() && phone.filter { it.isDigit() }.length < 8) {
-        bi("Enter a valid phone number (at least 8 digits).", "أدخل رقم هاتف صحيحاً (8 أرقام على الأقل).")
+        "Enter a valid phone number (at least 8 digits)."
     } else null
 
     if (showSignOutDialog) {
         SguConfirmationDialog(
-            title = bi("Sign out?", "تسجيل الخروج؟"),
-            message = bi("You will return to the sign-in screen.", "ستعود إلى شاشة تسجيل الدخول."),
-            confirmLabel = bi("Sign out", "تسجيل الخروج"),
-            dismissLabel = bi("Cancel", "إلغاء"),
+            title = "Sign out?",
+            message = "You will return to the sign-in screen.",
+            confirmLabel = "Sign out",
+            dismissLabel = "Cancel",
             isDestructive = true,
             onConfirm = {
                 showSignOutDialog = false
@@ -105,19 +121,10 @@ fun ProfileScreen(
         containerColor = Color.Transparent,
         topBar = {
             SguTopBar(
-                title = bi("Profile", "حسابي"),
-                subtitle = bi(user.role.displayNameEn, user.role.displayNameAr),
-                actions = {
-                    IconButton(onClick = { appState.toggleLanguage() }) {
-                        Text(
-                            text = if (uiState.isArabic) "EN" else "ع",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
+                title = "Profile",
+                subtitle = user.role.displayNameEn,
             )
-        }
+        },
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -127,7 +134,6 @@ fun ProfileScreen(
                 .padding(horizontal = SguSpacing.screenHorizontal, vertical = SguSpacing.sm),
             verticalArrangement = Arrangement.spacedBy(SguSpacing.md),
         ) {
-            val feedbackMsg = if (uiState.isArabic) profileUiState.bannerMessageAr else profileUiState.bannerMessageEn
             if (!avatarError.isNullOrBlank()) {
                 InlineFeedbackBanner(message = avatarError!!, isError = true)
             } else if (!feedbackMsg.isNullOrBlank()) {
@@ -138,7 +144,7 @@ fun ProfileScreen(
                 )
             } else if (savedBanner) {
                 InlineFeedbackBanner(
-                    message = bi("Profile saved.", "تم حفظ الملف الشخصي."),
+                    message = "Profile saved.",
                     isSuccess = true,
                 )
             }
@@ -179,7 +185,7 @@ fun ProfileScreen(
                     }
 
                     Text(
-                        text = user.displayName(uiState.isArabic),
+                        text = user.displayName(false),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = surfaceColors.textPrimary,
                         textAlign = TextAlign.Center,
@@ -199,7 +205,7 @@ fun ProfileScreen(
                     Spacer(modifier = Modifier.height(4.dp))
 
                     SguOutlinedButton(
-                        text = bi("Change photo", "تغيير الصورة"),
+                        text = "Change photo",
                         enabled = !profileUiState.isUploadingAvatar,
                         onClick = {
                             photoPickerLauncher.launch(
@@ -229,7 +235,7 @@ fun ProfileScreen(
                     SguTextField(
                         value = name,
                         onValueChange = { name = it; savedBanner = false },
-                        label = bi("Full name", "الاسم الكامل"),
+                        label = "Full name",
                         errorText = nameError,
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -237,8 +243,8 @@ fun ProfileScreen(
                     SguTextField(
                         value = phone,
                         onValueChange = { phone = it; savedBanner = false },
-                        label = bi("Phone", "رقم الهاتف"),
-                        placeholder = bi("Optional", "اختياري"),
+                        label = "Phone",
+                        placeholder = "Optional",
                         errorText = phoneError,
                         leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(
@@ -254,7 +260,7 @@ fun ProfileScreen(
                                 savedBanner = false
                             }
                         },
-                        label = bi("Bio", "النبذة"),
+                        label = "Bio",
                         supportingText = "${bio.length} / 240",
                         singleLine = false,
                         maxLines = 4,
@@ -262,7 +268,7 @@ fun ProfileScreen(
 
                     val isBusy = profileUiState.isSavingProfile || profileUiState.isUploadingAvatar
                     SguPrimaryButton(
-                        text = if (isBusy) bi("Saving...", "جاري الحفظ...") else bi("Save changes", "حفظ التغييرات"),
+                        text = if (isBusy) "Saving..." else "Save changes",
                         onClick = {
                             attemptedSave = true
                             val validName = name.trim().length >= 2
@@ -291,7 +297,7 @@ fun ProfileScreen(
             }
 
             SguDestructiveButton(
-                text = bi("Sign out", "تسجيل الخروج"),
+                text = "Sign out",
                 onClick = { showSignOutDialog = true },
                 modifier = Modifier.fillMaxWidth(),
                 leadingIcon = {

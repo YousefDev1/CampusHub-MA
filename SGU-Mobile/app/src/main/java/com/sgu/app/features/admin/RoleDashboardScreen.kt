@@ -60,16 +60,16 @@ fun RoleDashboardScreen(
             val publishedNotices = stats?.announcementsPublished?.takeIf { it > 0 } ?: data.announcements.size
             val totalEnrollments = stats?.totalEnrollments ?: data.enrollmentRecords.size
             listOf(
-                RoleKpiMetric("Total Users", "إجمالي المستخدمين", totalUsers.toString(), Icons.Filled.ManageAccounts, primary) { appState.selectBottomTab(SguRoute.AdminUsers) },
-                RoleKpiMetric("Active Courses", "المقررات النشطة", totalCourses.toString(), Icons.Filled.School, semantic.success) { appState.selectBottomTab(SguRoute.AdminCourses) },
-                RoleKpiMetric("Enrollments", "التسجيلات", totalEnrollments.toString(), Icons.AutoMirrored.Filled.FactCheck, primary) { appState.selectBottomTab(SguRoute.AdminEnrollments) },
-                RoleKpiMetric("Announcements", "الإعلانات", publishedNotices.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) }
+                RoleKpiMetric("Total Users", "Total Users", totalUsers.toString(), Icons.Filled.ManageAccounts, primary) { appState.selectBottomTab(SguRoute.AdminUsers) },
+                RoleKpiMetric("Active Courses", "Active Courses", totalCourses.toString(), Icons.Filled.School, semantic.success) { appState.selectBottomTab(SguRoute.AdminCourses) },
+                RoleKpiMetric("Enrollments", "Enrollments", totalEnrollments.toString(), Icons.AutoMirrored.Filled.FactCheck, primary) { appState.selectBottomTab(SguRoute.AdminEnrollments) },
+                RoleKpiMetric("Announcements", "Announcements", publishedNotices.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) }
             )
         }
         UserRole.TEACHING_ASSISTANT -> listOf(
-            RoleKpiMetric("My Courses", "مقرراتي", data.courses.size.toString(), Icons.Filled.School, primary) { appState.selectBottomTab(SguRoute.InstructorCourses) },
-            RoleKpiMetric("Grade Entry", "رصد الدرجات", data.studentGradeRows.size.toString(), Icons.Filled.Grade, semantic.success) { appState.selectBottomTab(SguRoute.InstructorGrades) },
-            RoleKpiMetric("Announcements", "الإعلانات", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.selectBottomTab(SguRoute.AnnouncementsFeed) }
+            RoleKpiMetric("My Courses", "My Courses", data.courses.size.toString(), Icons.Filled.School, primary) { appState.selectBottomTab(SguRoute.InstructorCourses) },
+            RoleKpiMetric("Grade Entry", "Grade Entry", data.studentGradeRows.size.toString(), Icons.Filled.Grade, semantic.success) { appState.selectBottomTab(SguRoute.InstructorGrades) },
+            RoleKpiMetric("Announcements", "Announcements", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.selectBottomTab(SguRoute.AnnouncementsFeed) }
         )
         UserRole.STUDENT -> emptyList()
     }
@@ -80,39 +80,39 @@ fun RoleDashboardScreen(
         UserRole.ADMIN -> listOf(
             QuickDestination(
                 titleEn = "Timetable",
-                titleAr = "الجدول الدراسي",
+                titleAr = "",
                 subtitleEn = "Add, edit or delete class slots per faculty",
-                subtitleAr = "إضافة وتعديل وحذف المواعيد حسب الكلية",
+                subtitleAr = "",
                 onClick = { appState.navigateTo(SguRoute.Timetable) },
             ),
             QuickDestination(
                 titleEn = "Announcements",
-                titleAr = "الإعلانات",
+                titleAr = "",
                 subtitleEn = "Publish, pin & filter announcements",
-                subtitleAr = "نشر وتثبيت وتصفية الإعلانات",
+                subtitleAr = "",
                 onClick = { appState.navigateTo(SguRoute.AnnouncementsFeed) },
             ),
             QuickDestination(
                 titleEn = "Campus Events",
-                titleAr = "الفعاليات الجامعية",
+                titleAr = "",
                 subtitleEn = "Create & manage events and RSVPs",
-                subtitleAr = "إنشاء وإدارة الفعاليات والحضور",
+                subtitleAr = "",
                 onClick = { appState.navigateTo(SguRoute.EventsList) },
             ),
         )
         UserRole.TEACHING_ASSISTANT -> listOf(
             QuickDestination(
                 titleEn = "Timetable",
-                titleAr = "جدول المحاضرات",
+                titleAr = "",
                 subtitleEn = "Your weekly teaching schedule",
-                subtitleAr = "جدولك الأسبوعي",
+                subtitleAr = "",
                 onClick = { appState.navigateTo(SguRoute.Timetable) },
             ),
             QuickDestination(
                 titleEn = "Campus Events",
-                titleAr = "الفعاليات الجامعية",
+                titleAr = "",
                 subtitleEn = "Browse or create campus events",
-                subtitleAr = "تصفح أو إنشاء الفعاليات الجامعية",
+                subtitleAr = "",
                 onClick = { appState.navigateTo(SguRoute.EventsList) },
             ),
         )
@@ -130,7 +130,7 @@ fun RoleDashboardScreen(
                     IconButton(onClick = { appState.refreshCurrentScreen() }) {
                         Icon(
                             imageVector = Icons.Filled.Refresh,
-                            contentDescription = bi("Refresh data", "تحديث البيانات"),
+                            contentDescription = "Refresh data",
                             tint = SguSurfaceTheme.colors.iconAccent
                         )
                     }
@@ -155,7 +155,7 @@ fun RoleDashboardScreen(
     ) {
         item(key = "kpi_title") {
             Text(
-                text = bi("Overview", "نظرة عامة"),
+                text = "Overview",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -223,7 +223,7 @@ fun RoleDashboardScreen(
 
         item(key = "quick_nav_title") {
             Text(
-                text = bi("More", "المزيد"),
+                text = "More",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )

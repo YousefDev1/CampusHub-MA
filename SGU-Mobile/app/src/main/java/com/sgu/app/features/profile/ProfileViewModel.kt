@@ -71,6 +71,10 @@ class ProfileViewModel @Inject constructor(
     private fun isOffline(): Boolean =
         userSessionStore.state.value.isOffline || !syncService.isNetworkAvailable()
 
+    fun clearBanner() {
+        _uiState.update { it.copy(bannerMessageEn = null, bannerMessageAr = null, isBannerError = false) }
+    }
+
     private fun persistCachedUser(user: User?, expectedGeneration: Long? = null) {
         userSessionStore.persistCachedUser(appPreferences, user, expectedGeneration)
     }
@@ -78,7 +82,7 @@ class ProfileViewModel @Inject constructor(
     private fun formatErrorMessage(res: ApiResult<*>, fallbackEn: String, fallbackAr: String): Pair<String, String> =
         when (res) {
             is ApiResult.HttpError -> ApiResult.sanitizeUserMessage(res.message, fallback = fallbackEn) to fallbackAr
-            is ApiResult.NetworkError -> "Network error. Please check your connection." to "خطأ في الشبكة. تحقق من الاتصال."
+            is ApiResult.NetworkError -> "Network error. Please check your connection." to "Network error. Please check your connection."
             is ApiResult.Success -> fallbackEn to fallbackAr
         }
 
@@ -94,7 +98,7 @@ class ProfileViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     bannerMessageEn = "No internet connection. Please reconnect and try again.",
-                    bannerMessageAr = "لا يوجد اتصال بالإنترنت. يرجى إعادة المحاولة.",
+                    bannerMessageAr = "",
                     isBannerError = true,
                 )
             }
@@ -161,7 +165,7 @@ class ProfileViewModel @Inject constructor(
                                 user = serverUser,
                                 isSavingProfile = false,
                                 bannerMessageEn = "Profile saved on server.",
-                                bannerMessageAr = "تم حفظ الملف الشخصي على الخادم.",
+                                bannerMessageAr = "",
                                 isBannerError = false,
                             )
                         }
@@ -169,7 +173,7 @@ class ProfileViewModel @Inject constructor(
                     }
                     else -> {
                         if (userSessionStore.currentGeneration() == opGeneration) {
-                            val (en, ar) = formatErrorMessage(res, "Failed to update profile.", "تعذر تحديث الملف الشخصي.")
+                            val (en, ar) = formatErrorMessage(res, "Failed to update profile.", "Failed to update profile.")
                             _uiState.update {
                                 it.copy(
                                     isSavingProfile = false,
@@ -200,7 +204,7 @@ class ProfileViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     bannerMessageEn = "Could not read selected image file.",
-                    bannerMessageAr = "تعذر قراءة الصورة المختارة.",
+                    bannerMessageAr = "",
                     isBannerError = true,
                 )
             }
@@ -212,7 +216,7 @@ class ProfileViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     bannerMessageEn = "No internet connection. Please reconnect and try again.",
-                    bannerMessageAr = "لا يوجد اتصال بالإنترنت. يرجى إعادة المحاولة.",
+                    bannerMessageAr = "",
                     isBannerError = true,
                 )
             }
@@ -237,7 +241,7 @@ class ProfileViewModel @Inject constructor(
                     else -> {
                         runCatching { if (localPath.isNotBlank()) File(localPath).delete() }
                         if (userSessionStore.currentGeneration() == opGeneration) {
-                            val (en, ar) = formatErrorMessage(uploadRes, "Failed to upload profile photo.", "تعذر رفع الصورة الشخصية.")
+                            val (en, ar) = formatErrorMessage(uploadRes, "Failed to upload profile photo.", "Failed to upload profile photo.")
                             _uiState.update {
                                 it.copy(
                                     isUploadingAvatar = false,
@@ -311,7 +315,7 @@ class ProfileViewModel @Inject constructor(
                                 user = updatedUser,
                                 isUploadingAvatar = false,
                                 bannerMessageEn = "Profile photo updated.",
-                                bannerMessageAr = "تم تحديث الصورة الشخصية.",
+                                bannerMessageAr = "",
                                 isBannerError = false,
                             )
                         }
@@ -320,7 +324,7 @@ class ProfileViewModel @Inject constructor(
                     else -> {
                         runCatching { if (localPath.isNotBlank()) File(localPath).delete() }
                         if (userSessionStore.currentGeneration() == opGeneration) {
-                            val (en, ar) = formatErrorMessage(profileRes, "Failed to save profile photo.", "تعذر حفظ الصورة الشخصية.")
+                            val (en, ar) = formatErrorMessage(profileRes, "Failed to save profile photo.", "Failed to save profile photo.")
                             _uiState.update {
                                 it.copy(
                                     isUploadingAvatar = false,

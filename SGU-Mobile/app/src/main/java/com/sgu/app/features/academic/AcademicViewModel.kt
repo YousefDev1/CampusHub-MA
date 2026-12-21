@@ -123,7 +123,7 @@ class AcademicViewModel @Inject constructor(
     private fun setOfflineBanner() {
         setBanner(
             en = "No internet connection. Check your network and try again.",
-            ar = "لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى.",
+            ar = "",
             isError = true,
         )
     }
@@ -157,7 +157,7 @@ class AcademicViewModel @Inject constructor(
         if (target.isEnrolled) return
         val offeringId = target.offeringId.takeIf { it.isNotBlank() }
         if (offeringId == null) {
-            setBanner("No open offering is available for this course.", "لا توجد شعبة مفتوحة للتسجيل في هذا المقرر حالياً.", isError = true)
+            setBanner("No open offering is available for this course.", "No open offering is available for this course.", isError = true)
             return
         }
         val instId = target.institutionNumericId.ifBlank { resolveInstitutionNumericId() }
@@ -183,7 +183,7 @@ class AcademicViewModel @Inject constructor(
                                 enrollmentRecords = listOf(created) + data.enrollmentRecords,
                             )
                         }
-                        setBanner("Course added to your schedule.", "تم تسجيل المقرر في جدولك.")
+                        setBanner("Course added to your schedule.", "Course added to your schedule.")
                         loadCourseDetailsIfNeeded(courseId)
                     }
                     else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
@@ -230,8 +230,7 @@ class AcademicViewModel @Inject constructor(
         val actor = userSessionStore.state.value.currentUser
         if (!actor.role.canManageCourseMaterials) {
             setBanner(
-                "You do not have permission to upload course materials.",
-                "لا تملك صلاحية رفع المحتوى الدراسي.",
+                "You do not have permission to upload course materials.", "You do not have permission to upload course materials.",
                 isError = true,
             )
             onComplete(false)
@@ -284,9 +283,9 @@ class AcademicViewModel @Inject constructor(
                             )
                         }
                         if (cleanLink == null) {
-                            setBanner("Material uploaded successfully.", "تم رفع المحتوى بنجاح.")
+                            setBanner("Material uploaded successfully.", "Material uploaded successfully.")
                         } else {
-                            setBanner("Link added successfully.", "تمت إضافة الرابط بنجاح.")
+                            setBanner("Link added successfully.", "Link added successfully.")
                         }
                         onComplete(true)
                     }
@@ -364,8 +363,7 @@ class AcademicViewModel @Inject constructor(
         val actor = userSessionStore.state.value.currentUser
         if (!actor.role.canEnterGrades) {
             setBanner(
-                "You do not have permission to enter grades.",
-                "لا تملك صلاحية إدخال الدرجات.",
+                "You do not have permission to enter grades.", "You do not have permission to enter grades.",
                 isError = true,
             )
             onComplete(false)
@@ -465,9 +463,9 @@ class AcademicViewModel @Inject constructor(
                             )
                         }
                         if (resolvedStatus == GradeStatus.PUBLISHED) {
-                            setBanner("Coursework grade saved and published.", "تم حفظ درجة أعمال السنة ونشرها للطالب.")
+                            setBanner("Coursework grade saved and published.", "Coursework grade saved and published.")
                         } else {
-                            setBanner("Coursework grade saved as draft.", "تم حفظ درجة أعمال السنة كمسودة.")
+                            setBanner("Coursework grade saved as draft.", "Coursework grade saved as draft.")
                         }
                         onComplete(true)
                     }
@@ -492,8 +490,7 @@ class AcademicViewModel @Inject constructor(
         val actor = userSessionStore.state.value.currentUser
         if (!actor.role.canEnterGrades) {
             setBanner(
-                "You do not have permission to publish grades.",
-                "لا تملك صلاحية نشر الدرجات.",
+                "You do not have permission to publish grades.", "You do not have permission to publish grades.",
                 isError = true,
             )
             onComplete(false)
@@ -526,7 +523,7 @@ class AcademicViewModel @Inject constructor(
                                 },
                             )
                         }
-                        setBanner("Grade published to student.", "تم نشر الدرجة للطالب بنجاح.")
+                        setBanner("Grade published to student.", "Grade published to student.")
                         onComplete(true)
                     }
                     else -> {
@@ -550,8 +547,7 @@ class AcademicViewModel @Inject constructor(
         val actor = userSessionStore.state.value.currentUser
         if (!actor.role.canEnterGrades) {
             setBanner(
-                "You do not have permission to unpublish grades.",
-                "لا تملك صلاحية إلغاء نشر الدرجات.",
+                "You do not have permission to unpublish grades.", "You do not have permission to unpublish grades.",
                 isError = true,
             )
             onComplete(false)
@@ -584,7 +580,7 @@ class AcademicViewModel @Inject constructor(
                                 },
                             )
                         }
-                        setBanner("Grade unpublished and moved to draft.", "تم إلغاء نشر الدرجة وتحويلها لمسودة.")
+                        setBanner("Grade unpublished and moved to draft.", "Grade unpublished and moved to draft.")
                         onComplete(true)
                     }
                     else -> {
@@ -628,7 +624,7 @@ class AcademicViewModel @Inject constructor(
                         snapshotStore.update { data ->
                             data.copy(timetable = listOf(created) + data.timetable.filterNot { it.id == created.id })
                         }
-                        setBanner("Class session scheduled.", "تمت إضافة موعد المحاضرة بنجاح.")
+                        setBanner("Class session scheduled.", "Class session scheduled.")
                         onComplete(true, null)
                     }
                     else -> {
@@ -670,7 +666,7 @@ class AcademicViewModel @Inject constructor(
                         snapshotStore.update { data ->
                             data.copy(timetable = data.timetable.map { if (it.id == sessionId) updated else it })
                         }
-                        setBanner("Class session updated.", "تم تحديث موعد المحاضرة بنجاح.")
+                        setBanner("Class session updated.", "Class session updated.")
                         onComplete(true, null)
                     }
                     else -> {
@@ -705,7 +701,7 @@ class AcademicViewModel @Inject constructor(
                         snapshotStore.update { data ->
                             data.copy(timetable = data.timetable.filterNot { it.id == sessionId })
                         }
-                        setBanner("Class session removed.", "تم حذف موعد المحاضرة.")
+                        setBanner("Class session removed.", "Class session removed.")
                         onComplete(true)
                     }
                     else -> {

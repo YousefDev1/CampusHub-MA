@@ -22,16 +22,8 @@ internal suspend fun saveAndUploadProfileAvatar(
             defaultMimeType = "image/jpeg",
         )
     ) {
-        is SafeUriReadResult.TooLarge -> bi(
-            "Image exceeds the 15 MB upload limit.",
-            "يتجاوز حجم الصورة الحد الأقصى للرفع (١٥ ميجابايت).",
-            isArabic = isArabic,
-        )
-        SafeUriReadResult.EmptyOrUnreadable -> bi(
-            "Unable to read the selected image.",
-            "تعذر قراءة الصورة المختارة.",
-            isArabic = isArabic,
-        )
+        is SafeUriReadResult.TooLarge -> "Image exceeds the 15 MB upload limit."
+        SafeUriReadResult.EmptyOrUnreadable -> "Unable to read the selected image."
         is SafeUriReadResult.Success -> {
             val saved = withContext(Dispatchers.IO) {
                 runCatching {
@@ -55,11 +47,7 @@ internal suspend fun saveAndUploadProfileAvatar(
                 }.getOrNull()
             }
             if (saved == null) {
-                bi(
-                    "Unable to process the selected image.",
-                    "تعذر معالجة الصورة المختارة.",
-                    isArabic = isArabic,
-                )
+                "Unable to process the selected image."
             } else {
                 val (localPath, uploadBytes, nameAndMime) = saved
                 profileViewModel.updateProfileAvatar(

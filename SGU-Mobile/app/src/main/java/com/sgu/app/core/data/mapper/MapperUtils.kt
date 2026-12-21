@@ -205,24 +205,24 @@ object MapperUtils {
 
     fun mapEnrollmentStatusAr(status: String): String {
         return when (status.trim().lowercase()) {
-            "enrolled", "active" -> "مسجل"
-            "waitlisted" -> "قائمة انتظار"
-            "dropped", "withdrawn" -> "منسحب"
-            "completed", "passed" -> "مكتمل"
-            "pending" -> "قيد الانتظار"
+            "enrolled", "active" -> "Enrolled"
+            "waitlisted" -> "Waitlisted"
+            "dropped", "withdrawn" -> "Dropped"
+            "completed", "passed" -> "Completed"
+            "pending" -> "Pending"
             else -> status
         }
     }
 
     fun dayOfWeekLabels(dayIndex: Int): Pair<String, String> = when (dayIndex) {
-        0 -> "Saturday" to "السبت"
-        1 -> "Sunday" to "الأحد"
-        2 -> "Monday" to "الاثنين"
-        3 -> "Tuesday" to "الثلاثاء"
-        4 -> "Wednesday" to "الأربعاء"
-        5 -> "Thursday" to "الخميس"
-        6 -> "Friday" to "الجمعة"
-        else -> "Saturday" to "السبت"
+        0 -> "Saturday" to "Saturday"
+        1 -> "Sunday" to "Sunday"
+        2 -> "Monday" to "Monday"
+        3 -> "Tuesday" to "Tuesday"
+        4 -> "Wednesday" to "Wednesday"
+        5 -> "Thursday" to "Thursday"
+        6 -> "Friday" to "Friday"
+        else -> "Saturday" to "Saturday"
     }
 
     fun fallbackId(prefix: String, part1: String?, part2: String?): String {

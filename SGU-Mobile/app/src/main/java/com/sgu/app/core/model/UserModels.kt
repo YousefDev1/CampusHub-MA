@@ -8,9 +8,9 @@ enum class UserRole(
     val displayNameEn: String,
     val displayNameAr: String
 ) {
-    STUDENT("Student", "طالب"),
-    TEACHING_ASSISTANT("Instructor", "عضو هيئة تدريس"),
-    ADMIN("System Admin", "مدير النظام");
+    STUDENT("Student", "Student"),
+    TEACHING_ASSISTANT("Instructor", "Instructor"),
+    ADMIN("System Admin", "System Admin");
 
     fun displayName(isArabic: Boolean): String = if (isArabic) displayNameAr else displayNameEn
 }

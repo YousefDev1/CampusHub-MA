@@ -290,12 +290,13 @@ fun CourseGridCard(
     subtitle: String,
     modifier: Modifier = Modifier,
     badge: String? = null,
+    icon: ImageVector = Icons.Default.MenuBook,
     onClick: () -> Unit,
     topEndActions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val surfaceColors = SguSurfaceTheme.colors
     SguSurfaceCard(
-        modifier = modifier.fillMaxWidth().heightIn(min = 118.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 124.dp),
         variant = SguCardVariant.Outlined,
         onClick = onClick,
     ) {
@@ -308,13 +309,32 @@ fun CourseGridCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = code.ifBlank { "COURSE" },
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = surfaceColors.iconAccent,
-                    maxLines = 1,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(surfaceColors.iconAccent.copy(alpha = 0.10f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = surfaceColors.iconAccent,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                    Text(
+                        text = code.ifBlank { "COURSE" },
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = surfaceColors.iconAccent,
+                        maxLines = 1,
+                    )
+                }
                 if (!badge.isNullOrBlank()) {
                     Text(
                         text = badge,

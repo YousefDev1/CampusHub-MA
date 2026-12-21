@@ -53,16 +53,16 @@ fun RegisterScreen(
     val selectedDepartment = matchingDepartments.firstOrNull { it.id == selectedDepartmentId }
 
     val nameError = if (attemptedSubmit && fullName.trim().length < 3) {
-        bi("Enter your full name (at least 3 characters).", "أدخل اسمك الكامل (3 أحرف على الأقل).")
+        "Enter your full name (at least 3 characters)."
     } else null
     val emailError = if (attemptedSubmit && (!email.contains("@") || !email.contains("."))) {
-        bi("Enter a valid email address.", "أدخل بريداً إلكترونياً صحيحاً.")
+        "Enter a valid email address."
     } else null
     val passwordError = if (attemptedSubmit && password.length < 8) {
-        bi("Password must be at least 8 characters.", "كلمة المرور يجب أن تكون 8 أحرف على الأقل.")
+        "Password must be at least 8 characters."
     } else null
     val confirmError = if ((attemptedSubmit || confirmPassword.isNotEmpty()) && confirmPassword != password) {
-        bi("Passwords do not match.", "كلمتا المرور غير متطابقتين.")
+        "Passwords do not match."
     } else null
 
     fun submitRegistration() {
@@ -93,10 +93,10 @@ fun RegisterScreen(
         containerColor = Color.Transparent,
         topBar = {
             SguTopBar(
-                title = bi("Create account", "إنشاء حساب"),
-                subtitle = bi("Student registration", "تسجيل حساب طالب جديد"),
+                title = "Create account",
+                subtitle = "Student registration",
                 onBack = onBack,
-                backContentDescription = bi("Go back", "العودة"),
+                backContentDescription = "Go back",
             )
         },
     ) { innerPadding ->
@@ -131,8 +131,8 @@ fun RegisterScreen(
                     SguTextField(
                         value = fullName,
                         onValueChange = { fullName = it },
-                        label = bi("Full name", "الاسم الكامل"),
-                        placeholder = bi("Enter your full name", "أدخل اسمك الكامل"),
+                        label = "Full name",
+                        placeholder = "Enter your full name",
                         errorText = nameError,
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -144,7 +144,7 @@ fun RegisterScreen(
                             email = it
                             authViewModel.clearAuthError()
                         },
-                        label = bi("Email", "البريد الإلكتروني"),
+                        label = "Email",
                         placeholder = "student@sgu.edu.eg",
                         errorText = emailError,
                         leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
@@ -160,48 +160,48 @@ fun RegisterScreen(
                             password = it
                             authViewModel.clearAuthError()
                         },
-                        label = bi("Password", "كلمة المرور"),
-                        placeholder = bi("At least 8 characters", "8 أحرف على الأقل"),
+                        label = "Password",
+                        placeholder = "At least 8 characters",
                         errorText = passwordError,
-                        showLabel = bi("Show", "إظهار"),
-                        hideLabel = bi("Hide", "إخفاء"),
+                        showLabel = "Show",
+                        hideLabel = "Hide",
                     )
 
                     SguPasswordField(
                         value = confirmPassword,
                         onValueChange = { confirmPassword = it },
-                        label = bi("Confirm password", "تأكيد كلمة المرور"),
-                        placeholder = bi("Re-enter password", "أعد إدخال كلمة المرور"),
+                        label = "Confirm password",
+                        placeholder = "Re-enter password",
                         errorText = confirmError,
-                        showLabel = bi("Show", "إظهار"),
-                        hideLabel = bi("Hide", "إخفاء"),
+                        showLabel = "Show",
+                        hideLabel = "Hide",
                     )
 
                     if (faculties.isNotEmpty()) {
                         SguDropdownField(
-                            label = bi("Faculty", "الكلية"),
+                            label = "Faculty",
                             options = faculties,
                             selectedOption = selectedFaculty,
                             onOptionSelected = { selectedFacultyId = it.id },
                             optionLabel = { bi(it.nameEn, it.nameAr, uiState.isArabic) },
-                            placeholder = bi("Choose faculty", "اختر الكلية"),
+                            placeholder = "Choose faculty",
                         )
                     }
                     if (matchingDepartments.isNotEmpty()) {
                         SguDropdownField(
-                            label = bi("Department", "القسم"),
+                            label = "Department",
                             options = matchingDepartments,
                             selectedOption = selectedDepartment,
                             onOptionSelected = { selectedDepartmentId = it.id },
                             optionLabel = { bi(it.nameEn, it.nameAr, uiState.isArabic) },
-                            placeholder = bi("Choose department", "اختر القسم"),
+                            placeholder = "Choose department",
                         )
                     }
 
                     Spacer(modifier = Modifier.height(4.dp))
 
                     SguPrimaryButton(
-                        text = if (authUiState.isLoading) bi("Creating...", "جاري الإنشاء...") else bi("Create account", "إنشاء الحساب"),
+                        text = if (authUiState.isLoading) "Creating..." else "Create account",
                         onClick = ::submitRegistration,
                         enabled = !authUiState.isLoading,
                         loading = authUiState.isLoading,

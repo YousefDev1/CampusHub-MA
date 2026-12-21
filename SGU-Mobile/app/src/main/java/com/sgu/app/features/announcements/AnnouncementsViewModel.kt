@@ -124,7 +124,7 @@ class AnnouncementsViewModel @Inject constructor(
         if (!currentRoleCanAuthor()) {
             setBanner(
                 en = "You do not have permission to publish announcements.",
-                ar = "لا تملك صلاحية نشر الإعلانات.",
+                ar = "",
                 isError = true,
             )
             onComplete(false)
@@ -150,7 +150,7 @@ class AnnouncementsViewModel @Inject constructor(
                     if (userSessionStore.currentGeneration() != opGeneration) return@launchGuardedAction
                     updateDataSnapshot(
                         bannerEn = "Announcement published.",
-                        bannerAr = "تم نشر الإعلان.",
+                        bannerAr = "",
                     ) { data ->
                         data.copy(announcements = MapperUtils.upsertById(data.announcements, listOf(res.data), prependNew = true) { it.id })
                     }
@@ -176,7 +176,7 @@ class AnnouncementsViewModel @Inject constructor(
         if (!currentRoleCanAuthor()) {
             setBanner(
                 en = "You do not have permission to edit announcements.",
-                ar = "لا تملك صلاحية تعديل الإعلانات.",
+                ar = "",
                 isError = true,
             )
             onComplete(false)
@@ -196,7 +196,7 @@ class AnnouncementsViewModel @Inject constructor(
                     if (userSessionStore.currentGeneration() != opGeneration) return@launchGuardedAction
                     updateDataSnapshot(
                         bannerEn = "Announcement updated.",
-                        bannerAr = "تم تحديث الإعلان.",
+                        bannerAr = "",
                     ) { data ->
                         data.copy(
                             announcements = data.announcements.map {
@@ -218,7 +218,7 @@ class AnnouncementsViewModel @Inject constructor(
         if (!currentRoleCanAuthor()) {
             setBanner(
                 en = "You do not have permission to delete announcements.",
-                ar = "لا تملك صلاحية حذف الإعلانات.",
+                ar = "",
                 isError = true,
             )
             onComplete(false)
@@ -230,7 +230,7 @@ class AnnouncementsViewModel @Inject constructor(
                     if (userSessionStore.currentGeneration() != opGeneration) return@launchGuardedAction
                     updateDataSnapshot(
                         bannerEn = "Announcement deleted.",
-                        bannerAr = "تم حذف الإعلان.",
+                        bannerAr = "",
                     ) { data ->
                         data.copy(announcements = data.announcements.filterNot { it.id == announcementId })
                     }
@@ -248,7 +248,7 @@ class AnnouncementsViewModel @Inject constructor(
         if (!currentRoleCanAuthor()) {
             setBanner(
                 en = "You do not have permission to pin announcements.",
-                ar = "لا تملك صلاحية تثبيت الإعلانات.",
+                ar = "",
                 isError = true,
             )
             return

@@ -147,9 +147,9 @@ fun SguBackendMapper.mapCourseMaterial(dto: CourseMaterialDto, courseId: String)
             else -> dto.file_name?.substringAfterLast('.', "")?.uppercase()?.takeIf { it.length in 2..5 } ?: "File"
         },
         typeAr = when {
-            !dto.is_published -> "مسودة"
-            isLink -> "رابط"
-            else -> dto.file_name?.substringAfterLast('.', "")?.uppercase()?.takeIf { it.length in 2..5 } ?: "ملف"
+            !dto.is_published -> "Draft"
+            isLink -> "Link"
+            else -> dto.file_name?.substringAfterLast('.', "")?.uppercase()?.takeIf { it.length in 2..5 } ?: "File"
         },
         fileSize = formattedSize,
         uploadedAt = formatTimestamp(dto.created_at),
@@ -357,7 +357,7 @@ fun SguBackendMapper.mapTimetableEntry(
     val resolvedId = dto.public_id ?: dto.id ?: fallbackId("cls", resolvedOfferingKey, dto.starts_at)
     val isLab = matchedRoom?.room_type?.contains("lab", ignoreCase = true) == true
     val typeEn = if (isLab) "Lab" else "Lecture"
-    val typeAr = if (isLab) "معمل" else "محاضرة"
+    val typeAr = if (isLab) "Lab" else "Lecture"
 
     return TimetableEntry(
         id = resolvedId,
@@ -391,7 +391,7 @@ fun SguBackendMapper.mapTranscriptEntry(grade: GradeItem, credits: Int, gradePoi
     return TranscriptEntry(
         id = grade.id,
         semesterEn = grade.semesterEn.ifBlank { "Current Term" },
-        semesterAr = grade.semesterAr.ifBlank { "الفصل الحالي" },
+        semesterAr = grade.semesterAr.ifBlank { "Current Term" },
         courseCode = grade.courseCode,
         courseNameEn = grade.courseNameEn.ifBlank { grade.courseCode },
         courseNameAr = grade.courseNameAr.ifBlank { grade.courseCode },

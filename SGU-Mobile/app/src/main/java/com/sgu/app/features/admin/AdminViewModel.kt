@@ -82,7 +82,7 @@ class AdminViewModel @Inject constructor(
     private fun setOfflineBanner() {
         setBanner(
             en = if (syncService == null) "Backend service unavailable." else "No internet connection. Check your network and try again.",
-            ar = if (syncService == null) "خدمة الخادم غير متاحة." else "لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى.",
+            ar = if (syncService == null) "" else "",
             isError = true,
         )
     }
@@ -181,7 +181,7 @@ class AdminViewModel @Inject constructor(
                 snapshotStore.update { data ->
                     data.copy(users = MapperUtils.upsertById(data.users, listOf(created)) { it.id })
                 }
-                reportSuccess("User created.", "تم إنشاء المستخدم.")
+                reportSuccess("User created.", "User created.")
                 true
             }
             else -> {
@@ -212,7 +212,7 @@ class AdminViewModel @Inject constructor(
                 snapshotStore.update { data ->
                     data.copy(users = MapperUtils.upsertById(data.users, listOf(updated)) { it.id })
                 }
-                reportSuccess("User updated.", "تم تحديث المستخدم.")
+                reportSuccess("User updated.", "User updated.")
                 true
             }
             else -> {
@@ -230,7 +230,7 @@ class AdminViewModel @Inject constructor(
                     snapshotStore.update { data ->
                         data.copy(users = data.users.filterNot { it.id == userId })
                     }
-                    reportSuccess("User deleted.", "تم حذف المستخدم.")
+                    reportSuccess("User deleted.", "User deleted.")
                     true
                 }
                 else -> {
@@ -245,7 +245,7 @@ class AdminViewModel @Inject constructor(
             when (val res = syncService!!.assignUserRole(userId, roleSlug)) {
                 is ApiResult.Success -> {
                     if (userSessionStore.currentGeneration() != opGeneration) return@runMutation true
-                    reportSuccess("Role assigned.", "تم تعيين الدور.")
+                    reportSuccess("Role assigned.", "Role assigned.")
                     true
                 }
                 else -> {
@@ -278,7 +278,7 @@ class AdminViewModel @Inject constructor(
                 snapshotStore.update { data ->
                     data.copy(courses = MapperUtils.upsertById(data.courses, listOf(created)) { it.id })
                 }
-                reportSuccess("Course created.", "تم إنشاء المقرر.")
+                reportSuccess("Course created.", "Course created.")
                 true
             }
             else -> {
@@ -309,7 +309,7 @@ class AdminViewModel @Inject constructor(
                 snapshotStore.update { data ->
                     data.copy(courses = MapperUtils.upsertById(data.courses, listOf(updated)) { it.id })
                 }
-                reportSuccess("Course updated.", "تم تحديث المقرر.")
+                reportSuccess("Course updated.", "Course updated.")
                 true
             }
             else -> {
@@ -333,7 +333,7 @@ class AdminViewModel @Inject constructor(
                             } else data.archivedCourses,
                         )
                     }
-                    reportSuccess("Course archived.", "تم أرشفة المقرر.")
+                    reportSuccess("Course archived.", "Course archived.")
                     true
                 }
                 else -> {
@@ -355,7 +355,7 @@ class AdminViewModel @Inject constructor(
                             courses = MapperUtils.upsertById(data.courses, listOf(restored), prependNew = true) { it.id },
                         )
                     }
-                    reportSuccess("Course restored.", "تمت استعادة المقرر.")
+                    reportSuccess("Course restored.", "Course restored.")
                     true
                 }
                 else -> {
@@ -418,7 +418,7 @@ class AdminViewModel @Inject constructor(
                 snapshotStore.update { data ->
                     data.copy(enrollmentRecords = MapperUtils.upsertById(data.enrollmentRecords, listOf(created)) { it.id })
                 }
-                reportSuccess("Enrollment created.", "تم إنشاء التسجيل.")
+                reportSuccess("Enrollment created.", "Enrollment created.")
                 true
             }
             else -> {
@@ -436,7 +436,7 @@ class AdminViewModel @Inject constructor(
                     snapshotStore.update { data ->
                         data.copy(enrollmentRecords = data.enrollmentRecords.filterNot { it.id == enrollmentId })
                     }
-                    reportSuccess("Enrollment removed.", "تم حذف التسجيل.")
+                    reportSuccess("Enrollment removed.", "Enrollment removed.")
                     true
                 }
                 else -> {

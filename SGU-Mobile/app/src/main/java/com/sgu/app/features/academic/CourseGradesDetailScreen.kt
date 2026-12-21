@@ -39,10 +39,10 @@ fun CourseGradesDetailScreen(
         containerColor = Color.Transparent,
         topBar = {
             SguTopBar(
-                title = course?.code ?: bi("Course grades", "درجات المقرر"),
+                title = course?.code ?: "Course grades",
                 subtitle = course?.let { if (isArabic) it.nameAr else it.nameEn },
                 onBack = { appState.navigateBack() },
-                backContentDescription = bi("Back", "رجوع")
+                backContentDescription = "Back"
             )
         }
     ) { innerPadding ->
@@ -56,21 +56,15 @@ fun CourseGradesDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            emptyTitle = bi("No grades released yet", "لم تُنشر درجات بعد"),
-            emptyDescription = bi(
-                "Published grades for this course will appear here.",
-                "ستظهر الدرجات المنشورة لهذا المقرر هنا."
-            ),
+            emptyTitle = "No grades released yet",
+            emptyDescription = "Published grades for this course will appear here.",
             onRetry = { appState.refreshCurrentScreen() }
         ) {
             if (courseGrades.isEmpty()) {
                 EmptyStateView(
-                    title = bi("No published grades yet", "لا توجد درجات منشورة بعد"),
-                    description = bi(
-                        "Grades for this course will appear here once published.",
-                        "ستظهر درجات هذا المقرر هنا فور نشرها."
-                    ),
-                    actionLabel = bi("Open course", "فتح المقرر"),
+                    title = "No published grades yet",
+                    description = "Grades for this course will appear here once published.",
+                    actionLabel = "Open course",
                     onAction = { appState.navigateTo(SguRoute.CourseDetail(courseId)) },
                     modifier = Modifier.fillMaxSize()
                 )
@@ -122,18 +116,18 @@ fun CourseGradesDetailScreen(
 
                                 if (grade.courseworkScore > 0.0) {
                                     GradeScoreRow(
-                                        label = bi("Coursework", "أعمال السنة"),
+                                        label = "Coursework",
                                         value = "${formatCompactGrade(grade.courseworkScore)} / 40"
                                     )
                                 }
                                 if (grade.finalScore > 0.0) {
                                     GradeScoreRow(
-                                        label = bi("Final Exam", "الامتحان النهائي"),
+                                        label = "Final Exam",
                                         value = "${formatCompactGrade(grade.finalScore)} / 60"
                                     )
                                 }
                                 GradeScoreRow(
-                                    label = bi("Total", "الإجمالي"),
+                                    label = "Total",
                                     value = "${formatCompactGrade(grade.score)} / ${formatCompactGrade(grade.maxScore)}",
                                     highlight = true
                                 )
@@ -144,7 +138,7 @@ fun CourseGradesDetailScreen(
                     item(key = "open_course_btn") {
                         Spacer(modifier = Modifier.height(4.dp))
                         SguOutlinedButton(
-                            text = bi("Open course", "فتح المقرر"),
+                            text = "Open course",
                             onClick = { appState.navigateTo(SguRoute.CourseDetail(courseId)) },
                             modifier = Modifier.fillMaxWidth()
                         )

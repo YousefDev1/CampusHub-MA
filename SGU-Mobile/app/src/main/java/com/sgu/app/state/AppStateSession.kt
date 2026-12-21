@@ -153,10 +153,10 @@ fun SguAppState.restoreSession() {
                             currentRoute = if (!keepCached && it.currentRoute == SguRoute.Splash) SguRoute.Welcome else it.currentRoute,
                             backStack = if (!keepCached && it.currentRoute == SguRoute.Splash) listOf(SguRoute.Welcome) else it.backStack,
                             screenErrorEn = safeMsg,
-                            screenErrorAr = "تعذر تحديث البيانات من الخادم حالياً.",
+                            screenErrorAr = "",
                             authError = if (keepCached) null else safeMsg,
                             lastBannerMessageEn = safeMsg,
-                            lastBannerMessageAr = "تعذر تحديث البيانات من الخادم حالياً.",
+                            lastBannerMessageAr = "",
                             isBannerError = true
                         )
                     }
@@ -172,11 +172,11 @@ fun SguAppState.restoreSession() {
                         isRestoringSession = false,
                         isOffline = true,
                         screenErrorEn = msg,
-                        screenErrorAr = "تعذر الاتصال بالخادم.",
+                        screenErrorAr = "",
                         currentRoute = if (it.currentRoute == SguRoute.Splash) SguRoute.Welcome else it.currentRoute,
                         backStack = if (it.currentRoute == SguRoute.Splash) listOf(SguRoute.Welcome) else it.backStack,
                         lastBannerMessageEn = msg,
-                        lastBannerMessageAr = "تعذر الاتصال بالخادم.",
+                        lastBannerMessageAr = "",
                         isBannerError = true
                     )
                 }
@@ -194,7 +194,7 @@ fun SguAppState.onSessionExpired() {
     }
     resetLocalAuthState(
         bannerEn = "Your session expired. Please sign in again.",
-        bannerAr = "انتهت صلاحية الجلسة. يرجى تسجيل الدخول مرة أخرى.",
+        bannerAr = "",
         bannerIsError = true,
     )
 }

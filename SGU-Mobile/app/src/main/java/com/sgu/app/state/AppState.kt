@@ -167,7 +167,7 @@ class SguAppState @JvmOverloads constructor(
             data = repository.current(),
             currentRoute = initialHome ?: SguRoute.Splash,
             backStack = listOf(initialHome ?: SguRoute.Splash),
-            isArabic = appPreferences.getIsArabic() ?: false,
+            isArabic = false,
             isRestoringSession = initialHasToken && initialCachedUser == null,
             isLoading = initialHasToken && initialCachedUser == null,
             isSyncing = initialCachedUser != null
@@ -292,7 +292,7 @@ class SguAppState @JvmOverloads constructor(
         if (!state.isAuthenticated && !SguRbac.isAuthRoute(route)) {
             setBanner(
                 en = "Please sign in first to access SGU.",
-                ar = "يرجى تسجيل الدخول أولاً للوصول إلى التطبيق.",
+                ar = "",
                 isError = true
             )
             _uiState.update {
@@ -310,7 +310,7 @@ class SguAppState @JvmOverloads constructor(
                     permissionDeniedRoute = route,
                     isBannerError = true,
                     lastBannerMessageEn = "Access restricted for ${state.currentUser.role.displayNameEn}.",
-                    lastBannerMessageAr = "الوصول مقيد لدور ${state.currentUser.role.displayNameAr}."
+                    lastBannerMessageAr = ""
                 )
             }
             return false
@@ -341,7 +341,7 @@ class SguAppState @JvmOverloads constructor(
         if (!state.isAuthenticated && !SguRbac.isAuthRoute(route)) {
             setBanner(
                 en = "Please sign in first.",
-                ar = "يرجى تسجيل الدخول أولاً.",
+                ar = "",
                 isError = true
             )
             _uiState.update {
@@ -464,7 +464,7 @@ class SguAppState @JvmOverloads constructor(
                             screenErrorEn = null,
                             screenErrorAr = null,
                             lastBannerMessageEn = "Back online — syncing latest data...",
-                            lastBannerMessageAr = "عاد الاتصال بالإنترنت — جارٍ تحديث البيانات...",
+                            lastBannerMessageAr = "",
                             isBannerError = false,
                         )
                     }
@@ -538,7 +538,7 @@ class SguAppState @JvmOverloads constructor(
         if (isCurrentlyOffline()) {
             setBanner(
                 en = "No internet connection. Check your network and try again.",
-                ar = "لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى.",
+                ar = "",
                 isError = true,
             )
             _uiState.update { it.copy(isOffline = true) }
@@ -581,7 +581,7 @@ class SguAppState @JvmOverloads constructor(
         if (service == null) {
             setBanner(
                 en = "Backend connection is not configured.",
-                ar = "الاتصال بالخادم غير مُعدّ.",
+                ar = "",
                 isError = true
             )
             return null
@@ -597,8 +597,8 @@ class SguAppState @JvmOverloads constructor(
             is ApiResult.Success -> return
         }
         val msgAr = when (result) {
-            is ApiResult.HttpError -> ApiResult.sanitizeUserMessage(result.message, "تعذر تنفيذ الطلب (${result.statusCode}).")
-            is ApiResult.NetworkError -> "تعذر الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى."
+            is ApiResult.HttpError -> ApiResult.sanitizeUserMessage(result.message, "")
+            is ApiResult.NetworkError -> ""
             is ApiResult.Success -> return
         }
         _uiState.update {

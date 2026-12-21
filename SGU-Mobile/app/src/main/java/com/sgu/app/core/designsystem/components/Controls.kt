@@ -215,8 +215,8 @@ fun SguSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = bi("Search...", "بحث...", LocalIsArabic.current),
-    clearContentDescription: String = bi("Clear search", "مسح البحث", LocalIsArabic.current),
+    placeholder: String = "Search...",
+    clearContentDescription: String = "Clear search",
     onClear: (() -> Unit)? = null,
 ) {
     OutlinedTextField(
@@ -254,7 +254,7 @@ fun <T> SguDropdownField(
     onOptionSelected: (T) -> Unit,
     optionLabel: (T) -> String,
     modifier: Modifier = Modifier,
-    placeholder: String = bi("Select an option", "اختر من القائمة", LocalIsArabic.current),
+    placeholder: String = "Select an option",
     enabled: Boolean = true,
     errorText: String? = null,
 ) {
@@ -297,8 +297,8 @@ fun SguPasswordField(
     placeholder: String? = null,
     errorText: String? = null,
     supportingText: String? = null,
-    showLabel: String = bi("Show", "إظهار", LocalIsArabic.current),
-    hideLabel: String = bi("Hide", "إخفاء", LocalIsArabic.current),
+    showLabel: String = "Show",
+    hideLabel: String = "Hide",
 ) {
     var visible by remember { mutableStateOf(false) }
     SguTextField(

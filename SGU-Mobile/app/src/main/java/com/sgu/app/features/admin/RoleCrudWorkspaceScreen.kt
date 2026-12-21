@@ -213,7 +213,7 @@ private fun InstructorGradebookContent(
                     entry = GradeRosterEntry(
                         studentId = row.studentId,
                         nameEn = row.studentNameEn.ifBlank { "Student" },
-                        nameAr = row.studentNameAr.ifBlank { "طالب" },
+                        nameAr = row.studentNameAr.ifBlank { "Student" },
                         enrollmentId = "",
                     ),
                     existingGrade = row,
@@ -249,14 +249,14 @@ private fun InstructorGradebookContent(
         topBar = {
             SguTopBar(
                 title = if (selectedTab == 0) {
-                    bi("Grade Entry", "رصد الدرجات")
+                    "Grade Entry"
                 } else {
-                    bi("My Courses", "مقرراتي")
+                    "My Courses"
                 },
                 subtitle = if (selectedTab == 0) {
-                    bi("Coursework entry (0–40)", "رصد أعمال السنة فقط (0–40)")
+                    "Coursework entry (0–40)"
                 } else {
-                    bi("Assigned courses & materials", "المقررات المسندة والمحتوى الدراسي")
+                    "Assigned courses & materials"
                 },
             )
         }
@@ -280,8 +280,8 @@ private fun InstructorGradebookContent(
                 item(key = "workspace_tabs") {
                     SguFilterChipRow(
                         options = listOf(
-                            bi("Gradebook", "رصد الدرجات"),
-                            bi("Courses (${courses.size})", "المقررات (${courses.size})"),
+                            "Gradebook",
+                            "Courses (${courses.size})",
                         ),
                         selectedIndex = selectedTab,
                         onSelected = { appState.setRoleManageTab(it); query = "" },
@@ -325,18 +325,12 @@ private fun InstructorGradebookContent(
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                     Text(
-                                        text = bi(
-                                            "$totalStudents students • $gradedCount graded • $publishedCount published",
-                                            "$totalStudents طالب • $gradedCount مرصودة • $publishedCount منشورة",
-                                        ),
+                                        text = "$totalStudents students • $gradedCount graded • $publishedCount published",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     Text(
-                                        text = bi(
-                                            "Coursework only (0–40). Final exam scores cannot be edited by instructors.",
-                                            "أعمال السنة فقط (0–40). لا يمكن للمحاضر إضافة أو تعديل درجة الامتحان النهائي.",
-                                        ),
+                                        text = "Coursework only (0–40). Final exam scores cannot be edited by instructors.",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = SguSurfaceTheme.colors.iconAccent,
                                     )
@@ -349,7 +343,7 @@ private fun InstructorGradebookContent(
                         SguSearchBar(
                             query = query,
                             onQueryChange = { query = it },
-                            placeholder = bi("Search student by name or ID...", "ابحث باسم الطالب أو رقمه..."),
+                            placeholder = "Search student by name or ID...",
                         )
                     }
 
@@ -360,11 +354,8 @@ private fun InstructorGradebookContent(
                                 OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
                             } else {
                                 EmptyStateView(
-                                    title = bi("No enrolled students", "لا يوجد طلاب مسجلون"),
-                                    description = bi(
-                                        "No students were found in this course.",
-                                        "لم يتم العثور على طلاب مسجلين في هذا المقرر.",
-                                    ),
+                                    title = "No enrolled students",
+                                    description = "No students were found in this course.",
                                 )
                             }
                         }
@@ -379,19 +370,13 @@ private fun InstructorGradebookContent(
                                 if (grade.finalScore > 0.0) {
                                     val fn = formatScoreCompact(grade.finalScore)
                                     val tot = formatScoreCompact(grade.totalScore)
-                                    bi(
-                                        "Coursework: $cw/40 • Final: $fn/60 • Total: $tot/100 (${grade.letterGrade})",
-                                        "أعمال السنة: $cw/40 • النهائي: $fn/60 • الإجمالي: $tot/100 (${grade.letterGrade})",
-                                    )
+                                    "Coursework: $cw/40 • Final: $fn/60 • Total: $tot/100 (${grade.letterGrade})"
                                 } else {
-                                    bi(
-                                        "Coursework: $cw / 40",
-                                        "أعمال السنة: $cw / 40",
-                                    )
+                                    "Coursework: $cw / 40"
                                 }
                             } else {
                                 item.entry.studentNumber.ifBlank { item.entry.email }
-                                    .ifBlank { bi("Tap to enter coursework", "اضغط لرصد أعمال السنة") }
+                                    .ifBlank { "Tap to enter coursework" }
                             }
 
                             val openEditor: () -> Unit = {
@@ -409,7 +394,7 @@ private fun InstructorGradebookContent(
                                         GradeStatusBadge(status = grade.status)
                                     } else {
                                         SguTagChip(
-                                            text = bi("Not graded", "لم تُرصد"),
+                                            text = "Not graded",
                                             containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -420,14 +405,14 @@ private fun InstructorGradebookContent(
                                         SguIconButton(
                                             onClick = openEditor,
                                             icon = Icons.Default.Edit,
-                                            contentDescription = bi("Edit coursework", "تعديل أعمال السنة"),
+                                            contentDescription = "Edit coursework",
                                             enabled = !academicUiState.isMutating,
                                         )
                                         if (grade != null && !isPublished) {
                                             SguIconButton(
                                                 onClick = { academicViewModel.publishGrade(grade.id) },
                                                 icon = Icons.Default.Publish,
-                                                contentDescription = bi("Publish grade", "نشر الدرجة"),
+                                                contentDescription = "Publish grade",
                                                 enabled = !academicUiState.isMutating,
                                                 tint = semantic.success,
                                             )
@@ -435,7 +420,7 @@ private fun InstructorGradebookContent(
                                             SguIconButton(
                                                 onClick = { academicViewModel.unpublishGrade(grade.id) },
                                                 icon = Icons.Default.VisibilityOff,
-                                                contentDescription = bi("Unpublish grade", "إلغاء نشر الدرجة"),
+                                                contentDescription = "Unpublish grade",
                                                 enabled = !academicUiState.isMutating,
                                                 tint = MaterialTheme.colorScheme.error,
                                             )
@@ -460,8 +445,8 @@ private fun InstructorGradebookContent(
                             uiState.isInitialOrRouteLoading -> Unit
                             uiState.isOffline -> OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
                             else -> EmptyStateView(
-                                title = bi("No courses assigned", "لا توجد مقررات مسندة لك"),
-                                description = bi("Pull down to refresh your assigned courses.", "اسحب للأسفل لتحديث مقرراتك المسندة."),
+                                title = "No courses assigned",
+                                description = "Pull down to refresh your assigned courses.",
                             )
                         }
                     }
@@ -471,7 +456,7 @@ private fun InstructorGradebookContent(
                     SguSearchBar(
                         query = query,
                         onQueryChange = { query = it },
-                        placeholder = bi("Search my courses...", "ابحث في مقرراتي..."),
+                        placeholder = "Search my courses...",
                     )
                 }
                 if (filteredCourses.isEmpty()) {
@@ -480,8 +465,8 @@ private fun InstructorGradebookContent(
                             courses.isEmpty() && uiState.isInitialOrRouteLoading -> Unit
                             courses.isEmpty() && uiState.isOffline && query.isBlank() -> OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
                             else -> EmptyStateView(
-                                title = bi("No courses assigned", "لا توجد مقررات مسندة لك"),
-                                description = bi("Pull down to refresh your courses.", "اسحب للأسفل لتحديث المقررات."),
+                                title = "No courses assigned",
+                                description = "Pull down to refresh your courses.",
                             )
                         }
                     }
@@ -497,11 +482,8 @@ private fun InstructorGradebookContent(
                                 CourseGridCard(
                                     code = course.code,
                                     title = if (uiState.isArabic) course.nameAr else course.nameEn,
-                                    subtitle = bi(
-                                        "${course.enrolledCount} students",
-                                        "${course.enrolledCount} طالب",
-                                    ),
-                                    badge = bi("${course.credits} cr", "${course.credits} س"),
+                                    subtitle = "${course.enrolledCount} students",
+                                    badge = "${course.credits} cr",
                                     onClick = { appState.navigateTo(SguRoute.CourseDetail(course.id)) },
                                     modifier = Modifier.weight(1f),
                                 )
@@ -534,9 +516,9 @@ private fun InstructorGradebookContent(
             val cwVal = courseworkInput.toDoubleOrNull()
             val validInput = cwVal != null && cwVal in 0.0..40.0
 
-            val errCwRange = bi("Coursework must be between 0 and 40.", "أعمال السنة يجب أن تكون بين 0 و 40.")
-            val errEmpty = bi("Enter coursework score (0–40).", "أدخل درجة أعمال السنة (0–40).")
-            val errSaveFailed = bi("Could not save coursework grade. Try again.", "تعذّر حفظ درجة أعمال السنة، حاول مجدداً.")
+            val errCwRange = "Coursework must be between 0 and 40."
+            val errEmpty = "Enter coursework score (0–40)."
+            val errSaveFailed = "Could not save coursework grade. Try again."
 
             fun submitGrade(publishNow: Boolean) {
                 when {
@@ -570,7 +552,7 @@ private fun InstructorGradebookContent(
                         gradeError = null
                     }
                 },
-                title = bi("Coursework Grade", "رصد أعمال السنة"),
+                title = "Coursework Grade",
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -598,7 +580,7 @@ private fun InstructorGradebookContent(
                             courseworkInput = input.filter { it.isDigit() || it == '.' }
                             gradeError = null
                         },
-                        label = bi("Coursework Score (0–40)", "درجة أعمال السنة (0–40)"),
+                        label = "Coursework Score (0–40)",
                         placeholder = "0 - 40",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         enabled = !academicUiState.isMutating,
@@ -607,15 +589,9 @@ private fun InstructorGradebookContent(
 
                     Text(
                         text = if (existingFinal > 0.0) {
-                            bi(
-                                "Final exam score: ${formatScoreCompact(existingFinal)} / 60 (read-only)",
-                                "درجة الامتحان النهائي: ${formatScoreCompact(existingFinal)} / 60 (للقراءة فقط)",
-                            )
+                            "Final exam score: ${formatScoreCompact(existingFinal)} / 60 (read-only)"
                         } else {
-                            bi(
-                                "Instructors can only add or edit coursework (0–40). Final exam is managed by administration.",
-                                "يمكن للمحاضر إضافة أو تعديل أعمال السنة فقط (0–40). الامتحان النهائي يُدار من قِبل الإدارة.",
-                            )
+                            "Instructors can only add or edit coursework (0–40). Final exam is managed by administration."
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -636,10 +612,7 @@ private fun InstructorGradebookContent(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = bi(
-                                    "Coursework: ${formatScoreCompact(cwVal!!)} / 40",
-                                    "أعمال السنة: ${formatScoreCompact(cwVal!!)} / 40",
-                                ),
+                                text = "Coursework: ${formatScoreCompact(cwVal!!)} / 40",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -658,7 +631,7 @@ private fun InstructorGradebookContent(
                     Spacer(Modifier.height(SguSpacing.xs))
 
                     SguPrimaryButton(
-                        text = bi("Save & Publish", "حفظ ونشر الدرجة"),
+                        text = "Save & Publish",
                         onClick = { submitGrade(publishNow = true) },
                         enabled = !academicUiState.isMutating,
                         loading = academicUiState.isMutating,
@@ -666,7 +639,7 @@ private fun InstructorGradebookContent(
                     )
 
                     SguOutlinedButton(
-                        text = bi("Save as Draft", "حفظ كمسودة"),
+                        text = "Save as Draft",
                         onClick = { submitGrade(publishNow = false) },
                         enabled = !academicUiState.isMutating,
                         modifier = Modifier.fillMaxWidth(),
@@ -674,7 +647,7 @@ private fun InstructorGradebookContent(
 
                     if (isCurrentlyPublished && existingGrade != null) {
                         SguOutlinedButton(
-                            text = bi("Unpublish (Hide from student)", "إلغاء النشر (إخفاء عن الطالب)"),
+                            text = "Unpublish (Hide from student)",
                             onClick = {
                                 academicViewModel.unpublishGrade(existingGrade.id) { ok ->
                                     if (ok) {

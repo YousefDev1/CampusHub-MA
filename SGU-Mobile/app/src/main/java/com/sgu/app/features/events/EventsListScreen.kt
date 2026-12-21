@@ -60,15 +60,12 @@ fun EventsListScreen(
         containerColor = Color.Transparent,
         topBar = {
             SguTopBar(
-                title = bi("Events", "الفعاليات"),
-                subtitle = bi(
-                    "${events.size} upcoming · $goingCount going",
-                    "${events.size} فعالية · $goingCount مسجل بها"
-                ),
+                title = "Events",
+                subtitle = "${events.size} upcoming · $goingCount going",
                 onBack = if (uiState.backStack.size > 1) {
                     { appState.navigateBack() }
                 } else null,
-                backContentDescription = bi("Navigate back", "العودة"),
+                backContentDescription = "Navigate back",
                 actions = {
                     if (uiState.currentUser.role.canManageEvents) {
                         IconButton(
@@ -77,7 +74,7 @@ fun EventsListScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Add,
-                                contentDescription = bi("Create event", "إضافة فعالية")
+                                contentDescription = "Create event"
                             )
                         }
                     }
@@ -93,7 +90,7 @@ fun EventsListScreen(
             if (!bannerText.isNullOrBlank()) {
                 EventInlineBanner(
                     message = bannerText,
-                    dismissDescription = bi("Dismiss message", "إغلاق الرسالة"),
+                    dismissDescription = "Dismiss message",
                     onDismiss = { appState.clearBannerMessage() },
                     isError = uiState.isBannerError,
                     modifier = Modifier.padding(
@@ -110,22 +107,16 @@ fun EventsListScreen(
                 uiState.isOffline && events.isEmpty() -> {
                     Column(modifier = Modifier.fillMaxSize()) {
                         OfflineBanner(
-                            message = bi(
-                                "You are offline. Reconnect to load campus events.",
-                                "أنت غير متصل بالإنترنت. أعد الاتصال لتحميل الفعاليات."
-                            ),
+                            message = "You are offline. Reconnect to load campus events.",
                             modifier = Modifier.padding(
                                 horizontal = SguSpacing.screenHorizontal,
                                 vertical = SguSpacing.sm
                             )
                         )
                         OfflineStateView(
-                            title = bi("Events unavailable offline", "الفعاليات غير متاحة بدون إنترنت"),
-                            description = bi(
-                                "Reconnect to browse events or update your RSVP.",
-                                "أعد الاتصال لتصفح الفعاليات أو تحديث حالة الحضور."
-                            ),
-                            retryLabel = bi("Reconnect", "إعادة الاتصال"),
+                            title = "Events unavailable offline",
+                            description = "Reconnect to browse events or update your RSVP.",
+                            retryLabel = "Reconnect",
                             onRetry = { appState.refreshCurrentScreen() },
                             modifier = Modifier.weight(1f)
                         )
@@ -134,9 +125,9 @@ fun EventsListScreen(
 
                 !eventsError.isNullOrBlank() && events.isEmpty() -> {
                     ErrorStateView(
-                        title = bi("Unable to load events", "تعذر تحميل الفعاليات"),
+                        title = "Unable to load events",
                         description = eventsError,
-                        retryLabel = bi("Try again", "إعادة المحاولة"),
+                        retryLabel = "Try again",
                         onRetry = { appState.refreshCurrentScreen() },
                         modifier = Modifier.fillMaxSize()
                     )
@@ -144,12 +135,9 @@ fun EventsListScreen(
 
                 events.isEmpty() -> {
                     EmptyStateView(
-                        title = bi("No upcoming events", "لا توجد فعاليات قادمة"),
-                        description = bi(
-                            "Campus workshops, talks, and seminars will appear here.",
-                            "ستظهر هنا ورش العمل والندوات والفعاليات الجامعية."
-                        ),
-                        actionLabel = bi("Refresh", "تحديث"),
+                        title = "No upcoming events",
+                        description = "Campus workshops, talks, and seminars will appear here.",
+                        actionLabel = "Refresh",
                         onAction = { appState.refreshCurrentScreen() },
                         modifier = Modifier.fillMaxSize()
                     )
@@ -169,8 +157,8 @@ fun EventsListScreen(
                         item(key = "mode_selector") {
                             SguSegmentedControl(
                                 options = listOf(
-                                    bi("All (${events.size})", "الكل (${events.size})"),
-                                    bi("Going ($goingCount)", "سأحضر ($goingCount)")
+                                    "All (${events.size})",
+                                    "Going ($goingCount)"
                                 ),
                                 selectedIndex = selectedMode,
                                 onOptionSelected = { selectedMode = it }
@@ -181,7 +169,7 @@ fun EventsListScreen(
                             SguSearchBar(
                                 query = searchQuery,
                                 onQueryChange = { searchQuery = it },
-                                placeholder = bi("Search events...", "ابحث في الفعاليات...")
+                                placeholder = "Search events..."
                             )
                         }
 
@@ -189,16 +177,16 @@ fun EventsListScreen(
                             item(key = "empty_filtered") {
                                 EmptyStateView(
                                     title = if (selectedMode == 1 && searchQuery.isBlank()) {
-                                        bi("No events marked as Going", "لم تسجّل في أي فعالية بعد")
+                                        "No events marked as Going"
                                     } else {
-                                        bi("No matching events", "لا توجد فعاليات مطابقة")
+                                        "No matching events"
                                     },
                                     description = if (selectedMode == 1 && searchQuery.isBlank()) {
-                                        bi("Tap Going on any event to add it here.", "اضغط (سأحضر) على أي فعالية لتظهر هنا.")
+                                        "Tap Going on any event to add it here."
                                     } else {
-                                        bi("Try a different search keyword.", "جرّب كلمة بحث أخرى.")
+                                        "Try a different search keyword."
                                     },
-                                    actionLabel = bi("Show all", "عرض الكل"),
+                                    actionLabel = "Show all",
                                     onAction = {
                                         selectedMode = 0
                                         searchQuery = ""
@@ -275,7 +263,7 @@ private fun SimpleEventCard(
                 if (event.isRegistered) {
                     Spacer(modifier = Modifier.size(8.dp))
                     SguTagChip(
-                        text = bi("Going", "سأحضر"),
+                        text = "Going",
                         containerColor = extended.successContainer,
                         contentColor = extended.onSuccessContainer
                     )
@@ -357,7 +345,7 @@ private fun SimpleEventCard(
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = bi("Not Going", "إلغاء الحضور"),
+                            text = "Not Going",
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
@@ -378,7 +366,7 @@ private fun SimpleEventCard(
                         )
                         Spacer(modifier = Modifier.size(6.dp))
                         Text(
-                            text = bi("Going", "سأحضر"),
+                            text = "Going",
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
@@ -396,9 +384,9 @@ internal fun EventStatusPill(
 ) {
     val extended = SguTheme.extendedColors
     val (bg, fg, label) = when {
-        isCheckedIn -> Triple(extended.successContainer, extended.onSuccessContainer, bi("Checked in", "تم الحضور"))
-        isRegistered -> Triple(extended.successContainer, extended.onSuccessContainer, bi("Going", "سأحضر"))
-        else -> Triple(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, bi("Open", "متاح"))
+        isCheckedIn -> Triple(extended.successContainer, extended.onSuccessContainer, "Checked in")
+        isRegistered -> Triple(extended.successContainer, extended.onSuccessContainer, "Going")
+        else -> Triple(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, "Open")
     }
     SguTagChip(
         text = label,

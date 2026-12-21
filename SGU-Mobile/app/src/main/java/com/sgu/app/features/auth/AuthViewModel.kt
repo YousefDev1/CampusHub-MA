@@ -100,7 +100,7 @@ class AuthViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     authError = if (isArabic()) {
-                        "يرجى إدخال البريد الإلكتروني وكلمة المرور."
+                        ""
                     } else {
                         "Please enter your email or university ID and password."
                     }
@@ -110,7 +110,7 @@ class AuthViewModel @Inject constructor(
         }
         if (isNetworkOffline()) {
             val msg = if (isArabic()) {
-                "لا يوجد اتصال بالإنترنت. تحقق من الواي فاي أو بيانات الهاتف وحاول مجدداً."
+                ""
             } else {
                 "No internet connection. Check your Wi-Fi or mobile data and try again."
             }
@@ -122,7 +122,7 @@ class AuthViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     authError = if (isArabic()) {
-                        "خدمة الخادم غير متاحة."
+                        ""
                     } else {
                         "Backend service unavailable. Cannot verify credentials offline."
                     }
@@ -167,10 +167,10 @@ class AuthViewModel @Inject constructor(
                             else -> ApiResult.sanitizeUserMessage(result.message, "Sign-in failed (${result.statusCode}).")
                         }
                         val msgAr = when {
-                            isUserCodeRequired -> "يرجى تسجيل الدخول باستخدام كود المستخدم المكون من 6 أرقام (مثال: 260001)."
-                            result.code == "ACCOUNT_SUSPENDED" -> "هذا الحساب موقوف. يرجى التواصل مع إدارة الجامعة."
+                            isUserCodeRequired -> ""
+                            result.code == "ACCOUNT_SUSPENDED" -> ""
                             result.code == "ACCOUNT_INACTIVE" || result.code == "ACCOUNT_DISABLED" ->
-                                "هذا الحساب غير نشط. يرجى التواصل مع إدارة الجامعة."
+                                ""
                             else -> msgEn
                         }
                         _uiState.update {
@@ -190,7 +190,7 @@ class AuthViewModel @Inject constructor(
                             it.copy(
                                 isLoading = false,
                                 isOffline = true,
-                                authError = if (isArabic()) "تعذر الاتصال بالخادم." else msgEn,
+                                authError = if (isArabic()) "" else msgEn,
                             )
                         }
                     }
@@ -217,7 +217,7 @@ class AuthViewModel @Inject constructor(
         val service = syncService
         if (service == null) {
             val en = "Backend connection is not configured."
-            val ar = "الاتصال بالخادم غير مُعدّ."
+            val ar = ""
             _uiState.update { it.copy(authError = if (isArabic()) ar else en) }
             userSessionStore.postBanner(en, ar, isError = true)
             onResult(false)
@@ -225,7 +225,7 @@ class AuthViewModel @Inject constructor(
         }
         if (isNetworkOffline()) {
             val en = "No internet connection. Check your network and try again."
-            val ar = "لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى."
+            val ar = ""
             _uiState.update { it.copy(isOffline = true, authError = if (isArabic()) ar else en) }
             userSessionStore.postBanner(en, ar, isError = true)
             onResult(false)
@@ -261,7 +261,7 @@ class AuthViewModel @Inject constructor(
                         }
                         userSessionStore.postBanner(
                             en = "Account created. Completing workspace setup...",
-                            ar = "تم إنشاء الحساب بنجاح.",
+                            ar = "",
                             isError = false,
                         )
                         if (service.hasSavedSession()) {
@@ -292,7 +292,7 @@ class AuthViewModel @Inject constructor(
                     is ApiResult.NetworkError -> {
                         if (userSessionStore.currentGeneration() == opGeneration) {
                             val msg = ApiResult.sanitizeUserMessage(res.message, "Registration failed.")
-                            val ar = "تعذر الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى."
+                            val ar = ""
                             _uiState.update {
                                 it.copy(
                                     isLoading = false,

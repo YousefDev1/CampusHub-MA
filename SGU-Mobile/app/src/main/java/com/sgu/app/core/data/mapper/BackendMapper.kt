@@ -62,7 +62,7 @@ object SguBackendMapper {
             .ifBlank { matchedUser?.nameAr.orEmpty() }
             .ifBlank { if (matchesCurrentUser) currentUser.nameAr else "" }
             .ifBlank { safeNumber }
-            .ifBlank { "طالب" }
+            .ifBlank { "Student" }
         return ResolvedStudentIdentity(studentId = studentId, nameEn = nameEn, nameAr = nameAr)
     }
 }

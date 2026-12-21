@@ -8,6 +8,23 @@ import com.sgu.app.navigation.SguRoute
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.update
 
+internal fun SguAppState.syncNotificationsSilently() {
+    if (!_uiState.value.isAuthenticated || isCurrentlyOffline()) return
+    val service = syncService ?: return
+    val opGeneration = authSessionGeneration.get()
+    viewModelScope.launch {
+        when (val res = service.withCacheBypass { service.getNotificationsPage(page = 1, perPage = 25) }) {
+            is ApiResult.Success -> {
+                if (authSessionGeneration.get() != opGeneration) return@launch
+                updateDataSnapshot { data ->
+                    data.copy(notifications = res.data.items)
+                }
+            }
+            else -> Unit
+        }
+    }
+}
+
 internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
         if (!silent && _uiState.value.isManualRefreshing) return
         val service = requireBackendService() ?: return
@@ -15,7 +32,7 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
             if (!silent) {
                 setBanner(
                     en = "No internet connection. Check your network and try again.",
-                    ar = "لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى.",
+                    ar = "",
                     isError = true,
                 )
                 _uiState.update { it.copy(isOffline = true, isSyncing = false, isManualRefreshing = false) }
@@ -252,6 +269,7 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                 }
             }
             SguRoute.CoursesList,
+            SguRoute.MyCourses,
             is SguRoute.CourseDetail -> {
                 executeScopedRefresh(silent = silent,
                     call = { service.fetchCourseRegistrationBundle(_uiState.value.currentUser) },
@@ -376,7 +394,7 @@ internal fun SguAppState.execRefreshFromBackend() {
         if (isCurrentlyOffline()) {
             setBanner(
                 en = "No internet connection. Check your network and try again.",
-                ar = "لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى.",
+                ar = "",
                 isError = true,
             )
             _uiState.update { it.copy(isOffline = true, isSyncing = false, isManualRefreshing = false) }

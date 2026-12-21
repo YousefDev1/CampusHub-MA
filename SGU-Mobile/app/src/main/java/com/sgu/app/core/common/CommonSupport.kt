@@ -60,10 +60,10 @@ object SguErrorFormatter {
     fun formatFailure(res: ApiResult<*>): Pair<String, String>? = when (res) {
         is ApiResult.HttpError ->
             ApiResult.sanitizeUserMessage(res.message, "Request failed (${res.statusCode}).") to
-                ApiResult.sanitizeUserMessage(res.message, "تعذر تنفيذ الطلب (${res.statusCode}).")
+                ApiResult.sanitizeUserMessage(res.message, "")
         is ApiResult.NetworkError ->
             ApiResult.sanitizeUserMessage(res.message, "Unable to connect. Please check your internet connection.") to
-                "تعذر الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى."
+                ""
         is ApiResult.Success -> null
     }
 }

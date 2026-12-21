@@ -98,16 +98,8 @@ fun CourseDetailScreen(
                         )
                         uploadError = null
                     }
-                    is SafeUriReadResult.TooLarge -> uploadError = bi(
-                        "File exceeds the 15 MB upload limit.",
-                        "يتجاوز حجم الملف الحد الأقصى للرفع (15 ميجابايت).",
-                        isArabic = isArabic,
-                    )
-                    SafeUriReadResult.EmptyOrUnreadable -> uploadError = bi(
-                        "Unable to read the selected file.",
-                        "تعذر قراءة الملف المختار.",
-                        isArabic = isArabic,
-                    )
+                    is SafeUriReadResult.TooLarge -> uploadError = "File exceeds the 15 MB upload limit."
+                    SafeUriReadResult.EmptyOrUnreadable -> uploadError = "Unable to read the selected file."
                 }
             }
         }
@@ -118,16 +110,16 @@ fun CourseDetailScreen(
         containerColor = Color.Transparent,
         topBar = {
             SguTopBar(
-                title = course?.code ?: bi("Course", "المقرر"),
+                title = course?.code ?: "Course",
                 subtitle = course?.let { if (isArabic) it.nameAr else it.nameEn },
                 onBack = { appState.navigateBack() },
-                backContentDescription = bi("Back", "رجوع"),
+                backContentDescription = "Back",
                 actions = {
                     if (course != null && uiState.currentUser.role == UserRole.STUDENT) {
                         SguIconButton(
                             onClick = { appState.navigateTo(SguRoute.CourseGradesDetail(course.id)) },
                             icon = Icons.Default.Grade,
-                            contentDescription = bi("Course grades", "درجات المقرر")
+                            contentDescription = "Course grades"
                         )
                     }
                     if (course != null && canManageMaterials) {
@@ -144,7 +136,7 @@ fun CourseDetailScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Add,
-                                contentDescription = bi("Upload material", "رفع محتوى")
+                                contentDescription = "Upload material"
                             )
                         }
                     }
@@ -162,15 +154,15 @@ fun CourseDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            emptyTitle = bi("Course unavailable", "المقرر غير متاح"),
-            emptyDescription = bi("Select another course from your courses list.", "اختر مقرراً آخر من قائمة مقرراتك."),
+            emptyTitle = "Course unavailable",
+            emptyDescription = "Select another course from your courses list.",
             onRetry = { appState.refreshCurrentScreen() }
         ) {
             if (course == null) {
                 EmptyStateView(
-                    title = bi("Course not found", "المقرر غير موجود"),
-                    description = bi("Return to your courses list.", "عد إلى قائمة مقرراتك."),
-                    actionLabel = bi("Back to courses", "العودة للمقررات"),
+                    title = "Course not found",
+                    description = "Return to your courses list.",
+                    actionLabel = "Back to courses",
                     onAction = { appState.navigateBack() }
                 )
             } else {
@@ -220,15 +212,12 @@ fun CourseDetailScreen(
                                     verticalArrangement = Arrangement.spacedBy(SguSpacing.sm),
                                 ) {
                                     Text(
-                                        text = bi(
-                                            "You are not enrolled in this course yet. Enroll now to access materials and schedule.",
-                                            "أنت غير مسجّل في هذا المقرر بعد. سجّل الآن للوصول إلى المحتوى والجدول."
-                                        ),
+                                        text = "You are not enrolled in this course yet. Enroll now to access materials and schedule.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = surfaceColors.textSecondary,
                                     )
                                     SguPrimaryButton(
-                                        text = bi("Enroll in course", "تسجيل في المقرر"),
+                                        text = "Enroll in course",
                                         onClick = { academicViewModel.enrollInCourse(course.id) },
                                         enabled = !uiState.isOffline && !academicUiState.isMutating,
                                         loading = academicUiState.isMutating,
@@ -242,8 +231,8 @@ fun CourseDetailScreen(
                     item(key = "course_tabs") {
                         SguSegmentedControl(
                             options = listOf(
-                                bi("Materials (${materials.size})", "المحتوى (${materials.size})"),
-                                bi("Course Info", "عن المقرر")
+                                "Materials (${materials.size})",
+                                "Course Info"
                             ),
                             selectedIndex = selectedTab,
                             onOptionSelected = { selectedTab = it }
@@ -256,7 +245,7 @@ fun CourseDetailScreen(
                                 SguSearchBar(
                                     query = materialQuery,
                                     onQueryChange = { materialQuery = it },
-                                    placeholder = bi("Search materials...", "ابحث في المحتوى...")
+                                    placeholder = "Search materials..."
                                 )
                             }
                             item(key = "materials_filter") {
@@ -265,9 +254,9 @@ fun CourseDetailScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     listOf(
-                                        bi("All", "الكل"),
-                                        bi("Files", "ملفات"),
-                                        bi("Links", "روابط")
+                                        "All",
+                                        "Files",
+                                        "Links"
                                     ).forEachIndexed { idx, label ->
                                         FilterChip(
                                             selected = materialFilter == idx,
@@ -286,11 +275,11 @@ fun CourseDetailScreen(
                             materials.isEmpty() -> {
                                 item(key = "materials_empty") {
                                     EmptyStateView(
-                                        title = bi("No materials yet", "لا يوجد محتوى دراسي بعد"),
+                                        title = "No materials yet",
                                         description = if (canManageMaterials) {
-                                            bi("Tap + above to upload a file or add a link.", "اضغط زر + بالأعلى لرفع ملف أو إضافة رابط.")
+                                            "Tap + above to upload a file or add a link."
                                         } else {
-                                            bi("Course files and links will appear here.", "ستظهر ملفات وروابط المقرر هنا.")
+                                            "Course files and links will appear here."
                                         },
                                         icon = Icons.Default.Description
                                     )
@@ -299,9 +288,9 @@ fun CourseDetailScreen(
                             filteredMaterials.isEmpty() -> {
                                 item(key = "materials_no_match") {
                                     EmptyStateView(
-                                        title = bi("No matching materials", "لا يوجد محتوى مطابق"),
-                                        description = bi("Try another search or filter.", "جرّب كلمة بحث أو تصفية أخرى."),
-                                        actionLabel = bi("Reset", "إعادة تعيين"),
+                                        title = "No matching materials",
+                                        description = "Try another search or filter.",
+                                        actionLabel = "Reset",
                                         onAction = { materialQuery = ""; materialFilter = 0 },
                                         icon = Icons.Default.Description
                                     )
@@ -360,11 +349,7 @@ fun CourseDetailScreen(
                         action(url)
                     } else {
                         isOpeningFile = false
-                        materialInfoBanner = bi(
-                            "Download link is not available for this material yet.",
-                            "رابط تنزيل هذا الملف غير متاح حالياً.",
-                            isArabic = isArabic
-                        )
+                        materialInfoBanner = "Download link is not available for this material yet."
                         selectedMaterial = null
                     }
                 }
@@ -373,7 +358,7 @@ fun CourseDetailScreen(
 
         SguBottomSheet(
             onDismissRequest = { if (!isOpeningFile) selectedMaterial = null },
-            title = bi("Material", "المحتوى الدراسي")
+            title = "Material"
         ) {
             val displayTitle = if (isArabic) liveMaterial.titleAr else liveMaterial.titleEn
             val fileName = liveMaterial.uploadedByEn.ifBlank { liveMaterial.titleEn }
@@ -400,7 +385,7 @@ fun CourseDetailScreen(
             Spacer(modifier = Modifier.height(SguSpacing.md))
 
             SguPrimaryButton(
-                text = bi("Open in App", "فتح داخل التطبيق"),
+                text = "Open in App",
                 loading = isOpeningFile,
                 enabled = !isOpeningFile,
                 onClick = {
@@ -421,14 +406,14 @@ fun CourseDetailScreen(
 
             if (isLinkMaterial) {
                 SguSecondaryButton(
-                    text = bi("Open Externally", "فتح خارجياً"),
+                    text = "Open Externally",
                     enabled = !isOpeningFile,
                     onClick = {
                         resolveUrlAndRun { url ->
                             val ok = MaterialFileActions.openExternalLink(context, url)
                             isOpeningFile = false
                             if (!ok) {
-                                materialInfoBanner = bi("Unable to open this link.", "تعذر فتح هذا الرابط.", isArabic = isArabic)
+                                materialInfoBanner = "Unable to open this link."
                             }
                             selectedMaterial = null
                         }
@@ -437,7 +422,7 @@ fun CourseDetailScreen(
                 )
             } else {
                 SguSecondaryButton(
-                    text = bi("Open Externally", "فتح خارجياً"),
+                    text = "Open Externally",
                     enabled = !isOpeningFile,
                     onClick = {
                         resolveUrlAndRun { url ->
@@ -450,11 +435,7 @@ fun CourseDetailScreen(
                                 )
                                 isOpeningFile = false
                                 if (result.isFailure) {
-                                    materialInfoBanner = bi(
-                                        "Could not open externally. Try downloading it.",
-                                        "تعذر الفتح خارجياً. جرّب تحميله على الجهاز.",
-                                        isArabic = isArabic
-                                    )
+                                    materialInfoBanner = "Could not open externally. Try downloading it."
                                 }
                                 selectedMaterial = null
                             }
@@ -464,7 +445,7 @@ fun CourseDetailScreen(
                 )
                 Spacer(modifier = Modifier.height(SguSpacing.sm))
                 SguOutlinedButton(
-                    text = bi("Download to Device", "تحميل على الجهاز"),
+                    text = "Download to Device",
                     enabled = !isOpeningFile,
                     onClick = {
                         resolveUrlAndRun { url ->
@@ -476,11 +457,7 @@ fun CourseDetailScreen(
                             )
                             isOpeningFile = false
                             if (res.isSuccess) {
-                                materialInfoBanner = bi(
-                                    "Downloading to your Downloads folder...",
-                                    "جارٍ التحميل إلى مجلد التنزيلات...",
-                                    isArabic = isArabic
-                                )
+                                materialInfoBanner = "Downloading to your Downloads folder..."
                             } else {
                                 MaterialFileActions.openExternalLink(context, url)
                             }
@@ -522,10 +499,10 @@ fun CourseDetailScreen(
             !trimmedLink.startsWith("http://") && !trimmedLink.startsWith("https://")
         SguBottomSheet(
             onDismissRequest = { if (!academicUiState.isMutating) showUploadSheet = false },
-            title = bi("Add material", "إضافة محتوى دراسي")
+            title = "Add material"
         ) {
             SguSegmentedControl(
-                options = listOf(bi("File", "ملف"), bi("Link", "رابط")),
+                options = listOf("File", "Link"),
                 selectedIndex = uploadMode,
                 onOptionSelected = { uploadMode = it }
             )
@@ -533,15 +510,15 @@ fun CourseDetailScreen(
             SguTextField(
                 value = uploadTitle,
                 onValueChange = { uploadTitle = it },
-                label = bi("Title", "العنوان"),
+                label = "Title",
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(SguSpacing.md))
             if (uploadMode == 0) {
                 val chosen = pendingFile
                 Text(
-                    text = chosen?.fileName?.let { bi("Selected: $it", "الملف المختار: $it") }
-                        ?: bi("No file selected yet.", "لم يتم اختيار ملف بعد."),
+                    text = chosen?.fileName?.let { "Selected: $it" }
+                        ?: "No file selected yet.",
                     style = MaterialTheme.typography.bodySmall,
                     color = surfaceColors.textSecondary
                 )
@@ -555,7 +532,7 @@ fun CourseDetailScreen(
                 }
                 Spacer(modifier = Modifier.height(SguSpacing.md))
                 SguSecondaryButton(
-                    text = if (chosen == null) bi("Choose file", "اختيار ملف") else bi("Change file", "تغيير الملف"),
+                    text = if (chosen == null) "Choose file" else "Change file",
                     onClick = { filePicker.launch(arrayOf("*/*")) },
                     enabled = !academicUiState.isMutating,
                     modifier = Modifier.fillMaxWidth()
@@ -564,16 +541,16 @@ fun CourseDetailScreen(
                 SguTextField(
                     value = uploadLink,
                     onValueChange = { uploadLink = it },
-                    label = bi("URL", "الرابط"),
+                    label = "URL",
                     placeholder = "https://",
                     singleLine = true,
-                    errorText = if (invalidLink) bi("Enter a valid http(s) URL.", "أدخل رابطاً يبدأ بـ http:// أو https://") else null,
+                    errorText = if (invalidLink) "Enter a valid http(s) URL." else null,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
             Spacer(modifier = Modifier.height(SguSpacing.md))
             SguPrimaryButton(
-                text = if (uploadMode == 1) bi("Add link", "إضافة الرابط") else bi("Upload", "رفع الملف"),
+                text = if (uploadMode == 1) "Add link" else "Upload",
                 onClick = {
                     if (uploadMode == 1) {
                         if (trimmedLink.isNotBlank() && !invalidLink) {
@@ -739,7 +716,7 @@ private fun SimpleCourseInfoCard(
                 ) {
                     SguTagChip(text = course.code)
                     SguTagChip(
-                        text = bi("${course.credits} credits", "${course.credits} ساعات"),
+                        text = "${course.credits} credits",
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -767,15 +744,15 @@ private fun SimpleCourseInfoCard(
                     CourseInfoRow(Icons.Default.Schedule, schedule)
                 }
                 if (course.room.isNotBlank()) {
-                    CourseInfoRow(Icons.Default.LocationOn, bi("Room ${course.room}", "قاعة ${course.room}"))
+                    CourseInfoRow(Icons.Default.LocationOn, "Room ${course.room}")
                 }
                 if (course.capacity > 0 || course.enrolledCount > 0) {
                     CourseInfoRow(
                         Icons.Default.Groups,
                         if (course.capacity > 0) {
-                            bi("${course.enrolledCount} / ${course.capacity} students", "${course.enrolledCount} / ${course.capacity} طالب")
+                            "${course.enrolledCount} / ${course.capacity} students"
                         } else {
-                            bi("${course.enrolledCount} students", "${course.enrolledCount} طالب")
+                            "${course.enrolledCount} students"
                         }
                     )
                 }
@@ -787,13 +764,13 @@ private fun SimpleCourseInfoCard(
                 ) {
                     if (showGradesButton) {
                         SguPrimaryButton(
-                            text = bi("Grades", "الدرجات"),
+                            text = "Grades",
                             onClick = onOpenGrades,
                             modifier = Modifier.weight(1f)
                         )
                     }
                     SguOutlinedButton(
-                        text = bi("Timetable", "الجدول"),
+                        text = "Timetable",
                         onClick = onOpenTimetable,
                         modifier = Modifier.weight(1f)
                     )
@@ -815,7 +792,7 @@ private fun SimpleCourseInfoCard(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
-                        text = bi("About", "وصف المقرر"),
+                        text = "About",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = surfaceColors.textPrimary
                     )
