@@ -62,6 +62,7 @@ import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
 import com.sgu.app.core.designsystem.components.feedback.ErrorStateView
 import com.sgu.app.core.designsystem.components.feedback.OfflineBanner
 import com.sgu.app.core.designsystem.components.feedback.OfflineStateView
+import com.sgu.app.core.designsystem.components.feedback.PaginationFooter
 import com.sgu.app.core.designsystem.components.feedback.SguTagChip
 import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
 import com.sgu.app.core.designsystem.components.inputs.SguSearchBar
@@ -91,6 +92,7 @@ fun EventsListScreen(
     var selectedMode by rememberSaveable { mutableIntStateOf(0) } // 0 = Discover, 1 = My events, 2 = Calendar
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategoryEn by rememberSaveable { mutableStateOf("ALL") }
+    var visibleCount by remember(selectedMode, searchQuery, selectedCategoryEn) { mutableIntStateOf(5) }
 
     val events = uiState.data.events
     val categories = remember(events) {
@@ -341,7 +343,8 @@ fun EventsListScreen(
                                     }
                                 }
                             } else if (selectedMode == 2) {
-                                val grouped = filteredEvents.groupBy { it.date }
+                                val pagedEvents = filteredEvents.take(visibleCount)
+                                val grouped = pagedEvents.groupBy { it.date }
                                 grouped.forEach { (dateLabel, dayEvents) ->
                                     item(key = "date_header_$dateLabel") {
                                         Row(
@@ -393,13 +396,32 @@ fun EventsListScreen(
                                         )
                                     }
                                 }
+                                item(key = "events_cal_pagination") {
+                                    PaginationFooter(
+                                        shownCount = pagedEvents.size,
+                                        totalCount = filteredEvents.size,
+                                        hasMore = pagedEvents.size < filteredEvents.size,
+                                        onLoadMore = { visibleCount += 5 },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                             } else {
-                                items(filteredEvents, key = { it.id }) { ev ->
+                                val pagedEvents = filteredEvents.take(visibleCount)
+                                items(pagedEvents, key = { it.id }) { ev ->
                                     SguEventListCard(
                                         event = ev,
                                         onOpenDetails = { appState.navigateTo(SguRoute.EventDetail(ev.id)) },
                                         onOpenTicket = { appState.navigateTo(SguRoute.EventDetail(ev.id)) },
                                         onQuickRsvp = { eventsViewModel.toggleEventRsvp(ev.id) }
+                                    )
+                                }
+                                item(key = "events_list_pagination") {
+                                    PaginationFooter(
+                                        shownCount = pagedEvents.size,
+                                        totalCount = filteredEvents.size,
+                                        hasMore = pagedEvents.size < filteredEvents.size,
+                                        onLoadMore = { visibleCount += 5 },
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
                             }

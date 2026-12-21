@@ -60,6 +60,7 @@ import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
 import com.sgu.app.core.designsystem.components.feedback.ErrorStateView
 import com.sgu.app.core.designsystem.components.feedback.OfflineBanner
 import com.sgu.app.core.designsystem.components.feedback.OfflineStateView
+import com.sgu.app.core.designsystem.components.feedback.PaginationFooter
 import com.sgu.app.core.designsystem.components.feedback.SguTagChip
 import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
 import com.sgu.app.core.designsystem.components.inputs.SguDropdownField
@@ -91,6 +92,9 @@ fun AnnouncementsFeedScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedScopeIndex by rememberSaveable { mutableIntStateOf(0) }
     var selectedCategoryIndex by rememberSaveable { mutableIntStateOf(0) }
+    var visibleCount by remember(searchQuery, selectedScopeIndex, selectedCategoryIndex, announcementsUiState.selectedCourseId) {
+        mutableIntStateOf(10)
+    }
 
     val selectedCourseId = announcementsUiState.selectedCourseId
     val selectedCourse = remember(uiState.data.courses, selectedCourseId) {
@@ -383,12 +387,30 @@ fun AnnouncementsFeedScreen(
                                     )
                                 }
                             } else {
-                                items(filteredAnnouncements, key = { it.id }) { item ->
+                                val pagedAnnouncements = filteredAnnouncements.take(visibleCount)
+                                items(pagedAnnouncements, key = { it.id }) { item ->
                                     AnnouncementFeedCard(
                                         announcement = item,
                                         onOpen = {
                                             appState.navigateTo(SguRoute.AnnouncementDetail(item.id))
                                         }
+                                    )
+                                }
+                                val hasLocalMore = pagedAnnouncements.size < filteredAnnouncements.size
+                                val hasRemoteMore = announcementsUiState.announcementsHasMore && searchQuery.isBlank()
+                                item(key = "announcements_pagination") {
+                                    PaginationFooter(
+                                        shownCount = pagedAnnouncements.size,
+                                        totalCount = filteredAnnouncements.size,
+                                        hasMore = hasLocalMore || hasRemoteMore,
+                                        isLoadingMore = announcementsUiState.isLoadingMoreAnnouncements,
+                                        onLoadMore = {
+                                            visibleCount += 10
+                                            if (!hasLocalMore && hasRemoteMore) {
+                                                announcementsViewModel.loadMoreAnnouncements()
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
                             }

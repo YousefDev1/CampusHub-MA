@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,6 +23,7 @@ import com.sgu.app.core.designsystem.components.cards.CourseGridCard
 import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
 import com.sgu.app.core.designsystem.components.feedback.OfflineBanner
 import com.sgu.app.core.designsystem.components.feedback.OfflineStateView
+import com.sgu.app.core.designsystem.components.feedback.PaginationFooter
 import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
 import com.sgu.app.core.designsystem.components.inputs.SguSearchBar
 import com.sgu.app.core.designsystem.components.navigation.SguTopBar
@@ -44,6 +46,7 @@ fun MyCoursesScreen(
 ) {
     val isArabic = uiState.isArabic
     var query by rememberSaveable { mutableStateOf("") }
+    var visibleCount by remember(query) { mutableIntStateOf(6) }
 
     val courses = uiState.data.courses
     val enrolledCourses = courses.filter { it.isEnrolled }
@@ -127,7 +130,8 @@ fun MyCoursesScreen(
                     }
                 }
                 else -> {
-                    val rows = filteredCourses.chunked(2)
+                    val pagedCourses = filteredCourses.take(visibleCount)
+                    val rows = pagedCourses.chunked(2)
                     items(rows, key = { row -> row.joinToString("_") { it.id } }) { pair ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -148,6 +152,15 @@ fun MyCoursesScreen(
                                 Spacer(modifier = Modifier.weight(1f))
                             }
                         }
+                    }
+                    item(key = "my_courses_pagination") {
+                        PaginationFooter(
+                            shownCount = pagedCourses.size,
+                            totalCount = filteredCourses.size,
+                            hasMore = pagedCourses.size < filteredCourses.size,
+                            onLoadMore = { visibleCount += 6 },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }

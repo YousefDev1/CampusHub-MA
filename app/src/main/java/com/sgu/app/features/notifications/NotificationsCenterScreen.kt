@@ -52,6 +52,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -72,6 +73,7 @@ import com.sgu.app.core.designsystem.components.buttons.SguDestructiveButton
 import com.sgu.app.core.designsystem.components.buttons.SguOutlinedButton
 import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
 import com.sgu.app.core.designsystem.components.feedback.OfflineBanner
+import com.sgu.app.core.designsystem.components.feedback.PaginationFooter
 import com.sgu.app.core.designsystem.components.feedback.SguConfirmationDialog
 import com.sgu.app.core.designsystem.components.feedback.SguStateScaffold
 import com.sgu.app.core.designsystem.components.inputs.SguSearchBar
@@ -199,6 +201,7 @@ fun NotificationsCenterScreen(
     val notifUiState by notificationsViewModel.uiState.collectAsStateWithLifecycle()
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf(NotificationCategoryFilter.ALL) }
+    var visibleCount by remember(searchQuery, selectedFilter) { mutableIntStateOf(10) }
     var selectedNotification by remember { mutableStateOf<NotificationItem?>(null) }
     var pendingDeleteItem by remember { mutableStateOf<NotificationItem?>(null) }
 
@@ -443,6 +446,8 @@ fun NotificationsCenterScreen(
                                         notificationsViewModel.loadMoreNotifications()
                                     }
                                 }
+                                val pagedNotifications = filteredNotifications.take(visibleCount)
+                                val hasLocalMore = pagedNotifications.size < filteredNotifications.size
                                 LazyColumn(
                                     state = listState,
                                     modifier = Modifier.fillMaxSize(),
@@ -450,7 +455,7 @@ fun NotificationsCenterScreen(
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     items(
-                                        items = filteredNotifications,
+                                        items = pagedNotifications,
                                         key = { it.id },
                                         contentType = { "notification" }
                                     ) { item ->
@@ -465,34 +470,20 @@ fun NotificationsCenterScreen(
                                             }
                                         )
                                     }
-                                    if (isLoadingMoreNotifications) {
-                                        item(key = "notif_loading_more") {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 14.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                CircularProgressIndicator(
-                                                    modifier = Modifier.size(24.dp),
-                                                    strokeWidth = 2.5.dp
-                                                )
-                                            }
-                                        }
-                                    } else if (hasMoreNotifications) {
-                                        item(key = "notif_load_more_btn") {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 8.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                SguOutlinedButton(
-                                                    text = bi("Load older notifications", "تحميل إشعارات أقدم"),
-                                                    onClick = { notificationsViewModel.loadMoreNotifications() }
-                                                )
-                                            }
-                                        }
+                                    item(key = "notif_pagination") {
+                                        PaginationFooter(
+                                            shownCount = pagedNotifications.size,
+                                            totalCount = filteredNotifications.size,
+                                            hasMore = hasLocalMore || hasMoreNotifications,
+                                            isLoadingMore = isLoadingMoreNotifications,
+                                            onLoadMore = {
+                                                visibleCount += 10
+                                                if (!hasLocalMore && hasMoreNotifications) {
+                                                    notificationsViewModel.loadMoreNotifications()
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
                                     }
                                     item(key = "bottom_spacer") {
                                         Spacer(modifier = Modifier.height(110.dp + LocalBottomBarHeight.current))

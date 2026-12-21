@@ -482,3 +482,42 @@ fun SguWaveProgressBar(
     }
 }
 
+/**
+ * Reusable pagination footer displaying current visible range and a clean
+ * "Load more" action button when more items are available locally or remotely.
+ */
+@Composable
+fun PaginationFooter(
+    shownCount: Int,
+    totalCount: Int,
+    hasMore: Boolean,
+    onLoadMore: () -> Unit,
+    modifier: Modifier = Modifier,
+    isLoadingMore: Boolean = false,
+) {
+    if (totalCount <= 0) return
+    androidx.compose.foundation.layout.Column(
+        modifier = modifier
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+    ) {
+        androidx.compose.material3.Text(
+            text = bi(
+                "Showing $shownCount of $totalCount",
+                "عرض $shownCount من أصل $totalCount",
+            ),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (hasMore || isLoadingMore) {
+            SguOutlinedButton(
+                text = if (isLoadingMore) bi("Loading more...", "جارٍ التحميل...") else bi("Load more", "عرض المزيد"),
+                onClick = onLoadMore,
+                enabled = !isLoadingMore,
+                loading = isLoadingMore,
+            )
+        }
+    }
+}
+

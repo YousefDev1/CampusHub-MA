@@ -50,6 +50,7 @@ import com.sgu.app.core.designsystem.components.cards.SguSurfaceCard
 import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
 import com.sgu.app.core.designsystem.components.feedback.OfflineBanner
 import com.sgu.app.core.designsystem.components.feedback.OfflineStateView
+import com.sgu.app.core.designsystem.components.feedback.PaginationFooter
 import com.sgu.app.core.designsystem.components.feedback.SguConfirmationDialog
 import com.sgu.app.core.designsystem.components.feedback.SguTagChip
 import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
@@ -90,6 +91,11 @@ internal fun AdminSimpleCrudContent(
     var userRoleFilter by remember { mutableIntStateOf(0) }
     var enrollmentCourseFilterId by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
+    var visibleUsersCount by remember(query, userRoleFilter) { mutableIntStateOf(10) }
+    var visibleCoursesCount by remember(query) { mutableIntStateOf(6) }
+    var visibleEnrCoursesCount by remember(query) { mutableIntStateOf(6) }
+    var visibleEnrollmentsCount by remember(enrollmentCourseFilterId, query) { mutableIntStateOf(10) }
+    var visibleNoticesCount by remember(query) { mutableIntStateOf(10) }
 
     var showUserSheet by remember { mutableStateOf(false) }
     var editingUser by remember { mutableStateOf<User?>(null) }
@@ -329,7 +335,8 @@ internal fun AdminSimpleCrudContent(
                         }
                     }
                 } else {
-                    items(filteredUsers, key = { it.id }) { user ->
+                    val pagedUsers = filteredUsers.take(visibleUsersCount)
+                    items(pagedUsers, key = { it.id }) { user ->
                         SguEntityCard(
                             title = user.displayName(uiState.isArabic),
                             subtitle = "${user.email} • ${bi(user.role.displayNameEn, user.role.displayNameAr)}",
@@ -361,19 +368,22 @@ internal fun AdminSimpleCrudContent(
                             },
                         )
                     }
-                    if (adminUiState.usersHasMore && query.isBlank()) {
-                        item(key = "users_load_more") {
-                            SguOutlinedButton(
-                                text = if (adminUiState.isLoadingMoreUsers) {
-                                    bi("Loading more users...", "جارٍ تحميل المزيد...")
-                                } else {
-                                    bi("Load more users", "تحميل المزيد من المستخدمين")
-                                },
-                                enabled = !adminUiState.isLoadingMoreUsers,
-                                onClick = { adminViewModel.loadMoreUsers() },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+                    val hasLocalMoreUsers = pagedUsers.size < filteredUsers.size
+                    val hasRemoteMoreUsers = adminUiState.usersHasMore && query.isBlank()
+                    item(key = "users_pagination") {
+                        PaginationFooter(
+                            shownCount = pagedUsers.size,
+                            totalCount = filteredUsers.size,
+                            hasMore = hasLocalMoreUsers || hasRemoteMoreUsers,
+                            isLoadingMore = adminUiState.isLoadingMoreUsers,
+                            onLoadMore = {
+                                visibleUsersCount += 10
+                                if (!hasLocalMoreUsers && hasRemoteMoreUsers) {
+                                    adminViewModel.loadMoreUsers()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }
@@ -390,7 +400,8 @@ internal fun AdminSimpleCrudContent(
                         }
                     }
                 } else {
-                    val rows = filteredCourses.chunked(2)
+                    val pagedCourses = filteredCourses.take(visibleCoursesCount)
+                    val rows = pagedCourses.chunked(2)
                     items(rows, key = { row -> "adm_crs_" + row.joinToString("_") { it.id } }) { pair ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -432,6 +443,15 @@ internal fun AdminSimpleCrudContent(
                             }
                         }
                     }
+                    item(key = "admin_courses_pagination") {
+                        PaginationFooter(
+                            shownCount = pagedCourses.size,
+                            totalCount = filteredCourses.size,
+                            hasMore = pagedCourses.size < filteredCourses.size,
+                            onLoadMore = { visibleCoursesCount += 6 },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
             2 -> {
@@ -448,7 +468,8 @@ internal fun AdminSimpleCrudContent(
                             }
                         }
                     } else {
-                        val rows = filteredCourses.chunked(2)
+                        val pagedEnrCourses = filteredCourses.take(visibleEnrCoursesCount)
+                        val rows = pagedEnrCourses.chunked(2)
                         items(rows, key = { row -> "enr_crs_" + row.joinToString("_") { it.id } }) { pair ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -477,6 +498,15 @@ internal fun AdminSimpleCrudContent(
                                 }
                             }
                         }
+                        item(key = "enr_courses_pagination") {
+                            PaginationFooter(
+                                shownCount = pagedEnrCourses.size,
+                                totalCount = filteredCourses.size,
+                                hasMore = pagedEnrCourses.size < filteredCourses.size,
+                                onLoadMore = { visibleEnrCoursesCount += 6 },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 } else if (filteredEnrollments.isEmpty()) {
                     item(key = "empty_enr") {
@@ -490,7 +520,8 @@ internal fun AdminSimpleCrudContent(
                         }
                     }
                 } else {
-                    items(filteredEnrollments, key = { it.id }) { record ->
+                    val pagedEnrollments = filteredEnrollments.take(visibleEnrollmentsCount)
+                    items(pagedEnrollments, key = { it.id }) { record ->
                         val studentLabel = (if (uiState.isArabic) record.studentNameAr else record.studentNameEn)
                             .ifBlank { bi("Student", "طالب") }
                         val subtitleParts = listOfNotNull(
@@ -522,6 +553,15 @@ internal fun AdminSimpleCrudContent(
                             } else null,
                         )
                     }
+                    item(key = "enrollments_pagination") {
+                        PaginationFooter(
+                            shownCount = pagedEnrollments.size,
+                            totalCount = filteredEnrollments.size,
+                            hasMore = pagedEnrollments.size < filteredEnrollments.size,
+                            onLoadMore = { visibleEnrollmentsCount += 10 },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
             else -> {
@@ -537,26 +577,30 @@ internal fun AdminSimpleCrudContent(
                         }
                     }
                 } else {
-                    items(filteredAnnouncements, key = { it.id }) { ann ->
+                    val pagedNotices = filteredAnnouncements.take(visibleNoticesCount)
+                    items(pagedNotices, key = { it.id }) { ann ->
                         SguEntityCard(
                             title = if (uiState.isArabic) ann.titleAr else ann.titleEn,
                             subtitle = ann.timestamp,
                             onClick = { appState.navigateTo(SguRoute.AnnouncementDetail(ann.id)) },
                         )
                     }
-                    if (commUiState.announcementsHasMore && query.isBlank()) {
-                        item(key = "notices_load_more") {
-                            SguOutlinedButton(
-                                text = if (commUiState.isLoadingMoreAnnouncements) {
-                                    bi("Loading more notices...", "جارٍ تحميل المزيد...")
-                                } else {
-                                    bi("Load more notices", "تحميل المزيد من الإعلانات")
-                                },
-                                enabled = !commUiState.isLoadingMoreAnnouncements,
-                                onClick = { communicationViewModel.loadMoreAnnouncements() },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+                    val hasLocalMoreNotices = pagedNotices.size < filteredAnnouncements.size
+                    val hasRemoteMoreNotices = commUiState.announcementsHasMore && query.isBlank()
+                    item(key = "notices_pagination") {
+                        PaginationFooter(
+                            shownCount = pagedNotices.size,
+                            totalCount = filteredAnnouncements.size,
+                            hasMore = hasLocalMoreNotices || hasRemoteMoreNotices,
+                            isLoadingMore = commUiState.isLoadingMoreAnnouncements,
+                            onLoadMore = {
+                                visibleNoticesCount += 10
+                                if (!hasLocalMoreNotices && hasRemoteMoreNotices) {
+                                    communicationViewModel.loadMoreAnnouncements()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }
