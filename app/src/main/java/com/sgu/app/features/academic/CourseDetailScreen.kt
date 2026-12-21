@@ -384,20 +384,48 @@ fun CourseDetailScreen(
     // Material Details Frosted Bottom Sheet
     selectedMaterial?.let { current ->
         val liveMaterial = uiState.data.courseMaterials.firstOrNull { it.id == current.id } ?: current
+        val isLinkMaterial = liveMaterial.typeEn.equals("Link", ignoreCase = true) ||
+            (liveMaterial.mediaFileId.isBlank() && liveMaterial.downloadUrl.startsWith("http") && !liveMaterial.downloadUrl.contains("/media/"))
+        var isOpeningFile by remember(liveMaterial.id) { mutableStateOf(false) }
+
+        fun resolveUrlAndRun(action: (String) -> Unit) {
+            val direct = liveMaterial.downloadUrl
+            if (direct.startsWith("http://") || direct.startsWith("https://")) {
+                action(direct)
+            } else {
+                isOpeningFile = true
+                academicViewModel.fetchCourseMaterialDownloadUrl(courseId, liveMaterial.id) { url ->
+                    if (!url.isNullOrBlank() && (url.startsWith("http://") || url.startsWith("https://"))) {
+                        action(url)
+                    } else {
+                        isOpeningFile = false
+                        materialInfoBanner = bi(
+                            "Download link is not available for this material yet.",
+                            "رابط تنزيل هذا الملف غير متاح حالياً.",
+                            isArabic = isArabic
+                        )
+                        selectedMaterial = null
+                    }
+                }
+            }
+        }
+
         SguBottomSheet(
-            onDismissRequest = { selectedMaterial = null },
+            onDismissRequest = { if (!isOpeningFile) selectedMaterial = null },
             title = bi("Material details", "تفاصيل المحتوى الدراسي")
         ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SguTagChip(text = bi("Week ${liveMaterial.weekNumber}", "الأسبوع ${liveMaterial.weekNumber}"))
                 SguTagChip(
                     text = if (isArabic) liveMaterial.typeAr else liveMaterial.typeEn,
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (liveMaterial.fileSize.isNotBlank()) {
+                    SguTagChip(text = liveMaterial.fileSize)
+                }
             }
             Spacer(modifier = Modifier.height(SguSpacing.sm))
             Text(
@@ -405,41 +433,94 @@ fun CourseDetailScreen(
                 style = MaterialTheme.typography.titleMedium,
                 color = surfaceColors.textPrimary
             )
-            Spacer(modifier = Modifier.height(SguSpacing.md))
-            Text(
-                text = bi(
-                    "Uploaded by ${liveMaterial.uploadedByEn} · ${liveMaterial.uploadedAt} · ${liveMaterial.fileSize}",
-                    "رُفع بواسطة ${liveMaterial.uploadedByAr} · ${liveMaterial.uploadedAt} · ${liveMaterial.fileSize}"
-                ),
-                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                color = surfaceColors.textSecondary
-            )
+            val metaLine = listOf(
+                liveMaterial.uploadedByEn.takeIf { it.isNotBlank() },
+                liveMaterial.uploadedAt.takeIf { it.isNotBlank() },
+            ).filterNotNull().joinToString(" · ")
+            if (metaLine.isNotBlank()) {
+                Spacer(modifier = Modifier.height(SguSpacing.xs))
+                Text(
+                    text = metaLine,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = surfaceColors.textSecondary
+                )
+            }
             Spacer(modifier = Modifier.height(SguSpacing.lg))
-            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-            SguPrimaryButton(
-                text = bi("Open / Download material", "فتح / تنزيل الملف"),
-                onClick = {
-                    val directUrl = liveMaterial.downloadUrl
-                    if (!directUrl.isNullOrBlank()) {
-                        runCatching { uriHandler.openUri(directUrl) }
-                        selectedMaterial = null
-                    } else {
-                        academicViewModel.fetchCourseMaterialDownloadUrl(courseId, liveMaterial.id) { url ->
-                            if (!url.isNullOrBlank()) {
-                                runCatching { uriHandler.openUri(url) }
-                            } else {
-                                materialInfoBanner = bi(
-                                    "Download link is not available for this material yet.",
-                                    "رابط تنزيل هذا الملف غير متاح حالياً.",
-                                    isArabic = isArabic
-                                )
+
+            if (isLinkMaterial) {
+                SguPrimaryButton(
+                    text = bi("Open link", "فتح الرابط"),
+                    loading = isOpeningFile,
+                    enabled = !isOpeningFile,
+                    onClick = {
+                        resolveUrlAndRun { url ->
+                            val ok = MaterialFileActions.openExternalLink(context, url)
+                            isOpeningFile = false
+                            if (!ok) {
+                                materialInfoBanner = bi("Unable to open this link.", "تعذر فتح هذا الرابط.", isArabic = isArabic)
                             }
                             selectedMaterial = null
                         }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                val fileName = liveMaterial.uploadedByEn.ifBlank { liveMaterial.titleEn }
+                SguPrimaryButton(
+                    text = bi("Open file", "فتح الملف"),
+                    loading = isOpeningFile,
+                    enabled = !isOpeningFile,
+                    onClick = {
+                        resolveUrlAndRun { url ->
+                            isOpeningFile = true
+                            scope.launch {
+                                val result = MaterialFileActions.downloadAndOpenInViewer(
+                                    context = context,
+                                    url = url,
+                                    preferredFileName = fileName,
+                                )
+                                isOpeningFile = false
+                                if (result.isFailure) {
+                                    materialInfoBanner = bi(
+                                        "Could not open file. Try downloading it instead.",
+                                        "تعذر فتح الملف مباشرة. جرّب تحميله على الجهاز.",
+                                        isArabic = isArabic
+                                    )
+                                }
+                                selectedMaterial = null
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(SguSpacing.sm))
+                SguSecondaryButton(
+                    text = bi("Download to device", "تحميل على الجهاز"),
+                    enabled = !isOpeningFile,
+                    onClick = {
+                        resolveUrlAndRun { url ->
+                            val res = MaterialFileActions.enqueueDeviceDownload(
+                                context = context,
+                                url = url,
+                                title = if (isArabic) liveMaterial.titleAr else liveMaterial.titleEn,
+                                preferredFileName = fileName,
+                            )
+                            isOpeningFile = false
+                            if (res.isSuccess) {
+                                materialInfoBanner = bi(
+                                    "Downloading to your Downloads folder...",
+                                    "جارٍ تحميل الملف إلى مجلد التنزيلات...",
+                                    isArabic = isArabic
+                                )
+                            } else {
+                                MaterialFileActions.openExternalLink(context, url)
+                            }
+                            selectedMaterial = null
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
 

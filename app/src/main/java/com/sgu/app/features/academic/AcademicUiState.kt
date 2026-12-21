@@ -25,4 +25,6 @@ data class GradeRosterEntry(
     val nameEn: String,
     val nameAr: String,
     val enrollmentId: String,
+    val studentNumber: String = "",
+    val email: String = "",
 )

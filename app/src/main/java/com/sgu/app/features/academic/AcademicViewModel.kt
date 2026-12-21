@@ -317,6 +317,9 @@ class AcademicViewModel @Inject constructor(
                                     nameEn = entry.name,
                                     nameAr = entry.name_ar?.takeIf { it.isNotBlank() } ?: entry.name,
                                     enrollmentId = entry.effectiveEnrollmentId,
+                                    studentNumber = entry.student_number?.takeIf { it.isNotBlank() }
+                                        ?: entry.university_id?.takeIf { it.isNotBlank() }.orEmpty(),
+                                    email = entry.email.orEmpty(),
                                 )
                             }
                             .filter { it.studentId.isNotBlank() }
@@ -333,13 +336,16 @@ class AcademicViewModel @Inject constructor(
     }
 
     /**
-     * Creates a draft grade for a student in a course. Restricted to
-     * Instructor / Admin via [canEnterGrades].
+     * Records or updates a student's grade (as Draft or immediately Published).
+     * Restricted to Instructor / Admin via [canEnterGrades].
      */
     fun createGrade(
         courseId: String,
         studentId: String,
         numericScore: Double,
+        publishNow: Boolean = false,
+        courseworkScore: Double? = null,
+        finalScore: Double? = null,
         onComplete: (Boolean) -> Unit = {},
     ) {
         val actor = userSessionStore.state.value.currentUser
@@ -362,8 +368,16 @@ class AcademicViewModel @Inject constructor(
         val enrollmentId = rosterEntry?.enrollmentId?.takeIf { it.isNotBlank() }
             ?: snapshotStore.current().enrollmentRecords
                 .firstOrNull { it.studentId == studentId && it.courseId == courseId }?.id
-        val clamped = numericScore.coerceIn(0.0, 100.0)
+        val cwClamped = courseworkScore?.coerceIn(0.0, 40.0)
+        val fnClamped = finalScore?.coerceIn(0.0, 60.0)
+        val clamped = if (cwClamped != null || fnClamped != null) {
+            ((cwClamped ?: 0.0) + (fnClamped ?: 0.0)).coerceIn(0.0, 100.0)
+        } else {
+            numericScore.coerceIn(0.0, 100.0)
+        }
         val letter = SguRepository.scoreToLetterGrade(clamped)
+        val points = SguRepository.letterToGradePoints(letter)
+        val targetStatus = if (publishNow) "published" else "draft"
         executor.launch(
             scope = viewModelScope,
             actionKey = "create_grade_${courseId}_$studentId",
@@ -380,27 +394,38 @@ class AcademicViewModel @Inject constructor(
                     studentId = studentId,
                     numericScore = clamped,
                     letterGrade = letter,
+                    gradePoints = points,
+                    status = targetStatus,
+                    courseworkScore = cwClamped,
+                    finalScore = fnClamped,
                 )) {
                     is ApiResult.Success -> {
                         if (userSessionStore.currentGeneration() != opGeneration) return@launch
                         val dto = res.data
-                        val assessmentEn = dto.component_type?.takeIf { it.isNotBlank() } ?: "Coursework & Final"
+                        val resolvedStatus = SguBackendMapper.mapGradeStatus(dto.status ?: targetStatus)
+                        val assessmentEn = dto.component_type?.takeIf { it.isNotBlank() } ?: course.nameEn
+                        val savedCw = dto.coursework_score ?: cwClamped ?: 0.0
+                        val savedFn = dto.final_score ?: fnClamped ?: clamped
                         val row = StudentGradeRow(
                             id = dto.effectiveId,
                             courseId = courseId,
                             courseCode = course.code,
                             studentId = studentId,
-                            studentNameEn = rosterEntry?.nameEn ?: "",
-                            studentNameAr = rosterEntry?.nameAr ?: rosterEntry?.nameEn ?: "",
+                            studentNameEn = dto.student_name?.takeIf { it.isNotBlank() }
+                                ?: rosterEntry?.nameEn.orEmpty(),
+                            studentNameAr = dto.student_name_ar?.takeIf { it.isNotBlank() }
+                                ?: rosterEntry?.nameAr
+                                ?: dto.student_name?.takeIf { it.isNotBlank() }
+                                ?: rosterEntry?.nameEn.orEmpty(),
                             assessmentNameEn = assessmentEn,
                             assessmentNameAr = assessmentEn,
                             midtermScore = 0.0,
-                            courseworkScore = 0.0,
-                            finalScore = clamped,
+                            courseworkScore = savedCw,
+                            finalScore = savedFn,
                             totalScore = clamped,
                             maxScore = 100.0,
-                            letterGrade = letter,
-                            status = GradeStatus.DRAFT,
+                            letterGrade = dto.letter_grade?.takeIf { it.isNotBlank() } ?: letter,
+                            status = resolvedStatus,
                             lastModifiedByEn = actor.nameEn,
                             lastModifiedByAr = actor.nameAr,
                             updatedAt = formatNowLocalTimestamp(),
@@ -408,10 +433,75 @@ class AcademicViewModel @Inject constructor(
                         snapshotStore.update { data ->
                             data.copy(
                                 studentGradeRows = listOf(row) +
-                                    data.studentGradeRows.filterNot { it.id == row.id },
+                                    data.studentGradeRows.filterNot {
+                                        it.id == row.id ||
+                                            (it.courseId == courseId && it.studentId == studentId)
+                                    },
                             )
                         }
-                        setBanner("Grade saved as draft.", "تم حفظ الدرجة كمسودة.")
+                        if (resolvedStatus == GradeStatus.PUBLISHED) {
+                            setBanner("Grade saved and published.", "تم حفظ الدرجة ونشرها للطالب.")
+                        } else {
+                            setBanner("Grade saved as draft.", "تم حفظ الدرجة كمسودة.")
+                        }
+                        onComplete(true)
+                    }
+                    else -> {
+                        if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                        onComplete(false)
+                    }
+                }
+            } finally {
+                _uiState.update { it.copy(isMutating = false) }
+            }
+        }
+    }
+
+    /**
+     * Publishes an existing draft grade so it becomes visible to the student.
+     */
+    fun publishGrade(
+        gradeId: String,
+        onComplete: (Boolean) -> Unit = {},
+    ) {
+        val actor = userSessionStore.state.value.currentUser
+        if (!actor.role.canEnterGrades) {
+            setBanner(
+                "You do not have permission to publish grades.",
+                "لا تملك صلاحية نشر الدرجات.",
+                isError = true,
+            )
+            onComplete(false)
+            return
+        }
+        executor.launch(
+            scope = viewModelScope,
+            actionKey = "publish_grade_$gradeId",
+            isOffline = ::isOffline,
+            currentGeneration = userSessionStore::currentGeneration,
+            onOffline = { setOfflineBanner(); onComplete(false) },
+            onDuplicate = { onComplete(false) },
+        ) { opGeneration ->
+            _uiState.update { it.copy(isMutating = true) }
+            try {
+                when (val res = syncService!!.publishGrade(gradeId)) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
+                        snapshotStore.update { data ->
+                            data.copy(
+                                studentGradeRows = data.studentGradeRows.map { row ->
+                                    if (row.id == gradeId) {
+                                        row.copy(
+                                            status = GradeStatus.PUBLISHED,
+                                            updatedAt = formatNowLocalTimestamp(),
+                                        )
+                                    } else {
+                                        row
+                                    }
+                                },
+                            )
+                        }
+                        setBanner("Grade published to student.", "تم نشر الدرجة للطالب بنجاح.")
                         onComplete(true)
                     }
                     else -> {

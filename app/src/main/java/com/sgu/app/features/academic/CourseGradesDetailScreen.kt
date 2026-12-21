@@ -202,6 +202,17 @@ fun CourseGradesDetailScreen(
                                 ),
                                 color = MaterialTheme.colorScheme.primary
                             )
+                            if (grade.courseworkScore > 0.0 || grade.finalScore > 0.0) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = bi(
+                                        "Coursework: ${String.format(Locale.US, "%.1f", grade.courseworkScore)} / 40  •  Final: ${String.format(Locale.US, "%.1f", grade.finalScore)} / 60",
+                                        "أعمال السنة: ${String.format(Locale.US, "%.1f", grade.courseworkScore)} / 40  •  النهائي: ${String.format(Locale.US, "%.1f", grade.finalScore)} / 60"
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = surfaceColors.textSecondary
+                                )
+                            }
                             Spacer(modifier = Modifier.height(SguSpacing.xs))
                             LinearProgressIndicator(
                                 progress = { ratio },

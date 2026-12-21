@@ -192,10 +192,10 @@ internal fun buildUnifiedGradesView(
                     courseCode = code,
                     courseNameEn = nameEn,
                     courseNameAr = nameAr,
-                    labelEn = "Practical & coursework",
-                    labelAr = "العملي وأعمال السنة",
+                    labelEn = "Coursework (Year Work)",
+                    labelAr = "أعمال السنة (الأعمال الفصلية)",
                     score = row.courseworkScore,
-                    maxScore = row.maxScore.coerceAtLeast(row.courseworkScore).coerceAtLeast(1.0)
+                    maxScore = 40.0
                 )
             }
         }
