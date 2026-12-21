@@ -1,58 +1,27 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Campus Hub (Smart University Services) — Backend API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Laravel REST API for **Project 1: Campus Hub (Smart University Services)** supporting **Student**, **Instructor**, and **Admin** roles.
 
-## About Laravel
+## Implemented Scope (Strictly Per Project Specification)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Member 1 — Authentication & Profiles**: `POST /api/v1/auth/register`, `POST /api/v1/auth/login` (JWT), `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `GET/PUT /api/v1/users/me` (`GET/PATCH /api/v1/auth/me`), role middleware (`student`, `instructor`, `admin`).
+- **Member 2 — Announcements & Notifications**: CRUD `/api/v1/announcements`, filter by `courseId` / `facultyId` / `q`, read status (`POST /api/v1/announcements/{id}/read`), in-app & push notifications (`/api/v1/notifications`, `/api/v1/devices`).
+- **Member 3 — Timetable & Events**: `GET /api/v1/timetable` (`GET /api/v1/class-sessions`), CRUD `/api/v1/events`, `POST /api/v1/events/{id}/rsvp` (`going` / `not_going`), `GET /api/v1/me/events`.
+- **Member 4 — Courses & Materials**: `GET /api/v1/courses`, `/api/v1/courses/{id}/materials`, file upload (`/api/v1/media/*`), search & filter (`/api/v1/search`, `/api/v1/courses?q=`).
+- **Member 5 — Grades & Admin**: `GET/POST/PUT /api/v1/grades`, `POST /api/v1/grades/{id}/publish`, `/api/v1/admin/dashboard`, `/api/v1/analytics`, `/api/v1/admin/users`, `/api/v1/admin/courses`, `/api/v1/admin/enrollments`.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Quick Start
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate:fresh --seed
+php artisan test
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+## Demo Accounts (Password: `Password123!`)
 
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- **Admin**: `admin@sgu.edu.eg` (code: `100001`)
+- **Instructor**: `instructor@sgu.edu.eg` (code: `200001`)
+- **Student**: `student@sgu.edu.eg` (code: `260001`)
