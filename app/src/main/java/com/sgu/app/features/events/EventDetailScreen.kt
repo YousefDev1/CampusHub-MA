@@ -16,10 +16,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -56,6 +59,8 @@ import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.SguSurfaceTone
 import com.sgu.app.core.designsystem.theme.bi
 import com.sgu.app.core.model.UserRole
+import com.sgu.app.core.model.canManageEvents
+import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.SguAppState
 
 @Composable
@@ -73,8 +78,10 @@ fun EventDetailScreen(
         uiState.data.events.firstOrNull { it.id == eventId }
     }
     val isStudent = uiState.currentUser.role == UserRole.STUDENT
+    val canManage = uiState.currentUser.role.canManageEvents
 
     var showCancelRsvpDialog by rememberSaveable { mutableStateOf(false) }
+    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     val bannerText = if (isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
 
     Scaffold(
@@ -84,7 +91,25 @@ fun EventDetailScreen(
             SguTopBar(
                 title = bi("Event details", "تفاصيل الفعالية"),
                 onBack = { appState.navigateBack() },
-                backContentDescription = bi("Navigate back", "العودة")
+                backContentDescription = bi("Navigate back", "العودة"),
+                actions = {
+                    if (canManage && event != null) {
+                        IconButton(
+                            onClick = { appState.navigateTo(SguRoute.EventEditor(eventId)) }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = bi("Edit event", "تعديل الفعالية")
+                            )
+                        }
+                        IconButton(onClick = { showDeleteDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Filled.Delete,
+                                contentDescription = bi("Delete event", "حذف الفعالية")
+                            )
+                        }
+                    }
+                }
             )
         }
     ) { innerPadding ->
@@ -323,6 +348,25 @@ fun EventDetailScreen(
                 showCancelRsvpDialog = false
             },
             onDismiss = { showCancelRsvpDialog = false }
+        )
+    }
+
+    if (showDeleteDialog && event != null) {
+        SguConfirmationDialog(
+            title = bi("Delete event?", "حذف الفعالية؟"),
+            message = bi(
+                "\"${event.titleEn}\" will be permanently removed for all users.",
+                "سيتم حذف فعالية \"${event.titleAr}\" نهائياً لجميع المستخدمين."
+            ),
+            confirmLabel = bi("Delete", "حذف"),
+            isDestructive = true,
+            onConfirm = {
+                showDeleteDialog = false
+                eventsViewModel.deleteEvent(event.id) { ok ->
+                    if (ok) appState.navigateBack()
+                }
+            },
+            onDismiss = { showDeleteDialog = false }
         )
     }
 }

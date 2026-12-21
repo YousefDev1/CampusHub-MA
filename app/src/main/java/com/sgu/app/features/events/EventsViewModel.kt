@@ -5,9 +5,14 @@ import com.sgu.app.core.common.SguFeatureViewModel
 import com.sgu.app.core.data.SguRemoteSyncService
 import com.sgu.app.core.data.SguSnapshotStore
 import com.sgu.app.core.data.UserSessionStore
+import com.sgu.app.core.data.createEvent
+import com.sgu.app.core.data.deleteEvent
+import com.sgu.app.core.data.editEvent
+import com.sgu.app.core.data.mapper.MapperUtils
 import com.sgu.app.core.data.registerEvent
 import com.sgu.app.core.data.unregisterEvent
 import com.sgu.app.core.model.UserRole
+import com.sgu.app.core.model.canManageEvents
 import com.sgu.app.core.network.ApiResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.update
@@ -92,4 +97,139 @@ class EventsViewModel @Inject constructor(
             }
         }
     }
+
+    // -----------------------------------------------------------------------
+    // Authoring (Instructor / Admin)
+    // -----------------------------------------------------------------------
+
+    fun createEvent(
+        title: String,
+        description: String?,
+        location: String?,
+        startsAt: String,
+        endsAt: String?,
+        capacity: Int?,
+        onComplete: (Boolean) -> Unit,
+    ) {
+        if (!currentRoleCanManageEvents()) {
+            setBanner(
+                en = "You do not have permission to create events.",
+                ar = "لا تملك صلاحية إنشاء الفعاليات.",
+                isError = true,
+            )
+            onComplete(false)
+            return
+        }
+        launchGuardedAction(actionKey = "create_event") { service, opGeneration ->
+            when (
+                val res = service.createEvent(
+                    title = title,
+                    description = description,
+                    location = location,
+                    startsAt = startsAt,
+                    endsAt = endsAt,
+                    capacity = capacity,
+                )
+            ) {
+                is ApiResult.Success -> {
+                    if (userSessionStore.currentGeneration() != opGeneration) return@launchGuardedAction
+                    updateDataSnapshot(
+                        bannerEn = "Event created.",
+                        bannerAr = "تم إنشاء الفعالية.",
+                    ) { data ->
+                        data.copy(events = MapperUtils.upsertById(data.events, listOf(res.data), prependNew = true) { it.id })
+                    }
+                    onComplete(true)
+                }
+                else -> {
+                    if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                    onComplete(false)
+                }
+            }
+        }
+    }
+
+    fun updateEvent(
+        eventId: String,
+        title: String,
+        description: String?,
+        location: String?,
+        startsAt: String,
+        endsAt: String?,
+        capacity: Int?,
+        onComplete: (Boolean) -> Unit,
+    ) {
+        if (!currentRoleCanManageEvents()) {
+            setBanner(
+                en = "You do not have permission to edit events.",
+                ar = "لا تملك صلاحية تعديل الفعاليات.",
+                isError = true,
+            )
+            onComplete(false)
+            return
+        }
+        launchGuardedAction(actionKey = "edit_event_$eventId") { service, opGeneration ->
+            when (
+                val res = service.editEvent(
+                    id = eventId,
+                    title = title,
+                    description = description,
+                    location = location,
+                    startsAt = startsAt,
+                    endsAt = endsAt,
+                    capacity = capacity,
+                )
+            ) {
+                is ApiResult.Success -> {
+                    if (userSessionStore.currentGeneration() != opGeneration) return@launchGuardedAction
+                    updateDataSnapshot(
+                        bannerEn = "Event updated.",
+                        bannerAr = "تم تحديث الفعالية.",
+                    ) { data ->
+                        data.copy(
+                            events = data.events.map { if (it.id == eventId) res.data else it }
+                        )
+                    }
+                    onComplete(true)
+                }
+                else -> {
+                    if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                    onComplete(false)
+                }
+            }
+        }
+    }
+
+    fun deleteEvent(eventId: String, onComplete: (Boolean) -> Unit = {}) {
+        if (!currentRoleCanManageEvents()) {
+            setBanner(
+                en = "You do not have permission to delete events.",
+                ar = "لا تملك صلاحية حذف الفعاليات.",
+                isError = true,
+            )
+            onComplete(false)
+            return
+        }
+        launchGuardedAction(actionKey = "delete_event_$eventId") { service, opGeneration ->
+            when (val res = service.deleteEvent(eventId)) {
+                is ApiResult.Success -> {
+                    if (userSessionStore.currentGeneration() != opGeneration) return@launchGuardedAction
+                    updateDataSnapshot(
+                        bannerEn = "Event deleted.",
+                        bannerAr = "تم حذف الفعالية.",
+                    ) { data ->
+                        data.copy(events = data.events.filterNot { it.id == eventId })
+                    }
+                    onComplete(true)
+                }
+                else -> {
+                    if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                    onComplete(false)
+                }
+            }
+        }
+    }
+
+    private fun currentRoleCanManageEvents(): Boolean =
+        userSessionStore.state.value.currentUser.role.canManageEvents
 }

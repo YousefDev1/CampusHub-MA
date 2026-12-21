@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -75,6 +76,7 @@ import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.SguTheme
 import com.sgu.app.core.designsystem.theme.bi
 import com.sgu.app.core.model.SguEvent
+import com.sgu.app.core.model.canManageEvents
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.SguAppState
 
@@ -133,7 +135,20 @@ fun EventsListScreen(
                 onBack = if (uiState.backStack.size > 1) {
                     { appState.navigateBack() }
                 } else null,
-                backContentDescription = bi("Navigate back", "العودة")
+                backContentDescription = bi("Navigate back", "العودة"),
+                actions = {
+                    if (uiState.currentUser.role.canManageEvents) {
+                        IconButton(
+                            onClick = { appState.navigateTo(SguRoute.EventEditor()) },
+                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = bi("Create event", "إضافة فعالية")
+                            )
+                        }
+                    }
+                }
             )
         }
     ) { innerPadding ->
