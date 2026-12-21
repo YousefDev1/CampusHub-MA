@@ -108,10 +108,11 @@ class ProfileViewModel @Inject constructor(
 
         val current = _uiState.value.user
         val opGeneration = userSessionStore.currentGeneration()
-        val cleanName = current.nameEn
-        val cleanNameAr = current.nameAr.takeIf { it.isNotBlank() }
-        val cleanBioEn = bioEn.trim().ifBlank { bioAr.trim() }.takeIf { it.isNotBlank() }
-        val cleanBioAr = bioAr.trim().takeIf { it.isNotBlank() }
+        val cleanName = nameEn.trim().ifBlank { current.nameEn }
+        val cleanNameAr = nameAr.trim().ifBlank { cleanName }
+        // Empty string (not null) so the server actually clears a removed bio.
+        val cleanBioEn = bioEn.trim().ifBlank { bioAr.trim() }
+        val cleanBioAr = bioAr.trim()
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSavingProfile = true, bannerMessageEn = null, bannerMessageAr = null) }
@@ -120,7 +121,7 @@ class ProfileViewModel @Inject constructor(
                     val res = syncService.updateProfile(
                         name = cleanName,
                         nameAr = cleanNameAr,
-                        phone = phone.trim().takeIf { it.isNotBlank() },
+                        phone = phone.trim(),
                         bio = cleanBioEn,
                         bioAr = cleanBioAr,
                         timezone = current.timezone.takeIf { it.isNotBlank() },
@@ -132,15 +133,23 @@ class ProfileViewModel @Inject constructor(
                             return@launch
                         }
                         val serverUser = res.data.copy(
-                            bioAr = cleanBioAr ?: res.data.bioAr,
+                            bioAr = cleanBioAr,
                             gpa = res.data.gpa ?: current.gpa,
+                            facultyId = res.data.facultyId.ifBlank { current.facultyId },
+                            departmentId = res.data.departmentId.ifBlank { current.departmentId },
+                            employeeNumericId = res.data.employeeNumericId.ifBlank { current.employeeNumericId },
+                            facultyEn = res.data.facultyEn.ifBlank { current.facultyEn },
+                            facultyAr = res.data.facultyAr.ifBlank { current.facultyAr },
+                            departmentEn = res.data.departmentEn.ifBlank { current.departmentEn },
+                            departmentAr = res.data.departmentAr.ifBlank { current.departmentAr },
+                            universityId = res.data.universityId.ifBlank { current.universityId },
                             completedCredits = if (res.data.completedCredits > 0) res.data.completedCredits else current.completedCredits,
                             totalRequiredCredits = if (res.data.totalRequiredCredits > 0) res.data.totalRequiredCredits else current.totalRequiredCredits,
                             avatarLocalPath = current.avatarLocalPath,
                             avatarUrl = res.data.avatarUrl ?: current.avatarUrl,
                             preferredLocale = current.preferredLocale,
                             institutionNumericId = current.institutionNumericId,
-                            studentNumericId = current.studentNumericId,
+                            studentNumericId = current.studentNumericId.ifBlank { res.data.studentNumericId },
                         )
                         persistCachedUser(serverUser, expectedGeneration = opGeneration)
                         snapshotStore.update { data ->
@@ -284,6 +293,13 @@ class ProfileViewModel @Inject constructor(
                             preferredLocale = current.preferredLocale,
                             institutionNumericId = current.institutionNumericId,
                             studentNumericId = current.studentNumericId,
+                            facultyId = serverUser.facultyId.ifBlank { current.facultyId },
+                            departmentId = serverUser.departmentId.ifBlank { current.departmentId },
+                            employeeNumericId = serverUser.employeeNumericId.ifBlank { current.employeeNumericId },
+                            facultyEn = serverUser.facultyEn.ifBlank { current.facultyEn },
+                            facultyAr = serverUser.facultyAr.ifBlank { current.facultyAr },
+                            departmentEn = serverUser.departmentEn.ifBlank { current.departmentEn },
+                            departmentAr = serverUser.departmentAr.ifBlank { current.departmentAr },
                         )
                         persistCachedUser(updatedUser, expectedGeneration = opGeneration)
                         snapshotStore.update { data ->

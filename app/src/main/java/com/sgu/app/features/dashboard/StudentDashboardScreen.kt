@@ -543,18 +543,13 @@ private fun QuickAccessSection(
 ) {
     val surfaceColors = SguSurfaceTheme.colors
     val shortcuts = listOf(
-        QuickShortcutItem("Timetable", "الجدول", Icons.Default.CalendarMonth, SguRoute.Timetable),
-        QuickShortcutItem("Grades", "الدرجات", Icons.Default.CheckCircle, SguRoute.GradesOverview),
+        // Courses / Timetable / Grades live in the Academics tab - not repeated here.
         QuickShortcutItem("Announcements", "الإعلانات", Icons.AutoMirrored.Filled.Chat, SguRoute.AnnouncementsFeed),
-        QuickShortcutItem("Events", "الفعاليات", Icons.Default.Add, SguRoute.EventsList)
+        QuickShortcutItem("Events", "الفعاليات", Icons.Default.CalendarMonth, SguRoute.EventsList)
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
-        DashboardSectionHeader(
-            title = bi("Quick access", "الوصول السريع"),
-            actionLabel = bi("Courses", "المقررات"),
-            onAction = { onNavigate(SguRoute.CoursesList) }
-        )
+        SguSectionHeader(title = bi("Campus", "الحرم الجامعي"))
         SguCard(
             modifier = Modifier.fillMaxWidth(),
             tone = SguSurfaceTone.Regular,

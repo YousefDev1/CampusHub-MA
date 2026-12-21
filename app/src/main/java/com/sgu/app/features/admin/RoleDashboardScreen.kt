@@ -75,34 +75,15 @@ fun RoleDashboardScreen(
     }
 
     val destinations = when (role) {
+        // Users / Courses / Enrollments already live in the bottom bar and KPI tiles;
+        // list only the destinations that have no other entry point.
         UserRole.ADMIN -> listOf(
             QuickDestination(
-                titleEn = "Timetable Management",
-                titleAr = "إدارة الجدول الدراسي",
-                subtitleEn = "Schedule slots by faculty & detect room/time conflicts",
-                subtitleAr = "إضافة وتعديل وحذف المواعيد حسب الكلية مع فحص التعارضات",
+                titleEn = "Timetable",
+                titleAr = "الجدول الدراسي",
+                subtitleEn = "Add, edit or delete class slots per faculty",
+                subtitleAr = "إضافة وتعديل وحذف المواعيد حسب الكلية",
                 onClick = { appState.navigateTo(SguRoute.Timetable) },
-            ),
-            QuickDestination(
-                titleEn = "Courses & Archive",
-                titleAr = "المقررات والأرشيف",
-                subtitleEn = "Add, edit, soft-delete or restore archived courses (${data.archivedCourses.size})",
-                subtitleAr = "إدارة المقررات النشطة واستعادة المقررات المؤرشفة (${data.archivedCourses.size})",
-                onClick = { appState.selectBottomTab(SguRoute.AdminCourses) },
-            ),
-            QuickDestination(
-                titleEn = "Student Enrollments",
-                titleAr = "تسجيل الطلاب بالمقررات",
-                subtitleEn = "Enroll or drop students per course & faculty",
-                subtitleAr = "إضافة وإزالة الطلاب حسب المقرر والكلية",
-                onClick = { appState.selectBottomTab(SguRoute.AdminEnrollments) },
-            ),
-            QuickDestination(
-                titleEn = "Users & Access",
-                titleAr = "المستخدمون والصلاحيات",
-                subtitleEn = "Manage students, instructors, and suspend/activate accounts",
-                subtitleAr = "إدارة الطلاب والمعيدين وإيقاف أو تفعيل الحسابات",
-                onClick = { appState.selectBottomTab(SguRoute.AdminUsers) },
             ),
             QuickDestination(
                 titleEn = "Announcements",
@@ -121,32 +102,11 @@ fun RoleDashboardScreen(
         )
         UserRole.TEACHING_ASSISTANT -> listOf(
             QuickDestination(
-                titleEn = "My Courses & Materials",
-                titleAr = "مقرراتي والمحتوى",
-                subtitleEn = "Upload files, links & manage assigned courses",
-                subtitleAr = "رفع الملفات والروابط وإدارة المقررات المسندة",
-                onClick = { appState.selectBottomTab(SguRoute.InstructorCourses) },
-            ),
-            QuickDestination(
-                titleEn = "Coursework Grades",
-                titleAr = "رصد أعمال السنة",
-                subtitleEn = "Enter coursework scores (0–40) & publish",
-                subtitleAr = "إدخال درجات أعمال السنة (0–40) ونشرها",
-                onClick = { appState.selectBottomTab(SguRoute.InstructorGrades) },
-            ),
-            QuickDestination(
-                titleEn = "Teaching Timetable",
+                titleEn = "Timetable",
                 titleAr = "جدول المحاضرات",
-                subtitleEn = "View your weekly teaching schedule offline",
-                subtitleAr = "عرض جدولك الأسبوعي بدون إنترنت",
+                subtitleEn = "Your weekly teaching schedule",
+                subtitleAr = "جدولك الأسبوعي",
                 onClick = { appState.navigateTo(SguRoute.Timetable) },
-            ),
-            QuickDestination(
-                titleEn = "Announcements",
-                titleAr = "الإعلانات",
-                subtitleEn = "Post notices for your courses, department or faculty",
-                subtitleAr = "نشر إعلانات لمقرراتك أو قسمك أو كليتك",
-                onClick = { appState.selectBottomTab(SguRoute.AnnouncementsFeed) },
             ),
             QuickDestination(
                 titleEn = "Campus Events",
@@ -263,7 +223,7 @@ fun RoleDashboardScreen(
 
         item(key = "quick_nav_title") {
             Text(
-                text = bi("Quick Navigation", "الوصول السريع للأقسام"),
+                text = bi("More", "المزيد"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
