@@ -1,7 +1,6 @@
 package com.sgu.app.features.academic
 
-import java.util.Locale
-
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,7 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -22,28 +22,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.sgu.app.navigation.SguRoute
-import com.sgu.app.state.*
-import com.sgu.app.state.SguUiState
 import com.sgu.app.core.designsystem.components.buttons.SguOutlinedButton
-import com.sgu.app.core.designsystem.components.cards.SguSurfaceCard
-import com.sgu.app.core.designsystem.components.cards.SguCardVariant
-import com.sgu.app.core.designsystem.components.feedback.SguStateScaffold
 import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
-import com.sgu.app.core.designsystem.components.surfaces.SguCard
+import com.sgu.app.core.designsystem.components.feedback.SguStateScaffold
+import com.sgu.app.core.designsystem.components.feedback.SguTagChip
 import com.sgu.app.core.designsystem.components.navigation.SguTopBar
+import com.sgu.app.core.designsystem.theme.LocalBottomBarHeight
 import com.sgu.app.core.designsystem.theme.SguSpacing
-import com.sgu.app.core.designsystem.theme.SguSurfaceTone
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
-import com.sgu.app.core.designsystem.theme.SguSurfaceTypography
 import com.sgu.app.core.designsystem.theme.bi
-import kotlin.math.roundToInt
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.SguAppState
+import com.sgu.app.state.SguUiState
 
+/**
+ * Clean, minimal Course Grades Detail screen showing Coursework, Final, and Total scores.
+ */
 @Composable
 fun CourseGradesDetailScreen(
     courseId: String,
@@ -58,21 +55,6 @@ fun CourseGradesDetailScreen(
     }
     val courseGrades = remember(uiState.visibleGradesForCurrentUser, courseId) {
         uiState.visibleGradesForCurrentUser.filter { it.courseId == courseId }
-    }
-
-    val totalScore = courseGrades.sumOf { it.score }
-    val totalMax = courseGrades.sumOf { it.maxScore }.coerceAtLeast(1.0)
-    val totalWeight = courseGrades.sumOf { it.weightPercentage }
-    val avgPercent = when {
-        courseGrades.isEmpty() -> 0
-        totalWeight > 0 -> {
-            val weightedSum = courseGrades.sumOf { g ->
-                val pct = (g.score / g.maxScore.coerceAtLeast(1.0)) * 100.0
-                pct * g.weightPercentage
-            }
-            (weightedSum / totalWeight).roundToInt()
-        }
-        else -> ((totalScore / totalMax) * 100.0).roundToInt()
     }
 
     Scaffold(
@@ -98,17 +80,20 @@ fun CourseGradesDetailScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
             emptyTitle = bi("No grades released yet", "لم تُنشر درجات بعد"),
-            emptyDescription = bi("Published assessment scores for this course will appear here.", "ستظهر درجات التقييمات المنشورة لهذا المقرر هنا."),
+            emptyDescription = bi(
+                "Published grades for this course will appear here.",
+                "ستظهر الدرجات المنشورة لهذا المقرر هنا."
+            ),
             onRetry = { appState.refreshCurrentScreen() }
         ) {
             if (courseGrades.isEmpty()) {
                 EmptyStateView(
-                    title = bi("No published assessments yet", "لا توجد تقييمات منشورة بعد"),
+                    title = bi("No published grades yet", "لا توجد درجات منشورة بعد"),
                     description = bi(
-                        "Assessments for ${course?.code ?: "this course"} are still being graded or awaiting Academic Affairs publication.",
-                        "تقييمات هذا المقرر ما زالت قيد التصحيح أو في انتظار النشر من الشؤون الأكاديمية."
+                        "Grades for this course will appear here once published.",
+                        "ستظهر درجات هذا المقرر هنا فور نشرها."
                     ),
-                    actionLabel = bi("Open course details", "فتح تفاصيل المقرر"),
+                    actionLabel = bi("Open course", "فتح المقرر"),
                     onAction = { appState.navigateTo(SguRoute.CourseDetail(courseId)) },
                     modifier = Modifier.fillMaxSize()
                 )
@@ -116,161 +101,106 @@ fun CourseGradesDetailScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        horizontal = SguSpacing.screenHorizontal,
-                        vertical = SguSpacing.lg
+                        start = SguSpacing.screenHorizontal,
+                        end = SguSpacing.screenHorizontal,
+                        top = SguSpacing.sm,
+                        bottom = LocalBottomBarHeight.current + SguSpacing.xl
                     ),
-                    verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
+                    verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
                 ) {
-                    item(key = "course_grade_summary") {
-                        SguCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            tone = SguSurfaceTone.Hero
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    Text(
-                                        text = bi("Evaluated standing", "المستوى الحالي"),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = surfaceColors.textSecondary
-                                    )
-                                    Text(
-                                        text = "$avgPercent%",
-                                        style = SguSurfaceTypography.heroNumber.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                Surface(
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.primaryContainer
-                                ) {
-                                    Text(
-                                        text = courseGrades.first().letterGrade,
-                                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(SguSpacing.sm))
-                            Text(
-                                text = bi(
-                                    "Total: ${String.format(Locale.US, "%.1f", totalScore)} / ${String.format(Locale.US, "%.0f", totalMax)} pts",
-                                    "الإجمالي: ${String.format(Locale.US, "%.1f", totalScore)} / ${String.format(Locale.US, "%.0f", totalMax)} درجة"
-                                ),
-                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                color = surfaceColors.textSecondary
-                            )
-                        }
-                    }
-
-                    item(key = "assessments_section_title") {
-                        Text(
-                            text = bi("Detailed scores", "الدرجات التفصيلية"),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
                     items(courseGrades, key = { it.id }) { grade ->
-                        val ratio = (grade.score / grade.maxScore.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
-                        SguSurfaceCard(
+                        Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            variant = SguCardVariant.Elevated
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = if (isArabic) grade.assessmentNameAr else grade.assessmentNameEn,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(SguSpacing.sm))
-                            Text(
-                                text = "${String.format(Locale.US, "%.1f", grade.score)} / ${String.format(Locale.US, "%.0f", grade.maxScore)} (${grade.letterGrade})",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            if (grade.courseworkScore > 0.0 || grade.finalScore > 0.0) {
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = bi(
-                                        "Coursework: ${String.format(Locale.US, "%.1f", grade.courseworkScore)} / 40  •  Final: ${String.format(Locale.US, "%.1f", grade.finalScore)} / 60",
-                                        "أعمال السنة: ${String.format(Locale.US, "%.1f", grade.courseworkScore)} / 40  •  النهائي: ${String.format(Locale.US, "%.1f", grade.finalScore)} / 60"
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                    color = surfaceColors.textSecondary
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(SguSpacing.xs))
-                            LinearProgressIndicator(
-                                progress = { ratio },
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(7.dp)
-                                    .clip(MaterialTheme.shapes.extraLarge),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                strokeCap = StrokeCap.Butt
-                            )
-                            if (!grade.feedbackEn.isNullOrBlank()) {
-                                Spacer(modifier = Modifier.height(SguSpacing.md))
-                                Surface(
-                                    shape = MaterialTheme.shapes.small,
-                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                    modifier = Modifier.fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = if (isArabic) {
-                                            grade.feedbackAr ?: grade.feedbackEn
-                                        } else {
-                                            grade.feedbackEn
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(SguSpacing.md)
+                                        text = if (isArabic) grade.assessmentNameAr else grade.assessmentNameEn,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = surfaceColors.textPrimary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (grade.letterGrade.isNotBlank()) {
+                                        SguTagChip(
+                                            text = grade.letterGrade,
+                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                }
+
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                                if (grade.courseworkScore > 0.0) {
+                                    GradeScoreRow(
+                                        label = bi("Coursework", "أعمال السنة"),
+                                        value = "${formatCompactGrade(grade.courseworkScore)} / 40"
                                     )
                                 }
-                            }
-                            if (!grade.approvedByEn.isNullOrBlank()) {
-                                Spacer(modifier = Modifier.height(SguSpacing.sm))
-                                Text(
-                                    text = bi(
-                                        "Approved by ${grade.approvedByEn} · ${grade.updatedAt}",
-                                        "معتمد من ${grade.approvedByAr ?: grade.approvedByEn} · ${grade.updatedAt}"
-                                    ),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                if (grade.finalScore > 0.0) {
+                                    GradeScoreRow(
+                                        label = bi("Final Exam", "الامتحان النهائي"),
+                                        value = "${formatCompactGrade(grade.finalScore)} / 60"
+                                    )
+                                }
+                                GradeScoreRow(
+                                    label = bi("Total", "الإجمالي"),
+                                    value = "${formatCompactGrade(grade.score)} / ${formatCompactGrade(grade.maxScore)}",
+                                    highlight = true
                                 )
                             }
                         }
                     }
 
-                    item(key = "course_grades_actions") {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
-                        ) {
-                            SguOutlinedButton(
-                                text = bi("Open course", "فتح المقرر"),
-                                onClick = { appState.navigateTo(SguRoute.CourseDetail(courseId)) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
+                    item(key = "open_course_btn") {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        SguOutlinedButton(
+                            text = bi("Open course", "فتح المقرر"),
+                            onClick = { appState.navigateTo(SguRoute.CourseDetail(courseId)) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GradeScoreRow(
+    label: String,
+    value: String,
+    highlight: Boolean = false,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = if (highlight) FontWeight.Bold else FontWeight.Medium,
+                fontFeatureSettings = "tnum"
+            ),
+            color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+        )
     }
 }

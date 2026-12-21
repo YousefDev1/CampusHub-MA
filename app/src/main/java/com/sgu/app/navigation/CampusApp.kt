@@ -79,7 +79,6 @@ import com.sgu.app.core.designsystem.components.feedback.PermissionDeniedView
 import com.sgu.app.features.academic.CourseDetailScreen
 import com.sgu.app.features.academic.CourseGradesDetailScreen
 import com.sgu.app.features.academic.CoursesListScreen
-import com.sgu.app.features.academic.GradesCategoryDetailScreen
 import com.sgu.app.features.academic.GradesOverviewScreen
 import com.sgu.app.features.academic.MyCoursesScreen
 import com.sgu.app.features.announcements.AnnouncementDetailScreen
@@ -646,12 +645,8 @@ private fun SguRouteContent(
         // --------------------------------------------------------------------
         // Module E – Grades
         // --------------------------------------------------------------------
-        SguRoute.GradesOverview -> GradesOverviewScreen(uiState = uiState, appState = appState)
-        is SguRoute.GradesCategoryDetail -> GradesCategoryDetailScreen(
-            categoryKey = route.categoryKey,
-            uiState = uiState,
-            appState = appState
-        )
+        SguRoute.GradesOverview,
+        is SguRoute.GradesCategoryDetail -> GradesOverviewScreen(uiState = uiState, appState = appState)
         is SguRoute.CourseGradesDetail -> CourseGradesDetailScreen(
             courseId = route.courseId,
             uiState = uiState,

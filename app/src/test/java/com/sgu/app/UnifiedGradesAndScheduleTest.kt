@@ -4,8 +4,7 @@ import com.sgu.app.core.model.Course
 import com.sgu.app.core.model.GradeItem
 import com.sgu.app.core.model.GradeStatus
 import com.sgu.app.core.model.StudentGradeRow
-import com.sgu.app.core.model.TranscriptEntry
-import com.sgu.app.features.academic.buildUnifiedGradesView
+import com.sgu.app.features.academic.buildSimpleCourseGrades
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,7 +30,7 @@ class UnifiedGradesAndScheduleTest {
     )
 
     @Test
-    fun buildUnifiedGradesView_separatesMidtermPracticalAndTermGradesWithoutDuplicates() {
+    fun buildSimpleCourseGrades_mergesPublishedGradesAndHidesDraftsForStudents() {
         val courses = listOf(
             sampleCourse("c-1", "CS301", "Operating Systems", "نظم التشغيل", credits = 3),
             sampleCourse("c-2", "CS302", "Algorithms", "الخوارزميات", credits = 3),
@@ -40,24 +39,7 @@ class UnifiedGradesAndScheduleTest {
 
         val visibleGrades = listOf(
             GradeItem(
-                id = "g-mid",
-                courseId = "c-1",
-                courseCode = "CS301",
-                courseNameEn = "Operating Systems",
-                courseNameAr = "نظم التشغيل",
-                assessmentNameEn = "Midterm Exam",
-                assessmentNameAr = "امتحان الميدتيرم",
-                score = 26.0,
-                maxScore = 30.0,
-                weightPercentage = 30,
-                letterGrade = "A",
-                status = GradeStatus.PUBLISHED,
-                semesterEn = "Fall 2026",
-                semesterAr = "خريف 2026",
-                updatedAt = "2026-11-10"
-            ),
-            GradeItem(
-                id = "g-final-dup",
+                id = "g-1",
                 courseId = "c-3",
                 courseCode = "CS201",
                 courseNameEn = "Data Structures",
@@ -66,39 +48,14 @@ class UnifiedGradesAndScheduleTest {
                 assessmentNameAr = "هياكل البيانات",
                 score = 92.0,
                 maxScore = 100.0,
+                courseworkScore = 36.0,
+                finalScore = 56.0,
                 weightPercentage = 100,
                 letterGrade = "A",
                 status = GradeStatus.PUBLISHED,
                 semesterEn = "Spring 2026",
                 semesterAr = "ربيع 2026",
                 updatedAt = "2026-06-20"
-            )
-        )
-
-        val transcriptEntries = listOf(
-            TranscriptEntry(
-                id = "t-1",
-                semesterEn = "Spring 2026",
-                semesterAr = "ربيع 2026",
-                courseCode = "CS201",
-                courseNameEn = "Data Structures",
-                courseNameAr = "هياكل البيانات",
-                credits = 4,
-                letterGrade = "A",
-                gradePoints = 4.0,
-                semesterGpa = 3.85
-            ),
-            TranscriptEntry(
-                id = "t-2",
-                semesterEn = "Fall 2026",
-                semesterAr = "خريف 2026",
-                courseCode = "CS302",
-                courseNameEn = "Algorithms",
-                courseNameAr = "الخوارزميات",
-                credits = 3,
-                letterGrade = "B+",
-                gradePoints = 3.3,
-                semesterGpa = 3.3
             )
         )
 
@@ -112,11 +69,11 @@ class UnifiedGradesAndScheduleTest {
                 studentNameAr = "طالب",
                 assessmentNameEn = "Algorithms",
                 assessmentNameAr = "الخوارزميات",
-                midtermScore = 24.0,
-                courseworkScore = 18.0,
-                finalScore = 50.0,
-                totalScore = 92.0,
-                letterGrade = "A",
+                midtermScore = 0.0,
+                courseworkScore = 34.0,
+                finalScore = 51.0,
+                totalScore = 85.0,
+                letterGrade = "B+",
                 status = GradeStatus.PUBLISHED,
                 lastModifiedByEn = "Dr. Ahmed",
                 lastModifiedByAr = "د. أحمد",
@@ -132,10 +89,10 @@ class UnifiedGradesAndScheduleTest {
                 studentNameAr = "طالب",
                 assessmentNameEn = "Operating Systems",
                 assessmentNameAr = "نظم التشغيل",
-                midtermScore = 10.0,
+                midtermScore = 0.0,
                 courseworkScore = 15.0,
                 finalScore = 0.0,
-                totalScore = 25.0,
+                totalScore = 15.0,
                 letterGrade = "F",
                 status = GradeStatus.DRAFT,
                 lastModifiedByEn = "Dr. Ahmed",
@@ -144,43 +101,30 @@ class UnifiedGradesAndScheduleTest {
             )
         )
 
-        val result = buildUnifiedGradesView(
+        val result = buildSimpleCourseGrades(
             visibleGrades = visibleGrades,
-            transcriptEntries = transcriptEntries,
             studentGradeRows = studentRows,
             courses = courses,
-            currentTermLabel = "Fall 2026",
             isStudent = true
         )
 
-        // Midterm & Practical: 1 from visibleGrades (CS301) + 2 from published StudentGradeRow (CS302 midterm + practical)
-        assertEquals(3, result.midtermAndPractical.size)
-        assertTrue(result.midtermAndPractical.none { it.id.startsWith("sr-draft") })
-
-        // Term groups: Current term ("Fall 2026") ordered first, then "Spring 2026" without CS201 duplicated
-        assertEquals(2, result.termGroups.size)
-        assertEquals("Fall 2026", result.termGroups[0].termEn)
-        assertEquals(1, result.termGroups[0].courses.size)
-        assertEquals("CS302", result.termGroups[0].courses[0].courseCode)
-        assertEquals(3, result.termGroups[0].totalCredits)
-
-        assertEquals("Spring 2026", result.termGroups[1].termEn)
-        assertEquals(1, result.termGroups[1].courses.size)
-        assertEquals("CS201", result.termGroups[1].courses[0].courseCode)
-        assertEquals(4, result.termGroups[1].totalCredits)
+        assertEquals(2, result.size)
+        assertTrue(result.none { it.id == "sr-draft" })
+        assertEquals("CS201", result[0].courseCode)
+        assertEquals(36.0, result[0].courseworkScore, 0.01)
+        assertEquals(56.0, result[0].finalScore, 0.01)
+        assertEquals("CS302", result[1].courseCode)
+        assertEquals(34.0, result[1].courseworkScore, 0.01)
     }
 
     @Test
-    fun buildUnifiedGradesView_emptyInputs_returnsEmptySections() {
-        val result = buildUnifiedGradesView(
+    fun buildSimpleCourseGrades_emptyInputs_returnsEmptyList() {
+        val result = buildSimpleCourseGrades(
             visibleGrades = emptyList(),
-            transcriptEntries = emptyList(),
             studentGradeRows = emptyList(),
             courses = emptyList(),
-            currentTermLabel = "",
             isStudent = true
         )
-        assertTrue(result.midtermAndPractical.isEmpty())
-        assertTrue(result.termGroups.isEmpty())
+        assertTrue(result.isEmpty())
     }
 }
