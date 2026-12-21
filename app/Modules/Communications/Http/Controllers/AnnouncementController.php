@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Communications\Http\Controllers;
 
+use App\Modules\Academic\Application\Services\InstructorScopeService;
 use App\Modules\Communications\Application\Services\AnnouncementService;
 use App\Modules\Communications\Domain\Models\Announcement;
 use App\Modules\Communications\Http\Requests\StoreAnnouncementRequest;
@@ -64,6 +65,28 @@ class AnnouncementController extends BaseApiController
                 });
             });
 
+        $scopeService = app(InstructorScopeService::class);
+        if ($scopeService->isRestrictedInstructor($user)) {
+            $offeringIds = $scopeService->assignedOfferingIds($user);
+            $deptIds = $scopeService->assignedDepartmentIds($user);
+            $facultyIds = $scopeService->assignedFacultyIds($user);
+
+            $query->where(function ($sub) use ($user, $offeringIds, $deptIds, $facultyIds): void {
+                $sub->where('author_id', $user->id)
+                    ->orWhereIn('scope', ['institution', 'university']);
+
+                if ($offeringIds !== []) {
+                    $sub->orWhereIn('course_offering_id', $offeringIds);
+                }
+                if ($facultyIds !== []) {
+                    $sub->orWhereHas('audiences', fn ($aq) => $aq->where('target_type', 'faculty')->whereIn('target_id', $facultyIds));
+                }
+                if ($deptIds !== []) {
+                    $sub->orWhereHas('audiences', fn ($aq) => $aq->where('target_type', 'department')->whereIn('target_id', $deptIds));
+                }
+            });
+        }
+
         if ($user !== null) {
             $query->selectSub(
                 DB::table('announcement_reads')
@@ -94,6 +117,28 @@ class AnnouncementController extends BaseApiController
             ->when(! $isStaff, fn ($q) => $q->where('status', 'published'))
             ->where('public_id', $announcement);
 
+        $scopeService = app(InstructorScopeService::class);
+        if ($scopeService->isRestrictedInstructor($user)) {
+            $offeringIds = $scopeService->assignedOfferingIds($user);
+            $deptIds = $scopeService->assignedDepartmentIds($user);
+            $facultyIds = $scopeService->assignedFacultyIds($user);
+
+            $query->where(function ($sub) use ($user, $offeringIds, $deptIds, $facultyIds): void {
+                $sub->where('author_id', $user->id)
+                    ->orWhereIn('scope', ['institution', 'university']);
+
+                if ($offeringIds !== []) {
+                    $sub->orWhereIn('course_offering_id', $offeringIds);
+                }
+                if ($facultyIds !== []) {
+                    $sub->orWhereHas('audiences', fn ($aq) => $aq->where('target_type', 'faculty')->whereIn('target_id', $facultyIds));
+                }
+                if ($deptIds !== []) {
+                    $sub->orWhereHas('audiences', fn ($aq) => $aq->where('target_type', 'department')->whereIn('target_id', $deptIds));
+                }
+            });
+        }
+
         if ($user !== null) {
             $query->selectSub(
                 DB::table('announcement_reads')
@@ -112,11 +157,20 @@ class AnnouncementController extends BaseApiController
     public function store(StoreAnnouncementRequest $request): JsonResponse
     {
         $user = $request->user();
+        $data = $request->validated();
+
+        $scopeService = app(InstructorScopeService::class);
+        if ($scopeService->isRestrictedInstructor($user)) {
+            $scopeError = $this->validateInstructorScope($user, $data, $scopeService);
+            if ($scopeError !== null) {
+                return $this->error($scopeError, 403, 'FORBIDDEN_SCOPE');
+            }
+        }
 
         $announcement = $this->announcementService->create(
             institutionId: (int) $user->institution_id,
             authorId: (int) $user->id,
-            data: $request->validated(),
+            data: $data,
         );
 
         return $this->created(new AnnouncementResource($announcement));
@@ -220,5 +274,57 @@ class AnnouncementController extends BaseApiController
     private function isAdmin(?User $user): bool
     {
         return $user !== null && $user->hasRole('admin');
+    }
+
+    /**
+     * Ensures instructors can only publish announcements to their own assigned courses,
+     * department(s), or faculty — never university-wide or to other faculties/departments/courses.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function validateInstructorScope(User $user, array $data, InstructorScopeService $scopeService): ?string
+    {
+        $scope = strtolower((string) ($data['scope'] ?? ''));
+        $offeringId = isset($data['course_offering_id']) ? (int) $data['course_offering_id'] : null;
+        $departmentId = isset($data['department_id']) ? (int) $data['department_id'] : null;
+        $facultyId = isset($data['faculty_id']) ? (int) $data['faculty_id'] : null;
+
+        if ($scope === '' && $offeringId !== null) {
+            $scope = 'course';
+        } elseif ($scope === '' && $departmentId !== null) {
+            $scope = 'department';
+        } elseif ($scope === '' && $facultyId !== null) {
+            $scope = 'faculty';
+        }
+
+        if ($scope === '' || in_array($scope, ['institution', 'university'], true)) {
+            return 'Instructors can only post announcements to their assigned courses, department, or faculty.';
+        }
+
+        if ($scope === 'course') {
+            if (! $offeringId || ! $scopeService->canAccessOffering($user, $offeringId)) {
+                return 'You can only post course announcements for courses assigned to you.';
+            }
+
+            return null;
+        }
+
+        if ($scope === 'department') {
+            if (! $departmentId || ! in_array($departmentId, $scopeService->assignedDepartmentIds($user), true)) {
+                return 'You can only post department announcements for your own department.';
+            }
+
+            return null;
+        }
+
+        if ($scope === 'faculty') {
+            if (! $facultyId || ! in_array($facultyId, $scopeService->assignedFacultyIds($user), true)) {
+                return 'You can only post faculty announcements for your own faculty.';
+            }
+
+            return null;
+        }
+
+        return 'Invalid announcement scope for instructor.';
     }
 }

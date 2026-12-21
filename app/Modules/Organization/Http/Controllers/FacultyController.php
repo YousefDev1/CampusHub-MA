@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Organization\Http\Controllers;
 
+use App\Modules\Academic\Application\Services\InstructorScopeService;
 use App\Modules\Organization\Domain\Models\Faculty;
 use App\Modules\Organization\Http\Resources\FacultyResource;
 use App\Shared\Http\Controllers\BaseApiController;
@@ -14,8 +15,21 @@ final class FacultyController extends BaseApiController
 {
     public function index(Request $request): JsonResponse
     {
+        $user = $request->user();
         $perPage = min(100, max(1, $request->integer('per_page', 50)));
-        $faculties = Faculty::query()->latest('id')->paginate($perPage);
+        $query = Faculty::query();
+
+        $scopeService = app(InstructorScopeService::class);
+        if ($scopeService->isRestrictedInstructor($user)) {
+            $facultyIds = $scopeService->assignedFacultyIds($user);
+            if ($facultyIds !== []) {
+                $query->whereIn('id', $facultyIds);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
+        }
+
+        $faculties = $query->latest('id')->paginate($perPage);
 
         return $this->paginated($faculties, FacultyResource::class);
     }

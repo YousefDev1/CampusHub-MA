@@ -9,6 +9,7 @@ use App\Modules\Academic\Domain\Models\CourseInstructor;
 use App\Modules\Academic\Domain\Models\CourseSection;
 use App\Modules\Identity\Domain\Models\Employee;
 use App\Modules\Identity\Domain\Models\User;
+use Illuminate\Support\Facades\DB;
 
 final class InstructorScopeService
 {
@@ -89,5 +90,50 @@ final class InstructorScopeService
         }
 
         return in_array($sectionId, $this->assignedSectionIds($user), true);
+    }
+
+    /**
+     * Returns unique department IDs derived from the instructor's assigned courses.
+     *
+     * @return list<int>
+     */
+    public function assignedDepartmentIds(User $user): array
+    {
+        $offeringIds = $this->assignedOfferingIds($user);
+        if ($offeringIds === []) {
+            return [];
+        }
+
+        return DB::table('course_offerings')
+            ->join('courses', 'courses.id', '=', 'course_offerings.course_id')
+            ->whereIn('course_offerings.id', $offeringIds)
+            ->whereNotNull('courses.department_id')
+            ->distinct()
+            ->pluck('courses.department_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Returns unique faculty IDs for the instructor's department(s) and assigned courses.
+     *
+     * @return list<int>
+     */
+    public function assignedFacultyIds(User $user): array
+    {
+        $deptIds = $this->assignedDepartmentIds($user);
+        if ($deptIds === []) {
+            return [];
+        }
+
+        return DB::table('departments')
+            ->whereIn('id', $deptIds)
+            ->whereNotNull('faculty_id')
+            ->distinct()
+            ->pluck('faculty_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->values()
+            ->all();
     }
 }
