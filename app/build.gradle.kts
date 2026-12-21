@@ -16,7 +16,7 @@ android {
     targetSdk = 36
     versionCode = 58
     versionName = "1.2.0"
-    buildConfigField("String", "API_BASE_URL", "\"https://ro2ya-tech.com/api/v1\"")
+    buildConfigField("String", "API_BASE_URL", "\"https://ma.ro2ya-tech.com/api/v1\"")
   }
 
   val releaseKeystorePath = providers.environmentVariable("RELEASE_KEYSTORE_PATH").orNull?.takeIf { it.isNotBlank() }
@@ -107,6 +107,7 @@ dependencies {
 
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
+  implementation(libs.androidx.navigation.compose)
 
   implementation(libs.androidx.compose.foundation)
   implementation(libs.androidx.compose.ui)
