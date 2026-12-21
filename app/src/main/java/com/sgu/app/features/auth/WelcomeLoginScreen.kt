@@ -119,14 +119,6 @@ fun WelcomeLoginScreen(
     val isDark = uiState.isDarkTheme || MaterialTheme.colorScheme.background.luminance() < 0.5f
     val surfaceColors = SguSurfaceTheme.colors
 
-    var dismissedStateChallenge by remember(uiState.pendingTwoFactorChallengeToken) { mutableStateOf(false) }
-    LaunchedEffect(uiState.pendingTwoFactorChallengeToken) {
-        val token = uiState.pendingTwoFactorChallengeToken
-        if (!token.isNullOrBlank() && !dismissedStateChallenge && authUiState.pendingTwoFactorChallengeToken.isNullOrBlank()) {
-            authViewModel.attachTwoFactorChallenge(token)
-        }
-    }
-
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -854,69 +846,6 @@ fun WelcomeLoginScreen(
                 }
 
                 null -> Unit
-            }
-
-            // Two-Factor Authentication (2FA) Login Challenge Sheet
-            if (!authUiState.pendingTwoFactorChallengeToken.isNullOrBlank()) {
-                var totpCode by remember(authUiState.pendingTwoFactorChallengeToken) { mutableStateOf("") }
-                SguModalBottomSheet(
-                    onDismissRequest = {
-                        if (!isLoading) {
-                            dismissedStateChallenge = true
-                            authViewModel.cancelTwoFactorChallenge()
-                        }
-                    },
-                    title = bi("Two-Factor Verification", "التحقق الثنائي (2FA)"),
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            text = bi(
-                                "Enter the 6-digit verification code from your authenticator app to finish signing in.",
-                                "أدخل رمز التحقق المكوّن من 6 أرقام من تطبيق المصادقة لإتمام تسجيل الدخول.",
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = surfaceColors.textSecondary,
-                        )
-                        LoginCompactField(
-                            value = totpCode,
-                            onValueChange = { raw ->
-                                totpCode = raw.filter { it.isDigit() }.take(6)
-                                authViewModel.clearAuthError()
-                            },
-                            placeholder = bi("6-digit code (e.g. 123456)", "رمز من 6 أرقام (مثال: 123456)"),
-                            isError = !authError.isNullOrBlank(),
-                            isDark = isDark,
-                            leadingIcon = Icons.Default.VerifiedUser,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Number,
-                                imeAction = ImeAction.Done,
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onDone = {
-                                    if (!isLoading && totpCode.length == 6) {
-                                        authViewModel.submitTwoFactorLoginCode(totpCode)
-                                    }
-                                },
-                            ),
-                        )
-                        if (!authError.isNullOrBlank()) {
-                            InlineFeedbackBanner(
-                                message = authError,
-                                isError = true,
-                            )
-                        }
-                        SguPrimaryButton(
-                            text = if (isLoading) {
-                                bi("Verifying...", "جاري التحقق...")
-                            } else {
-                                bi("Verify & Sign In", "تأكيد وتسجيل الدخول")
-                            },
-                            onClick = { authViewModel.submitTwoFactorLoginCode(totpCode) },
-                            enabled = !isLoading && totpCode.length == 6,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
             }
         }
     }

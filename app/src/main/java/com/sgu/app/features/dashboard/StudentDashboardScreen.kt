@@ -372,8 +372,13 @@ private fun StudentIdentityHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            val subtitleText = if (universityId.isNotBlank()) {
+                bi("ID $universityId · $semesterLabel", "الرقم $universityId · $semesterLabel")
+            } else {
+                semesterLabel
+            }
             Text(
-                text = bi("ID $universityId · $semesterLabel", "الرقم $universityId · $semesterLabel"),
+                text = subtitleText,
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = SguSurfaceTheme.colors.textSecondary,
                 maxLines = 1,
@@ -381,12 +386,6 @@ private fun StudentIdentityHeader(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(SguSpacing.xs)) {
-            SguIconButton(
-                onClick = onSearchClick,
-                icon = Icons.Rounded.Search,
-                contentDescription = bi("Global search", "البحث الشامل"),
-                shape = CircleShape
-            )
             Box {
                 SguIconButton(
                     onClick = onServicesHubClick,

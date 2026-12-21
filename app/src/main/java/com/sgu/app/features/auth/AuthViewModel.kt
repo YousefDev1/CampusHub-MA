@@ -22,9 +22,8 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 /**
- * Focused authentication and password-recovery ViewModel for SGU.
- * Coordinates credential login, 2FA login challenge completion,
- * and forgot-password / OTP / reset flows while keeping [UserSessionStore] and
+ * Focused authentication ViewModel for SGU.
+ * Coordinates credential login and registration while keeping [UserSessionStore] and
  * [SguSnapshotStore] synchronized via [SessionLifecycleSignal.RefreshFullSnapshot].
  */
 @HiltViewModel
@@ -48,9 +47,6 @@ class AuthViewModel @Inject constructor(
 
     private val inFlightActionKeys = ConcurrentHashMap.newKeySet<String>()
 
-    @Volatile
-    private var pendingResetOtp: String = ""
-
     private val _uiState = MutableStateFlow(
         AuthUiState(isOffline = userSessionStore.state.value.isOffline)
     )
@@ -69,17 +65,7 @@ class AuthViewModel @Inject constructor(
             userSessionStore.signals.collect { signal ->
                 if (signal.authGeneration != userSessionStore.currentGeneration()) return@collect
                 when (signal) {
-                    is SessionLifecycleSignal.RequireTwoFactorChallenge -> {
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                authError = null,
-                                pendingTwoFactorChallengeToken = signal.challengeToken,
-                            )
-                        }
-                    }
                     is SessionLifecycleSignal.RequestLogout -> {
-                        pendingResetOtp = ""
                         _uiState.update {
                             AuthUiState(isOffline = userSessionStore.state.value.isOffline)
                         }
@@ -95,30 +81,8 @@ class AuthViewModel @Inject constructor(
     private fun isNetworkOffline(): Boolean =
         userSessionStore.state.value.isOffline || (syncService?.isNetworkAvailable() == false)
 
-    internal fun attachTwoFactorChallenge(challengeToken: String) {
-        if (challengeToken.isBlank()) return
-        _uiState.update { current ->
-            if (current.pendingTwoFactorChallengeToken == challengeToken) current
-            else current.copy(
-                isLoading = false,
-                authError = null,
-                pendingTwoFactorChallengeToken = challengeToken,
-            )
-        }
-    }
-
     fun clearAuthError() {
         _uiState.update { it.copy(authError = null) }
-    }
-
-    fun cancelTwoFactorChallenge() {
-        _uiState.update {
-            it.copy(
-                pendingTwoFactorChallengeToken = null,
-                authError = null,
-                isLoading = false,
-            )
-        }
     }
 
     fun loginWithCredentials(
@@ -188,16 +152,6 @@ class AuthViewModel @Inject constructor(
                     }
                     is ApiResult.HttpError -> {
                         if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                        if (result.code == "TWO_FACTOR_REQUIRED") {
-                            _uiState.update {
-                                it.copy(
-                                    isLoading = false,
-                                    authError = null,
-                                    pendingTwoFactorChallengeToken = result.message,
-                                )
-                            }
-                            return@launch
-                        }
                         val isUserCodeRequired = result.statusCode == 422 &&
                             result.message.contains("user code", ignoreCase = true)
                         val msgEn = when {
@@ -242,98 +196,6 @@ class AuthViewModel @Inject constructor(
             }
         }
         return true
-    }
-
-    fun submitTwoFactorLoginCode(
-        code: String,
-        onSuccess: () -> Unit = {},
-    ) {
-        val challengeToken = _uiState.value.pendingTwoFactorChallengeToken
-        if (challengeToken.isNullOrBlank()) return
-        val cleanCode = code.trim()
-        if (cleanCode.length < 6) {
-            _uiState.update {
-                it.copy(
-                    authError = if (isArabic()) {
-                        "أدخل رمز التحقق المكوّن من 6 أرقام."
-                    } else {
-                        "Enter the 6-digit verification code."
-                    }
-                )
-            }
-            return
-        }
-        if (isNetworkOffline()) {
-            _uiState.update {
-                it.copy(
-                    isOffline = true,
-                    authError = if (isArabic()) {
-                        "تعذر الاتصال بالخادم. تحقق من الإنترنت وحاول مجدداً."
-                    } else {
-                        "Unable to reach server. Check your connection and try again."
-                    }
-                )
-            }
-            return
-        }
-        val service = syncService ?: return
-        if (!inFlightActionKeys.add("submit_2fa")) return
-
-        _uiState.update { it.copy(isLoading = true, authError = null) }
-        viewModelScope.launch {
-            try {
-                val opGeneration = userSessionStore.incrementGeneration()
-                when (
-                    val result = service.completeTwoFactorLogin(
-                        challengeToken = challengeToken,
-                        code = cleanCode,
-                        deviceId = userSessionStore.sessionDeviceId,
-                        deviceName = "SGU Mobile Android",
-                    )
-                ) {
-                    is ApiResult.Success -> {
-                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                        completeHydratedSignIn(service, result.data, opGeneration)
-                        onSuccess()
-                    }
-                    is ApiResult.HttpError -> {
-                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                        val msgEn = ApiResult.sanitizeUserMessage(
-                            result.message,
-                            "Invalid verification code. Please try again.",
-                        )
-                        val msgAr = if (result.statusCode in listOf(401, 422)) {
-                            "رمز التحقق غير صحيح أو منتهي الصلاحية. حاول مرة أخرى."
-                        } else {
-                            msgEn
-                        }
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                authError = if (isArabic()) msgAr else msgEn,
-                            )
-                        }
-                    }
-                    is ApiResult.NetworkError -> {
-                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                isOffline = true,
-                                authError = if (isArabic()) {
-                                    "تعذر الاتصال بالخادم. تحقق من الإنترنت وحاول مجدداً."
-                                } else {
-                                    "Unable to reach server. Check your connection and try again."
-                                }
-                            )
-                        }
-                    }
-                }
-            } finally {
-                inFlightActionKeys.remove("submit_2fa")
-                _uiState.update { if (it.isLoading) it.copy(isLoading = false) else it }
-            }
-        }
     }
 
     fun registerAccount(
@@ -445,132 +307,6 @@ class AuthViewModel @Inject constructor(
         }
     }
 
-    fun verifyOtp(
-        code: String,
-        onSuccess: () -> Unit = {},
-    ) {
-        val trimmedCode = code.trim()
-        if (trimmedCode.length < 4) {
-            val en = "Enter the verification code."
-            val ar = "أدخل رمز التحقق."
-            _uiState.update { it.copy(authError = if (isArabic()) ar else en) }
-            userSessionStore.postBanner(en, ar, isError = true)
-            return
-        }
-        val service = syncService
-        if (service == null) {
-            val en = "Backend connection is not configured."
-            val ar = "الاتصال بالخادم غير مُعدّ."
-            _uiState.update { it.copy(authError = if (isArabic()) ar else en) }
-            userSessionStore.postBanner(en, ar, isError = true)
-            return
-        }
-        if (isNetworkOffline()) {
-            val en = "No internet connection. Check your network and try again."
-            val ar = "لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى."
-            _uiState.update { it.copy(isOffline = true, authError = if (isArabic()) ar else en) }
-            userSessionStore.postBanner(en, ar, isError = true)
-            return
-        }
-        val email = _uiState.value.pendingResetEmail
-        val actionKey = "verify_otp_$email"
-        if (!inFlightActionKeys.add(actionKey)) return
-
-        val opGeneration = userSessionStore.currentGeneration()
-        _uiState.update { it.copy(isLoading = true, authError = null, isOffline = false) }
-        viewModelScope.launch {
-            try {
-                when (val res = service.verifyOtp(email, trimmedCode)) {
-                    is ApiResult.Success -> {
-                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                        pendingResetOtp = trimmedCode
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                pendingResetToken = res.data.reset_token.orEmpty(),
-                                authError = null,
-                            )
-                        }
-                        onSuccess()
-                    }
-                    else -> {
-                        if (userSessionStore.currentGeneration() == opGeneration) {
-                            handleRecoveryFailure(res)
-                        }
-                    }
-                }
-            } finally {
-                inFlightActionKeys.remove(actionKey)
-                _uiState.update { if (it.isLoading) it.copy(isLoading = false) else it }
-            }
-        }
-    }
-
-    fun resetPassword(
-        newPassword: String,
-        onSuccess: () -> Unit = {},
-    ) {
-        if (newPassword.length < 8) {
-            val en = "Password must be at least 8 characters."
-            val ar = "يجب أن تكون كلمة المرور 8 أحرف على الأقل."
-            _uiState.update { it.copy(authError = if (isArabic()) ar else en) }
-            userSessionStore.postBanner(en, ar, isError = true)
-            return
-        }
-        val service = syncService
-        if (service == null) {
-            val en = "Backend connection is not configured."
-            val ar = "الاتصال بالخادم غير مُعدّ."
-            _uiState.update { it.copy(authError = if (isArabic()) ar else en) }
-            userSessionStore.postBanner(en, ar, isError = true)
-            return
-        }
-        if (isNetworkOffline()) {
-            val en = "No internet connection. Check your network and try again."
-            val ar = "لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى."
-            _uiState.update { it.copy(isOffline = true, authError = if (isArabic()) ar else en) }
-            userSessionStore.postBanner(en, ar, isError = true)
-            return
-        }
-        val actionKey = "reset_pw"
-        if (!inFlightActionKeys.add(actionKey)) return
-
-        val opGeneration = userSessionStore.currentGeneration()
-        val resetToken = _uiState.value.pendingResetToken.ifBlank { pendingResetOtp }
-        _uiState.update { it.copy(isLoading = true, authError = null, isOffline = false) }
-        viewModelScope.launch {
-            try {
-                when (val res = service.resetPassword(resetToken, newPassword)) {
-                    is ApiResult.Success -> {
-                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
-                        pendingResetOtp = ""
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                pendingResetToken = "",
-                                authError = null,
-                            )
-                        }
-                        userSessionStore.postBanner(
-                            en = "Password updated. Sign in with your new credentials.",
-                            ar = "تم تحديث كلمة المرور. سجل الدخول ببياناتك الجديدة.",
-                            isError = false,
-                        )
-                        onSuccess()
-                    }
-                    else -> {
-                        if (userSessionStore.currentGeneration() == opGeneration) {
-                            handleRecoveryFailure(res)
-                        }
-                    }
-                }
-            } finally {
-                inFlightActionKeys.remove(actionKey)
-                _uiState.update { if (it.isLoading) it.copy(isLoading = false) else it }
-            }
-        }
-    }
-
     private suspend fun completeHydratedSignIn(
         service: SguRemoteSyncService,
         hydration: SyncHydrationResult,
@@ -604,46 +340,12 @@ class AuthViewModel @Inject constructor(
                 authGeneration = opGeneration,
             )
         )
-        userSessionStore.postBanner(
-            en = "Welcome back, ${userWithAvatar.nameEn}.",
-            ar = "مرحباً بعودتك، ${userWithAvatar.nameAr}.",
-            isError = false,
-        )
         _uiState.update {
             it.copy(
                 isLoading = false,
                 isOffline = false,
                 authError = null,
-                pendingTwoFactorChallengeToken = null,
             )
         }
-    }
-
-    private fun handleRecoveryFailure(result: ApiResult<*>) {
-        val isNetErr = result is ApiResult.NetworkError
-        val msgEn = when (result) {
-            is ApiResult.HttpError -> ApiResult.sanitizeUserMessage(result.message, "Request failed (${result.statusCode}).")
-            is ApiResult.NetworkError -> ApiResult.sanitizeUserMessage(
-                result.message,
-                "Unable to connect. Please check your internet connection.",
-            )
-            is ApiResult.Success -> return
-        }
-        val msgAr = when (result) {
-            is ApiResult.HttpError -> ApiResult.sanitizeUserMessage(
-                result.message,
-                "تعذر تنفيذ الطلب (${result.statusCode}).",
-            )
-            is ApiResult.NetworkError -> "تعذر الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى."
-            is ApiResult.Success -> return
-        }
-        _uiState.update {
-            it.copy(
-                isLoading = false,
-                isOffline = isNetErr,
-                authError = if (isArabic()) msgAr else msgEn,
-            )
-        }
-        userSessionStore.postBanner(msgEn, msgAr, isError = true)
     }
 }
