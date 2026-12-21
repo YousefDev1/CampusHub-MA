@@ -116,6 +116,7 @@ fun CourseDetailScreen(
     }
     var selectedTab by rememberSaveable(courseId) { mutableIntStateOf(0) }
     var selectedMaterial by remember { mutableStateOf<CourseMaterial?>(null) }
+    var inAppViewerPayload by remember { mutableStateOf<InAppViewerPayload?>(null) }
     var materialInfoBanner by remember { mutableStateOf<String?>(null) }
     var materialQuery by rememberSaveable(courseId) { mutableStateOf("") }
 
@@ -447,10 +448,32 @@ fun CourseDetailScreen(
             }
             Spacer(modifier = Modifier.height(SguSpacing.lg))
 
+            val displayTitle = if (isArabic) liveMaterial.titleAr else liveMaterial.titleEn
+            val fileName = liveMaterial.uploadedByEn.ifBlank { liveMaterial.titleEn }
+
+            SguPrimaryButton(
+                text = bi("Open in App", "فتح داخل التطبيق"),
+                loading = isOpeningFile,
+                enabled = !isOpeningFile,
+                onClick = {
+                    resolveUrlAndRun { url ->
+                        isOpeningFile = false
+                        selectedMaterial = null
+                        inAppViewerPayload = InAppViewerPayload(
+                            title = displayTitle,
+                            url = url,
+                            preferredFileName = fileName,
+                            isLink = isLinkMaterial,
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(SguSpacing.sm))
+
             if (isLinkMaterial) {
-                SguPrimaryButton(
-                    text = bi("Open link", "فتح الرابط"),
-                    loading = isOpeningFile,
+                SguSecondaryButton(
+                    text = bi("Open Externally", "فتح خارجياً"),
                     enabled = !isOpeningFile,
                     onClick = {
                         resolveUrlAndRun { url ->
@@ -465,10 +488,8 @@ fun CourseDetailScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
             } else {
-                val fileName = liveMaterial.uploadedByEn.ifBlank { liveMaterial.titleEn }
-                SguPrimaryButton(
-                    text = bi("Open file", "فتح الملف"),
-                    loading = isOpeningFile,
+                SguSecondaryButton(
+                    text = bi("Open Externally", "فتح خارجياً"),
                     enabled = !isOpeningFile,
                     onClick = {
                         resolveUrlAndRun { url ->
@@ -482,8 +503,8 @@ fun CourseDetailScreen(
                                 isOpeningFile = false
                                 if (result.isFailure) {
                                     materialInfoBanner = bi(
-                                        "Could not open file. Try downloading it instead.",
-                                        "تعذر فتح الملف مباشرة. جرّب تحميله على الجهاز.",
+                                        "Could not open file externally. Try downloading it instead.",
+                                        "تعذر فتح الملف خارجياً. جرّب تحميله على الجهاز.",
                                         isArabic = isArabic
                                     )
                                 }
@@ -494,15 +515,15 @@ fun CourseDetailScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(SguSpacing.sm))
-                SguSecondaryButton(
-                    text = bi("Download to device", "تحميل على الجهاز"),
+                SguOutlinedButton(
+                    text = bi("Download to Device", "تحميل على الجهاز"),
                     enabled = !isOpeningFile,
                     onClick = {
                         resolveUrlAndRun { url ->
                             val res = MaterialFileActions.enqueueDeviceDownload(
                                 context = context,
                                 url = url,
-                                title = if (isArabic) liveMaterial.titleAr else liveMaterial.titleEn,
+                                title = displayTitle,
                                 preferredFileName = fileName,
                             )
                             isOpeningFile = false
@@ -522,6 +543,28 @@ fun CourseDetailScreen(
                 )
             }
         }
+    }
+
+    inAppViewerPayload?.let { payload ->
+        InAppMaterialViewerDialog(
+            payload = payload,
+            isArabic = isArabic,
+            onDismiss = { inAppViewerPayload = null },
+            onOpenExternally = {
+                inAppViewerPayload = null
+                if (payload.isLink) {
+                    MaterialFileActions.openExternalLink(context, payload.url)
+                } else {
+                    scope.launch {
+                        MaterialFileActions.downloadAndOpenInViewer(
+                            context = context,
+                            url = payload.url,
+                            preferredFileName = payload.preferredFileName,
+                        )
+                    }
+                }
+            },
+        )
     }
 
     // Instructor / Admin material upload sheet

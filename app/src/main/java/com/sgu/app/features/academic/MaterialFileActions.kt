@@ -13,6 +13,12 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
+internal data class CachedMaterialFile(
+    val file: File,
+    val fileName: String,
+    val mimeType: String,
+)
+
 internal object MaterialFileActions {
 
     private fun sanitizeFileName(raw: String, fallbackExt: String = "bin"): String {
@@ -33,11 +39,12 @@ internal object MaterialFileActions {
             "pdf" -> "application/pdf"
             "png" -> "image/png"
             "jpg", "jpeg" -> "image/jpeg"
+            "webp" -> "image/webp"
             "doc" -> "application/msword"
             "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             "ppt", "pptx" -> "application/vnd.ms-powerpoint"
             "xls", "xlsx" -> "application/vnd.ms-excel"
-            "txt" -> "text/plain"
+            "txt", "md", "csv", "json" -> "text/plain"
             else -> "*/*"
         }
     }
@@ -53,15 +60,14 @@ internal object MaterialFileActions {
     }
 
     /**
-     * Downloads the material from its signed URL into app cache and opens it
-     * natively inside the device's viewer (PDF/Image/Document) via [FileProvider],
-     * falling back to the browser if no local viewer handles the MIME type.
+     * Downloads the material from its URL into app cache for in-app viewing (PDF, Image, Text)
+     * or external opening via [FileProvider].
      */
-    suspend fun downloadAndOpenInViewer(
+    suspend fun downloadToCacheForInAppView(
         context: Context,
         url: String,
         preferredFileName: String,
-    ): Result<Unit> = withContext(Dispatchers.IO) {
+    ): Result<CachedMaterialFile> = withContext(Dispatchers.IO) {
         runCatching {
             val cacheDir = File(context.cacheDir, "materials").apply { mkdirs() }
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -90,20 +96,34 @@ internal object MaterialFileActions {
                 }
             }
             conn.disconnect()
-
             val mime = guessMimeType(finalName, contentType)
+            CachedMaterialFile(file = targetFile, fileName = finalName, mimeType = mime)
+        }
+    }
+
+    /**
+     * Downloads the material from its signed URL into app cache and opens it
+     * natively inside the device's external viewer (PDF/Image/Document) via [FileProvider],
+     * falling back to the browser if no local viewer handles the MIME type.
+     */
+    suspend fun downloadAndOpenInViewer(
+        context: Context,
+        url: String,
+        preferredFileName: String,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        downloadToCacheForInAppView(context, url, preferredFileName).map { cached ->
             val contentUri = FileProvider.getUriForFile(
                 context,
                 "${context.packageName}.fileprovider",
-                targetFile,
+                cached.file,
             )
             withContext(Dispatchers.Main) {
                 val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(contentUri, mime)
+                    setDataAndType(contentUri, cached.mimeType)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 val opened = runCatching {
-                    context.startActivity(Intent.createChooser(viewIntent, finalName).apply {
+                    context.startActivity(Intent.createChooser(viewIntent, cached.fileName).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     })
                     true
