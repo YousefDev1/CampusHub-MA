@@ -25,6 +25,7 @@ sealed interface SguRoute {
     data object Splash : SguRoute
     data object Welcome : SguRoute
     data object Login : SguRoute
+    data object Register : SguRoute
 
     // ------------------------------------------------------------------------
     // Module B – Role Home Dashboards & Global Entry Points
@@ -44,12 +45,14 @@ sealed interface SguRoute {
     // Module D – Student Courses & Materials
     // ------------------------------------------------------------------------
     data object CoursesList : SguRoute
+    data object MyCourses : SguRoute
     data class CourseDetail(val courseId: String) : SguRoute
 
     // ------------------------------------------------------------------------
     // Module E – Student Grades
     // ------------------------------------------------------------------------
     data object GradesOverview : SguRoute
+    data class GradesCategoryDetail(val categoryKey: String) : SguRoute
     data class CourseGradesDetail(val courseId: String) : SguRoute
 
     // ------------------------------------------------------------------------
@@ -62,12 +65,14 @@ sealed interface SguRoute {
     // ------------------------------------------------------------------------
     data object AnnouncementsFeed : SguRoute
     data class AnnouncementDetail(val announcementId: String) : SguRoute
+    data class AnnouncementEditor(val announcementId: String? = null) : SguRoute
 
     // ------------------------------------------------------------------------
     // Module H – Campus Events
     // ------------------------------------------------------------------------
     data object EventsList : SguRoute
     data class EventDetail(val eventId: String) : SguRoute
+    data class EventEditor(val eventId: String? = null) : SguRoute
 
     // ------------------------------------------------------------------------
     // Module N – Notifications Center
@@ -121,7 +126,8 @@ object SguRbac {
         // Public / Auth routes
         SguRoute.Splash,
         SguRoute.Welcome,
-        SguRoute.Login -> true
+        SguRoute.Login,
+        SguRoute.Register -> true
 
         // Personal account & campus read-only info (all roles)
         SguRoute.Profile,
@@ -132,13 +138,19 @@ object SguRbac {
         SguRoute.EventsList,
         is SguRoute.EventDetail -> true
 
+        // Authoring routes (Instructor / Admin only)
+        is SguRoute.AnnouncementEditor,
+        is SguRoute.EventEditor -> role != UserRole.STUDENT
+
         // Student-only routes
         SguRoute.StudentHome,
         SguRoute.GradesOverview,
+        is SguRoute.GradesCategoryDetail,
         is SguRoute.CourseGradesDetail -> role == UserRole.STUDENT
 
         // Academic courses & timetable (Student, Instructor, Admin)
         SguRoute.CoursesList,
+        SguRoute.MyCourses,
         is SguRoute.CourseDetail,
         SguRoute.Timetable -> true
 
@@ -151,7 +163,8 @@ object SguRbac {
     fun isAuthRoute(route: SguRoute): Boolean = when (route) {
         SguRoute.Splash,
         SguRoute.Welcome,
-        SguRoute.Login -> true
+        SguRoute.Login,
+        SguRoute.Register -> true
         else -> false
     }
 }

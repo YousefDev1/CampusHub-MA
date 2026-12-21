@@ -75,14 +75,19 @@ import com.sgu.app.core.designsystem.components.feedback.PermissionDeniedView
 import com.sgu.app.features.academic.CourseDetailScreen
 import com.sgu.app.features.academic.CourseGradesDetailScreen
 import com.sgu.app.features.academic.CoursesListScreen
+import com.sgu.app.features.academic.GradesCategoryDetailScreen
 import com.sgu.app.features.academic.GradesOverviewScreen
+import com.sgu.app.features.academic.MyCoursesScreen
 import com.sgu.app.features.announcements.AnnouncementDetailScreen
+import com.sgu.app.features.announcements.AnnouncementEditorScreen
 import com.sgu.app.features.announcements.AnnouncementsFeedScreen
 import com.sgu.app.features.profile.EditProfileScreen
 import com.sgu.app.features.profile.ProfileScreen
+import com.sgu.app.features.auth.RegisterScreen
 import com.sgu.app.features.auth.SplashScreen
 import com.sgu.app.features.auth.WelcomeLoginScreen
 import com.sgu.app.features.events.EventDetailScreen
+import com.sgu.app.features.events.EventEditorScreen
 import com.sgu.app.features.events.EventsListScreen
 import com.sgu.app.features.notifications.NotificationsCenterScreen
 import com.sgu.app.features.dashboard.StudentDashboardScreen
@@ -143,7 +148,8 @@ fun SguApp(
         val view = LocalView.current
         val isDark = uiState.isDarkTheme
         val usesDarkTopHeader = activeRoute == SguRoute.Welcome ||
-            activeRoute == SguRoute.Login
+            activeRoute == SguRoute.Login ||
+            activeRoute == SguRoute.Register
         val lightStatusBarIcons = !isDark && !usesDarkTopHeader
         val isPostLoginRoute = !SguRbac.isAuthRoute(activeRoute)
         val backgroundArgb = (
@@ -206,6 +212,7 @@ fun SguApp(
             val isInlineHandledRoute = activeRoute == SguRoute.RoleManage ||
                 activeRoute == SguRoute.Welcome ||
                 activeRoute == SguRoute.Login ||
+                activeRoute == SguRoute.Register ||
                 activeRoute == SguRoute.EditProfile
             if (!bannerMessage.isNullOrBlank() && !isInlineHandledRoute) {
                 snackbarHostState.showSnackbar(
@@ -559,7 +566,11 @@ private fun SguRouteContent(
         // --------------------------------------------------------------------
         SguRoute.Splash -> SplashScreen(appState = appState)
         SguRoute.Welcome,
-        SguRoute.Login -> WelcomeLoginScreen(appState = appState)
+        SguRoute.Login -> WelcomeLoginScreen(
+            appState = appState,
+            onNavigateToRegister = { appState.navigateTo(SguRoute.Register) }
+        )
+        SguRoute.Register -> RegisterScreen(appState = appState)
 
         // --------------------------------------------------------------------
         // Module B – Role Home Dashboards & Global Entry Points
@@ -583,6 +594,7 @@ private fun SguRouteContent(
         // Module D – Courses & Materials
         // --------------------------------------------------------------------
         SguRoute.CoursesList -> CoursesListScreen(uiState = uiState, appState = appState)
+        SguRoute.MyCourses -> MyCoursesScreen(uiState = uiState, appState = appState)
         is SguRoute.CourseDetail -> CourseDetailScreen(
             courseId = route.courseId,
             uiState = uiState,
@@ -593,6 +605,11 @@ private fun SguRouteContent(
         // Module E – Grades
         // --------------------------------------------------------------------
         SguRoute.GradesOverview -> GradesOverviewScreen(uiState = uiState, appState = appState)
+        is SguRoute.GradesCategoryDetail -> GradesCategoryDetailScreen(
+            categoryKey = route.categoryKey,
+            uiState = uiState,
+            appState = appState
+        )
         is SguRoute.CourseGradesDetail -> CourseGradesDetailScreen(
             courseId = route.courseId,
             uiState = uiState,
@@ -615,12 +632,20 @@ private fun SguRouteContent(
             announcementId = route.announcementId,
             appState = appState
         )
+        is SguRoute.AnnouncementEditor -> AnnouncementEditorScreen(
+            announcementId = route.announcementId,
+            appState = appState
+        )
 
         // --------------------------------------------------------------------
         // Module H – Campus Events
         // --------------------------------------------------------------------
         SguRoute.EventsList -> EventsListScreen(appState = appState)
         is SguRoute.EventDetail -> EventDetailScreen(
+            eventId = route.eventId,
+            appState = appState
+        )
+        is SguRoute.EventEditor -> EventEditorScreen(
             eventId = route.eventId,
             appState = appState
         )
