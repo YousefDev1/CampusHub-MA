@@ -14,6 +14,7 @@ internal data class AcademicRawBundle(
     val dashboard: RoleDashboardDto?,
     val academicProfile: AcademicProfileDto?,
     val courses: List<CourseDto>,
+    val archivedCourses: List<CourseDto>,
     val offerings: List<CourseOfferingDto>,
     val enrollments: List<EnrollmentDto>,
     val grades: List<GradeDto>,
@@ -40,6 +41,7 @@ internal data class RoleFetchPlan(
     val syncDelta: Boolean = false,
     val academicProfile: Boolean = false,
     val coursesAndOfferings: Boolean,
+    val archivedCourses: Boolean,
     val enrollments: Boolean,
     val grades: Boolean,
     val timetableAndExams: Boolean,
@@ -61,6 +63,7 @@ internal data class RoleFetchPlan(
                 syncDelta = false,
                 academicProfile = false,
                 coursesAndOfferings = isAcademicRole,
+                archivedCourses = isAdmin,
                 enrollments = isAcademicRole,
                 grades = isAcademicRole,
                 timetableAndExams = isAcademicRole,
@@ -87,6 +90,9 @@ internal suspend fun SguRemoteSyncService.fetchAcademicRaw(
     val coursesD = if (plan.coursesAndOfferings || plan.grades) {
         async { fetchAllPages(gate, maxPages = 3) { p -> apiClient.getCourses(page = p, perPage = 100) } }
     } else null
+    val archivedCoursesD = if (plan.archivedCourses) {
+        async { fetchAllPages(gate, maxPages = 2) { p -> apiClient.getCourses(page = p, perPage = 100, archived = true) } }
+    } else null
     val offeringsD = if (plan.coursesAndOfferings || plan.grades) {
         async { fetchAllPages(gate, maxPages = 3) { p -> apiClient.getOfferings(page = p, perPage = 100) } }
     } else null
@@ -104,6 +110,7 @@ internal suspend fun SguRemoteSyncService.fetchAcademicRaw(
         dashboard = extractWarning(dashboardPath, dashD.await(), warnings),
         academicProfile = null,
         courses = coursesD?.let { extractWarning("/courses", it.await(), warnings)?.data }.orEmpty(),
+        archivedCourses = archivedCoursesD?.let { extractWarning("/admin/courses?archived=1", it.await(), warnings)?.data }.orEmpty(),
         offerings = offeringsD?.let { extractWarning("/offerings", it.await(), warnings)?.data }.orEmpty(),
         enrollments = enrollD?.let { extractWarning("/enrollments", it.await(), warnings)?.data }.orEmpty(),
         grades = gradesD?.let { extractWarning("/grades", it.await(), warnings)?.data }.orEmpty(),
@@ -326,6 +333,16 @@ internal fun SguRemoteSyncService.buildHydrationResult(
         )
     }
 
+    val mappedArchivedCourses = acad.archivedCourses.map { cDto ->
+        SguBackendMapper.mapCourse(
+            dto = cDto,
+            offerings = acad.offerings,
+            departmentsById = departmentsById,
+            termsById = termsById,
+            currentTermId = currentTerm?.id,
+        ).copy(isArchived = true)
+    }
+
     val gradePointsByGradeId = scopedGradeDtos.associate { it.effectiveId to it.grade_points }
     val publishedGrades = mappedGrades.filter { it.status == GradeStatus.PUBLISHED }
     val calculatedUserGpa = SguRepository.calculateGpa(
@@ -369,6 +386,7 @@ internal fun SguRemoteSyncService.buildHydrationResult(
     val hydrated = SguDataSnapshot(
         users = MapperUtils.upsertById(hydratedUsers, listOf(finalUser), prependNew = true) { it.id },
         courses = mappedCourses,
+        archivedCourses = mappedArchivedCourses,
         courseMaterials = materialList,
         enrollmentRecords = mappedEnrollments,
         grades = mappedGrades,

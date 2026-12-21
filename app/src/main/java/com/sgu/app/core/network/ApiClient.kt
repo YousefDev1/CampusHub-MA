@@ -133,9 +133,15 @@ class SguApiClient(
         val relatedSegments = buildSet {
             if (firstSegment.isNotBlank()) add("/$firstSegment")
             when {
-                cleanPath.startsWith("/enrollments") || cleanPath.startsWith("/courses") || cleanPath.startsWith("/offerings") -> {
-                    add("/enrollments"); add("/courses"); add("/offerings")
-                    add("/class-sessions"); add("/timetable"); add("/me/dashboard")
+                cleanPath.startsWith("/enrollments") || cleanPath.startsWith("/admin/enrollments") ||
+                    cleanPath.startsWith("/courses") || cleanPath.startsWith("/admin/courses") ||
+                    cleanPath.startsWith("/offerings") || cleanPath.startsWith("/timetable") -> {
+                    add("/enrollments"); add("/admin/enrollments")
+                    add("/courses"); add("/admin/courses"); add("/offerings")
+                    add("/class-sessions"); add("/timetable"); add("/me/dashboard"); add("/admin/dashboard")
+                }
+                cleanPath.startsWith("/admin/users") || cleanPath.startsWith("/users") -> {
+                    add("/users"); add("/admin/users"); add("/admin/dashboard"); add("/analytics")
                 }
                 cleanPath.startsWith("/grades") -> {
                     add("/grades"); add("/me/dashboard"); add("/instructor/dashboard")

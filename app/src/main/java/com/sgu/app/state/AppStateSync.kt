@@ -145,6 +145,7 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                                                 faculties = if (bundle.hasFaculties) bundle.faculties else data.faculties,
                                                 departments = if (bundle.hasDepartments) bundle.departments else data.departments,
                                                 courses = if (bundle.hasCourses) bundle.courses else data.courses,
+                                                archivedCourses = if (bundle.hasArchivedCourses) bundle.archivedCourses else data.archivedCourses,
                                                 announcements = if (bundle.hasAnnouncements) bundle.announcements else data.announcements,
                                                 enrollmentRecords = if (bundle.hasEnrollments) bundle.enrollments else data.enrollmentRecords,
                                             )
@@ -282,10 +283,41 @@ internal fun SguAppState.execRefreshCurrentScreen(silent: Boolean = false) {
                 )
             }
             SguRoute.Timetable -> {
-                executeScopedRefresh(silent = silent,
-                    call = { service.fetchTimetableOnly() },
-                    reduce = { data, entries -> data.copy(timetable = entries) }
-                )
+                if (role == UserRole.ADMIN) {
+                    executeScopedRefresh(silent = silent,
+                        call = {
+                            coroutineScope {
+                                val ttD = async { service.fetchTimetableOnly() }
+                                val manageD = async { service.fetchAdminManageData() }
+                                val ttRes = ttD.await()
+                                val manageRes = manageD.await()
+                                when {
+                                    ttRes is ApiResult.Success -> ApiResult.Success(ttRes.data to (manageRes as? ApiResult.Success)?.data)
+                                    else -> ttRes.map { emptyList<TimetableEntry>() to null }
+                                }
+                            }
+                        },
+                        reduce = { data, (entries, bundle) ->
+                            if (bundle != null) {
+                                data.copy(
+                                    timetable = entries,
+                                    users = if (bundle.hasUsers) bundle.users else data.users,
+                                    faculties = if (bundle.hasFaculties) bundle.faculties else data.faculties,
+                                    departments = if (bundle.hasDepartments) bundle.departments else data.departments,
+                                    roomsAndBuildings = if (bundle.hasRooms) bundle.rooms else data.roomsAndBuildings,
+                                    courses = if (bundle.hasCourses) bundle.courses else data.courses,
+                                )
+                            } else {
+                                data.copy(timetable = entries)
+                            }
+                        }
+                    )
+                } else {
+                    executeScopedRefresh(silent = silent,
+                        call = { service.fetchTimetableOnly() },
+                        reduce = { data, entries -> data.copy(timetable = entries) }
+                    )
+                }
             }
             SguRoute.EventsList,
             is SguRoute.EventDetail -> {

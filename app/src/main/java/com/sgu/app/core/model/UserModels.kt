@@ -68,6 +68,9 @@ data class User(
     val timezone: String = "UTC",
     val institutionNumericId: String = "",
     val studentNumericId: String = "",
+    val facultyId: String = "",
+    val departmentId: String = "",
+    val employeeNumericId: String = "",
     val standing: String? = null
 ) {
     fun displayName(isArabic: Boolean): String = if (isArabic) nameAr else nameEn

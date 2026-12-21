@@ -13,9 +13,17 @@ data class CourseDto(
     val public_id: String? = null,
     val institution_id: FlexibleId? = null,
     val department_id: FlexibleId? = null,
+    val department_name: String? = null,
+    val faculty_id: FlexibleId? = null,
+    val faculty_code: String? = null,
+    val faculty_name: String? = null,
+    val primary_offering_id: FlexibleId? = null,
     val code: String = "",
     val title: String = "",
     val credits: FlexibleDouble = 0.0,
+    val is_active: Boolean = true,
+    val is_archived: Boolean = false,
+    val deleted_at: String? = null,
 ) {
     val effectiveId: String get() = public_id ?: id
 }
@@ -118,18 +126,46 @@ data class ClassSessionDto(
     val public_id: String? = null,
     val course_offering_id: FlexibleId? = null,
     val course_section_id: FlexibleId? = null,
+    val course_id: FlexibleId? = null,
     val room_id: FlexibleId? = null,
+    val department_id: FlexibleId? = null,
+    val department_name: String? = null,
+    val faculty_id: FlexibleId? = null,
+    val faculty_code: String? = null,
+    val faculty_name: String? = null,
     val day_of_week: Int? = null,
     val starts_at: String? = null,
     val ends_at: String? = null,
     val course_code: String? = null,
     val course_title: String? = null,
+    val instructor_employee_id: FlexibleId? = null,
+    val instructor_user_id: FlexibleId? = null,
     val instructor_name: String? = null,
     val room_code: String? = null,
     val building: String? = null,
     val room: JsonElement? = null,
     val instructor: JsonElement? = null,
     val title: String? = null,
+)
+
+@Serializable
+data class CreateTimetableSlotRequest(
+    val course_id: String,
+    val room_id: String,
+    val instructor_id: String? = null,
+    val day_of_week: Int,
+    val starts_at: String,
+    val ends_at: String,
+)
+
+@Serializable
+data class UpdateTimetableSlotRequest(
+    val course_id: String? = null,
+    val room_id: String? = null,
+    val instructor_id: String? = null,
+    val day_of_week: Int? = null,
+    val starts_at: String? = null,
+    val ends_at: String? = null,
 )
 
 // ---------------------------------------------------------------------------

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.*
 data class SguDataSnapshot(
     val users: List<User> = emptyList(),
     val courses: List<Course> = emptyList(),
+    val archivedCourses: List<Course> = emptyList(),
     val courseMaterials: List<CourseMaterial> = emptyList(),
     val enrollmentRecords: List<EnrollmentRecord> = emptyList(),
     val grades: List<GradeItem> = emptyList(),

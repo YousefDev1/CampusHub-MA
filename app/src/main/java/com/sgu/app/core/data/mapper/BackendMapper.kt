@@ -181,6 +181,9 @@ fun SguBackendMapper.mapUser(
         timezone = dto.timezone?.takeIf { it.isNotBlank() } ?: "UTC",
         institutionNumericId = institutionNumericId,
         studentNumericId = resolvedStudentNumId,
+        facultyId = dto.faculty_id.orEmpty(),
+        departmentId = dto.department_id.orEmpty(),
+        employeeNumericId = dto.employee_id.orEmpty(),
     )
 }
 
@@ -192,6 +195,9 @@ fun SguBackendMapper.mapDirectoryUser(dto: DirectoryUserDto, institutionName: St
     val displayAr = dto.name_ar?.takeIf { it.isNotBlank() } ?: displayEn
     val bio = dto.bio.orEmpty()
 
+    val resolvedFaculty = dto.faculty_name?.takeIf { it.isNotBlank() } ?: institutionName
+    val resolvedDept = dto.department_name?.takeIf { it.isNotBlank() } ?: deptName
+
     return User(
         id = dto.effectiveId,
         nameEn = displayEn,
@@ -199,10 +205,10 @@ fun SguBackendMapper.mapDirectoryUser(dto: DirectoryUserDto, institutionName: St
         email = dto.email,
         role = role,
         universityId = sanitizeDisplayLabel(dto.university_id).ifBlank { sanitizeDisplayLabel(dto.user_code) },
-        facultyEn = institutionName,
-        facultyAr = institutionName,
-        departmentEn = deptName.ifBlank { role.displayNameEn },
-        departmentAr = deptName.ifBlank { role.displayNameAr },
+        facultyEn = resolvedFaculty,
+        facultyAr = resolvedFaculty,
+        departmentEn = resolvedDept.ifBlank { role.displayNameEn },
+        departmentAr = resolvedDept.ifBlank { role.displayNameAr },
         avatarInitials = initialsFromName(displayEn),
         phone = dto.phone?.takeIf { it.isNotBlank() }.orEmpty(),
         bioEn = bio,
@@ -212,6 +218,10 @@ fun SguBackendMapper.mapDirectoryUser(dto: DirectoryUserDto, institutionName: St
         avatarMediaId = dto.avatar_media_id?.takeIf { it.isNotBlank() },
         preferredLocale = dto.preferred_locale?.takeIf { it.isNotBlank() } ?: "en",
         timezone = dto.timezone?.takeIf { it.isNotBlank() } ?: "UTC",
+        studentNumericId = dto.student_id.orEmpty(),
+        facultyId = dto.faculty_id.orEmpty(),
+        departmentId = dto.department_id.orEmpty(),
+        employeeNumericId = dto.employee_id.orEmpty(),
     )
 }
 

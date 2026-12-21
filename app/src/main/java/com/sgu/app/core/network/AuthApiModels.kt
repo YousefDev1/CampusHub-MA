@@ -119,8 +119,11 @@ data class AuthMeDto(
     val completed_credits: NullableFlexibleInt = null,
     val total_required_credits: NullableFlexibleInt = null,
     val advisor_name: String? = null,
+    val faculty_id: FlexibleId? = null,
     val faculty_name: String? = null,
+    val department_id: FlexibleId? = null,
     val department_name: String? = null,
+    val employee_id: FlexibleId? = null,
     val standing: String? = null,
     @Serializable(with = PhpAcademicProfileSerializer::class)
     val academic_profile: AcademicProfileDto? = null,

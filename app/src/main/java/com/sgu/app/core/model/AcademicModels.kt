@@ -42,7 +42,13 @@ data class Course(
     val offeringId: String = "",
     val prerequisiteCodes: List<String> = emptyList(),
     val numericId: String = "",
-    val institutionNumericId: String = ""
+    val institutionNumericId: String = "",
+    val departmentId: String = "",
+    val facultyId: String = "",
+    val facultyCode: String = "",
+    val facultyNameEn: String = "",
+    val facultyNameAr: String = "",
+    val isArchived: Boolean = false
 )
 
 @Serializable
@@ -171,6 +177,11 @@ data class TimetableEntry(
     val dayIndex: Int = 0,
     val colorTag: String = "navy",
     val offeringId: String = "",
+    val facultyId: String = "",
+    val facultyNameEn: String = "",
+    val roomId: String = "",
+    val instructorId: String = "",
+    val sectionId: String = "",
 )
 
 @Serializable

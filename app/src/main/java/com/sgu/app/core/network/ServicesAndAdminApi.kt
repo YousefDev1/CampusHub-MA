@@ -7,20 +7,24 @@ import kotlinx.serialization.builtins.ListSerializer
 suspend fun SguApiClient.getFaculties(
     page: Int = 1,
     perPage: Int = 50,
+    requiresAuth: Boolean = true,
 ): ApiResult<PaginatedApiResponse<FacultyDto>> = executeJson(
     method = "GET",
     path = "/faculties",
     queryParams = mapOf("page" to page.toString(), "per_page" to perPage.toString()),
+    requiresAuth = requiresAuth,
     deserializer = PaginatedApiResponse.serializer(FacultyDto.serializer()),
 )
 
 suspend fun SguApiClient.getDepartments(
     page: Int = 1,
     perPage: Int = 50,
+    requiresAuth: Boolean = true,
 ): ApiResult<PaginatedApiResponse<DepartmentDto>> = executeJson(
     method = "GET",
     path = "/departments",
     queryParams = mapOf("page" to page.toString(), "per_page" to perPage.toString()),
+    requiresAuth = requiresAuth,
     deserializer = PaginatedApiResponse.serializer(DepartmentDto.serializer()),
 )
 

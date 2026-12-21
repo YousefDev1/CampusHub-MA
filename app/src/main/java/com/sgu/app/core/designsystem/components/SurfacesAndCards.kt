@@ -283,19 +283,6 @@ fun SguEntityCard(
     }
 }
 
-private fun courseVisualStyle(code: String): Triple<Color, Color, ImageVector> {
-    val upper = code.trim().uppercase()
-    return when {
-        upper.startsWith("AI") -> Triple(Color(0xFF4C1D95), Color(0xFF7C3AED), Icons.Default.AutoAwesome)
-        upper.startsWith("CS") || upper.startsWith("SE") -> Triple(Color(0xFF1E3A8A), Color(0xFF2563EB), Icons.Default.Code)
-        upper.startsWith("CE") || upper.startsWith("EE") -> Triple(Color(0xFF0F766E), Color(0xFF0891B2), Icons.Default.Memory)
-        upper.startsWith("BIS") || upper.startsWith("ACC") -> Triple(Color(0xFF065F46), Color(0xFF059669), Icons.Default.AccountBalance)
-        upper.startsWith("MED") -> Triple(Color(0xFF881337), Color(0xFFE11D48), Icons.Default.MedicalServices)
-        upper.startsWith("PH") -> Triple(Color(0xFF92400E), Color(0xFFD97706), Icons.Default.Science)
-        else -> Triple(Color(0xFF1E293B), Color(0xFF3B82F6), Icons.Default.School)
-    }
-}
-
 @Composable
 fun CourseGridCard(
     code: String,
@@ -306,51 +293,61 @@ fun CourseGridCard(
     onClick: () -> Unit,
     topEndActions: (@Composable RowScope.() -> Unit)? = null,
 ) {
-    val (startColor, endColor, artworkIcon) = courseVisualStyle(code)
-    val shape = RoundedCornerShape(16.dp)
-    Card(
-        modifier = modifier.fillMaxWidth().height(156.dp).clip(shape).clickable(onClick = onClick),
-        shape = shape,
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+    val surfaceColors = SguSurfaceTheme.colors
+    SguSurfaceCard(
+        modifier = modifier.fillMaxWidth().heightIn(min = 118.dp),
+        variant = SguCardVariant.Outlined,
+        onClick = onClick,
     ) {
-        Box(modifier = Modifier.fillMaxSize().background(Brush.linearGradient(listOf(startColor, endColor)))) {
-            Icon(
-                imageVector = artworkIcon,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.16f),
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).size(72.dp),
-            )
-            Box(
-                modifier = Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.08f), Color.Black.copy(alpha = 0.56f)))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = code.ifBlank { "COURSE" },
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = surfaceColors.iconAccent,
+                    maxLines = 1,
                 )
+                if (!badge.isNullOrBlank()) {
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = surfaceColors.textSecondary,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = surfaceColors.textPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
-            Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Surface(shape = RoundedCornerShape(8.dp), color = Color.White.copy(alpha = 0.22f)) {
-                        Text(
-                            text = code.ifBlank { "COURSE" },
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            maxLines = 1,
-                        )
-                    }
-                    if (topEndActions != null) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically, content = topEndActions)
-                    } else if (!badge.isNullOrBlank()) {
-                        Surface(shape = RoundedCornerShape(8.dp), color = Color.Black.copy(alpha = 0.30f)) {
-                            Text(text = badge, style = MaterialTheme.typography.labelSmall, color = Color.White, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), maxLines = 1)
-                        }
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(text = title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (subtitle.isNotBlank()) {
-                        Text(text = subtitle, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.86f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = surfaceColors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (topEndActions != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = topEndActions,
+                )
             }
         }
     }

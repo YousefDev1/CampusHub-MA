@@ -94,6 +94,69 @@ suspend fun SguRemoteSyncService.updateCourse(
 suspend fun SguRemoteSyncService.deleteCourse(courseId: String): ApiResult<Unit> =
     apiClient.deleteCourse(courseId)
 
+suspend fun SguRemoteSyncService.restoreCourse(courseId: String): ApiResult<Course> =
+    apiClient.restoreCourse(courseId).map { dto ->
+        val departmentsById = MapperUtils.buildIndexedMap(cachedLookups.departments, { it.id })
+        val termsById = MapperUtils.buildIndexedMap(cachedLookups.terms, { it.id })
+        SguBackendMapper.mapCourse(
+            dto = dto,
+            offerings = cachedLookups.offerings,
+            departmentsById = departmentsById,
+            termsById = termsById,
+        )
+    }
+
+suspend fun SguRemoteSyncService.createTimetableSlot(
+    courseId: String,
+    roomId: String,
+    instructorId: String?,
+    dayOfWeek: Int,
+    startsAt: String,
+    endsAt: String,
+): ApiResult<TimetableEntry> = apiClient.createTimetableSlot(
+    CreateTimetableSlotRequest(
+        course_id = courseId,
+        room_id = roomId,
+        instructor_id = instructorId?.takeIf { it.isNotBlank() },
+        day_of_week = dayOfWeek,
+        starts_at = startsAt,
+        ends_at = endsAt,
+    )
+).map { dto ->
+    val coursesById = MapperUtils.buildIndexedMap(cachedLookups.courses, { it.id }, { it.effectiveId })
+    val offeringsById = MapperUtils.buildIndexedMap(cachedLookups.offerings, { it.id }, { it.effectiveId })
+    val roomsById = MapperUtils.buildIndexedMap(cachedLookups.rooms, { it.id })
+    SguBackendMapper.mapTimetableEntry(dto, coursesById, offeringsById, roomsById)
+}
+
+suspend fun SguRemoteSyncService.updateTimetableSlot(
+    sessionId: String,
+    courseId: String?,
+    roomId: String?,
+    instructorId: String?,
+    dayOfWeek: Int?,
+    startsAt: String?,
+    endsAt: String?,
+): ApiResult<TimetableEntry> = apiClient.updateTimetableSlot(
+    sessionId = sessionId,
+    request = UpdateTimetableSlotRequest(
+        course_id = courseId,
+        room_id = roomId,
+        instructor_id = instructorId?.takeIf { it.isNotBlank() },
+        day_of_week = dayOfWeek,
+        starts_at = startsAt,
+        ends_at = endsAt,
+    )
+).map { dto ->
+    val coursesById = MapperUtils.buildIndexedMap(cachedLookups.courses, { it.id }, { it.effectiveId })
+    val offeringsById = MapperUtils.buildIndexedMap(cachedLookups.offerings, { it.id }, { it.effectiveId })
+    val roomsById = MapperUtils.buildIndexedMap(cachedLookups.rooms, { it.id })
+    SguBackendMapper.mapTimetableEntry(dto, coursesById, offeringsById, roomsById)
+}
+
+suspend fun SguRemoteSyncService.deleteTimetableSlot(sessionId: String): ApiResult<Unit> =
+    apiClient.deleteTimetableSlot(sessionId)
+
 suspend fun SguRemoteSyncService.deleteEnrollment(enrollmentId: String): ApiResult<Unit> =
     apiClient.deleteEnrollment(enrollmentId)
 

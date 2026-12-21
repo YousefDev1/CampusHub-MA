@@ -9,12 +9,33 @@ import kotlinx.serialization.builtins.ListSerializer
 suspend fun SguApiClient.getCourses(
     page: Int = 1,
     perPage: Int = 50,
-): ApiResult<PaginatedApiResponse<CourseDto>> = executeJson(
-    method = "GET",
-    path = "/courses",
-    queryParams = mapOf("page" to page.toString(), "per_page" to perPage.toString()),
-    deserializer = PaginatedApiResponse.serializer(CourseDto.serializer()),
-)
+    archived: Boolean = false,
+    facultyId: String? = null,
+): ApiResult<PaginatedApiResponse<CourseDto>> {
+    val query = buildMap {
+        put("page", page.toString())
+        put("per_page", perPage.toString())
+        if (archived) put("archived", "1")
+        if (!facultyId.isNullOrBlank()) put("faculty_id", facultyId)
+    }
+    return executeJson(
+        method = "GET",
+        path = if (archived) "/admin/courses" else "/courses",
+        queryParams = query,
+        deserializer = PaginatedApiResponse.serializer(CourseDto.serializer()),
+    )
+}
+
+suspend fun SguApiClient.restoreCourse(
+    courseId: String,
+    idempotencyKey: String = newIdempotencyKey(),
+): ApiResult<CourseDto> = executeJson(
+    method = "POST",
+    path = "/admin/courses/$courseId/restore",
+    jsonBody = "{}",
+    idempotencyKey = idempotencyKey,
+    deserializer = ApiResponse.serializer(CourseDto.serializer()),
+).map { it.data }
 
 suspend fun SguApiClient.createCourse(
     request: CreateCourseRequest,
@@ -125,12 +146,48 @@ suspend fun SguApiClient.deleteEnrollment(enrollmentId: String): ApiResult<Unit>
 
 suspend fun SguApiClient.getClassSessions(
     page: Int = 1,
-    perPage: Int = 50,
-): ApiResult<PaginatedApiResponse<ClassSessionDto>> = executeJson(
-    method = "GET",
+    perPage: Int = 100,
+    facultyId: String? = null,
+): ApiResult<PaginatedApiResponse<ClassSessionDto>> {
+    val query = buildMap {
+        put("page", page.toString())
+        put("per_page", perPage.toString())
+        if (!facultyId.isNullOrBlank()) put("faculty_id", facultyId)
+    }
+    return executeJson(
+        method = "GET",
+        path = "/timetable",
+        queryParams = query,
+        deserializer = PaginatedApiResponse.serializer(ClassSessionDto.serializer()),
+    )
+}
+
+suspend fun SguApiClient.createTimetableSlot(
+    request: CreateTimetableSlotRequest,
+    idempotencyKey: String = newIdempotencyKey(),
+): ApiResult<ClassSessionDto> = executeJson(
+    method = "POST",
     path = "/timetable",
-    queryParams = mapOf("page" to page.toString(), "per_page" to perPage.toString()),
-    deserializer = PaginatedApiResponse.serializer(ClassSessionDto.serializer()),
+    jsonBody = json.encodeToString(CreateTimetableSlotRequest.serializer(), request),
+    idempotencyKey = idempotencyKey,
+    deserializer = ApiResponse.serializer(ClassSessionDto.serializer()),
+).map { it.data }
+
+suspend fun SguApiClient.updateTimetableSlot(
+    sessionId: String,
+    request: UpdateTimetableSlotRequest,
+    idempotencyKey: String = newIdempotencyKey(),
+): ApiResult<ClassSessionDto> = executeJson(
+    method = "PATCH",
+    path = "/timetable/$sessionId",
+    jsonBody = json.encodeToString(UpdateTimetableSlotRequest.serializer(), request),
+    idempotencyKey = idempotencyKey,
+    deserializer = ApiResponse.serializer(ClassSessionDto.serializer()),
+).map { it.data }
+
+suspend fun SguApiClient.deleteTimetableSlot(sessionId: String): ApiResult<Unit> = executeUnit(
+    method = "DELETE",
+    path = "/timetable/$sessionId",
 )
 
 suspend fun SguApiClient.getGrades(

@@ -68,7 +68,13 @@ fun SguBackendMapper.mapCourse(
         .orEmpty()
     val (scheduleEn, scheduleAr) = buildCourseScheduleSummary(offeringSessions)
 
-    val deptName = dto.department_id?.let { departmentsById[it]?.name }?.takeIf { it.isNotBlank() }.orEmpty()
+    val matchedDept = dto.department_id?.let { departmentsById[it] }
+    val deptName = dto.department_name?.takeIf { it.isNotBlank() }
+        ?: matchedDept?.name?.takeIf { it.isNotBlank() }.orEmpty()
+    val facultyId = dto.faculty_id?.takeIf { it.isNotBlank() }
+        ?: matchedDept?.faculty_id.orEmpty()
+    val facultyCode = dto.faculty_code?.takeIf { it.isNotBlank() }.orEmpty()
+    val facultyName = dto.faculty_name?.takeIf { it.isNotBlank() }.orEmpty()
     val termName = primaryOffering?.term_id?.let { termsById[it]?.name }?.takeIf { it.isNotBlank() }.orEmpty()
 
     return Course(
@@ -89,9 +95,15 @@ fun SguBackendMapper.mapCourse(
         isEnrolled = isEnrolled,
         scheduleSummaryEn = scheduleEn,
         scheduleSummaryAr = scheduleAr,
-        offeringId = primaryOffering?.effectiveId.orEmpty(),
+        offeringId = primaryOffering?.effectiveId ?: dto.primary_offering_id.orEmpty(),
         numericId = courseNumericId?.takeIf { it.isNotBlank() } ?: dto.id,
         institutionNumericId = dto.institution_id.orEmpty(),
+        departmentId = dto.department_id.orEmpty(),
+        facultyId = facultyId,
+        facultyCode = facultyCode,
+        facultyNameEn = facultyName,
+        facultyNameAr = facultyName,
+        isArchived = dto.is_archived || !dto.deleted_at.isNullOrBlank(),
     )
 }
 
@@ -349,7 +361,7 @@ fun SguBackendMapper.mapTimetableEntry(
 
     return TimetableEntry(
         id = resolvedId,
-        courseId = course?.effectiveId ?: resolvedOfferingKey.orEmpty(),
+        courseId = dto.course_id?.takeIf { it.isNotBlank() } ?: course?.effectiveId ?: resolvedOfferingKey.orEmpty(),
         courseCode = dto.course_code?.takeIf { it.isNotBlank() }
             ?: course?.code?.takeIf { it.isNotBlank() }.orEmpty(),
         courseNameEn = title,
@@ -367,6 +379,11 @@ fun SguBackendMapper.mapTimetableEntry(
         instructorAr = instructorLabel,
         dayIndex = dayIndex,
         offeringId = offering?.effectiveId ?: resolvedOfferingKey.orEmpty(),
+        facultyId = dto.faculty_id?.takeIf { it.isNotBlank() } ?: course?.faculty_id.orEmpty(),
+        facultyNameEn = dto.faculty_name?.takeIf { it.isNotBlank() } ?: course?.faculty_name.orEmpty(),
+        roomId = dto.room_id.orEmpty(),
+        instructorId = dto.instructor_user_id?.takeIf { it.isNotBlank() } ?: dto.instructor_employee_id.orEmpty(),
+        sectionId = dto.course_section_id.orEmpty(),
     )
 }
 
