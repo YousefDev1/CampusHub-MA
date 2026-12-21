@@ -1,5 +1,7 @@
 package com.sgu.app.features.academic
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 
@@ -22,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Grade
@@ -30,6 +33,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -43,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,12 +55,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.sgu.app.core.designsystem.components.inputs.SguSearchBar
+import com.sgu.app.core.designsystem.components.inputs.SguSegmentedControl
+import com.sgu.app.core.designsystem.components.inputs.SguTextField
+import com.sgu.app.core.designsystem.components.media.SafeUriReadResult
+import com.sgu.app.core.designsystem.components.media.SafeUriReader
+import com.sgu.app.core.designsystem.components.media.prepareMediaBytesForUpload
 import com.sgu.app.core.model.Course
 import com.sgu.app.core.model.CourseMaterial
 import com.sgu.app.core.model.UserRole
+import com.sgu.app.core.model.canManageCourseMaterials
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.*
 import com.sgu.app.state.SguUiState
@@ -64,6 +77,7 @@ import com.sgu.app.core.designsystem.components.cards.SguSurfaceCard
 import com.sgu.app.core.designsystem.components.cards.SguCardVariant
 import com.sgu.app.core.designsystem.components.buttons.SguOutlinedButton
 import com.sgu.app.core.designsystem.components.buttons.SguPrimaryButton
+import com.sgu.app.core.designsystem.components.buttons.SguSecondaryButton
 import com.sgu.app.core.designsystem.components.feedback.SguStateScaffold
 import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
 import com.sgu.app.core.designsystem.components.feedback.SguTagChip
@@ -78,6 +92,7 @@ import com.sgu.app.core.designsystem.theme.SguSpacing
 import com.sgu.app.core.designsystem.theme.SguSurfaceTone
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.bi
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,6 +117,55 @@ fun CourseDetailScreen(
     var selectedTab by rememberSaveable(courseId) { mutableIntStateOf(0) }
     var selectedMaterial by remember { mutableStateOf<CourseMaterial?>(null) }
     var materialInfoBanner by remember { mutableStateOf<String?>(null) }
+    var materialQuery by rememberSaveable(courseId) { mutableStateOf("") }
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val canManageMaterials = uiState.currentUser.role.canManageCourseMaterials
+    var showUploadSheet by remember { mutableStateOf(false) }
+    var uploadTitle by remember { mutableStateOf("") }
+    var pendingFile by remember { mutableStateOf<PendingMaterialFile?>(null) }
+    var uploadError by remember { mutableStateOf<String?>(null) }
+    // 0 = upload a file, 1 = add an external link
+    var uploadMode by remember { mutableIntStateOf(0) }
+    var uploadLink by remember { mutableStateOf("") }
+    val resetUploadSheet: (Boolean) -> Unit = { ok ->
+        if (ok) {
+            showUploadSheet = false
+            uploadTitle = ""
+            pendingFile = null
+            uploadError = null
+            uploadLink = ""
+            materialQuery = ""
+        }
+    }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                when (val read = SafeUriReader.readUri(context, uri)) {
+                    is SafeUriReadResult.Success -> {
+                        val processed = prepareMediaBytesForUpload(read.bytes, read.fileName, read.mimeType)
+                        pendingFile = PendingMaterialFile(
+                            fileName = processed.second,
+                            mimeType = processed.third,
+                            bytes = processed.first,
+                        )
+                        uploadError = null
+                    }
+                    is SafeUriReadResult.TooLarge -> uploadError = bi(
+                        "File exceeds the 15 MB upload limit.",
+                        "يتجاوز حجم الملف الحد الأقصى للرفع (١٥ ميجابايت).",
+                        isArabic = isArabic,
+                    )
+                    SafeUriReadResult.EmptyOrUnreadable -> uploadError = bi(
+                        "Unable to read the selected file.",
+                        "تعذر قراءة الملف المختار.",
+                        isArabic = isArabic,
+                    )
+                }
+            }
+        }
+    }
 
     val tabs = listOf(
         bi("Overview", "نظرة عامة"),
@@ -125,6 +189,24 @@ fun CourseDetailScreen(
                             icon = Icons.Default.Grade,
                             contentDescription = bi("Course grades", "درجات المقرر")
                         )
+                    }
+                    if (course != null && canManageMaterials) {
+                        IconButton(
+                            onClick = {
+                                uploadTitle = ""
+                                pendingFile = null
+                                uploadError = null
+                                uploadMode = 0
+                                uploadLink = ""
+                                showUploadSheet = true
+                            },
+                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = bi("Upload material", "رفع محتوى")
+                            )
+                        }
                     }
                 }
             )
@@ -216,36 +298,79 @@ fun CourseDetailScreen(
                                 }
                             }
                             2 -> {
-                                if (materials.isEmpty() && isCourseDetailLoading) {
-                                    item(key = "materials_loading") { SkeletonCardList(count = 3) }
-                                } else if (materials.isEmpty()) {
-                                    item(key = "materials_empty") {
-                                        EmptyStateView(
-                                            title = bi("No course materials yet", "لا يوجد محتوى دراسي بعد"),
-                                            description = bi(
-                                                "Lecture slides and lab handouts for ${course.code} will appear here once uploaded.",
-                                                "ستظهر شرائح المحاضرات وملفات المعامل لمقرر ${course.code} هنا فور رفعها."
-                                            ),
-                                            icon = Icons.Default.Description
-                                        )
-                                    }
+                                val trimmedQuery = materialQuery.trim()
+                                val filteredMaterials = if (trimmedQuery.isBlank()) {
+                                    materials
                                 } else {
-                                    item(key = "materials_summary") {
-                                        Text(
-                                            text = bi(
-                                                "${materials.size} files uploaded",
-                                                "${materials.size} ملفات مرفوعة"
-                                            ),
-                                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    materials.filter {
+                                        it.titleEn.contains(trimmedQuery, ignoreCase = true) ||
+                                            it.titleAr.contains(trimmedQuery) ||
+                                            it.typeEn.contains(trimmedQuery, ignoreCase = true) ||
+                                            it.typeAr.contains(trimmedQuery)
+                                    }
+                                }
+                                if (materials.isNotEmpty()) {
+                                    item(key = "materials_search") {
+                                        SguSearchBar(
+                                            query = materialQuery,
+                                            onQueryChange = { materialQuery = it },
+                                            placeholder = bi("Search materials...", "ابحث في المحتوى...")
                                         )
                                     }
-                                    items(materials, key = { it.id }) { mat ->
-                                        CourseMaterialItemCard(
-                                            material = mat,
-                                            isArabic = isArabic,
-                                            onOpenDetails = { selectedMaterial = mat }
-                                        )
+                                }
+                                when {
+                                    materials.isEmpty() && isCourseDetailLoading -> {
+                                        item(key = "materials_loading") { SkeletonCardList(count = 3) }
+                                    }
+                                    materials.isEmpty() -> {
+                                        item(key = "materials_empty") {
+                                            EmptyStateView(
+                                                title = bi("No course materials yet", "لا يوجد محتوى دراسي بعد"),
+                                                description = if (canManageMaterials) {
+                                                    bi(
+                                                        "Tap the + button to upload lecture slides and handouts for ${course.code}.",
+                                                        "اضغط زر + لرفع شرائح المحاضرات وملفات مقرر ${course.code}."
+                                                    )
+                                                } else {
+                                                    bi(
+                                                        "Lecture slides and lab handouts for ${course.code} will appear here once uploaded.",
+                                                        "ستظهر شرائح المحاضرات وملفات المعامل لمقرر ${course.code} هنا فور رفعها."
+                                                    )
+                                                },
+                                                icon = Icons.Default.Description
+                                            )
+                                        }
+                                    }
+                                    filteredMaterials.isEmpty() -> {
+                                        item(key = "materials_no_match") {
+                                            EmptyStateView(
+                                                title = bi("No matching materials", "لا يوجد محتوى مطابق"),
+                                                description = bi(
+                                                    "No uploaded file matches \"$trimmedQuery\".",
+                                                    "لا يوجد ملف مرفوع يطابق \"$trimmedQuery\"."
+                                                ),
+                                                icon = Icons.Default.Description
+                                            )
+                                        }
+                                    }
+                                    else -> {
+                                        item(key = "materials_summary") {
+                                            Text(
+                                                text = bi(
+                                                    "${filteredMaterials.size} files uploaded",
+                                                    "${filteredMaterials.size} ملفات مرفوعة"
+                                                ),
+                                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        items(filteredMaterials, key = { it.id }) { mat ->
+                                            CourseMaterialItemCard(
+                                                material = mat,
+                                                isArabic = isArabic,
+                                                onOpenDetails = { selectedMaterial = mat }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -316,6 +441,132 @@ fun CourseDetailScreen(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+
+    // Instructor / Admin material upload sheet
+    if (showUploadSheet && course != null) {
+        val modeFileLabel = bi("File", "ملف")
+        val modeLinkLabel = bi("Link", "رابط")
+        val linkErrorText = bi(
+            "Enter a valid URL starting with http:// or https://.",
+            "أدخل رابطاً صحيحاً يبدأ بـ http:// أو https://."
+        )
+        val trimmedLink = uploadLink.trim()
+        val invalidLink = uploadMode == 1 && trimmedLink.isNotBlank() &&
+            !trimmedLink.startsWith("http://") && !trimmedLink.startsWith("https://")
+        SguBottomSheet(
+            onDismissRequest = { if (!academicUiState.isMutating) showUploadSheet = false },
+            title = bi("Upload course material", "رفع محتوى دراسي")
+        ) {
+            SguSegmentedControl(
+                options = listOf(modeFileLabel, modeLinkLabel),
+                selectedIndex = uploadMode,
+                onOptionSelected = { uploadMode = it }
+            )
+            Spacer(modifier = Modifier.height(SguSpacing.md))
+            SguTextField(
+                value = uploadTitle,
+                onValueChange = { uploadTitle = it },
+                label = bi("Material title", "عنوان المحتوى"),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(SguSpacing.md))
+            if (uploadMode == 0) {
+                val chosen = pendingFile
+                Text(
+                    text = chosen?.fileName?.let { bi("Selected: $it", "الملف المختار: $it") }
+                        ?: bi("No file selected yet.", "لم يتم اختيار ملف بعد."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = surfaceColors.textSecondary
+                )
+                if (!uploadError.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(SguSpacing.sm))
+                    Text(
+                        text = uploadError!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                Spacer(modifier = Modifier.height(SguSpacing.md))
+                SguSecondaryButton(
+                    text = if (chosen == null) {
+                        bi("Choose file", "اختيار ملف")
+                    } else {
+                        bi("Replace file", "تغيير الملف")
+                    },
+                    onClick = { filePicker.launch(arrayOf("*/*")) },
+                    enabled = !academicUiState.isMutating,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                SguTextField(
+                    value = uploadLink,
+                    onValueChange = { uploadLink = it },
+                    label = bi("External link (URL)", "رابط خارجي (URL)"),
+                    placeholder = "https://",
+                    singleLine = true,
+                    errorText = if (invalidLink) linkErrorText else null,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(modifier = Modifier.height(SguSpacing.md))
+            SguPrimaryButton(
+                text = if (uploadMode == 1) {
+                    bi("Add link", "إضافة الرابط")
+                } else {
+                    bi("Upload", "رفع")
+                },
+                onClick = {
+                    if (uploadMode == 1) {
+                        if (trimmedLink.isNotBlank() && !invalidLink) {
+                            academicViewModel.uploadCourseMaterial(
+                                courseId = courseId,
+                                title = uploadTitle,
+                                fileName = "",
+                                mimeType = "text/uri-list",
+                                bytes = ByteArray(0),
+                                linkUrl = trimmedLink,
+                            ) { ok -> resetUploadSheet(ok) }
+                        }
+                    } else {
+                        val file = pendingFile
+                        if (file != null) {
+                            academicViewModel.uploadCourseMaterial(
+                                courseId = courseId,
+                                title = uploadTitle.ifBlank { file.fileName },
+                                fileName = file.fileName,
+                                mimeType = file.mimeType,
+                                bytes = file.bytes,
+                            ) { ok -> resetUploadSheet(ok) }
+                        }
+                    }
+                },
+                enabled = ((uploadMode == 0 && pendingFile != null) ||
+                    (uploadMode == 1 && trimmedLink.isNotBlank() && !invalidLink)) &&
+                    !academicUiState.isMutating,
+                loading = academicUiState.isMutating,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+private data class PendingMaterialFile(
+    val fileName: String,
+    val mimeType: String,
+    val bytes: ByteArray,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is PendingMaterialFile) return false
+        return fileName == other.fileName && mimeType == other.mimeType && bytes.contentEquals(other.bytes)
+    }
+
+    override fun hashCode(): Int {
+        var result = fileName.hashCode()
+        result = 31 * result + mimeType.hashCode()
+        result = 31 * result + bytes.contentHashCode()
+        return result
     }
 }
 

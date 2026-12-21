@@ -114,20 +114,30 @@ internal fun SguBackendMapper.buildCourseScheduleSummary(sessions: List<ClassSes
 }
 
 fun SguBackendMapper.mapCourseMaterial(dto: CourseMaterialDto, courseId: String): CourseMaterial {
+    val resolvedUrl = dto.download_url?.takeIf { it.isNotBlank() } ?: dto.external_url.orEmpty()
+    val isLink = dto.external_url?.isNotBlank() == true && dto.download_url.isNullOrBlank()
     return CourseMaterial(
         id = dto.id,
         courseId = courseId,
         titleEn = dto.title,
         titleAr = dto.title,
-        typeEn = if (dto.is_published) "File" else "Draft",
-        typeAr = if (dto.is_published) "ملف" else "مسودة",
+        typeEn = when {
+            !dto.is_published -> "Draft"
+            isLink -> "Link"
+            else -> "File"
+        },
+        typeAr = when {
+            !dto.is_published -> "مسودة"
+            isLink -> "رابط"
+            else -> "ملف"
+        },
         fileSize = "",
         uploadedAt = formatTimestamp(dto.created_at),
         uploadedByEn = "",
         uploadedByAr = "",
         weekNumber = 1,
         isDownloaded = false,
-        downloadUrl = dto.download_url.orEmpty(),
+        downloadUrl = resolvedUrl,
         mediaFileId = dto.media_file_id.orEmpty(),
         courseOfferingId = dto.course_offering_id.orEmpty(),
     )

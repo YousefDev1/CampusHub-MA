@@ -35,6 +35,25 @@ data class CourseOfferingDto(
 }
 
 @Serializable
+data class CreateCourseRequest(
+    val department_id: String? = null,
+    val institution_id: String? = null,
+    val code: String,
+    val title: String,
+    val credits: Double = 0.0,
+    val is_active: Boolean = true,
+)
+
+@Serializable
+data class UpdateCourseRequest(
+    val department_id: String? = null,
+    val code: String? = null,
+    val title: String? = null,
+    val credits: Double? = null,
+    val is_active: Boolean? = null,
+)
+
+@Serializable
 data class CourseMaterialDto(
     val id: FlexibleId,
     val course_offering_id: FlexibleId? = null,
@@ -42,12 +61,22 @@ data class CourseMaterialDto(
     val title: String = "",
     val is_published: Boolean = true,
     val download_url: String? = null,
+    val external_url: String? = null,
     val created_at: String? = null,
 )
 
 @Serializable
 data class MaterialDownloadResponseDto(
     val download_url: String = "",
+)
+
+@Serializable
+data class CreateCourseMaterialRequest(
+    val title: String,
+    val course_offering_id: String,
+    val media_file_id: String? = null,
+    val external_url: String? = null,
+    val is_published: Boolean = true,
 )
 
 @Serializable
@@ -67,7 +96,7 @@ data class EnrollmentDto(
 
 @Serializable
 data class CreateEnrollmentRequest(
-    val institution_id: String,
+    val institution_id: String? = null,
     val student_id: String,
     val course_offering_id: String,
     val course_section_id: String? = null,
@@ -120,5 +149,35 @@ data class GradeDto(
     val updated_at: String? = null,
 ) {
     val effectiveId: String get() = public_id ?: id
+}
+
+@Serializable
+data class CreateGradeRequest(
+    val enrollment_id: String? = null,
+    val course_offering_id: String,
+    val student_id: String,
+    val numeric_score: Double,
+    val letter_grade: String? = null,
+    val component_type: String? = null,
+    val status: String = "draft",
+)
+
+@Serializable
+data class CourseRosterEntryDto(
+    val student_id: FlexibleId? = null,
+    val university_id: String? = null,
+    val student_number: String? = null,
+    val name: String = "",
+    val name_ar: String? = null,
+    val email: String? = null,
+    val enrollment_id: FlexibleId? = null,
+    val section_code: String? = null,
+    val status: String? = null,
+) {
+    val effectiveStudentId: String
+        get() = student_id?.takeIf { it.isNotBlank() }
+            ?: university_id?.takeIf { it.isNotBlank() }
+            ?: student_number.orEmpty()
+    val effectiveEnrollmentId: String get() = enrollment_id.orEmpty()
 }
 

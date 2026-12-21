@@ -16,6 +16,34 @@ suspend fun SguApiClient.getCourses(
     deserializer = PaginatedApiResponse.serializer(CourseDto.serializer()),
 )
 
+suspend fun SguApiClient.createCourse(
+    request: CreateCourseRequest,
+    idempotencyKey: String = newIdempotencyKey(),
+): ApiResult<CourseDto> = executeJson(
+    method = "POST",
+    path = "/courses",
+    jsonBody = json.encodeToString(CreateCourseRequest.serializer(), request),
+    idempotencyKey = idempotencyKey,
+    deserializer = ApiResponse.serializer(CourseDto.serializer()),
+).map { it.data }
+
+suspend fun SguApiClient.updateCourse(
+    courseId: String,
+    request: UpdateCourseRequest,
+    idempotencyKey: String = newIdempotencyKey(),
+): ApiResult<CourseDto> = executeJson(
+    method = "PATCH",
+    path = "/courses/$courseId",
+    jsonBody = json.encodeToString(UpdateCourseRequest.serializer(), request),
+    idempotencyKey = idempotencyKey,
+    deserializer = ApiResponse.serializer(CourseDto.serializer()),
+).map { it.data }
+
+suspend fun SguApiClient.deleteCourse(courseId: String): ApiResult<Unit> = executeUnit(
+    method = "DELETE",
+    path = "/courses/$courseId",
+)
+
 suspend fun SguApiClient.getOfferings(
     page: Int = 1,
     perPage: Int = 50,
@@ -41,6 +69,34 @@ suspend fun SguApiClient.getCourseMaterialDownloadUrl(
     deserializer = ApiResponse.serializer(MaterialDownloadResponseDto.serializer()),
 ).map { it.data }
 
+suspend fun SguApiClient.createCourseMaterial(
+    courseOrOfferingId: String,
+    request: CreateCourseMaterialRequest,
+    idempotencyKey: String = newIdempotencyKey(),
+): ApiResult<CourseMaterialDto> = executeJson(
+    method = "POST",
+    path = "/courses/$courseOrOfferingId/materials",
+    jsonBody = json.encodeToString(CreateCourseMaterialRequest.serializer(), request),
+    idempotencyKey = idempotencyKey,
+    deserializer = ApiResponse.serializer(CourseMaterialDto.serializer()),
+).map { it.data }
+
+suspend fun SguApiClient.deleteCourseMaterial(
+    courseOrOfferingId: String,
+    materialId: String,
+): ApiResult<Unit> = executeUnit(
+    method = "DELETE",
+    path = "/courses/$courseOrOfferingId/materials/$materialId",
+)
+
+suspend fun SguApiClient.getOfferingRoster(
+    offeringId: String,
+): ApiResult<List<CourseRosterEntryDto>> = executeJson(
+    method = "GET",
+    path = "/offerings/$offeringId/roster",
+    deserializer = ApiResponse.serializer(ListSerializer(CourseRosterEntryDto.serializer())),
+).map { it.data }
+
 suspend fun SguApiClient.getEnrollments(
     page: Int = 1,
     perPage: Int = 50,
@@ -61,6 +117,11 @@ suspend fun SguApiClient.createEnrollment(
     idempotencyKey = idempotencyKey,
     deserializer = ApiResponse.serializer(EnrollmentDto.serializer()),
 ).map { it.data }
+
+suspend fun SguApiClient.deleteEnrollment(enrollmentId: String): ApiResult<Unit> = executeUnit(
+    method = "DELETE",
+    path = "/enrollments/$enrollmentId",
+)
 
 suspend fun SguApiClient.getClassSessions(
     page: Int = 1,
@@ -93,4 +154,15 @@ suspend fun SguApiClient.getGrades(
         deserializer = PaginatedApiResponse.serializer(GradeDto.serializer()),
     )
 }
+
+suspend fun SguApiClient.createGrade(
+    request: CreateGradeRequest,
+    idempotencyKey: String = newIdempotencyKey(),
+): ApiResult<GradeDto> = executeJson(
+    method = "POST",
+    path = "/grades",
+    jsonBody = json.encodeToString(CreateGradeRequest.serializer(), request),
+    idempotencyKey = idempotencyKey,
+    deserializer = ApiResponse.serializer(GradeDto.serializer()),
+).map { it.data }
 

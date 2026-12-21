@@ -32,6 +32,135 @@ suspend fun SguRemoteSyncService.getCourseMaterials(courseOrOfferingId: String):
 suspend fun SguRemoteSyncService.getCourseMaterialDownloadUrl(courseOrOfferingId: String, materialId: String): ApiResult<String> =
     apiClient.getCourseMaterialDownloadUrl(courseOrOfferingId, materialId).map { it.download_url }
 
+suspend fun SguRemoteSyncService.createCourseMaterial(
+    courseOrOfferingId: String,
+    title: String,
+    mediaFileId: String?,
+    offeringId: String? = null,
+    externalUrl: String? = null,
+): ApiResult<CourseMaterial> {
+    return apiClient.createCourseMaterial(
+        courseOrOfferingId = courseOrOfferingId,
+        request = CreateCourseMaterialRequest(
+            title = title,
+            course_offering_id = offeringId ?: courseOrOfferingId,
+            media_file_id = mediaFileId,
+            external_url = externalUrl?.takeIf { it.isNotBlank() },
+            is_published = true,
+        ),
+    ).map { SguBackendMapper.mapCourseMaterial(it, courseOrOfferingId) }
+}
+
+suspend fun SguRemoteSyncService.deleteCourseMaterial(
+    courseOrOfferingId: String,
+    materialId: String,
+): ApiResult<Unit> = apiClient.deleteCourseMaterial(courseOrOfferingId, materialId)
+
+suspend fun SguRemoteSyncService.createCourse(
+    code: String,
+    title: String,
+    credits: Double = 0.0,
+    departmentId: String? = null,
+    institutionId: String? = null,
+    isActive: Boolean = true,
+): ApiResult<Course> = apiClient.createCourse(
+    CreateCourseRequest(
+        department_id = departmentId,
+        institution_id = institutionId,
+        code = code,
+        title = title,
+        credits = credits,
+        is_active = isActive,
+    )
+).map { SguBackendMapper.mapCourse(it) }
+
+suspend fun SguRemoteSyncService.updateCourse(
+    courseId: String,
+    code: String? = null,
+    title: String? = null,
+    credits: Double? = null,
+    departmentId: String? = null,
+    isActive: Boolean? = null,
+): ApiResult<Course> = apiClient.updateCourse(
+    courseId = courseId,
+    request = UpdateCourseRequest(
+        department_id = departmentId,
+        code = code,
+        title = title,
+        credits = credits,
+        is_active = isActive,
+    ),
+).map { SguBackendMapper.mapCourse(it) }
+
+suspend fun SguRemoteSyncService.deleteCourse(courseId: String): ApiResult<Unit> =
+    apiClient.deleteCourse(courseId)
+
+suspend fun SguRemoteSyncService.deleteEnrollment(enrollmentId: String): ApiResult<Unit> =
+    apiClient.deleteEnrollment(enrollmentId)
+
+suspend fun SguRemoteSyncService.getEnrollmentsPage(
+    page: Int,
+    perPage: Int = 50,
+): ApiResult<Pair<List<EnrollmentRecord>, Boolean>> {
+    return apiClient.getEnrollments(page = page, perPage = perPage).map { res ->
+        val lookups = cachedLookups
+        val coursesById = MapperUtils.buildIndexedMap(lookups.courses, { it.id }, { it.effectiveId })
+        val offeringsById = MapperUtils.buildIndexedMap(lookups.offerings, { it.id }, { it.effectiveId })
+        val termsById = MapperUtils.buildIndexedMap(lookups.terms, { it.id })
+        val usersById = MapperUtils.buildIndexedMap(
+            lookups.users,
+            { it.id },
+            { it.studentNumericId.takeIf { sid -> sid.isNotBlank() } },
+        )
+        val mapped = res.data.map { dto ->
+            SguBackendMapper.mapEnrollment(
+                dto = dto,
+                coursesById = coursesById,
+                offeringsById = offeringsById,
+                termsById = termsById,
+                usersById = usersById,
+            )
+        }
+        val current = res.meta?.current_page ?: page
+        val last = res.meta?.last_page ?: if (res.data.size >= perPage) current + 1 else current
+        mapped to (current < last)
+    }
+}
+
+suspend fun SguRemoteSyncService.adminCreateEnrollment(
+    studentId: String,
+    courseOfferingId: String,
+    institutionId: String? = null,
+    courseSectionId: String? = null,
+): ApiResult<EnrollmentRecord> = apiClient.createEnrollment(
+    CreateEnrollmentRequest(
+        institution_id = institutionId,
+        student_id = studentId,
+        course_offering_id = courseOfferingId,
+        course_section_id = courseSectionId,
+    )
+).map { SguBackendMapper.mapEnrollment(it) }
+
+suspend fun SguRemoteSyncService.getOfferingRoster(offeringId: String): ApiResult<List<CourseRosterEntryDto>> =
+    apiClient.getOfferingRoster(offeringId)
+
+suspend fun SguRemoteSyncService.createGrade(
+    enrollmentId: String?,
+    courseOfferingId: String,
+    studentId: String,
+    numericScore: Double,
+    letterGrade: String?,
+): ApiResult<GradeDto> = apiClient.createGrade(
+    CreateGradeRequest(
+        enrollment_id = enrollmentId,
+        course_offering_id = courseOfferingId,
+        student_id = studentId,
+        numeric_score = numericScore,
+        letter_grade = letterGrade,
+        status = "draft",
+    )
+)
+
 
 suspend fun SguRemoteSyncService.fetchCoursesOnly(currentUser: User? = null): ApiResult<List<Course>> =
     fetchCourseRegistrationBundle(currentUser).map { it.first }

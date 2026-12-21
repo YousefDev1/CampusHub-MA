@@ -8,6 +8,10 @@ import com.sgu.app.core.data.UserSessionStore
 import com.sgu.app.core.common.GuardedMutationExecutor
 import com.sgu.app.core.common.SguErrorFormatter
 import com.sgu.app.core.common.SguTimeFormatters
+import com.sgu.app.core.model.GradeStatus
+import com.sgu.app.core.model.StudentGradeRow
+import com.sgu.app.core.model.canEnterGrades
+import com.sgu.app.core.model.canManageCourseMaterials
 import com.sgu.app.core.network.ApiResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -192,6 +196,231 @@ class AcademicViewModel @Inject constructor(
                     if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
                     onResult(null)
                 }
+            }
+        }
+    }
+
+    /**
+     * Adds a course material: either uploads a file to R2 ([bytes]) or registers an external
+     * link ([linkUrl]). When [linkUrl] is provided the file upload step is skipped.
+     * Restricted to Instructor / Admin via [canManageCourseMaterials].
+     */
+    fun uploadCourseMaterial(
+        courseId: String,
+        title: String,
+        fileName: String,
+        mimeType: String,
+        bytes: ByteArray,
+        linkUrl: String? = null,
+        onComplete: (Boolean) -> Unit,
+    ) {
+        val actor = userSessionStore.state.value.currentUser
+        if (!actor.role.canManageCourseMaterials) {
+            setBanner(
+                "You do not have permission to upload course materials.",
+                "لا تملك صلاحية رفع المحتوى الدراسي.",
+                isError = true,
+            )
+            onComplete(false)
+            return
+        }
+        val cleanLink = linkUrl?.trim()?.takeIf { it.isNotBlank() }
+        val cleanTitle = title.trim().ifBlank { cleanLink ?: fileName }
+        val course = snapshotStore.current().courses.firstOrNull { it.id == courseId }
+        val offeringId = course?.offeringId?.takeIf { it.isNotBlank() } ?: courseId
+        executor.launch(
+            scope = viewModelScope,
+            actionKey = "upload_material_$courseId",
+            isOffline = ::isOffline,
+            currentGeneration = userSessionStore::currentGeneration,
+            onOffline = { setOfflineBanner(); onComplete(false) },
+            onDuplicate = { onComplete(false) },
+        ) { opGeneration ->
+            _uiState.update { it.copy(isMutating = true) }
+            try {
+                val mediaId = if (cleanLink == null) {
+                    val mediaRes = syncService!!.uploadMediaToR2(fileName, mimeType, bytes, "materials")
+                    when (mediaRes) {
+                        is ApiResult.Success -> mediaRes.data.effectiveMediaId
+                        else -> {
+                            if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(mediaRes)
+                            onComplete(false)
+                            return@launch
+                        }
+                    }
+                } else null
+                when (val res = syncService!!.createCourseMaterial(
+                    courseOrOfferingId = offeringId,
+                    title = cleanTitle,
+                    mediaFileId = mediaId,
+                    offeringId = offeringId,
+                    externalUrl = cleanLink,
+                )) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
+                        val created = res.data
+                        val normalized = if (created.courseId.isBlank() || created.courseId == offeringId) {
+                            created.copy(courseId = courseId, courseOfferingId = offeringId)
+                        } else {
+                            created
+                        }
+                        snapshotStore.update { data ->
+                            data.copy(
+                                courseMaterials = listOf(normalized) +
+                                    data.courseMaterials.filterNot { it.id == normalized.id },
+                            )
+                        }
+                        if (cleanLink == null) {
+                            setBanner("Material uploaded successfully.", "تم رفع المحتوى بنجاح.")
+                        } else {
+                            setBanner("Link added successfully.", "تمت إضافة الرابط بنجاح.")
+                        }
+                        onComplete(true)
+                    }
+                    else -> {
+                        if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                        onComplete(false)
+                    }
+                }
+            } finally {
+                _uiState.update { it.copy(isMutating = false) }
+            }
+        }
+    }
+
+    /**
+     * Loads (and caches) the offering roster so the instructor grade-entry UI
+     * can resolve `enrollment_id` for each student.
+     */
+    fun loadOfferingRoster(courseId: String, force: Boolean = false) {
+        if (isOffline()) return
+        if (!force && _uiState.value.rosterByCourse.containsKey(courseId)) return
+        val course = snapshotStore.current().courses.firstOrNull { it.id == courseId } ?: return
+        val offeringId = course.offeringId.takeIf { it.isNotBlank() } ?: course.id
+        executor.launch(
+            scope = viewModelScope,
+            actionKey = "roster_$courseId",
+            isOffline = ::isOffline,
+            currentGeneration = userSessionStore::currentGeneration,
+            onOffline = {},
+            onDuplicate = {},
+        ) { opGeneration ->
+            _uiState.update { it.copy(loadingRosterCourseIds = it.loadingRosterCourseIds + courseId) }
+            try {
+                when (val res = syncService!!.getOfferingRoster(offeringId)) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
+                        val entries = res.data
+                            .map { entry ->
+                                GradeRosterEntry(
+                                    studentId = entry.effectiveStudentId,
+                                    nameEn = entry.name,
+                                    nameAr = entry.name_ar?.takeIf { it.isNotBlank() } ?: entry.name,
+                                    enrollmentId = entry.effectiveEnrollmentId,
+                                )
+                            }
+                            .filter { it.studentId.isNotBlank() }
+                        _uiState.update {
+                            it.copy(rosterByCourse = it.rosterByCourse + (courseId to entries))
+                        }
+                    }
+                    else -> if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                }
+            } finally {
+                _uiState.update { it.copy(loadingRosterCourseIds = it.loadingRosterCourseIds - courseId) }
+            }
+        }
+    }
+
+    /**
+     * Creates a draft grade for a student in a course. Restricted to
+     * Instructor / Admin via [canEnterGrades].
+     */
+    fun createGrade(
+        courseId: String,
+        studentId: String,
+        numericScore: Double,
+        onComplete: (Boolean) -> Unit = {},
+    ) {
+        val actor = userSessionStore.state.value.currentUser
+        if (!actor.role.canEnterGrades) {
+            setBanner(
+                "You do not have permission to enter grades.",
+                "لا تملك صلاحية إدخال الدرجات.",
+                isError = true,
+            )
+            onComplete(false)
+            return
+        }
+        val course = snapshotStore.current().courses.firstOrNull { it.id == courseId }
+        if (course == null) {
+            onComplete(false)
+            return
+        }
+        val offeringId = course.offeringId.takeIf { it.isNotBlank() } ?: course.id
+        val rosterEntry = _uiState.value.rosterByCourse[courseId]?.firstOrNull { it.studentId == studentId }
+        val enrollmentId = rosterEntry?.enrollmentId?.takeIf { it.isNotBlank() }
+            ?: snapshotStore.current().enrollmentRecords
+                .firstOrNull { it.studentId == studentId && it.courseId == courseId }?.id
+        val clamped = numericScore.coerceIn(0.0, 100.0)
+        val letter = SguRepository.scoreToLetterGrade(clamped)
+        executor.launch(
+            scope = viewModelScope,
+            actionKey = "create_grade_${courseId}_$studentId",
+            isOffline = ::isOffline,
+            currentGeneration = userSessionStore::currentGeneration,
+            onOffline = { setOfflineBanner(); onComplete(false) },
+            onDuplicate = { onComplete(false) },
+        ) { opGeneration ->
+            _uiState.update { it.copy(isMutating = true) }
+            try {
+                when (val res = syncService!!.createGrade(
+                    enrollmentId = enrollmentId,
+                    courseOfferingId = offeringId,
+                    studentId = studentId,
+                    numericScore = clamped,
+                    letterGrade = letter,
+                )) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
+                        val dto = res.data
+                        val assessmentEn = dto.component_type?.takeIf { it.isNotBlank() } ?: "Coursework & Final"
+                        val row = StudentGradeRow(
+                            id = dto.effectiveId,
+                            courseId = courseId,
+                            courseCode = course.code,
+                            studentId = studentId,
+                            studentNameEn = rosterEntry?.nameEn ?: "",
+                            studentNameAr = rosterEntry?.nameAr ?: rosterEntry?.nameEn ?: "",
+                            assessmentNameEn = assessmentEn,
+                            assessmentNameAr = assessmentEn,
+                            midtermScore = 0.0,
+                            courseworkScore = 0.0,
+                            finalScore = clamped,
+                            totalScore = clamped,
+                            maxScore = 100.0,
+                            letterGrade = letter,
+                            status = GradeStatus.DRAFT,
+                            lastModifiedByEn = actor.nameEn,
+                            lastModifiedByAr = actor.nameAr,
+                            updatedAt = formatNowLocalTimestamp(),
+                        )
+                        snapshotStore.update { data ->
+                            data.copy(
+                                studentGradeRows = listOf(row) +
+                                    data.studentGradeRows.filterNot { it.id == row.id },
+                            )
+                        }
+                        setBanner("Grade saved as draft.", "تم حفظ الدرجة كمسودة.")
+                        onComplete(true)
+                    }
+                    else -> {
+                        if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                        onComplete(false)
+                    }
+                }
+            } finally {
+                _uiState.update { it.copy(isMutating = false) }
             }
         }
     }
