@@ -89,38 +89,6 @@ return [
             ],
         ],
 
-        'rabbitmq' => [
-            'driver' => 'rabbitmq',
-            'queue' => env('RABBITMQ_QUEUE', 'default'),
-            'connection' => PhpAmqpLib\Connection\AMQPLazyConnection::class,
-            'hosts' => [
-                [
-                    'host' => env('RABBITMQ_HOST', '127.0.0.1'),
-                    'port' => (int) env('RABBITMQ_PORT', 5672),
-                    'user' => env('RABBITMQ_USER', 'guest'),
-                    'password' => env('RABBITMQ_PASSWORD', 'guest'),
-                    'vhost' => env('RABBITMQ_VHOST', '/'),
-                ],
-            ],
-            'options' => [
-                'ssl_options' => [
-                    'cafile' => env('RABBITMQ_SSL_CAFILE'),
-                    'local_cert' => env('RABBITMQ_SSL_LOCALCERT'),
-                    'local_key' => env('RABBITMQ_SSL_LOCALKEY'),
-                    'verify_peer' => env('RABBITMQ_SSL_VERIFY_PEER', true),
-                    'passphrase' => env('RABBITMQ_SSL_PASSPHRASE'),
-                ],
-                'queue' => [
-                    'exchange' => env('RABBITMQ_EXCHANGE', 'campus_hub.events'),
-                    'exchange_type' => env('RABBITMQ_EXCHANGE_TYPE', 'topic'),
-                    'prioritize_delayed_messages' => false,
-                    'queue_max_priority' => 10,
-                    'dlx' => env('RABBITMQ_DLX', 'campus_hub.dlx'),
-                ],
-            ],
-            'worker' => env('RABBITMQ_WORKER', 'default'),
-        ],
-
     ],
 
     /*

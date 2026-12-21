@@ -41,13 +41,6 @@ return new class extends Migration
             $table->index(['target_type', 'target_id']);
         });
 
-        Schema::create('announcement_attachments', function (Blueprint $table): void {
-            $table->id();
-            $table->foreignId('announcement_id')->constrained('announcements')->cascadeOnDelete();
-            $table->unsignedBigInteger('media_file_id');
-            $table->timestamps();
-        });
-
         Schema::create('announcement_reads', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('announcement_id')->constrained('announcements')->cascadeOnDelete();
@@ -72,24 +65,12 @@ return new class extends Migration
 
             $table->index(['user_id', 'read_at']);
         });
-
-        Schema::create('notification_deliveries', function (Blueprint $table): void {
-            $table->id();
-            $table->foreignId('notification_id')->constrained('notifications')->cascadeOnDelete();
-            $table->string('channel', 32);
-            $table->string('status', 24)->default('queued');
-            $table->timestamp('sent_at')->nullable();
-            $table->text('error_message')->nullable();
-            $table->timestamps();
-        });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('notification_deliveries');
         Schema::dropIfExists('notifications');
         Schema::dropIfExists('announcement_reads');
-        Schema::dropIfExists('announcement_attachments');
         Schema::dropIfExists('announcement_audiences');
         Schema::dropIfExists('announcements');
     }

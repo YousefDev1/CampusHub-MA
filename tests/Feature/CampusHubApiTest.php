@@ -6,10 +6,6 @@ namespace Tests\Feature;
 
 use App\Modules\Academic\Domain\Models\Course;
 use App\Modules\Academic\Domain\Models\CourseOffering;
-use App\Modules\Academic\Domain\Models\Enrollment;
-use App\Modules\Communications\Domain\Models\Announcement;
-use App\Modules\Communications\Domain\Models\Event;
-use App\Modules\Identity\Domain\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
