@@ -27,17 +27,8 @@ class EventRegistrationFactory extends Factory
             'institution_id' => 1,
             'event_id' => Event::factory(),
             'user_id' => User::factory(),
-            'status' => 'registered',
-            'checked_in_at' => null,
+            'status' => 'confirmed',
         ];
-    }
-
-    public function checkedIn(): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'status' => 'attended',
-            'checked_in_at' => now(),
-        ]);
     }
 
     public function cancelled(): static

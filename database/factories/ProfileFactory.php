@@ -25,7 +25,6 @@ class ProfileFactory extends Factory
             'preferred_locale' => 'en',
             'timezone' => 'Africa/Cairo',
             'bio' => fake()->sentence(),
-            'privacy_settings' => ['show_email' => false, 'show_phone' => false],
         ];
     }
 
