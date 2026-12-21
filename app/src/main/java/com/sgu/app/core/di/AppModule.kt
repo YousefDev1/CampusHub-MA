@@ -1,9 +1,14 @@
 package com.sgu.app.core.di
 
 import android.content.Context
+import androidx.room.Room
 import com.sgu.app.core.data.SguRepository
 import com.sgu.app.core.data.SguSnapshotStore
 import com.sgu.app.core.data.*
+import com.sgu.app.core.data.TimetableCache
+import com.sgu.app.core.data.local.RoomTimetableCache
+import com.sgu.app.core.data.local.SguDatabase
+import com.sgu.app.core.data.local.TimetableSlotDao
 import com.sgu.app.core.data.UserSessionStore
 import com.sgu.app.core.network.AppPreferencesStorage
 import com.sgu.app.core.network.*
@@ -94,6 +99,18 @@ object AppModule {
     @Provides
     @Singleton
     fun provideSguSnapshotStore(repository: SguRepository): SguSnapshotStore = repository
+
+    @Provides
+    @Singleton
+    fun provideSguDatabase(@ApplicationContext context: Context): SguDatabase =
+        Room.databaseBuilder(context, SguDatabase::class.java, "sgu-offline.db").build()
+
+    @Provides
+    fun provideTimetableSlotDao(database: SguDatabase): TimetableSlotDao = database.timetableSlotDao()
+
+    @Provides
+    @Singleton
+    fun provideTimetableCache(dao: TimetableSlotDao): TimetableCache = RoomTimetableCache(dao)
 
     @Provides
     @Singleton

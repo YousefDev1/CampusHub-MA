@@ -7,6 +7,7 @@ import com.sgu.app.core.data.SguRemoteSyncService
 import com.sgu.app.core.data.SguRepository
 import com.sgu.app.core.data.SessionLifecycleSignal
 import com.sgu.app.core.data.SguSnapshotCacheCodec
+import com.sgu.app.core.data.TimetableCache
 import com.sgu.app.core.data.UserSessionStore
 import com.sgu.app.core.di.SessionExpiryNotifier
 import com.sgu.app.core.model.*
@@ -46,6 +47,7 @@ class SguAppState @JvmOverloads constructor(
     internal val appPreferences: AppPreferencesStorage = InMemoryAppPreferences(),
     initialDeviceId: String? = null,
     internal val userSessionStore: UserSessionStore = UserSessionStore(initialDeviceId),
+    internal val timetableCache: TimetableCache? = null,
 ) : ViewModel() {
 
     @Inject
@@ -55,12 +57,14 @@ class SguAppState @JvmOverloads constructor(
         appPreferences: AppPreferencesStorage,
         sessionExpiryNotifier: SessionExpiryNotifier,
         userSessionStore: UserSessionStore,
+        timetableCache: TimetableCache,
     ) : this(
         repository = repository,
         syncService = syncService,
         appPreferences = appPreferences,
         initialDeviceId = null,
         userSessionStore = userSessionStore,
+        timetableCache = timetableCache,
     ) {
         viewModelScope.launch {
             sessionExpiryNotifier.events.collect {
@@ -116,6 +120,11 @@ class SguAppState @JvmOverloads constructor(
             synchronized(snapshotPersistLock) {
                 appPreferences.setCachedSnapshotJson(null)
             }
+            timetableCache?.let { cache ->
+                viewModelScope.launch(Dispatchers.IO) {
+                    runCatching { cache.replaceTimetable(emptyList()) }
+                }
+            }
             return
         }
         val opGeneration = expectedGeneration ?: authSessionGeneration.get()
@@ -129,6 +138,9 @@ class SguAppState @JvmOverloads constructor(
                 if (authSessionGeneration.get() == opGeneration) {
                     appPreferences.setCachedSnapshotJson(encoded)
                 }
+            }
+            if (authSessionGeneration.get() == opGeneration) {
+                runCatching { timetableCache?.replaceTimetable(snapshot.timetable) }
             }
         }
     }
@@ -146,6 +158,21 @@ class SguAppState @JvmOverloads constructor(
                 } else {
                     // Corrupt disk cache: remove immediately so we don't re-fail on every launch.
                     appPreferences.setCachedSnapshotJson(null)
+                }
+            }
+        }
+    }
+    init {
+        // Restore the weekly timetable from the Room cache so it stays available
+        // offline even when the encrypted JSON snapshot is missing or corrupt.
+        val cache = timetableCache
+        if (initialCachedUser != null && cache != null) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val cachedSlots = runCatching { cache.loadTimetable() }.getOrDefault(emptyList())
+                if (cachedSlots.isNotEmpty()) {
+                    repository.update { snapshot ->
+                        if (snapshot.timetable.isEmpty()) snapshot.copy(timetable = cachedSlots) else snapshot
+                    }
                 }
             }
         }
