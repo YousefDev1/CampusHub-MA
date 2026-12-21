@@ -336,6 +336,115 @@ class AuthViewModel @Inject constructor(
         }
     }
 
+    fun registerAccount(
+        name: String,
+        email: String,
+        password: String,
+        universityId: String? = null,
+        facultyId: String? = null,
+        departmentId: String? = null,
+        nameAr: String? = null,
+        phone: String? = null,
+        onResult: (Boolean) -> Unit = {},
+    ) {
+        val service = syncService
+        if (service == null) {
+            val en = "Backend connection is not configured."
+            val ar = "الاتصال بالخادم غير مُعدّ."
+            _uiState.update { it.copy(authError = if (isArabic()) ar else en) }
+            userSessionStore.postBanner(en, ar, isError = true)
+            onResult(false)
+            return
+        }
+        if (isNetworkOffline()) {
+            val en = "No internet connection. Check your network and try again."
+            val ar = "لا يوجد اتصال بالإنترنت. تحقق من الشبكة وحاول مرة أخرى."
+            _uiState.update { it.copy(isOffline = true, authError = if (isArabic()) ar else en) }
+            userSessionStore.postBanner(en, ar, isError = true)
+            onResult(false)
+            return
+        }
+        if (!inFlightActionKeys.add("register")) {
+            onResult(false)
+            return
+        }
+
+        _uiState.update { it.copy(isLoading = true, authError = null, isOffline = false) }
+        viewModelScope.launch {
+            try {
+                val opGeneration = userSessionStore.incrementGeneration()
+                val instInt = snapshotStore.current().institutionNumericId.toIntOrNull()
+                when (
+                    val res = service.register(
+                        name = name.trim(),
+                        nameAr = nameAr?.trim()?.takeIf { it.isNotBlank() },
+                        email = email.trim(),
+                        password = password,
+                        phone = phone?.trim()?.takeIf { it.isNotBlank() },
+                        institutionId = instInt,
+                        facultyId = facultyId?.trim()?.takeIf { it.isNotBlank() },
+                        departmentId = departmentId?.trim()?.takeIf { it.isNotBlank() },
+                        universityId = universityId?.trim()?.takeIf { it.isNotBlank() },
+                    )
+                ) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) {
+                            onResult(false)
+                            return@launch
+                        }
+                        userSessionStore.postBanner(
+                            en = "Account created. Completing workspace setup...",
+                            ar = "تم إنشاء الحساب بنجاح.",
+                            isError = false,
+                        )
+                        if (service.hasSavedSession()) {
+                            when (val restored = service.restoreSession()) {
+                                is ApiResult.Success -> {
+                                    if (userSessionStore.currentGeneration() == opGeneration) {
+                                        completeHydratedSignIn(service, restored.data, opGeneration)
+                                    }
+                                }
+                                else -> _uiState.update { it.copy(isLoading = false, authError = null) }
+                            }
+                        } else {
+                            _uiState.update { it.copy(isLoading = false, authError = null) }
+                        }
+                        onResult(true)
+                    }
+                    is ApiResult.HttpError -> {
+                        if (userSessionStore.currentGeneration() == opGeneration) {
+                            val msg = ApiResult.sanitizeUserMessage(
+                                res.message,
+                                "Registration failed (${res.statusCode}).",
+                            )
+                            _uiState.update { it.copy(isLoading = false, authError = msg) }
+                            userSessionStore.postBanner(msg, msg, isError = true)
+                        }
+                        onResult(false)
+                    }
+                    is ApiResult.NetworkError -> {
+                        if (userSessionStore.currentGeneration() == opGeneration) {
+                            val msg = ApiResult.sanitizeUserMessage(res.message, "Registration failed.")
+                            val ar = "تعذر الاتصال بالخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مرة أخرى."
+                            _uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    isOffline = true,
+                                    authError = if (isArabic()) ar else msg,
+                                )
+                            }
+                            userSessionStore.postBanner(msg, ar, isError = true)
+                        }
+                        onResult(false)
+                    }
+                }
+            } finally {
+                inFlightActionKeys.remove("register")
+                _uiState.update { if (it.isLoading) it.copy(isLoading = false) else it }
+            }
+        }
+    }
+
     fun verifyOtp(
         code: String,
         onSuccess: () -> Unit = {},

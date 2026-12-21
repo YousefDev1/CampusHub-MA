@@ -321,6 +321,30 @@ class SguRemoteSyncService(
     suspend fun changePassword(currentPassword: String, newPassword: String): ApiResult<Unit> =
         apiClient.changePassword(ChangePasswordRequest(currentPassword, newPassword))
 
+    suspend fun register(
+        name: String,
+        nameAr: String?,
+        email: String,
+        password: String,
+        phone: String?,
+        institutionId: Int?,
+        facultyId: String? = null,
+        departmentId: String? = null,
+        universityId: String? = null,
+    ): ApiResult<LoginResponseData> = apiClient.register(
+        RegisterRequest(
+            name = name,
+            name_ar = nameAr,
+            email = email,
+            password = password,
+            phone = phone,
+            institution_id = institutionId,
+            faculty_id = facultyId,
+            department_id = departmentId,
+            university_id = universityId,
+        )
+    )
+
     // -----------------------------------------------------------------------
     // Initial Parallel Snapshot Hydration (Modularized into 3 SRP Bundles)
     // -----------------------------------------------------------------------

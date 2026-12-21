@@ -25,9 +25,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.GppGood
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -361,3 +364,100 @@ internal fun LoginCompactField(
         }
     }
 }
+
+internal enum class PasswordStrengthLevel {
+    EMPTY,
+    WEAK,
+    FAIR,
+    GOOD,
+    STRONG,
+}
+
+internal fun evaluatePasswordStrength(password: String): PasswordStrengthLevel {
+    if (password.isEmpty()) return PasswordStrengthLevel.EMPTY
+    var score = 0
+    if (password.length >= 6) score++
+    if (password.length >= 8) score++
+    if (password.any { it.isUpperCase() } && password.any { it.isLowerCase() }) score++
+    if (password.any { it.isDigit() }) score++
+    if (password.any { !it.isLetterOrDigit() }) score++
+    return when {
+        score <= 1 -> PasswordStrengthLevel.WEAK
+        score == 2 -> PasswordStrengthLevel.FAIR
+        score == 3 || score == 4 -> PasswordStrengthLevel.GOOD
+        else -> PasswordStrengthLevel.STRONG
+    }
+}
+
+/**
+ * Password strength visual indicator combining bar + icon + descriptive text (never color alone).
+ */
+@Composable
+internal fun PasswordStrengthMeter(
+    password: String,
+    modifier: Modifier = Modifier,
+) {
+    val level = evaluatePasswordStrength(password)
+    if (level == PasswordStrengthLevel.EMPTY) return
+
+    val extended = SguTheme.extendedColors
+    val (progress, color, icon, label) = when (level) {
+        PasswordStrengthLevel.WEAK -> Quad(
+            0.25f,
+            MaterialTheme.colorScheme.error,
+            Icons.Default.ErrorOutline,
+            bi("Weak — add more characters and numbers", "ضعيفة — أضف المزيد من الأحرف والأرقام"),
+        )
+        PasswordStrengthLevel.FAIR -> Quad(
+            0.50f,
+            extended.warning,
+            Icons.Default.WarningAmber,
+            bi("Fair — add an uppercase letter or symbol", "متوسطة — أضف حرفاً كبيراً أو رمزاً"),
+        )
+        PasswordStrengthLevel.GOOD -> Quad(
+            0.78f,
+            extended.info,
+            Icons.Default.GppGood,
+            bi("Good password strength", "قوة كلمة مرور جيدة"),
+        )
+        PasswordStrengthLevel.STRONG -> Quad(
+            1.0f,
+            extended.success,
+            Icons.Default.CheckCircle,
+            bi("Strong password", "كلمة مرور قوية"),
+        )
+        PasswordStrengthLevel.EMPTY -> Quad(0f, Color.Transparent, Icons.Default.Info, "")
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp),
+            color = color,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                color = color,
+            )
+        }
+    }
+}
+
+private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)

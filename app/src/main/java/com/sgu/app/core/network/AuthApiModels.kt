@@ -176,6 +176,19 @@ data class ChangePasswordRequest(
     val new_password: String,
 )
 
+@Serializable
+data class RegisterRequest(
+    val name: String,
+    val name_ar: String? = null,
+    val email: String,
+    val password: String,
+    val phone: String? = null,
+    val institution_id: Int? = null,
+    val faculty_id: String? = null,
+    val department_id: String? = null,
+    val university_id: String? = null,
+)
+
 // ---------------------------------------------------------------------------
 // Devices (`/devices`)
 // ---------------------------------------------------------------------------

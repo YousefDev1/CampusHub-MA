@@ -111,6 +111,7 @@ fun WelcomeLoginScreen(
     appState: SguAppState,
     modifier: Modifier = Modifier,
     authViewModel: AuthViewModel = viewModel(),
+    onNavigateToRegister: () -> Unit = {},
 ) {
     val uiState by appState.uiState.collectAsStateWithLifecycle()
     val authUiState by authViewModel.uiState.collectAsStateWithLifecycle()
@@ -646,6 +647,26 @@ fun WelcomeLoginScreen(
                                         isError = true,
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
+                                }
+
+                                // Create account link aligned to end
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp),
+                                    horizontalArrangement = Arrangement.End,
+                                ) {
+                                    Text(
+                                        text = bi("Create a university account", "إنشاء حساب جامعي"),
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                        ),
+                                        color = primaryLinkColor,
+                                        modifier = Modifier
+                                            .clip(RectangleShape)
+                                            .clickable(onClick = onNavigateToRegister)
+                                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                                    )
                                 }
 
                                 Spacer(modifier = Modifier.height(10.dp))
