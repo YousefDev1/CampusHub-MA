@@ -1,5 +1,6 @@
 package com.sgu.app.navigation
 
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 import android.content.Context
@@ -438,6 +439,7 @@ fun SguApp(
                                             }
                                         }
                                         else -> {
+                                            val activityOwner = checkNotNull(LocalViewModelStoreOwner.current)
                                             val navController = rememberNavController()
                                             val routeKey = routeNavKey(activeRoute)
                                             val initialKey = remember { routeKey }
@@ -456,24 +458,26 @@ fun SguApp(
                                                 modifier = Modifier.fillMaxSize()
                                             ) {
                                                 composable("screen/{key}") {
-                                                    if (isPostLoginRoute) {
-                                                        SguPullToRefreshBox(
-                                                            isRefreshing = uiState.isManualRefreshing,
-                                                            onRefresh = { appState.refreshCurrentScreen() },
-                                                            modifier = Modifier.fillMaxSize()
-                                                        ) {
+                                                    CompositionLocalProvider(LocalViewModelStoreOwner provides activityOwner) {
+                                                        if (isPostLoginRoute) {
+                                                            SguPullToRefreshBox(
+                                                                isRefreshing = uiState.isManualRefreshing,
+                                                                onRefresh = { appState.refreshCurrentScreen() },
+                                                                modifier = Modifier.fillMaxSize()
+                                                            ) {
+                                                                SguRouteContent(
+                                                                    route = activeRoute,
+                                                                    uiState = uiState,
+                                                                    appState = appState
+                                                                )
+                                                            }
+                                                        } else {
                                                             SguRouteContent(
                                                                 route = activeRoute,
                                                                 uiState = uiState,
                                                                 appState = appState
                                                             )
                                                         }
-                                                    } else {
-                                                        SguRouteContent(
-                                                            route = activeRoute,
-                                                            uiState = uiState,
-                                                            appState = appState
-                                                        )
                                                     }
                                                 }
                                             }
