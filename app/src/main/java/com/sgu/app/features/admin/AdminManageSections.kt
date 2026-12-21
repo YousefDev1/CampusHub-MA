@@ -1,20 +1,35 @@
 package com.sgu.app.features.admin
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
+import com.sgu.app.core.designsystem.components.cards.CourseGridCard
+import com.sgu.app.core.designsystem.components.navigation.SguTopBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,12 +37,16 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import com.sgu.app.core.designsystem.components.buttons.SguOutlinedButton
 import com.sgu.app.core.designsystem.components.buttons.SguPrimaryButton
+import com.sgu.app.core.designsystem.components.cards.SguCardVariant
 import com.sgu.app.core.designsystem.components.cards.SguEntityCard
+import com.sgu.app.core.designsystem.components.cards.SguSurfaceCard
 import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
 import com.sgu.app.core.designsystem.components.feedback.OfflineBanner
 import com.sgu.app.core.designsystem.components.feedback.OfflineStateView
@@ -63,11 +82,13 @@ internal fun AdminSimpleCrudContent(
     commUiState: AnnouncementsUiState,
     adminViewModel: AdminViewModel,
     communicationViewModel: AnnouncementsViewModel,
+    fixedSectionTab: Int? = null,
     modifier: Modifier = Modifier,
 ) {
-    // 0=Users, 1=Faculties, 2=Departments, 3=Courses, 4=Notices, 5=Enrollments
-    var selectedTab by remember { mutableIntStateOf(0) }
+    // 0=Users, 1=Courses, 2=Enrollments, 3=Announcements
+    val selectedTab = (fixedSectionTab ?: uiState.roleManageTab).coerceIn(0, 3)
     var userRoleFilter by remember { mutableIntStateOf(0) }
+    var enrollmentCourseFilterId by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
 
     var showUserSheet by remember { mutableStateOf(false) }
@@ -76,6 +97,7 @@ internal fun AdminSimpleCrudContent(
     var editingCourse by remember { mutableStateOf<Course?>(null) }
     var showEnrollmentSheet by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<DeleteTarget?>(null) }
+    var pendingUserToggle by remember { mutableStateOf<User?>(null) }
 
     LaunchedEffect(uiState.usersHasMore) {
         adminViewModel.syncUsersPagination(uiState.usersHasMore)
@@ -108,25 +130,6 @@ internal fun AdminSimpleCrudContent(
             roleMatches && textMatches
         }
     }
-    val filteredFaculties = remember(uiState.data.faculties, query) {
-        val trimmed = query.trim()
-        val q = trimmed.lowercase()
-        if (q.isEmpty()) uiState.data.faculties
-        else uiState.data.faculties.filter {
-            it.nameEn.lowercase().contains(q) || it.nameAr.contains(trimmed) || it.code.lowercase().contains(q)
-        }
-    }
-    val filteredDepartments = remember(uiState.data.departments, query) {
-        val trimmed = query.trim()
-        val q = trimmed.lowercase()
-        if (q.isEmpty()) uiState.data.departments
-        else uiState.data.departments.filter {
-            it.nameEn.lowercase().contains(q) ||
-                it.nameAr.contains(trimmed) ||
-                it.code.lowercase().contains(q) ||
-                it.facultyNameEn.lowercase().contains(q)
-        }
-    }
     val filteredCourses = remember(uiState.data.courses, query) {
         val trimmed = query.trim()
         val q = trimmed.lowercase()
@@ -145,62 +148,118 @@ internal fun AdminSimpleCrudContent(
             it.titleEn.lowercase().contains(q) || it.titleAr.contains(trimmed)
         }
     }
-    val filteredEnrollments = remember(uiState.data.enrollmentRecords, query) {
+    val selectedEnrollmentCourse = remember(uiState.data.courses, enrollmentCourseFilterId) {
+        uiState.data.courses.firstOrNull { it.id == enrollmentCourseFilterId }
+    }
+    val filteredEnrollments = remember(uiState.data.enrollmentRecords, selectedEnrollmentCourse, query) {
         val trimmed = query.trim()
         val q = trimmed.lowercase()
-        if (q.isEmpty()) uiState.data.enrollmentRecords
-        else uiState.data.enrollmentRecords.filter {
-            it.courseCode.lowercase().contains(q) ||
-                it.courseNameEn.lowercase().contains(q) ||
-                it.courseNameAr.contains(trimmed) ||
-                it.studentNameEn.lowercase().contains(q) ||
-                it.studentNameAr.contains(trimmed) ||
-                it.studentId.lowercase().contains(q)
+        uiState.data.enrollmentRecords.filter { rec ->
+            val courseMatch = selectedEnrollmentCourse == null ||
+                rec.courseId == selectedEnrollmentCourse.id ||
+                (selectedEnrollmentCourse.code.isNotBlank() && rec.courseCode.equals(selectedEnrollmentCourse.code, ignoreCase = true))
+            val textMatch = q.isEmpty() ||
+                rec.courseCode.lowercase().contains(q) ||
+                rec.courseNameEn.lowercase().contains(q) ||
+                rec.courseNameAr.contains(trimmed) ||
+                rec.studentNameEn.lowercase().contains(q) ||
+                rec.studentNameAr.contains(trimmed) ||
+                rec.studentId.lowercase().contains(q)
+            courseMatch && textMatch
         }
     }
 
     val canAdd =
         !uiState.isOffline && !adminUiState.isMutating &&
-            (selectedTab == 0 || selectedTab == 3 || selectedTab == 5)
+            (selectedTab == 0 || selectedTab == 1 || (selectedTab == 2 && selectedEnrollmentCourse != null))
 
+    val topBarTitle = when {
+        selectedTab == 2 && selectedEnrollmentCourse != null -> selectedEnrollmentCourse.code
+        fixedSectionTab == 0 -> bi("Users", "المستخدمون")
+        fixedSectionTab == 1 -> bi("Courses", "المقررات")
+        fixedSectionTab == 2 -> bi("Enrollments", "التسجيلات")
+        fixedSectionTab == 3 -> bi("Announcements", "الإعلانات")
+        else -> bi("Admin Overview", "نظرة عامة للنظام")
+    }
+    val topBarSubtitle = when {
+        selectedTab == 2 && selectedEnrollmentCourse != null ->
+            if (uiState.isArabic) selectedEnrollmentCourse.nameAr else selectedEnrollmentCourse.nameEn
+        selectedTab == 0 -> bi("Manage accounts & access", "إدارة الحسابات والصلاحيات")
+        selectedTab == 1 -> bi("Manage & archive courses", "إدارة وأرشفة المقررات")
+        selectedTab == 2 -> bi("Select a course to manage students", "اختر مقرراً لإدارة الطلاب المسجلين")
+        else -> null
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        topBar = {
+            SguTopBar(
+                title = topBarTitle,
+                subtitle = topBarSubtitle,
+                onBack = if (selectedTab == 2 && selectedEnrollmentCourse != null) {
+                    { enrollmentCourseFilterId = null; query = "" }
+                } else null,
+                backContentDescription = bi("Back to courses", "العودة للمقررات"),
+            )
+        },
+        floatingActionButton = {
+            if (canAdd) {
+                FloatingActionButton(
+                    onClick = {
+                        when (selectedTab) {
+                            0 -> { editingUser = null; showUserSheet = true }
+                            1 -> { editingCourse = null; showCourseSheet = true }
+                            else -> showEnrollmentSheet = true
+                        }
+                    },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.padding(bottom = LocalBottomBarHeight.current + 8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = when (selectedTab) {
+                            0 -> bi("Add User", "إضافة مستخدم")
+                            1 -> bi("Add Course", "إضافة مقرر")
+                            else -> bi("Add Student", "إضافة طالب")
+                        },
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
     LazyColumn(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding(),
+            .padding(innerPadding),
         contentPadding = PaddingValues(
             start = SguSpacing.md,
             end = SguSpacing.md,
-            top = SguSpacing.md,
+            top = SguSpacing.sm,
             bottom = bottomPadding,
         ),
         verticalArrangement = Arrangement.spacedBy(SguSpacing.sm),
     ) {
-        item(key = "title") {
-            Text(
-                text = bi("Admin Overview", "نظرة عامة للنظام"),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-            )
-        }
         if (uiState.isOffline) {
             item(key = "offline_banner") { OfflineBanner() }
         }
-        item(key = "tabs") {
-            val usersTotal = uiState.data.analyticsSummary?.totalUsers?.takeIf { it > 0 } ?: uiState.data.users.size
-            val noticesTotal = uiState.data.analyticsSummary?.announcementsPublished?.takeIf { it > 0 }
-                ?: uiState.data.announcements.size
-            SguFilterChipRow(
-                options = listOf(
-                    bi("Users ($usersTotal)", "المستخدمون ($usersTotal)"),
-                    bi("Faculties (${uiState.data.faculties.size})", "الكليات (${uiState.data.faculties.size})"),
-                    bi("Depts (${uiState.data.departments.size})", "الأقسام (${uiState.data.departments.size})"),
-                    bi("Courses (${uiState.data.courses.size})", "المقررات (${uiState.data.courses.size})"),
-                    bi("Notices ($noticesTotal)", "الإعلانات ($noticesTotal)"),
-                    bi("Enrollments (${uiState.data.enrollmentRecords.size})", "التسجيلات (${uiState.data.enrollmentRecords.size})"),
-                ),
-                selectedIndex = selectedTab,
-                onSelected = { selectedTab = it; query = "" },
-            )
+        if (fixedSectionTab == null) {
+            item(key = "tabs") {
+                val usersTotal = uiState.data.analyticsSummary?.totalUsers?.takeIf { it > 0 } ?: uiState.data.users.size
+                val noticesTotal = uiState.data.analyticsSummary?.announcementsPublished?.takeIf { it > 0 }
+                    ?: uiState.data.announcements.size
+                SguFilterChipRow(
+                    options = listOf(
+                        bi("Users ($usersTotal)", "المستخدمون ($usersTotal)"),
+                        bi("Courses (${uiState.data.courses.size})", "المقررات (${uiState.data.courses.size})"),
+                        bi("Enrollments (${uiState.data.enrollmentRecords.size})", "التسجيلات (${uiState.data.enrollmentRecords.size})"),
+                        bi("Announcements ($noticesTotal)", "الإعلانات ($noticesTotal)"),
+                    ),
+                    selectedIndex = selectedTab,
+                    onSelected = { appState.setRoleManageTab(it); query = ""; enrollmentCourseFilterId = null },
+                )
+            }
         }
         if (selectedTab == 0) {
             item(key = "role_filters") {
@@ -216,31 +275,43 @@ internal fun AdminSimpleCrudContent(
                 )
             }
         }
-        if (canAdd) {
-            item(key = "add_action") {
-                SguPrimaryButton(
-                    text = when (selectedTab) {
-                        0 -> bi("Add User", "إضافة مستخدم")
-                        3 -> bi("Add Course", "إضافة مقرر")
-                        else -> bi("Add Enrollment", "إضافة تسجيل")
-                    },
-                    onClick = {
-                        when (selectedTab) {
-                            0 -> { editingUser = null; showUserSheet = true }
-                            3 -> { editingCourse = null; showCourseSheet = true }
-                            else -> showEnrollmentSheet = true
-                        }
-                    },
-                    enabled = !adminUiState.isMutating,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+        if (selectedTab == 2 && selectedEnrollmentCourse != null) {
+            item(key = "enrollment_course_summary") {
+                val enrolledHere = filteredEnrollments.size
+                val capLabel = if (selectedEnrollmentCourse.capacity > 0) " / ${selectedEnrollmentCourse.capacity}" else ""
+                SguSurfaceCard(variant = SguCardVariant.Outlined) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(SguSpacing.md),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "${selectedEnrollmentCourse.code} — ${if (uiState.isArabic) selectedEnrollmentCourse.nameAr else selectedEnrollmentCourse.nameEn}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = bi(
+                                "$enrolledHere$capLabel students enrolled • ${selectedEnrollmentCourse.credits} credits",
+                                "$enrolledHere$capLabel طالب مسجل • ${selectedEnrollmentCourse.credits} ساعات",
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
         item(key = "search") {
             SguSearchBar(
                 query = query,
                 onQueryChange = { query = it },
-                placeholder = bi("Search...", "بحث..."),
+                placeholder = when {
+                    selectedTab == 2 && selectedEnrollmentCourse == null -> bi("Search courses...", "ابحث في المقررات...")
+                    selectedTab == 2 -> bi("Search enrolled students...", "ابحث في الطلاب المسجلين...")
+                    else -> bi("Search...", "بحث...")
+                },
             )
         }
 
@@ -277,11 +348,15 @@ internal fun AdminSimpleCrudContent(
                                     enabled = !adminUiState.isMutating,
                                 )
                                 SguIconButton(
-                                    onClick = { pendingDelete = DeleteTarget(DeleteKind.USER, user.id, user.displayName(uiState.isArabic)) },
-                                    icon = Icons.Default.Delete,
-                                    contentDescription = bi("Delete user", "حذف المستخدم"),
+                                    onClick = { pendingUserToggle = user },
+                                    icon = if (user.isActive) Icons.Default.Block else Icons.Default.CheckCircle,
+                                    contentDescription = if (user.isActive) {
+                                        bi("Suspend user", "إيقاف المستخدم")
+                                    } else {
+                                        bi("Activate user", "تفعيل المستخدم")
+                                    },
                                     enabled = !adminUiState.isMutating,
-                                    tint = MaterialTheme.colorScheme.error,
+                                    tint = if (user.isActive) MaterialTheme.colorScheme.error else semantic.success,
                                 )
                             },
                         )
@@ -303,51 +378,6 @@ internal fun AdminSimpleCrudContent(
                 }
             }
             1 -> {
-                if (filteredFaculties.isEmpty()) {
-                    item(key = "empty_fac") {
-                        when {
-                            uiState.data.faculties.isEmpty() && uiState.isInitialOrRouteLoading -> SkeletonCardList(count = 3)
-                            uiState.isOffline && query.isBlank() -> OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
-                            else -> EmptyStateView(
-                                title = bi("No faculties found", "لا توجد كليات"),
-                                description = bi("Pull down to refresh.", "اسحب للأسفل للتحديث."),
-                            )
-                        }
-                    }
-                } else {
-                    items(filteredFaculties, key = { it.id }) { fac ->
-                        SguEntityCard(
-                            title = "${fac.code} — ${if (uiState.isArabic) fac.nameAr else fac.nameEn}",
-                            subtitle = bi(
-                                "${fac.departmentsCount} depts • ${fac.activeCoursesCount} courses",
-                                "${fac.departmentsCount} أقسام • ${fac.activeCoursesCount} مقررات",
-                            ),
-                        )
-                    }
-                }
-            }
-            2 -> {
-                if (filteredDepartments.isEmpty()) {
-                    item(key = "empty_dept") {
-                        when {
-                            uiState.data.departments.isEmpty() && uiState.isInitialOrRouteLoading -> SkeletonCardList(count = 3)
-                            uiState.isOffline && query.isBlank() -> OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
-                            else -> EmptyStateView(
-                                title = bi("No departments found", "لا توجد أقسام"),
-                                description = bi("Pull down to refresh.", "اسحب للأسفل للتحديث."),
-                            )
-                        }
-                    }
-                } else {
-                    items(filteredDepartments, key = { it.id }) { dept ->
-                        SguEntityCard(
-                            title = "${dept.code} — ${if (uiState.isArabic) dept.nameAr else dept.nameEn}",
-                            subtitle = if (uiState.isArabic) dept.facultyNameAr else dept.facultyNameEn,
-                        )
-                    }
-                }
-            }
-            3 -> {
                 if (filteredCourses.isEmpty()) {
                     item(key = "empty_crs") {
                         when {
@@ -360,71 +390,137 @@ internal fun AdminSimpleCrudContent(
                         }
                     }
                 } else {
-                    items(filteredCourses, key = { it.id }) { course ->
-                        SguEntityCard(
-                            title = "${course.code} — ${if (uiState.isArabic) course.nameAr else course.nameEn}",
-                            subtitle = "${if (uiState.isArabic) course.departmentAr else course.departmentEn} • ${course.credits} ${bi("cr", "ساعات")}",
-                            onClick = { appState.navigateTo(SguRoute.CourseDetail(course.id)) },
-                            actions = {
-                                SguIconButton(
-                                    onClick = { editingCourse = course; showCourseSheet = true },
-                                    icon = Icons.Default.Edit,
-                                    contentDescription = bi("Edit course", "تعديل المقرر"),
-                                    enabled = !adminUiState.isMutating,
+                    val rows = filteredCourses.chunked(2)
+                    items(rows, key = { row -> "adm_crs_" + row.joinToString("_") { it.id } }) { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
+                        ) {
+                            pair.forEach { course ->
+                                CourseGridCard(
+                                    code = course.code,
+                                    title = if (uiState.isArabic) course.nameAr else course.nameEn,
+                                    subtitle = "${if (uiState.isArabic) course.departmentAr else course.departmentEn} • ${course.credits} ${bi("cr", "س")}",
+                                    onClick = { appState.navigateTo(SguRoute.CourseDetail(course.id)) },
+                                    modifier = Modifier.weight(1f),
+                                    topEndActions = {
+                                        IconButton(
+                                            onClick = { editingCourse = course; showCourseSheet = true },
+                                            enabled = !adminUiState.isMutating,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Edit,
+                                                contentDescription = bi("Edit course", "تعديل المقرر"),
+                                                tint = Color.White,
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { pendingDelete = DeleteTarget(DeleteKind.COURSE, course.id, course.code) },
+                                            enabled = !adminUiState.isMutating,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Archive,
+                                                contentDescription = bi("Archive course", "أرشفة المقرر"),
+                                                tint = Color.White.copy(alpha = 0.9f),
+                                            )
+                                        }
+                                    },
                                 )
-                                SguIconButton(
-                                    onClick = { pendingDelete = DeleteTarget(DeleteKind.COURSE, course.id, course.code) },
-                                    icon = Icons.Default.Delete,
-                                    contentDescription = bi("Delete course", "حذف المقرر"),
-                                    enabled = !adminUiState.isMutating,
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                            },
-                        )
+                            }
+                            if (pair.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
             }
-            5 -> {
-                if (filteredEnrollments.isEmpty()) {
+            2 -> {
+                if (selectedEnrollmentCourse == null) {
+                    if (filteredCourses.isEmpty()) {
+                        item(key = "empty_enr_courses") {
+                            when {
+                                uiState.data.courses.isEmpty() && uiState.isInitialOrRouteLoading -> SkeletonCardList(count = 3)
+                                uiState.isOffline && query.isBlank() -> OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
+                                else -> EmptyStateView(
+                                    title = bi("No courses found", "لا توجد مقررات"),
+                                    description = bi("Add courses first to manage enrollments.", "أضف المقررات أولاً لإدارة التسجيلات."),
+                                )
+                            }
+                        }
+                    } else {
+                        val rows = filteredCourses.chunked(2)
+                        items(rows, key = { row -> "enr_crs_" + row.joinToString("_") { it.id } }) { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
+                            ) {
+                                pair.forEach { course ->
+                                    val enrolledCount = uiState.data.enrollmentRecords.count { rec ->
+                                        rec.courseId == course.id ||
+                                            (course.code.isNotBlank() && rec.courseCode.equals(course.code, ignoreCase = true))
+                                    }
+                                    val capPart = if (course.capacity > 0) "/${course.capacity}" else ""
+                                    CourseGridCard(
+                                        code = course.code,
+                                        title = if (uiState.isArabic) course.nameAr else course.nameEn,
+                                        subtitle = bi("$enrolledCount$capPart students", "$enrolledCount$capPart طالب"),
+                                        badge = bi("${course.credits} cr", "${course.credits} س"),
+                                        onClick = {
+                                            enrollmentCourseFilterId = course.id
+                                            query = ""
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                if (pair.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                } else if (filteredEnrollments.isEmpty()) {
                     item(key = "empty_enr") {
                         when {
                             uiState.data.enrollmentRecords.isEmpty() && uiState.isInitialOrRouteLoading -> SkeletonCardList(count = 3)
                             uiState.isOffline && query.isBlank() -> OfflineStateView(onRetry = { appState.refreshCurrentScreen() })
                             else -> EmptyStateView(
-                                title = bi("No enrollments found", "لا توجد تسجيلات"),
-                                description = bi("Pull down to refresh.", "اسحب للأسفل للتحديث."),
+                                title = bi("No students enrolled", "لا يوجد طلاب مسجلون"),
+                                description = bi("Tap Add Student above to enroll students in this course.", "اضغط إضافة طالب بالأعلى لتسجيل طلاب في هذا المقرر."),
                             )
                         }
                     }
                 } else {
                     items(filteredEnrollments, key = { it.id }) { record ->
+                        val studentLabel = (if (uiState.isArabic) record.studentNameAr else record.studentNameEn)
+                            .ifBlank { bi("Student", "طالب") }
+                        val subtitleParts = listOfNotNull(
+                            (if (uiState.isArabic) record.statusAr else record.statusEn).takeIf { it.isNotBlank() },
+                            (if (uiState.isArabic) record.semesterAr else record.semesterEn).takeIf { it.isNotBlank() },
+                        ).joinToString(" • ")
                         SguEntityCard(
-                            title = "${record.courseCode} • ${if (uiState.isArabic) record.studentNameAr else record.studentNameEn}",
-                            subtitle = "${if (uiState.isArabic) record.statusAr else record.statusEn} • ${if (uiState.isArabic) record.semesterAr else record.semesterEn}",
-                            actions = {
-                                SguIconButton(
-                                    onClick = { pendingDelete = DeleteTarget(DeleteKind.ENROLLMENT, record.id, record.courseCode) },
-                                    icon = Icons.Default.Delete,
-                                    contentDescription = bi("Delete enrollment", "حذف التسجيل"),
-                                    enabled = !adminUiState.isMutating,
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                            },
+                            title = studentLabel,
+                            subtitle = subtitleParts,
+                            trailing = if (record.hasGrades) {
+                                {
+                                    SguTagChip(
+                                        text = bi("Graded", "مرصود"),
+                                        containerColor = semantic.successContainer,
+                                        contentColor = semantic.onSuccessContainer,
+                                    )
+                                }
+                            } else null,
+                            actions = if (!record.hasGrades) {
+                                {
+                                    SguIconButton(
+                                        onClick = { pendingDelete = DeleteTarget(DeleteKind.ENROLLMENT, record.id, "${selectedEnrollmentCourse.code} - $studentLabel") },
+                                        icon = Icons.Default.PersonRemove,
+                                        contentDescription = bi("Remove student", "إزالة الطالب"),
+                                        enabled = !adminUiState.isMutating,
+                                        tint = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            } else null,
                         )
-                    }
-                    if (adminUiState.enrollmentsHasMore && query.isBlank()) {
-                        item(key = "enrollments_load_more") {
-                            SguOutlinedButton(
-                                text = if (adminUiState.isLoadingMoreEnrollments) {
-                                    bi("Loading more enrollments...", "جارٍ تحميل المزيد...")
-                                } else {
-                                    bi("Load more enrollments", "تحميل المزيد من التسجيلات")
-                                },
-                                enabled = !adminUiState.isLoadingMoreEnrollments,
-                                onClick = { adminViewModel.loadMoreEnrollments() },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
                     }
                 }
             }
@@ -465,6 +561,35 @@ internal fun AdminSimpleCrudContent(
                 }
             }
         }
+    }
+    }
+
+    pendingUserToggle?.let { targetUser ->
+        val willSuspend = targetUser.isActive
+        SguConfirmationDialog(
+            title = if (willSuspend) bi("Suspend user?", "إيقاف المستخدم؟") else bi("Activate user?", "تفعيل المستخدم؟"),
+            message = if (willSuspend) {
+                bi(
+                    "\"${targetUser.displayName(false)}\" will be blocked from signing in until reactivated.",
+                    "سيتم إيقاف حساب \"${targetUser.displayName(true)}\" ومنعه من تسجيل الدخول حتى إعادة التفعيل.",
+                )
+            } else {
+                bi(
+                    "\"${targetUser.displayName(false)}\" will be able to sign in again.",
+                    "سيتم إعادة تفعيل حساب \"${targetUser.displayName(true)}\" والسماح له بتسجيل الدخول.",
+                )
+            },
+            confirmLabel = if (willSuspend) bi("Suspend", "إيقاف") else bi("Activate", "تفعيل"),
+            isDestructive = willSuspend,
+            onConfirm = {
+                pendingUserToggle = null
+                adminViewModel.updateUser(
+                    userId = targetUser.id,
+                    status = if (willSuspend) "suspended" else "active",
+                )
+            },
+            onDismiss = { pendingUserToggle = null },
+        )
     }
 
     if (showUserSheet) {
@@ -526,9 +651,14 @@ internal fun AdminSimpleCrudContent(
     }
 
     if (showEnrollmentSheet) {
+        val studentUsers = remember(uiState.data.users) {
+            uiState.data.users.filter { it.role == UserRole.STUDENT }.ifEmpty { uiState.data.users }
+        }
         AdminEnrollmentFormSheet(
-            students = uiState.data.users,
+            students = studentUsers,
             courses = uiState.data.courses,
+            initialCourse = selectedEnrollmentCourse,
+            existingEnrollments = uiState.data.enrollmentRecords,
             isArabic = uiState.isArabic,
             isMutating = adminUiState.isMutating,
             onDismiss = { if (!adminUiState.isMutating) showEnrollmentSheet = false },
@@ -549,9 +679,9 @@ internal fun AdminSimpleCrudContent(
                 bi("Delete", "حذف"),
             )
             DeleteKind.COURSE -> Triple(
-                bi("Delete course?", "حذف المقرر؟"),
-                bi("This will permanently remove \"${target.label}\".", "سيتم حذف \"${target.label}\" نهائياً."),
-                bi("Delete", "حذف"),
+                bi("Archive course?", "أرشفة المقرر؟"),
+                bi("This will archive \"${target.label}\" and hide it from active courses while keeping its records.", "سيتم أرشفة مقرر \"${target.label}\" وإخفاؤه من المقررات النشطة مع الحفاظ على سجلاته."),
+                bi("Archive", "أرشفة"),
             )
             DeleteKind.ENROLLMENT -> Triple(
                 bi("Remove enrollment?", "حذف التسجيل؟"),
@@ -627,9 +757,11 @@ private fun AdminUserFormSheet(
     )
     val selectedStatus = statusOptions.firstOrNull { it.first == active }
 
-    val errName = bi("Enter the full name.", "أدخل الاسم الكامل.")
-    val errEmail = bi("Enter a valid email.", "أدخل بريداً إلكترونياً صحيحاً.")
-    val errPassword = bi("Enter a password.", "أدخل كلمة المرور.")
+    val errName = bi("Enter the full name (at least 3 characters).", "أدخل الاسم الكامل (3 أحرف على الأقل).")
+    val errEmail = bi("Enter a valid email address.", "أدخل بريداً إلكترونياً صحيحاً.")
+    val errPassword = bi("Password must be at least 8 characters.", "كلمة المرور يجب أن تكون 8 أحرف على الأقل.")
+    val errPhone = bi("Enter a valid phone number (at least 8 digits).", "أدخل رقم هاتف صحيحاً (8 أرقام على الأقل).")
+    val emailRegex = remember { Regex("""^[^@\s]+@[^@\s]+\.[^@\s]+$""") }
 
     SguBottomSheet(
         onDismissRequest = { if (!isMutating) onDismiss() },
@@ -706,9 +838,10 @@ private fun AdminUserFormSheet(
             text = if (isCreate) bi("Create", "إنشاء") else bi("Save", "حفظ"),
             onClick = {
                 formError = when {
-                    name.isBlank() -> errName
-                    isCreate && !email.contains("@") -> errEmail
-                    isCreate && password.isBlank() -> errPassword
+                    name.trim().length < 3 -> errName
+                    isCreate && !emailRegex.matches(email.trim()) -> errEmail
+                    isCreate && password.length < 8 -> errPassword
+                    phone.isNotBlank() && phone.filter { it.isDigit() }.length < 8 -> errPhone
                     else -> null
                 }
                 if (formError == null) {
@@ -748,8 +881,10 @@ private fun AdminCourseFormSheet(
     var department by remember { mutableStateOf<DepartmentItem?>(null) }
     var formError by remember { mutableStateOf<String?>(null) }
 
-    val errCode = bi("Enter the course code.", "أدخل كود المقرر.")
-    val errTitle = bi("Enter the course title.", "أدخل اسم المقرر.")
+    val errCode = bi("Enter a valid course code (2–20 characters).", "أدخل كود المقرر (من 2 إلى 20 حرفاً).")
+    val errTitle = bi("Enter the course title (at least 3 characters).", "أدخل اسم المقرر (3 أحرف على الأقل).")
+    val errCredits = bi("Enter credits between 1 and 12.", "أدخل عدد ساعات معتمدة بين 1 و 12.")
+    val errDept = bi("Select a department for this course.", "اختر القسم التابع له هذا المقرر.")
 
     SguBottomSheet(
         onDismissRequest = { if (!isMutating) onDismiss() },
@@ -805,17 +940,20 @@ private fun AdminCourseFormSheet(
         SguPrimaryButton(
             text = if (isCreate) bi("Create", "إنشاء") else bi("Save", "حفظ"),
             onClick = {
+                val parsedCredits = credits.toDoubleOrNull()
                 formError = when {
-                    code.isBlank() -> errCode
-                    title.isBlank() -> errTitle
+                    code.trim().length !in 2..20 -> errCode
+                    title.trim().length < 3 -> errTitle
+                    parsedCredits == null || parsedCredits < 1.0 || parsedCredits > 12.0 -> errCredits
+                    isCreate && department == null && departments.isNotEmpty() -> errDept
                     else -> null
                 }
                 if (formError == null) {
                     onSubmit(
                         CourseFormData(
-                            code = code.trim(),
+                            code = code.trim().uppercase(),
                             title = title.trim(),
-                            credits = credits.toDoubleOrNull() ?: 0.0,
+                            credits = parsedCredits ?: 3.0,
                             department = department,
                         )
                     )
@@ -832,36 +970,47 @@ private fun AdminCourseFormSheet(
 private fun AdminEnrollmentFormSheet(
     students: List<User>,
     courses: List<Course>,
+    initialCourse: Course?,
+    existingEnrollments: List<EnrollmentRecord>,
     isArabic: Boolean,
     isMutating: Boolean,
     onDismiss: () -> Unit,
     onSubmit: (User, Course) -> Unit,
 ) {
-    var student by remember { mutableStateOf<User?>(null) }
-    var course by remember { mutableStateOf<Course?>(null) }
+    var course by remember(initialCourse) { mutableStateOf(initialCourse ?: courses.firstOrNull()) }
+    var studentQuery by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
+    val semantic = SguTheme.extendedColors
 
-    val errStudent = bi("Select a student.", "اختر الطالب.")
-    val errCourse = bi("Select a course.", "اختر المقرر.")
+    val enrolledStudentKeysForCourse = remember(existingEnrollments, course) {
+        val c = course ?: return@remember emptySet<String>()
+        existingEnrollments
+            .filter { rec ->
+                rec.courseId == c.id || (c.code.isNotBlank() && rec.courseCode.equals(c.code, ignoreCase = true))
+            }
+            .flatMap { rec -> listOf(rec.studentId, rec.studentNameEn.lowercase(), rec.studentNameAr) }
+            .filter { it.isNotBlank() }
+            .toSet()
+    }
+
+    val matchingStudents = remember(students, studentQuery) {
+        val trimmed = studentQuery.trim()
+        val q = trimmed.lowercase()
+        if (q.isEmpty()) students
+        else students.filter { s ->
+            s.nameEn.lowercase().contains(q) ||
+                s.nameAr.contains(trimmed) ||
+                s.email.lowercase().contains(q) ||
+                s.universityId.lowercase().contains(q)
+        }
+    }
+
+    val errCourse = bi("Select a course first.", "اختر المقرر أولاً.")
 
     SguBottomSheet(
         onDismissRequest = { if (!isMutating) onDismiss() },
-        title = bi("Add Enrollment", "إضافة تسجيل"),
+        title = bi("Enroll Student", "تسجيل طالب في مقرر"),
     ) {
-        SguDropdownField(
-            label = bi("Student", "الطالب"),
-            options = students,
-            selectedOption = student,
-            onOptionSelected = { student = it; formError = null },
-            optionLabel = { "${it.displayName(isArabic)} — ${it.email}" },
-            enabled = !isMutating,
-            placeholder = if (students.isEmpty()) {
-                bi("No students", "لا يوجد طلاب")
-            } else {
-                bi("Select a student", "اختر الطالب")
-            },
-        )
-        Spacer(Modifier.height(SguSpacing.sm))
         SguDropdownField(
             label = bi("Course", "المقرر"),
             options = courses,
@@ -875,6 +1024,12 @@ private fun AdminEnrollmentFormSheet(
                 bi("Select a course", "اختر المقرر")
             },
         )
+        Spacer(Modifier.height(SguSpacing.sm))
+        SguSearchBar(
+            query = studentQuery,
+            onQueryChange = { studentQuery = it; formError = null },
+            placeholder = bi("Search student by name, code or email...", "ابحث باسم الطالب أو الكود أو البريد..."),
+        )
         formError?.let {
             Spacer(Modifier.height(SguSpacing.xs))
             Text(
@@ -883,25 +1038,61 @@ private fun AdminEnrollmentFormSheet(
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        Spacer(Modifier.height(SguSpacing.md))
-        SguPrimaryButton(
-            text = bi("Create", "إنشاء"),
-            onClick = {
-                val s = student
-                val c = course
-                formError = when {
-                    s == null -> errStudent
-                    c == null -> errCourse
-                    else -> null
+        Spacer(Modifier.height(SguSpacing.sm))
+        if (matchingStudents.isEmpty()) {
+            Text(
+                text = bi("No matching students found.", "لا يوجد طلاب مطابقون للبحث."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 260.dp),
+                verticalArrangement = Arrangement.spacedBy(SguSpacing.xs),
+            ) {
+                items(matchingStudents, key = { it.id }) { student ->
+                    val alreadyEnrolled = student.id in enrolledStudentKeysForCourse ||
+                        student.studentNumericId in enrolledStudentKeysForCourse ||
+                        student.nameEn.lowercase() in enrolledStudentKeysForCourse
+                    val subtitle = buildString {
+                        if (student.universityId.isNotBlank()) append("${student.universityId} • ")
+                        append(student.email)
+                    }
+                    SguEntityCard(
+                        title = student.displayName(isArabic),
+                        subtitle = subtitle,
+                        onClick = if (!alreadyEnrolled && !isMutating) {
+                            {
+                                val chosenCourse = course
+                                if (chosenCourse == null) {
+                                    formError = errCourse
+                                } else {
+                                    formError = null
+                                    onSubmit(student, chosenCourse)
+                                }
+                            }
+                        } else null,
+                        trailing = {
+                            if (alreadyEnrolled) {
+                                SguTagChip(
+                                    text = bi("Enrolled", "مسجل"),
+                                    containerColor = semantic.successContainer,
+                                    contentColor = semantic.onSuccessContainer,
+                                )
+                            } else {
+                                SguTagChip(
+                                    text = bi("Enroll", "تسجيل"),
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            }
+                        },
+                    )
                 }
-                if (formError == null && s != null && c != null) {
-                    onSubmit(s, c)
-                }
-            },
-            enabled = !isMutating,
-            loading = isMutating,
-            modifier = Modifier.fillMaxWidth(),
-        )
+            }
+        }
     }
 }
 

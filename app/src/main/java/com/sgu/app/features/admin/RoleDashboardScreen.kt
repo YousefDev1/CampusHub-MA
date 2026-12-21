@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sgu.app.core.model.UserRole
 import com.sgu.app.navigation.SguRoute
@@ -40,9 +40,9 @@ import com.sgu.app.core.designsystem.components.buttons.SguPrimaryButton
 import com.sgu.app.core.designsystem.components.cards.SguSurfaceCard
 import com.sgu.app.core.designsystem.components.cards.SguStatTileCard
 import com.sgu.app.core.designsystem.components.cards.SguCardVariant
-import com.sgu.app.core.designsystem.components.feedback.SguTagChip
 import com.sgu.app.core.designsystem.components.feedback.SkeletonBox
 import com.sgu.app.core.designsystem.components.feedback.SguPullToRefreshBox
+import com.sgu.app.core.designsystem.components.navigation.SguTopBar
 import com.sgu.app.core.designsystem.theme.SguSpacing
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.SguTheme
@@ -59,11 +59,7 @@ private data class RoleKpiMetric(
 )
 
 /**
- * Lightweight, KPI-focused Home Dashboard shared by all non-student roles
- * (Admin, Instructor/TA, Student Affairs, Academic Affairs, Dept Head, Support).
- *
- * Displays only essential live numbers from the backend and quick entry points
- * into simple CRUD actions — no heavy sub-systems or background polling.
+ * Lightweight, KPI-focused Home Dashboard shared by Admin and Instructor roles.
  */
 @Composable
 fun RoleDashboardScreen(
@@ -86,66 +82,54 @@ fun RoleDashboardScreen(
             val publishedNotices = stats?.announcementsPublished?.takeIf { it > 0 } ?: data.announcements.size
             val totalEnrollments = stats?.totalEnrollments ?: data.enrollmentRecords.size
             listOf(
-                RoleKpiMetric("Total Users", "إجمالي المستخدمين", totalUsers.toString(), Icons.Filled.ManageAccounts, primary) { appState.navigateTo(SguRoute.RoleManage) },
-                RoleKpiMetric("Faculties", "الكليات", data.faculties.size.toString(), Icons.Filled.AccountBalance, primary) { appState.navigateTo(SguRoute.RoleManage) },
-                RoleKpiMetric("Courses", "المقررات", totalCourses.toString(), Icons.Filled.School, semantic.success) { appState.navigateTo(SguRoute.RoleManage) },
-                RoleKpiMetric("Enrollments", "التسجيلات", totalEnrollments.toString(), Icons.AutoMirrored.Filled.FactCheck, primary) { appState.navigateTo(SguRoute.RoleManage) },
+                RoleKpiMetric("Total Users", "إجمالي المستخدمين", totalUsers.toString(), Icons.Filled.ManageAccounts, primary) { appState.selectBottomTab(SguRoute.AdminUsers) },
+                RoleKpiMetric("Courses", "المقررات", totalCourses.toString(), Icons.Filled.School, semantic.success) { appState.selectBottomTab(SguRoute.AdminCourses) },
+                RoleKpiMetric("Enrollments", "التسجيلات", totalEnrollments.toString(), Icons.AutoMirrored.Filled.FactCheck, primary) { appState.selectBottomTab(SguRoute.AdminEnrollments) },
                 RoleKpiMetric("Announcements", "الإعلانات", publishedNotices.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) }
             )
         }
         UserRole.TEACHING_ASSISTANT -> listOf(
-            RoleKpiMetric("Courses", "المقررات", data.courses.size.toString(), Icons.Filled.School, primary) { appState.navigateTo(SguRoute.CoursesList) },
-            RoleKpiMetric("Grade Records", "سجلات الدرجات", data.studentGradeRows.size.toString(), Icons.Filled.Grade, semantic.success) { appState.navigateTo(SguRoute.RoleManage) },
-            RoleKpiMetric("Announcements", "الإعلانات", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.navigateTo(SguRoute.AnnouncementsFeed) }
+            RoleKpiMetric("My Courses", "مقرراتي", data.courses.size.toString(), Icons.Filled.School, primary) { appState.selectBottomTab(SguRoute.InstructorCourses) },
+            RoleKpiMetric("Grade Entry", "رصد الدرجات", data.studentGradeRows.size.toString(), Icons.Filled.Grade, semantic.success) { appState.selectBottomTab(SguRoute.InstructorGrades) },
+            RoleKpiMetric("Announcements", "الإعلانات", data.announcements.size.toString(), Icons.Filled.Campaign, primary) { appState.selectBottomTab(SguRoute.AnnouncementsFeed) }
         )
         UserRole.STUDENT -> emptyList()
     }
 
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        topBar = {
+            SguTopBar(
+                title = bi("Welcome, ${user.nameEn}", "مرحباً، ${user.displayName(true)}"),
+                subtitle = bi(role.displayNameEn, role.displayNameAr),
+                actions = {
+                    IconButton(onClick = { appState.refreshCurrentScreen() }) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = bi("Refresh data", "تحديث البيانات"),
+                            tint = SguSurfaceTheme.colors.iconAccent
+                        )
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
     SguPullToRefreshBox(
         isRefreshing = uiState.isManualRefreshing,
         onRefresh = { appState.refreshCurrentScreen() },
-        modifier = modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize().padding(innerPadding)
     ) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = SguSpacing.md,
             end = SguSpacing.md,
-            top = SguSpacing.lg,
+            top = SguSpacing.sm,
             bottom = bottomPadding
         ),
         verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
     ) {
-        item(key = "header") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = bi("Welcome, ${user.nameEn}", "مرحباً، ${user.displayName(true)}"),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    SguTagChip(
-                        text = bi(role.displayNameEn, role.displayNameAr),
-                        containerColor = primary.copy(alpha = 0.14f),
-                        contentColor = primary
-                    )
-                }
-                IconButton(onClick = { appState.refreshCurrentScreen() }) {
-                    Icon(
-                        imageVector = Icons.Filled.Refresh,
-                        contentDescription = bi("Refresh data", "تحديث البيانات"),
-                        tint = SguSurfaceTheme.colors.iconAccent
-                    )
-                }
-            }
-        }
-
         item(key = "kpi_title") {
             Text(
                 text = bi("Key Statistics", "أهم الإحصائيات"),
@@ -183,6 +167,33 @@ fun RoleDashboardScreen(
                         }
                     }
                 }
+            } else if (kpis.size == 3) {
+            Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
+                ) {
+                    kpis.take(2).forEach { metric ->
+                        SguStatTileCard(
+                            icon = metric.icon,
+                            value = metric.value,
+                            label = bi(metric.labelEn, metric.labelAr),
+                            tint = metric.tint,
+                            modifier = Modifier.weight(1f),
+                            onClick = metric.onClick
+                        )
+                    }
+                }
+                val third = kpis[2]
+                SguStatTileCard(
+                    icon = third.icon,
+                    value = third.value,
+                    label = bi(third.labelEn, third.labelAr),
+                    tint = third.tint,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = third.onClick
+                )
+            }
             } else {
             Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
                 kpis.chunked(2).forEach { rowItems ->
@@ -232,13 +243,24 @@ fun RoleDashboardScreen(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     SguPrimaryButton(
-                        text = bi("Open Overview", "فتح النظرة العامة"),
-                        onClick = { appState.navigateTo(SguRoute.RoleManage) },
+                        text = if (role == UserRole.ADMIN) {
+                            bi("Manage Users", "إدارة المستخدمين")
+                        } else {
+                            bi("Open Gradebook", "فتح سجل الدرجات")
+                        },
+                        onClick = {
+                            if (role == UserRole.ADMIN) {
+                                appState.selectBottomTab(SguRoute.AdminUsers)
+                            } else {
+                                appState.selectBottomTab(SguRoute.InstructorGrades)
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
         }
+    }
     }
     }
 }
