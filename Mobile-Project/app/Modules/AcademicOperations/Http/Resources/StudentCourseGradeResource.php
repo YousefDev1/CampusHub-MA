@@ -29,7 +29,6 @@ class StudentCourseGradeResource extends BaseResource
             'course_code' => $course?->code,
             'course_name' => $course?->title,
             'student_name' => $studentUser?->name,
-            'student_name_ar' => $studentUser?->name_ar,
             'student_number' => $student?->student_number,
             'term_name' => $term?->name,
             'grading_scheme_id' => $this->grading_scheme_id,

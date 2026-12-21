@@ -24,9 +24,7 @@ class AnnouncementService
                 'course_offering_id' => $data['course_offering_id'] ?? null,
                 'scope' => $data['scope'] ?? (isset($data['course_offering_id']) ? 'course' : 'institution'),
                 'title' => $data['title'],
-                'title_ar' => $data['title_ar'] ?? null,
                 'body' => $data['body'],
-                'body_ar' => $data['body_ar'] ?? null,
                 'priority' => $data['priority'] ?? 'normal',
                 'status' => 'draft',
             ]);
@@ -68,7 +66,7 @@ class AnnouncementService
             $targetUserIds = $this->resolveTargetUserIds($published);
 
             DB::afterCommit(function () use ($published, $targetUserIds): void {
-                FanOutNotificationBatchJob::dispatch(
+                FanOutNotificationBatchJob::dispatchSync(
                     institutionId: (int) $published->institution_id,
                     type: 'announcement',
                     title: $published->title,
@@ -77,6 +75,7 @@ class AnnouncementService
                         'announcement_id' => $published->public_id,
                         'priority' => $published->priority,
                         'scope' => $published->scope ?? 'institution',
+                        'action' => 'published',
                     ],
                     targetUserIds: $targetUserIds,
                 );
@@ -84,6 +83,43 @@ class AnnouncementService
 
             return $published;
         });
+    }
+
+    /**
+     * Dispatch fresh notifications when a published announcement is edited,
+     * and reset read status for recipients so they see the updated notice.
+     */
+    public function notifyUpdated(Announcement $announcement): void
+    {
+        if ($announcement->status !== 'published') {
+            return;
+        }
+
+        $fresh = $announcement->fresh(['audiences']);
+        if (! $fresh) {
+            return;
+        }
+
+        DB::table('announcement_reads')
+            ->where('announcement_id', $fresh->id)
+            ->when($fresh->author_id, fn ($q) => $q->where('user_id', '!=', $fresh->author_id))
+            ->delete();
+
+        $targetUserIds = $this->resolveTargetUserIds($fresh);
+
+        FanOutNotificationBatchJob::dispatchSync(
+            institutionId: (int) $fresh->institution_id,
+            type: 'announcement',
+            title: 'Updated: '.$fresh->title,
+            body: mb_strimwidth((string) $fresh->body, 0, 240, '...'),
+            data: [
+                'announcement_id' => $fresh->public_id,
+                'priority' => $fresh->priority,
+                'scope' => $fresh->scope ?? 'institution',
+                'action' => 'updated',
+            ],
+            targetUserIds: $targetUserIds,
+        );
     }
 
     /**

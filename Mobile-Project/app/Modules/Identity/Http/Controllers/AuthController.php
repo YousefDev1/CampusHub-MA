@@ -54,7 +54,6 @@ final class AuthController extends BaseApiController
         $user = User::create([
             'institution_id' => $institutionId,
             'name' => $validated['name'],
-            'name_ar' => $validated['name_ar'] ?? null,
             'email' => strtolower(trim($validated['email'])),
             'phone' => $validated['phone'] ?? null,
             'password' => Hash::make($validated['password']),
@@ -63,7 +62,7 @@ final class AuthController extends BaseApiController
 
         Profile::create([
             'user_id' => $user->id,
-            'preferred_locale' => 'ar',
+            'preferred_locale' => 'en',
             'timezone' => 'Africa/Cairo',
         ]);
 
@@ -169,14 +168,14 @@ final class AuthController extends BaseApiController
         $validated = $request->validated();
 
         $user = $request->user();
-        $allowedUserFields = ['name', 'name_ar', 'phone', 'avatar_media_id'];
+        $allowedUserFields = ['name', 'phone', 'avatar_media_id'];
 
         $userFillable = array_intersect_key($validated, array_flip($allowedUserFields));
         if (! empty($userFillable)) {
             $user->fill($userFillable)->save();
         }
 
-        $profileData = array_intersect_key($validated, array_flip(['bio', 'preferred_locale', 'timezone']));
+        $profileData = array_intersect_key($validated, array_flip(['bio', 'timezone']));
         if (! empty($profileData)) {
             Profile::updateOrCreate(
                 ['user_id' => $user->id],

@@ -105,9 +105,20 @@ class CampusHubApiTest extends TestCase
             ->postJson("/api/v1/announcements/{$annId}/read")
             ->assertOk();
 
-        $this->withToken($studentToken)
+        // Editing a published announcement dispatches a fresh notification immediately
+        $this->withToken($instructorToken)
+            ->putJson("/api/v1/announcements/{$annId}", [
+                'title' => 'Final Midterm Schedule',
+                'body' => 'Updated exam room to H102.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Final Midterm Schedule');
+
+        $notifRes = $this->withToken($studentToken)
             ->getJson('/api/v1/notifications')
             ->assertOk();
+        $notifTitles = collect($notifRes->json('data'))->pluck('title')->all();
+        $this->assertContains('Updated: Final Midterm Schedule', $notifTitles);
 
         $this->withToken($instructorToken)
             ->deleteJson("/api/v1/announcements/{$annId}")

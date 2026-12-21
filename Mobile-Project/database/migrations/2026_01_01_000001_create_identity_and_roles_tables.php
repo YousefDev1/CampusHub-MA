@@ -41,7 +41,6 @@ return new class extends Migration
             $table->foreignId('institution_id')->nullable()->constrained('institutions')->nullOnDelete();
             $table->string('user_code', 32)->nullable()->unique();
             $table->string('name');
-            $table->string('name_ar')->nullable();
             $table->string('email')->unique();
             $table->string('phone', 32)->nullable();
             $table->string('avatar_media_id', 36)->nullable();

@@ -15,10 +15,8 @@ final class UpdateProfileRequest extends BaseFormRequest
     {
         return [
             'name' => ['sometimes', 'string', 'max:255'],
-            'name_ar' => ['sometimes', 'nullable', 'string', 'max:120'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:32'],
             'bio' => ['sometimes', 'nullable', 'string', 'max:500'],
-            'preferred_locale' => ['sometimes', 'string', 'in:en,ar'],
             'timezone' => ['sometimes', 'string', 'max:64'],
             'avatar_media_id' => ['sometimes', 'nullable', 'string', 'max:26'],
         ];

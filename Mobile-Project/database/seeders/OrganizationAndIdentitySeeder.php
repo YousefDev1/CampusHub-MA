@@ -135,61 +135,61 @@ class OrganizationAndIdentitySeeder extends Seeder
 
         // 2 Admins
         $admins = [
-            ['email' => 'admin@sgu.edu.eg', 'user_code' => '100001', 'name' => 'Dr. Tarek El-Masry', 'name_ar' => 'د. طارق المصري', 'phone' => '+201000000001'],
-            ['email' => 'admin2@sgu.edu.eg', 'user_code' => '100002', 'name' => 'Eng. Salma Hassan', 'name_ar' => 'م. سلمى حسن', 'phone' => '+201000000002'],
+            ['email' => 'admin@sgu.edu.eg', 'user_code' => '100001', 'name' => 'Dr. Tarek El-Masry', 'phone' => '+201000000001'],
+            ['email' => 'admin2@sgu.edu.eg', 'user_code' => '100002', 'name' => 'Eng. Salma Hassan', 'phone' => '+201000000002'],
         ];
 
         foreach ($admins as $a) {
-            $this->upsertUser($sgu->id, $roles['admin']->id, $password, $a['email'], $a['user_code'], $a['name'], $a['name_ar'], $a['phone']);
+            $this->upsertUser($sgu->id, $roles['admin']->id, $password, $a['email'], $a['user_code'], $a['name'], $a['phone']);
         }
 
         // 25 Instructors (5 per faculty)
         $instructorNames = [
             'FCAI' => [
-                ['Dr. Sara Hassan', 'د. سارة حسن', 'Associate Professor'],
-                ['Dr. Ahmed Mansour', 'د. أحمد منصور', 'Lecturer'],
-                ['Eng. Mostafa Adel', 'م. مصطفى عادل', 'Teaching Assistant'],
-                ['Eng. Reem Nabil', 'م. ريم نبيل', 'Teaching Assistant'],
-                ['Dr. Khaled Samir', 'د. خالد سمير', 'Assistant Professor'],
+                ['Dr. Sara Hassan', 'Associate Professor'],
+                ['Dr. Ahmed Mansour', 'Lecturer'],
+                ['Eng. Mostafa Adel', 'Teaching Assistant'],
+                ['Eng. Reem Nabil', 'Teaching Assistant'],
+                ['Dr. Khaled Samir', 'Assistant Professor'],
             ],
             'ENG' => [
-                ['Dr. Hossam El-Din', 'د. حسام الدين', 'Professor'],
-                ['Dr. Mona Farouk', 'د. منى فاروق', 'Associate Professor'],
-                ['Eng. Karim Fathy', 'م. كريم فتحي', 'Teaching Assistant'],
-                ['Eng. Nada Magdy', 'م. ندى مجدي', 'Teaching Assistant'],
-                ['Dr. Sherif Gamal', 'د. شريف جمال', 'Lecturer'],
+                ['Dr. Hossam El-Din', 'Professor'],
+                ['Dr. Mona Farouk', 'Associate Professor'],
+                ['Eng. Karim Fathy', 'Teaching Assistant'],
+                ['Eng. Nada Magdy', 'Teaching Assistant'],
+                ['Dr. Sherif Gamal', 'Lecturer'],
             ],
             'BUS' => [
-                ['Dr. Hany Abdelrahman', 'د. هاني عبد الرحمن', 'Associate Professor'],
-                ['Dr. Heba El-Sayed', 'د. هبة السيد', 'Lecturer'],
-                ['Mr. Amr Taha', 'أ. عمرو طه', 'Teaching Assistant'],
-                ['Ms. Dina Ashraf', 'أ. دينا أشرف', 'Teaching Assistant'],
-                ['Dr. Walid Kamel', 'د. وليد كامل', 'Professor'],
+                ['Dr. Hany Abdelrahman', 'Associate Professor'],
+                ['Dr. Heba El-Sayed', 'Lecturer'],
+                ['Mr. Amr Taha', 'Teaching Assistant'],
+                ['Ms. Dina Ashraf', 'Teaching Assistant'],
+                ['Dr. Walid Kamel', 'Professor'],
             ],
             'MED' => [
-                ['Dr. Mohamed El-Shazly', 'د. محمد الشاذلي', 'Professor'],
-                ['Dr. Amira Fouad', 'د. أميرة فؤاد', 'Associate Professor'],
-                ['Dr. Yasser Lotfy', 'د. ياسر لطفي', 'Lecturer'],
-                ['Dr. Mai Zaki', 'د. مي زكي', 'Teaching Assistant'],
-                ['Dr. Ashraf Nassar', 'د. أشرف نصار', 'Assistant Professor'],
+                ['Dr. Mohamed El-Shazly', 'Professor'],
+                ['Dr. Amira Fouad', 'Associate Professor'],
+                ['Dr. Yasser Lotfy', 'Lecturer'],
+                ['Dr. Mai Zaki', 'Teaching Assistant'],
+                ['Dr. Ashraf Nassar', 'Assistant Professor'],
             ],
             'PHARM' => [
-                ['Dr. Noha Abdelaziz', 'د. نهى عبد العزيز', 'Professor'],
-                ['Dr. Magdy Shaker', 'د. مجدي شاكر', 'Associate Professor'],
-                ['Dr. Rania Sabry', 'د. رانيا صبري', 'Lecturer'],
-                ['Dr. Bassem Helmy', 'د. باسم حلمي', 'Teaching Assistant'],
-                ['Dr. Eman Ragab', 'د. إيمان رجب', 'Assistant Professor'],
+                ['Dr. Noha Abdelaziz', 'Professor'],
+                ['Dr. Magdy Shaker', 'Associate Professor'],
+                ['Dr. Rania Sabry', 'Lecturer'],
+                ['Dr. Bassem Helmy', 'Teaching Assistant'],
+                ['Dr. Eman Ragab', 'Assistant Professor'],
             ],
         ];
 
         $empIndex = 1;
         $firstAdvisorByFaculty = [];
         foreach ($instructorNames as $fCode => $list) {
-            foreach ($list as [$nameEn, $nameAr, $title]) {
+            foreach ($list as [$nameEn, $title]) {
                 $email = $empIndex === 1 ? 'instructor@sgu.edu.eg' : "instructor{$empIndex}@sgu.edu.eg";
                 $code = (string) (200000 + $empIndex);
                 $phone = '+20102000'.str_pad((string) $empIndex, 4, '0', STR_PAD_LEFT);
-                $user = $this->upsertUser($sgu->id, $roles['instructor']->id, $password, $email, $code, $nameEn, $nameAr, $phone);
+                $user = $this->upsertUser($sgu->id, $roles['instructor']->id, $password, $email, $code, $nameEn, $phone);
 
                 $emp = Employee::query()->updateOrCreate(
                     ['institution_id' => $sgu->id, 'user_id' => $user->id],
@@ -209,52 +209,52 @@ class OrganizationAndIdentitySeeder extends Seeder
         // 25 Students (5 per faculty)
         $studentNames = [
             'FCAI' => [
-                ['Omar Ahmed', 'عمر أحمد', 'Level 2', 3.650, 42.00],
-                ['Nour Ibrahim', 'نور إبراهيم', 'Level 2', 3.820, 45.00],
-                ['Youssef Khaled', 'يوسف خالد', 'Level 3', 3.450, 72.00],
-                ['Mariam Tarek', 'مريم طارق', 'Level 2', 3.740, 48.00],
-                ['Ziad Mahmoud', 'زياد محمود', 'Level 1', 3.310, 18.00],
+                ['Omar Ahmed', 'Level 2', 3.650, 42.00],
+                ['Nour Ibrahim', 'Level 2', 3.820, 45.00],
+                ['Youssef Khaled', 'Level 3', 3.450, 72.00],
+                ['Mariam Tarek', 'Level 2', 3.740, 48.00],
+                ['Ziad Mahmoud', 'Level 1', 3.310, 18.00],
             ],
             'ENG' => [
-                ['Ali Mohamed', 'علي محمد', 'Level 3', 3.520, 78.00],
-                ['Hana Wael', 'هنا وائل', 'Level 2', 3.680, 46.00],
-                ['Seif El-Din Adel', 'سيف الدين عادل', 'Level 2', 3.210, 40.00],
-                ['Farida Sherif', 'فريدة شريف', 'Level 4', 3.890, 112.00],
-                ['Marwan Hesham', 'مروان هشام', 'Level 1', 3.150, 15.00],
+                ['Ali Mohamed', 'Level 3', 3.520, 78.00],
+                ['Hana Wael', 'Level 2', 3.680, 46.00],
+                ['Seif El-Din Adel', 'Level 2', 3.210, 40.00],
+                ['Farida Sherif', 'Level 4', 3.890, 112.00],
+                ['Marwan Hesham', 'Level 1', 3.150, 15.00],
             ],
             'BUS' => [
-                ['Yara Essam', 'يارا عصام', 'Level 2', 3.440, 44.00],
-                ['Tamer Reda', 'تامر رضا', 'Level 3', 3.180, 69.00],
-                ['Laila Samy', 'ليلى سامي', 'Level 2', 3.760, 48.00],
-                ['Kareem Osama', 'كريم أسامة', 'Level 1', 3.290, 18.00],
-                ['Jana Ayman', 'جنى أيمن', 'Level 3', 3.610, 75.00],
+                ['Yara Essam', 'Level 2', 3.440, 44.00],
+                ['Tamer Reda', 'Level 3', 3.180, 69.00],
+                ['Laila Samy', 'Level 2', 3.760, 48.00],
+                ['Kareem Osama', 'Level 1', 3.290, 18.00],
+                ['Jana Ayman', 'Level 3', 3.610, 75.00],
             ],
             'MED' => [
-                ['Salma Yasser', 'سلمى ياسر', 'Level 2', 3.910, 50.00],
-                ['Abdelrahman Nasser', 'عبد الرحمن ناصر', 'Level 3', 3.720, 82.00],
-                ['Malak Amr', 'ملك عمرو', 'Level 1', 3.580, 20.00],
-                ['Hazem Alaa', 'حازم علاء', 'Level 2', 3.490, 46.00],
-                ['Habiba Walid', 'حبيبة وليد', 'Level 3', 3.840, 84.00],
+                ['Salma Yasser', 'Level 2', 3.910, 50.00],
+                ['Abdelrahman Nasser', 'Level 3', 3.720, 82.00],
+                ['Malak Amr', 'Level 1', 3.580, 20.00],
+                ['Hazem Alaa', 'Level 2', 3.490, 46.00],
+                ['Habiba Walid', 'Level 3', 3.840, 84.00],
             ],
             'PHARM' => [
-                ['Rana Magdy', 'رنا مجدي', 'Level 2', 3.630, 45.00],
-                ['Mostafa Ashraf', 'مصطفى أشرف', 'Level 3', 3.380, 72.00],
-                ['Shrouk Hatem', 'شروق حاتم', 'Level 2', 3.790, 48.00],
-                ['Eyad Tamer', 'إياد تامر', 'Level 1', 3.240, 18.00],
-                ['Menna Gamal', 'منة جمال', 'Level 4', 3.860, 110.00],
+                ['Rana Magdy', 'Level 2', 3.630, 45.00],
+                ['Mostafa Ashraf', 'Level 3', 3.380, 72.00],
+                ['Shrouk Hatem', 'Level 2', 3.790, 48.00],
+                ['Eyad Tamer', 'Level 1', 3.240, 18.00],
+                ['Menna Gamal', 'Level 4', 3.860, 110.00],
             ],
         ];
 
         $stuIndex = 1;
         foreach ($studentNames as $fCode => $list) {
             $depts = $departmentsByFaculty[$fCode];
-            foreach ($list as $i => [$nameEn, $nameAr, $level, $gpa, $credits]) {
+            foreach ($list as $i => [$nameEn, $level, $gpa, $credits]) {
                 $dept = $depts[$i % count($depts)];
                 $prog = $programsByDept[$dept->id];
                 $email = $stuIndex === 1 ? 'student@sgu.edu.eg' : "student{$stuIndex}@sgu.edu.eg";
                 $code = (string) (260000 + $stuIndex);
                 $phone = '+20101234'.str_pad((string) $stuIndex, 4, '0', STR_PAD_LEFT);
-                $user = $this->upsertUser($sgu->id, $roles['student']->id, $password, $email, $code, $nameEn, $nameAr, $phone);
+                $user = $this->upsertUser($sgu->id, $roles['student']->id, $password, $email, $code, $nameEn, $phone);
 
                 Student::query()->updateOrCreate(
                     ['institution_id' => $sgu->id, 'user_id' => $user->id],
@@ -282,7 +282,6 @@ class OrganizationAndIdentitySeeder extends Seeder
         string $email,
         string $userCode,
         string $nameEn,
-        string $nameAr,
         string $phone,
     ): User {
         $user = User::withoutGlobalScopes()->updateOrCreate(
@@ -291,7 +290,6 @@ class OrganizationAndIdentitySeeder extends Seeder
                 'institution_id' => $institutionId,
                 'user_code' => $userCode,
                 'name' => $nameEn,
-                'name_ar' => $nameAr,
                 'phone' => $phone,
                 'password' => $passwordHash,
                 'status' => 'active',
@@ -300,7 +298,7 @@ class OrganizationAndIdentitySeeder extends Seeder
 
         Profile::query()->updateOrCreate(
             ['user_id' => $user->id],
-            ['preferred_locale' => 'ar', 'timezone' => 'Africa/Cairo']
+            ['preferred_locale' => 'en', 'timezone' => 'Africa/Cairo']
         );
 
         UserRoleAssignment::query()->updateOrCreate(

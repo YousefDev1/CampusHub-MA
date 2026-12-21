@@ -26,7 +26,6 @@ class User extends Authenticatable
         'user_code',
         'institution_id',
         'name',
-        'name_ar',
         'email',
         'phone',
         'avatar_media_id',

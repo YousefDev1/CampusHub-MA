@@ -38,9 +38,7 @@ class CommunicationsSeeder extends Seeder
             ['institution_id' => $sgu->id, 'title' => 'Fall 2026 Academic Calendar & Timetable'],
             [
                 'author_id' => $admin->id,
-                'title_ar' => 'التقويم الأكاديمي وجدول فصل خريف 2026',
                 'body' => 'Welcome to Fall 2026! Your weekly timetable is available offline in the Campus Hub app.',
-                'body_ar' => 'مرحباً بكم في فصل خريف 2026! جدول المحاضرات الأسبوعي متاح الآن بدون إنترنت في التطبيق.',
                 'priority' => 'urgent',
                 'scope' => 'university',
                 'status' => 'published',
@@ -53,9 +51,7 @@ class CommunicationsSeeder extends Seeder
             ['institution_id' => $sgu->id, 'title' => 'FCAI Project Showcase Registration Open'],
             [
                 'author_id' => $admin->id,
-                'title_ar' => 'فتح التسجيل لمعرض مشاريع كلية الحاسبات',
                 'body' => 'All Faculty of Computers & AI students can now register their teams for the semester showcase.',
-                'body_ar' => 'يمكن لجميع طلاب كلية الحاسبات والذكاء الاصطناعي تسجيل فرقهم الآن في معرض المشاريع.',
                 'priority' => 'high',
                 'scope' => 'faculty',
                 'status' => 'published',
@@ -75,9 +71,7 @@ class CommunicationsSeeder extends Seeder
             ['institution_id' => $sgu->id, 'title' => 'Engineering Lab Safety Briefing'],
             [
                 'author_id' => $admin->id,
-                'title_ar' => 'تعليمات السلامة لمعامل كلية الهندسة',
                 'body' => 'Attendance at the first-week lab safety orientation is mandatory for all Engineering students.',
-                'body_ar' => 'حضور جلسة السلامة المهنية في الأسبوع الأول إلزامي لجميع طلاب كلية الهندسة.',
                 'priority' => 'normal',
                 'scope' => 'faculty',
                 'status' => 'published',
@@ -97,9 +91,7 @@ class CommunicationsSeeder extends Seeder
             ['institution_id' => $sgu->id, 'title' => 'Medical Clinical Rotation Schedule'],
             [
                 'author_id' => $admin->id,
-                'title_ar' => 'جدول التدريب السريري لكلية الطب',
                 'body' => 'Clinical rotation groups for Fall 2026 have been posted at the Medical Wing.',
-                'body_ar' => 'تم إعلان مجموعات التدريب السريري لفصل خريف 2026 في مبنى كلية الطب.',
                 'priority' => 'high',
                 'scope' => 'faculty',
                 'status' => 'published',
@@ -120,9 +112,7 @@ class CommunicationsSeeder extends Seeder
             [
                 'author_id' => $instructor->id,
                 'course_offering_id' => $cs101Offering?->id,
-                'title_ar' => 'تم رفع محاضرات الأسبوع الأول والثاني لمقرر CS101',
                 'body' => 'Lecture slides and official reference links for Weeks 1 and 2 are now available on the CS101 course page.',
-                'body_ar' => 'تم رفع ملفات المحاضرات والروابط المرجعية للأسبوعين الأول والثاني على صفحة مقرر CS101.',
                 'priority' => 'normal',
                 'scope' => 'course',
                 'status' => 'published',
@@ -136,9 +126,7 @@ class CommunicationsSeeder extends Seeder
             [
                 'author_id' => $instructor->id,
                 'course_offering_id' => $cs201Offering?->id,
-                'title_ar' => 'موضوعات ميدتيرم مقرر CS201 وتوزيع أعمال السنة',
                 'body' => 'Coursework accounts for 40 marks (labs & quizzes) and the final exam accounts for 60 marks.',
-                'body_ar' => 'تبلغ درجات أعمال السنة 40 درجة والامتحان النهائي 60 درجة بمجموع كلي 100 درجة.',
                 'priority' => 'high',
                 'scope' => 'course',
                 'status' => 'published',

@@ -214,8 +214,13 @@ class AnnouncementController extends BaseApiController
         }
 
         $model->fill($validated)->save();
+        $fresh = $model->fresh(['author', 'courseOffering.course', 'audiences']);
 
-        return $this->success(new AnnouncementResource($model->fresh()));
+        if ($fresh && $fresh->status === 'published') {
+            $this->announcementService->notifyUpdated($fresh);
+        }
+
+        return $this->success(new AnnouncementResource($fresh ?? $model));
     }
 
     public function destroy(Request $request, string $announcement): JsonResponse

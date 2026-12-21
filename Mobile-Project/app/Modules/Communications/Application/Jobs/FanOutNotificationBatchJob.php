@@ -7,6 +7,7 @@ namespace App\Modules\Communications\Application\Jobs;
 use App\Modules\Communications\Application\Services\FcmPushService;
 use App\Modules\Communications\Domain\Models\Notification;
 use App\Modules\Identity\Domain\Models\User;
+use App\Modules\Identity\Domain\Models\UserDevice;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -58,9 +59,18 @@ class FanOutNotificationBatchJob implements ShouldQueue
 
                 if ($rows !== []) {
                     Notification::query()->insert($rows);
-                    foreach ($users as $user) {
+                    $userIdsWithTokens = UserDevice::query()
+                        ->whereIn('user_id', $users->pluck('id')->all())
+                        ->where('is_active', true)
+                        ->whereNotNull('push_token')
+                        ->where('push_token', '!=', '')
+                        ->distinct()
+                        ->pluck('user_id')
+                        ->all();
+
+                    foreach ($userIdsWithTokens as $userId) {
                         $fcmPushService->sendToUserDevices(
-                            userId: (int) $user->id,
+                            userId: (int) $userId,
                             title: $this->title,
                             body: $this->body,
                             data: $this->data,

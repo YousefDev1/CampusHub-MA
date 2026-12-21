@@ -27,7 +27,6 @@ final class RegisterUserRequest extends BaseFormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'name_ar' => ['sometimes', 'nullable', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:32'],

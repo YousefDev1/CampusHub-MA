@@ -31,7 +31,6 @@ final class EnrollmentResource extends BaseResource
             'institution_id' => $this->institution_id,
             'student_id' => $student?->public_id ?? $this->student_id,
             'student_name' => $studentUser?->name,
-            'student_name_ar' => $studentUser?->name_ar,
             'student_number' => $student?->student_number,
             'course_offering_id' => $offering?->public_id ?? $this->course_offering_id,
             'course_id' => $course?->public_id,

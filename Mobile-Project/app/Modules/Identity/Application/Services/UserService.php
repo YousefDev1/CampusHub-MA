@@ -37,7 +37,6 @@ final class UserService
             $user = User::create([
                 'institution_id' => $resolvedInstitutionId,
                 'name' => $data['name'],
-                'name_ar' => $data['name_ar'] ?? null,
                 'email' => strtolower(trim($data['email'])),
                 'phone' => $data['phone'] ?? null,
                 'password' => Hash::make($data['password']),
@@ -46,7 +45,7 @@ final class UserService
 
             Profile::create([
                 'user_id' => $user->id,
-                'preferred_locale' => $data['preferred_locale'] ?? 'ar',
+                'preferred_locale' => 'en',
                 'timezone' => $data['timezone'] ?? 'Africa/Cairo',
             ]);
 

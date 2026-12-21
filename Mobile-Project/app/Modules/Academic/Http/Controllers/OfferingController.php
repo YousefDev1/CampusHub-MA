@@ -77,7 +77,6 @@ final class OfferingController extends BaseApiController
                     'university_id' => $stu?->student_number,
                     'student_number' => $stu?->student_number,
                     'name' => $stu?->user?->name,
-                    'name_ar' => $stu?->user?->name_ar,
                     'email' => $stu?->user?->email,
                     'avatar_media_id' => $stu?->user?->avatar_media_id,
                     'enrollment_id' => $enrollment->public_id,

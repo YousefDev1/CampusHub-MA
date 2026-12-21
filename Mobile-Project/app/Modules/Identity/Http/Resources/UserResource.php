@@ -22,12 +22,11 @@ final class UserResource extends BaseResource
             'id' => $this->public_id,
             'user_code' => $this->user_code,
             'name' => $this->name,
-            'name_ar' => $this->name_ar,
             'email' => $this->email,
             'phone' => $this->phone,
             'avatar_media_id' => $this->avatar_media_id,
             'bio' => $profile?->bio,
-            'preferred_locale' => $profile?->preferred_locale ?? 'en',
+            'preferred_locale' => 'en',
             'timezone' => $profile?->timezone ?? 'UTC',
             'status' => $this->status,
             'institution' => $this->whenLoaded('institution', fn (): array => [

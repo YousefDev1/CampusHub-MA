@@ -17,9 +17,7 @@ return new class extends Migration
             $table->unsignedBigInteger('author_id')->nullable()->index();
             $table->foreignId('course_offering_id')->nullable()->constrained('course_offerings')->nullOnDelete();
             $table->string('title');
-            $table->string('title_ar')->nullable();
             $table->text('body');
-            $table->text('body_ar')->nullable();
             $table->string('priority', 24)->default('normal');
             $table->string('scope', 64)->nullable();
             $table->string('status', 24)->default('draft');
