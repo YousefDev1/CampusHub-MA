@@ -1,7 +1,6 @@
 <?php
 
 use App\Shared\Http\Middleware\JwtAuthenticate;
-use App\Shared\Http\Middleware\RequirePermission;
 use App\Shared\Exceptions\ApiExceptionHandler;
 use App\Shared\Http\Middleware\IdempotencyMiddleware;
 use App\Shared\Http\Middleware\RequestIdMiddleware;
@@ -34,13 +33,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prependToGroup('api', RequestIdMiddleware::class);
         $middleware->appendToGroup('api', \App\Shared\Http\Middleware\SecurityHeadersMiddleware::class);
-        $middleware->appendToGroup('api', \App\Shared\Http\Middleware\DomainEventAuditMiddleware::class);
         $middleware->throttleApi();
         $middleware->alias([
             'role' => \App\Shared\Http\Middleware\RequireRole::class,
             'idempotency' => IdempotencyMiddleware::class,
             'jwt.auth' => JwtAuthenticate::class,
-            'permission' => RequirePermission::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) use ($apiPrefix): void {

@@ -40,13 +40,7 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(60)->by('auth-ip|'.$request->ip()),
         ]);
 
-        // Password reset / OTP endpoints: very strict.
-        RateLimiter::for('otp', fn (Request $request) => [
-            Limit::perMinute(5)->by('otp|'.$request->ip().'|'.strtolower((string) $request->input('email'))),
-            Limit::perHour(30)->by('otp-ip|'.$request->ip()),
-        ]);
-
-        // Anonymous/untrusted-ish uploads and webhooks.
+        // Uploads.
         RateLimiter::for('uploads', fn (Request $request) => Limit::perMinute(30)
             ->by('upload|'.($request->user()?->getAuthIdentifier() ?: $request->ip())));
     }

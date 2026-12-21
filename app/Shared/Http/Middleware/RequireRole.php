@@ -34,7 +34,6 @@ final class RequireRole
 
         $submitted = $request->input('institution_id');
         if ($submitted !== null && $submitted !== ''
-            && ! $user->hasRole('super_admin')
             && $user->institution_id !== null) {
             $submittedNumericId = is_numeric($submitted)
                 ? (int) $submitted
