@@ -18,7 +18,7 @@ Seeded university data: **5 Faculties**, **8 Departments**, **52 Users** (2 Admi
 - **Timetable**: Weekly schedule with day filter chips (`All` + days of week). Automatically cached in **Room** so it works offline with an offline indicator badge.
 - **Grades**: View cumulative GPA, completed credits, and per-course **Coursework (`/40`)**, **Final (`/60`)**, and **Total (`/100`)**.
 - **Announcements & Events**: Filter announcements by course/scope, read notices (auto-marked read), and RSVP (`Going` / `Not Going`) on campus events in 1 tap.
-- **Profile**: Edit profile fields directly, switch Arabic/English language, and toggle Dark/Light theme.
+- **Profile**: Edit profile fields directly and switch Arabic/English language.
 
 ## 2. Instructor Guide
 - **Bottom Navigation**: `Home` • `Courses` • `Grades` • `Notices` • `Profile`.

@@ -3,7 +3,7 @@
 ## Automated Test Suites
 | Suite | Command | Result |
 | --- | --- | --- |
-| **Backend PHPUnit** | `php artisan test` | **PASS** (7 tests, 85 assertions) |
+| **Backend PHPUnit** | `php artisan test` | **PASS** (6 tests, 84 assertions) |
 | **Android Unit Tests** | `.\gradlew.bat testDebugUnitTest --no-daemon` | **PASS** (All unit tests passing, 0 errors) |
 | **Production Live E2E** | Verified directly against `https://ma.ro2ya-tech.com/api/v1` | **PASS** (All 5 modules + negative/authorization cases verified) |
 
