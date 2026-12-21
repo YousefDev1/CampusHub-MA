@@ -38,7 +38,7 @@ class InitMediaUploadRequest extends FormRequest
             ],
             'mime_type' => ['required', 'string', 'max:127', 'regex:/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i'],
             'size_bytes' => ['required', 'integer', 'min:1', 'max:'.self::MAX_BYTES],
-            'category' => ['sometimes', 'string', Rule::in(['users', 'avatars', 'profile', 'courses', 'assignments', 'assignment_submission', 'announcements', 'events', 'administrative-documents', 'community', 'support', 'general'])],
+            'category' => ['sometimes', 'string', Rule::in(['users', 'avatars', 'profile', 'courses', 'announcements', 'events', 'general'])],
             'owner_id' => ['sometimes', 'nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/'],
         ];
     }

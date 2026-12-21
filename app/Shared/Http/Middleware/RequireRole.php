@@ -12,10 +12,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Restricts a route to users holding at least one of the given role slugs
- * (usage: ->middleware('role:super_admin,university_admin')).
+ * (usage: ->middleware('role:admin,instructor')).
  *
- * It also prevents tenant escape: non super-admins cannot submit an
- * institution_id different from their own.
+ * Also prevents tenant escape: users cannot submit an institution_id different from their own.
  */
 final class RequireRole
 {

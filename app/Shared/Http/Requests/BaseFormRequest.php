@@ -38,8 +38,7 @@ abstract class BaseFormRequest extends FormRequest
     }
 
     /**
-     * Returns an `exists` validation rule scoped to the authenticated user's institution
-     * unless the user is a `super_admin` or has no `institution_id`.
+     * Returns an `exists` validation rule scoped to the authenticated user's institution.
      */
     protected function scopedExists(string $table, string $column = 'id'): Exists
     {
@@ -57,10 +56,6 @@ abstract class BaseFormRequest extends FormRequest
     {
         $user = $this->user();
         if ($user === null) {
-            return null;
-        }
-
-        if (method_exists($user, 'hasRole') && $user->hasRole('super_admin')) {
             return null;
         }
 

@@ -27,11 +27,6 @@ final class UserService
         return $query->paginate($perPage);
     }
 
-    public function paginate(int $perPage = 15): LengthAwarePaginator
-    {
-        return $this->listUsers(null, $perPage);
-    }
-
     public function createUser(array $data, ?int $institutionId = null, ?User $actor = null): User
     {
         return DB::transaction(function () use ($data, $institutionId, $actor): User {
@@ -69,11 +64,6 @@ final class UserService
 
             return $user->load(['institution', 'roles', 'profile']);
         });
-    }
-
-    public function create(array $data): User
-    {
-        return $this->createUser($data, $data['institution_id'] ?? null);
     }
 
     public function assignRole(User $user, array $data, ?User $actor = null): User

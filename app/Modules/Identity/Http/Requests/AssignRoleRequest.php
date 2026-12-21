@@ -16,7 +16,6 @@ final class AssignRoleRequest extends BaseFormRequest
         return [
             'role_slug' => ['required', 'string', 'exists:roles,slug'],
             'institution_id' => ['nullable', 'integer', 'exists:institutions,id'],
-            'campus_id' => ['nullable', 'integer', 'exists:campuses,id'],
         ];
     }
 }

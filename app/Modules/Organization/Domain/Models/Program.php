@@ -4,23 +4,17 @@ declare(strict_types=1);
 
 namespace App\Modules\Organization\Domain\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 use App\Modules\Identity\Domain\Models\Institution;
-use App\Shared\Domain\Traits\HasActiveScope;
 use App\Shared\Domain\Traits\HasPublicId;
 use App\Shared\Domain\Traits\ScopedToInstitution;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Program extends Model
 {
-    use HasFactory;
     use SoftDeletes;
-    use HasActiveScope;
     use HasPublicId;
     use ScopedToInstitution;
 
@@ -50,8 +44,4 @@ class Program extends Model
         return $this->belongsTo(Department::class);
     }
 
-    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
-    {
-        return \Database\Factories\ProgramFactory::new();
-    }
 }

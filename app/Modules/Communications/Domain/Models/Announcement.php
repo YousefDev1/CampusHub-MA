@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Communications\Domain\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-
 use App\Modules\Academic\Domain\Models\CourseOffering;
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Modules\Identity\Domain\Models\User;
@@ -17,7 +15,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Announcement extends Model
 {
-    use HasFactory;
     use HasPublicId;
     use ScopedToInstitution;
 
@@ -62,18 +59,8 @@ class Announcement extends Model
         return $this->hasMany(AnnouncementAudience::class);
     }
 
-    public function attachments(): HasMany
-    {
-        return $this->hasMany(AnnouncementAttachment::class);
-    }
-
     public function reads(): HasMany
     {
         return $this->hasMany(AnnouncementRead::class);
-    }
-
-    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
-    {
-        return \Database\Factories\AnnouncementFactory::new();
     }
 }

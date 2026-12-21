@@ -21,8 +21,6 @@ final class LoginRequest extends BaseFormRequest
             'password' => ['required', 'string'],
             'device_name' => ['nullable', 'string', 'max:128'],
             'device_id' => ['nullable', 'string', 'max:128'],
-            'totp_code' => ['sometimes', 'nullable', 'string', 'max:12'],
-            'code' => ['sometimes', 'nullable', 'string', 'max:12'],
         ];
     }
 

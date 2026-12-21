@@ -31,10 +31,4 @@ trait ScopedToInstitution
             }
         });
     }
-
-    public function scopeForInstitution(Builder $query, int $institutionId): Builder
-    {
-        return $query->withoutGlobalScope('institution')
-            ->where($this->qualifyColumn('institution_id'), $institutionId);
-    }
 }

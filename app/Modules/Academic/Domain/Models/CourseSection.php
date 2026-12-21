@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Academic\Domain\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Shared\Domain\Traits\HasPublicId;
 use App\Shared\Domain\Traits\ScopedToInstitution;
@@ -15,7 +13,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CourseSection extends Model
 {
-    use HasFactory;
     use HasPublicId;
     use ScopedToInstitution;
 
@@ -58,8 +55,4 @@ class CourseSection extends Model
         return $this->hasMany(ClassSession::class);
     }
 
-    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
-    {
-        return \Database\Factories\CourseSectionFactory::new();
-    }
 }

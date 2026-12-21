@@ -4,160 +4,18 @@ declare(strict_types=1);
 
 namespace App\Modules\Communications\Application\Services;
 
-use App\Mail\UserNotificationMail;
-use App\Modules\Communications\Domain\Models\Notification;
-use App\Modules\Communications\Domain\Models\NotificationDelivery;
-use App\Modules\Identity\Domain\Models\User;
 use App\Modules\Identity\Domain\Models\UserDevice;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
- * Dispatches multi-channel user notifications:
- * 1. Persists in-app notification row
- * 2. Sends Firebase Cloud Messaging (FCM HTTP v1) push notification
- * 3. Sends Email notification via configured SMTP mailer (respecting preferences)
+ * Dispatches Firebase Cloud Messaging (FCM HTTP v1) push notifications to registered user devices.
  */
 final class FcmPushService
 {
     private const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
-
-    /**
-     * Create an in-app notification and dispatch push + email notifications.
-     *
-     * @param  array<string, mixed>  $data
-     */
-    public function notifyUser(
-        int $institutionId,
-        int $userId,
-        string $type,
-        string $title,
-        string $body,
-        array $data = [],
-        bool $persistNotification = true,
-        ?string $operationKey = null,
-    ): ?Notification {
-        $notification = null;
-
-        if ($persistNotification) {
-            if ($operationKey !== null) {
-                $notification = Notification::query()->firstOrCreate(
-                    ['operation_key' => $operationKey],
-                    [
-                        'institution_id' => $institutionId,
-                        'user_id' => $userId,
-                        'type' => $type,
-                        'title' => $title,
-                        'body' => $body,
-                        'data_json' => $data,
-                        'created_at' => now(),
-                    ],
-                );
-
-                if (! $notification->wasRecentlyCreated) {
-                    return $notification;
-                }
-            } else {
-                $notification = Notification::query()->create([
-                    'institution_id' => $institutionId,
-                    'user_id' => $userId,
-                    'type' => $type,
-                    'title' => $title,
-                    'body' => $body,
-                    'data_json' => $data,
-                    'created_at' => now(),
-                ]);
-            }
-        }
-
-        if ($this->isChannelEnabled($userId, 'push', $type)) {
-            $this->sendToUserDevices($userId, $title, $body, $data, $notification);
-        } elseif ($notification !== null) {
-            NotificationDelivery::query()->create([
-                'notification_id' => $notification->id,
-                'channel' => 'push',
-                'status' => 'skipped',
-                'error_message' => 'Disabled by user push preference.',
-            ]);
-        }
-
-        if ($this->isChannelEnabled($userId, 'email', $type)) {
-            $this->sendEmailToUser($userId, $type, $title, $body, $data, $notification);
-        } elseif ($notification !== null) {
-            NotificationDelivery::query()->create([
-                'notification_id' => $notification->id,
-                'channel' => 'email',
-                'status' => 'skipped',
-                'error_message' => 'Disabled by user email preference.',
-            ]);
-        }
-
-        return $notification;
-    }
-
-    /**
-     * Send an email notification to a user and log delivery status.
-     *
-     * @param  array<string, mixed>  $data
-     */
-    public function sendEmailToUser(
-        int $userId,
-        string $type,
-        string $title,
-        string $body,
-        array $data = [],
-        ?Notification $notification = null,
-    ): bool {
-        $user = User::withoutGlobalScopes()->with(['institution', 'student:id,user_id'])->find($userId);
-        $targetEmail = $user?->routableNotificationEmail();
-        if (! $user || $targetEmail === null) {
-            return false;
-        }
-
-        try {
-            $institutionName = $user->institution?->name ?? (string) config('app.name', 'Campus Hub');
-
-            Mail::to($targetEmail)->send(new UserNotificationMail(
-                recipientName: $user->name ?: $user->email,
-                notificationTitle: $title,
-                notificationBody: $body,
-                notificationType: $type,
-                data: $data,
-                institutionName: $institutionName,
-            ));
-
-            if ($notification !== null) {
-                NotificationDelivery::query()->create([
-                    'notification_id' => $notification->id,
-                    'channel' => 'email',
-                    'status' => 'sent',
-                    'sent_at' => now(),
-                ]);
-            }
-
-            return true;
-        } catch (Throwable $e) {
-            Log::warning('Notification email failed', [
-                'user_id' => $userId,
-                'email' => $user->email,
-                'error' => $e->getMessage(),
-            ]);
-
-            if ($notification !== null) {
-                NotificationDelivery::query()->create([
-                    'notification_id' => $notification->id,
-                    'channel' => 'email',
-                    'status' => 'failed',
-                    'error_message' => $e->getMessage(),
-                ]);
-            }
-
-            return false;
-        }
-    }
 
     /**
      * Send an FCM push to all active devices with a valid push_token for a user.
@@ -169,7 +27,6 @@ final class FcmPushService
         string $title,
         string $body,
         array $data = [],
-        ?Notification $notification = null,
     ): int {
         $tokens = UserDevice::query()
             ->where('user_id', $userId)
@@ -187,29 +44,11 @@ final class FcmPushService
 
         $credentials = $this->loadCredentials();
         if ($credentials === null) {
-            if ($notification !== null) {
-                NotificationDelivery::query()->create([
-                    'notification_id' => $notification->id,
-                    'channel' => 'push',
-                    'status' => 'skipped',
-                    'error_message' => 'Firebase credentials not configured.',
-                ]);
-            }
-
             return 0;
         }
 
         $accessToken = $this->getAccessToken($credentials);
         if ($accessToken === null) {
-            if ($notification !== null) {
-                NotificationDelivery::query()->create([
-                    'notification_id' => $notification->id,
-                    'channel' => 'push',
-                    'status' => 'failed',
-                    'error_message' => 'Failed to mint Firebase OAuth2 access token.',
-                ]);
-            }
-
             return 0;
         }
 
@@ -224,7 +63,6 @@ final class FcmPushService
         }
 
         $sentCount = 0;
-        $lastError = null;
         $endpoint = "https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send";
 
         foreach ($tokens as $deviceToken) {
@@ -247,107 +85,18 @@ final class FcmPushService
 
                 if ($response->successful()) {
                     $sentCount++;
-                } else {
-                    $lastError = $response->body();
-                    if ($response->status() === 404 || str_contains($lastError, 'UNREGISTERED')) {
-                        UserDevice::query()
-                            ->where('user_id', $userId)
-                            ->where('push_token', $deviceToken)
-                            ->update(['is_active' => false]);
-                    }
+                } elseif ($response->status() === 404 || str_contains($response->body(), 'UNREGISTERED')) {
+                    UserDevice::query()
+                        ->where('user_id', $userId)
+                        ->where('push_token', $deviceToken)
+                        ->update(['is_active' => false]);
                 }
             } catch (Throwable $e) {
-                $lastError = $e->getMessage();
-                Log::warning('FCM push failed', ['user_id' => $userId, 'error' => $lastError]);
+                Log::warning('FCM push failed', ['user_id' => $userId, 'error' => $e->getMessage()]);
             }
         }
 
-        if ($notification !== null) {
-            NotificationDelivery::query()->create([
-                'notification_id' => $notification->id,
-                'channel' => 'push',
-                'status' => $sentCount > 0 ? 'sent' : 'failed',
-                'sent_at' => $sentCount > 0 ? now() : null,
-                'error_message' => $sentCount > 0 ? null : $lastError,
-            ]);
-        }
-
         return $sentCount;
-    }
-
-    public function isChannelEnabled(int $userId, string $channel, string $category): bool
-    {
-        return true;
-    }
-
-    private function resolvePreferenceCategory(string $type): string
-    {
-        $normalized = strtolower(trim($type));
-
-        if (str_starts_with($normalized, 'service_request')
-            || str_starts_with($normalized, 'support_ticket')
-            || str_starts_with($normalized, 'complaint')) {
-            return 'services';
-        }
-
-        if ($normalized === 'chat_message' || str_starts_with($normalized, 'message')) {
-            return 'messages';
-        }
-
-        if (str_starts_with($normalized, 'grade')) {
-            return 'grades';
-        }
-
-        if (str_starts_with($normalized, 'attendance')) {
-            return 'attendance';
-        }
-
-        if (str_starts_with($normalized, 'announcement')) {
-            return 'announcements';
-        }
-
-        if (str_starts_with($normalized, 'event')) {
-            return 'events';
-        }
-
-        if (str_starts_with($normalized, 'post') || str_starts_with($normalized, 'comment')) {
-            return 'social';
-        }
-
-        return $normalized;
-    }
-
-    private function isWithinQuietHours(int $userId, string $start, string $end): bool
-    {
-        $timezone = User::withoutGlobalScopes()
-            ->with('profile:id,user_id,timezone')
-            ->find($userId)
-            ?->profile?->timezone;
-
-        if (! is_string($timezone) || trim($timezone) === '') {
-            $timezone = (string) config('app.timezone', 'Africa/Cairo');
-        }
-
-        try {
-            $nowTime = now($timezone)->format('H:i:s');
-        } catch (Throwable) {
-            $nowTime = now('UTC')->format('H:i:s');
-        }
-
-        $startTime = strlen($start) === 5 ? $start.':00' : $start;
-        $endTime = strlen($end) === 5 ? $end.':00' : $end;
-
-        if ($startTime === $endTime) {
-            return false;
-        }
-
-        // Same-day window (e.g. 13:00:00 -> 15:00:00)
-        if ($startTime < $endTime) {
-            return $nowTime >= $startTime && $nowTime < $endTime;
-        }
-
-        // Overnight wrap window (e.g. 22:00:00 -> 07:00:00)
-        return $nowTime >= $startTime || $nowTime < $endTime;
     }
 
     /**

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Academic\Domain\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-
 use App\Modules\Identity\Domain\Models\Employee;
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Modules\Organization\Domain\Models\Room;
@@ -13,11 +11,9 @@ use App\Shared\Domain\Traits\HasPublicId;
 use App\Shared\Domain\Traits\ScopedToInstitution;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ClassSession extends Model
 {
-    use HasFactory;
     use HasPublicId;
     use ScopedToInstitution;
 
@@ -54,15 +50,5 @@ class ClassSession extends Model
     public function instructor(): BelongsTo
     {
         return $this->belongsTo(Employee::class, 'instructor_employee_id');
-    }
-
-    public function scheduleChangeHistory(): HasMany
-    {
-        return $this->hasMany(ScheduleChangeHistory::class);
-    }
-
-    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
-    {
-        return \Database\Factories\ClassSessionFactory::new();
     }
 }

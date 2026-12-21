@@ -31,7 +31,7 @@ class MediaController extends BaseApiController
         $validated = $request->validated();
         $user = $this->currentUser($request);
         if (! $user) {
-            return $this->unauthenticated();
+            return $this->error('Authentication required.', 401, 'UNAUTHENTICATED');
         }
 
         $disk = config('filesystems.default', 'local');
@@ -220,11 +220,6 @@ class MediaController extends BaseApiController
         return $user instanceof User ? $user : null;
     }
 
-    private function unauthenticated(): JsonResponse
-    {
-        return $this->error('Authentication required.', 401, 'UNAUTHENTICATED');
-    }
-
     /**
      * Resolve a media file the user may access.
      *  - Reads: same institution (or uploader / platform admin).
@@ -281,11 +276,8 @@ class MediaController extends BaseApiController
             return true;
         }
 
-        // Published course material or announcement attachment
+        // Published course material
         if (DB::table('course_materials')->where('media_file_id', $mediaId)->where('is_published', true)->exists()) {
-            return true;
-        }
-        if (DB::table('announcement_attachments')->where('media_file_id', $mediaId)->exists()) {
             return true;
         }
 

@@ -126,14 +126,6 @@ class GradebookController extends BaseApiController
             return $this->error('You are not assigned to this course offering.', 403, 'PERMISSION_DENIED');
         }
 
-        if ($user && ! $user->hasRole('admin') && array_key_exists('final_score', $validated) && $validated['final_score'] !== null) {
-            return $this->error(
-                'Instructors can only edit coursework scores (0-40). Final exam scores are restricted.',
-                403,
-                'FINAL_SCORE_RESTRICTED',
-            );
-        }
-
         $published = $this->gradebookService->publishGrade($model, $user?->id);
 
         return $this->success(new StudentCourseGradeResource($published->loadMissing(['enrollment.courseOffering.course', 'enrollment.courseOffering.term', 'enrollment.student.user'])));

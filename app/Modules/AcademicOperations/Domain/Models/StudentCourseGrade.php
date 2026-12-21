@@ -8,14 +8,12 @@ use App\Modules\Academic\Domain\Models\Enrollment;
 use App\Modules\Identity\Domain\Models\Institution;
 use App\Shared\Domain\Traits\HasPublicId;
 use App\Shared\Domain\Traits\ScopedToInstitution;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class StudentCourseGrade extends Model
 {
-    use HasFactory;
     use SoftDeletes;
     use HasPublicId;
     use ScopedToInstitution;
@@ -57,8 +55,4 @@ class StudentCourseGrade extends Model
         return $this->belongsTo(GradingScheme::class);
     }
 
-    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
-    {
-        return \Database\Factories\StudentCourseGradeFactory::new();
-    }
 }

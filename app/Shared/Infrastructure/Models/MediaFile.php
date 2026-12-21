@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 namespace App\Shared\Infrastructure\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-
 use App\Shared\Domain\Traits\HasPublicId;
 use App\Shared\Domain\Traits\ScopedToInstitution;
 use Illuminate\Database\Eloquent\Model;
 
 class MediaFile extends Model
 {
-    use HasFactory;
     use HasPublicId;
     use ScopedToInstitution;
 
@@ -37,8 +34,4 @@ class MediaFile extends Model
         ];
     }
 
-    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
-    {
-        return \Database\Factories\MediaFileFactory::new();
-    }
 }

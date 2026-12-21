@@ -83,15 +83,6 @@ final class InstructorScopeService
         return in_array($offeringId, $this->assignedOfferingIds($user), true);
     }
 
-    public function canAccessSection(?User $user, int $sectionId): bool
-    {
-        if (! $this->isRestrictedInstructor($user)) {
-            return true;
-        }
-
-        return in_array($sectionId, $this->assignedSectionIds($user), true);
-    }
-
     /**
      * Returns unique department IDs derived from the instructor's assigned courses.
      *

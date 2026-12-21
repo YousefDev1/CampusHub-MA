@@ -125,7 +125,7 @@ class EventController extends BaseApiController
         return $this->register($request, $event);
     }
 
-    public function register(Request $request, string $event): JsonResponse
+    private function register(Request $request, string $event): JsonResponse
     {
         $user = $request->user();
 
@@ -143,7 +143,7 @@ class EventController extends BaseApiController
         return $this->created(new EventRegistrationResource($result));
     }
 
-    public function cancelRegistration(Request $request, string $event): JsonResponse
+    private function cancelRegistration(Request $request, string $event): JsonResponse
     {
         $user = $request->user();
 

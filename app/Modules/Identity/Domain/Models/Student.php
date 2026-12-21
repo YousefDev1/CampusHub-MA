@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Identity\Domain\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-
 use App\Modules\Academic\Domain\Models\Enrollment;
 use App\Modules\Organization\Domain\Models\Department;
 use App\Modules\Organization\Domain\Models\Program;
-use App\Shared\Domain\Traits\HasActiveScope;
 use App\Shared\Domain\Traits\HasPublicId;
 use App\Shared\Domain\Traits\ScopedToInstitution;
 use Illuminate\Database\Eloquent\Model;
@@ -19,9 +16,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Student extends Model
 {
-    use HasFactory;
     use SoftDeletes;
-    use HasActiveScope;
     use HasPublicId;
     use ScopedToInstitution;
 
@@ -76,8 +71,4 @@ class Student extends Model
         return $this->hasMany(Enrollment::class);
     }
 
-    protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
-    {
-        return \Database\Factories\StudentFactory::new();
-    }
 }
