@@ -21,15 +21,7 @@ class Profile extends Model
         'preferred_locale',
         'timezone',
         'bio',
-        'privacy_settings',
     ];
-
-    protected function casts(): array
-    {
-        return [
-            'privacy_settings' => 'array',
-        ];
-    }
 
     public function user(): BelongsTo
     {

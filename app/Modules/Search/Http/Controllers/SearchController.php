@@ -19,7 +19,7 @@ class SearchController extends BaseApiController
         $limit = min(max((int) ($validated['limit'] ?? 20), 1), 50);
         $user = $request->user();
         $institutionId = $user?->institution_id;
-        $isStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'instructor', 'student_affairs_staff');
+        $isStaff = $user && $user->hasRole('admin', 'instructor');
 
         $results = [];
         $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $query) . '%';
@@ -47,31 +47,6 @@ class SearchController extends BaseApiController
                 'title',
                 $limit,
                 extraWhere: $isStaff ? [] : ['status' => 'published'],
-            ));
-        }
-
-        if (in_array($type, ['all', 'events'], true)) {
-            $results = array_merge($results, $this->searchTable(
-                'events',
-                'event',
-                $institutionId,
-                $like,
-                ['title', 'location'],
-                'title',
-                $limit,
-            ));
-        }
-
-        if (in_array($type, ['all', 'books'], true)) {
-            $results = array_merge($results, $this->searchTable(
-                'books',
-                'book',
-                $institutionId,
-                $like,
-                ['title', 'isbn'],
-                'title',
-                $limit,
-                hasSoftDeletes: true,
             ));
         }
 

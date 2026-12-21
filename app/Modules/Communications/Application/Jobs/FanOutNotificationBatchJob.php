@@ -28,6 +28,7 @@ class FanOutNotificationBatchJob implements ShouldQueue
         public readonly string $title,
         public readonly string $body,
         public readonly array $data = [],
+        public readonly ?array $targetUserIds = null,
     ) {
         $this->onQueue('notifications');
     }
@@ -37,6 +38,10 @@ class FanOutNotificationBatchJob implements ShouldQueue
         User::query()
             ->where('institution_id', $this->institutionId)
             ->where('status', 'active')
+            ->when(
+                $this->targetUserIds !== null,
+                fn ($q) => $q->whereIn('id', $this->targetUserIds !== [] ? $this->targetUserIds : [0]),
+            )
             ->orderBy('id')
             ->chunkById(500, function (Collection $users) use ($fcmPushService): void {
                 $now = now();

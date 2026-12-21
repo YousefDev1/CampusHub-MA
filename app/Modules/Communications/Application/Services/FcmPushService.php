@@ -7,7 +7,6 @@ namespace App\Modules\Communications\Application\Services;
 use App\Mail\UserNotificationMail;
 use App\Modules\Communications\Domain\Models\Notification;
 use App\Modules\Communications\Domain\Models\NotificationDelivery;
-use App\Modules\Communications\Domain\Models\NotificationPreference;
 use App\Modules\Identity\Domain\Models\User;
 use App\Modules\Identity\Domain\Models\UserDevice;
 use Illuminate\Support\Facades\Cache;
@@ -278,41 +277,6 @@ final class FcmPushService
 
     public function isChannelEnabled(int $userId, string $channel, string $category): bool
     {
-        $mappedCategory = $this->resolvePreferenceCategory($category);
-
-        $preferences = NotificationPreference::query()
-            ->where('user_id', $userId)
-            ->where('channel', $channel)
-            ->get()
-            ->keyBy('category');
-
-        $matched = $preferences->get($category)
-            ?? ($mappedCategory !== $category ? $preferences->get($mappedCategory) : null)
-            ?? $preferences->get('general');
-
-        if ($matched !== null && ! (bool) $matched->is_enabled) {
-            return false;
-        }
-
-        $quietStart = $matched?->quiet_hours_start;
-        $quietEnd = $matched?->quiet_hours_end;
-
-        if (($quietStart === null || $quietEnd === null) && $channel === 'push') {
-            $withQuiet = $preferences->first(
-                fn (NotificationPreference $pref): bool => (bool) $pref->is_enabled
-                    && ! empty($pref->quiet_hours_start)
-                    && ! empty($pref->quiet_hours_end)
-            );
-            if ($withQuiet !== null) {
-                $quietStart = $withQuiet->quiet_hours_start;
-                $quietEnd = $withQuiet->quiet_hours_end;
-            }
-        }
-
-        if (! empty($quietStart) && ! empty($quietEnd) && $this->isWithinQuietHours($userId, (string) $quietStart, (string) $quietEnd)) {
-            return false;
-        }
-
         return true;
     }
 

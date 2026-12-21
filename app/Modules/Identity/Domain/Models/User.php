@@ -10,7 +10,6 @@ use App\Shared\Domain\Traits\HasActiveScope;
 use App\Shared\Domain\Traits\HasPublicId;
 use App\Shared\Domain\Traits\HasRoleScope;
 use App\Shared\Domain\Traits\ScopedToInstitution;
-use App\Shared\EventSourcing\RecordsDomainEvents;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -26,7 +25,6 @@ class User extends Authenticatable
     use HasPublicId;
     use HasRoleScope;
     use Notifiable;
-    use RecordsDomainEvents;
     use ScopedToInstitution;
 
     protected $fillable = [
@@ -40,8 +38,6 @@ class User extends Authenticatable
         'avatar_media_id',
         'password',
         'status',
-        'two_factor_enabled',
-        'two_factor_secret',
         'tokens_invalid_before',
         'last_login_at',
     ];
@@ -49,7 +45,6 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
-        'two_factor_secret',
     ];
 
     protected function casts(): array
@@ -57,33 +52,9 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'two_factor_enabled' => 'boolean',
             'tokens_invalid_before' => 'datetime',
             'last_login_at' => 'datetime',
         ];
-    }
-
-    protected function twoFactorSecret(): \Illuminate\Database\Eloquent\Casts\Attribute
-    {
-        return \Illuminate\Database\Eloquent\Casts\Attribute::make(
-            get: static function (?string $value): ?string {
-                if ($value === null || $value === '') {
-                    return $value;
-                }
-                try {
-                    return \Illuminate\Support\Facades\Crypt::decryptString($value);
-                } catch (\Illuminate\Contracts\Encryption\DecryptException) {
-                    return $value;
-                }
-            },
-            set: static function (?string $value): ?string {
-                if ($value === null || $value === '') {
-                    return $value;
-                }
-
-                return \Illuminate\Support\Facades\Crypt::encryptString($value);
-            },
-        );
     }
 
     public function institution(): BelongsTo

@@ -49,11 +49,6 @@ class Event extends Model
         return $this->hasMany(EventRegistration::class);
     }
 
-    public function waitlist(): HasMany
-    {
-        return $this->hasMany(EventWaitlist::class);
-    }
-
     protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
     {
         return \Database\Factories\EventFactory::new();

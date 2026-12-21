@@ -46,6 +46,8 @@ class AnnouncementResource extends BaseResource
         return [
             'id' => $this->public_id,
             'author_id' => $author?->public_id ?? $this->author_id,
+            'author_name' => $author?->name,
+            'author_name_ar' => $author?->name_ar,
             'title' => $this->title,
             'title_ar' => $this->title_ar,
             'body' => $this->body,

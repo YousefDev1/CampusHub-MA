@@ -25,7 +25,7 @@ final class UserController extends BaseApiController
 
     public function index(Request $request): JsonResponse
     {
-        if (! $this->canManageUsers($request->user())) {
+        if (! $this->isAdmin($request->user())) {
             abort(403, 'Insufficient permissions to list users.');
         }
 
@@ -39,21 +39,16 @@ final class UserController extends BaseApiController
     public function store(StoreUserRequest $request): JsonResponse
     {
         $actor = $request->user();
-        if (! $this->canManageUsers($actor)) {
+        if (! $this->isAdmin($actor)) {
             abort(403, 'Insufficient permissions to create users.');
         }
 
         $validated = $request->validated();
-        if (! $actor->hasRole('super_admin')) {
-            $validated['institution_id'] = $actor->institution_id;
-        }
-        if (! empty($validated['role_slug'])) {
-            $this->ensureCanAssignRole($actor, (string) $validated['role_slug']);
-        }
+        $validated['institution_id'] = $actor->institution_id;
 
         $user = $this->userService->createUser(
             $validated,
-            $actor->hasRole('super_admin') ? ($validated['institution_id'] ?? $actor->institution_id) : $actor->institution_id,
+            $actor->institution_id,
             $actor,
         );
 
@@ -64,7 +59,7 @@ final class UserController extends BaseApiController
     {
         $actor = $request->user();
         $this->ensureSameInstitution($actor, $user);
-        if ((int) $actor->id !== (int) $user->id && ! $this->canManageUsers($actor)) {
+        if ((int) $actor->id !== (int) $user->id && ! $this->isAdmin($actor)) {
             abort(403, 'Insufficient permissions.');
         }
 
@@ -75,15 +70,12 @@ final class UserController extends BaseApiController
     {
         $actor = $request->user();
         $this->ensureSameInstitution($actor, $user);
-        if (! $this->canManageRoles($actor)) {
+        if (! $this->isAdmin($actor)) {
             abort(403, 'Insufficient permissions to assign roles.');
         }
 
         $validated = $request->validated();
-        $this->ensureCanAssignRole($actor, (string) $validated['role_slug']);
-        if (! $actor->hasRole('super_admin')) {
-            $validated['institution_id'] = $actor->institution_id;
-        }
+        $validated['institution_id'] = $actor->institution_id;
 
         $updatedUser = $this->userService->assignRole($user, $validated, $actor);
 
@@ -95,16 +87,13 @@ final class UserController extends BaseApiController
         $actor = $request->user();
         $this->ensureSameInstitution($actor, $user);
         $isSelf = (int) $actor->id === (int) $user->id;
-        if (! $isSelf && ! $this->canManageUsers($actor)) {
+        if (! $isSelf && ! $this->isAdmin($actor)) {
             abort(403, 'Insufficient permissions to update users.');
-        }
-        if (! $isSelf) {
-            $this->ensureCanManageTarget($actor, $user);
         }
 
         $validated = $request->validated();
-        if ($isSelf && ! $this->canManageUsers($actor)) {
-            unset($validated['status'], $validated['name'], $validated['name_ar'], $validated['email'], $validated['user_code']);
+        if ($isSelf && ! $this->isAdmin($actor)) {
+            unset($validated['status'], $validated['email'], $validated['user_code']);
         }
 
         $user->fill($validated)->save();
@@ -121,84 +110,36 @@ final class UserController extends BaseApiController
     {
         $actor = $request->user();
         $this->ensureSameInstitution($actor, $user);
-        if (! $this->canManageUsers($actor)) {
+        if (! $this->isAdmin($actor)) {
             abort(403, 'Insufficient permissions to delete users.');
         }
-        $this->ensureCanManageTarget($actor, $user);
 
         $user->forceFill([
-            'status' => 'inactive',
+            'status' => 'suspended',
             'tokens_invalid_before' => now(),
         ])->save();
 
-        $this->jwtTokenService->revokeAllUserTokens($user, 'admin_deleted');
+        $this->jwtTokenService->revokeAllUserTokens($user, 'admin_suspended');
 
-        return $this->success(['message' => 'User deleted successfully.']);
+        return $this->success(['message' => 'User suspended successfully.']);
     }
 
     private function ensureSameInstitution(User $actor, User $target): void
     {
-        if (! $actor->hasRole('super_admin') && (int) $actor->institution_id !== (int) $target->institution_id) {
+        if ($actor->institution_id !== null && (int) $actor->institution_id !== (int) $target->institution_id) {
             abort(403, 'Cross-institution access is forbidden.');
         }
     }
 
-    private function ensureCanManageTarget(User $actor, User $target): void
+    private function isAdmin(User $user): bool
     {
-        if ($actor->hasRole('super_admin')) {
-            return;
-        }
-
-        if ($target->hasRole('super_admin')) {
-            abort(403, 'Insufficient permissions to modify a super administrator.');
-        }
-
-        if ($target->hasRole('university_admin') && ! $actor->hasRole('university_admin')) {
-            abort(403, 'Insufficient permissions to modify a university administrator.');
-        }
-    }
-
-    private function ensureCanAssignRole(User $actor, string $roleSlug): void
-    {
-        if ($actor->hasRole('super_admin')) {
-            return;
-        }
-
-        if ($roleSlug === 'super_admin') {
-            abort(403, 'Only super administrators can assign the super_admin role.');
-        }
-
-        if ($roleSlug === 'university_admin') {
-            abort(403, 'Only super administrators can assign the university_admin role.');
-        }
-
-        if (! $actor->hasRole('university_admin') && in_array($roleSlug, ['campus_admin', 'faculty_admin', 'registrar'], true)) {
-            abort(403, 'Insufficient permissions to assign this administrative role.');
-        }
-    }
-
-    private function canManageUsers(User $user): bool
-    {
-        if ($user->hasRole('super_admin', 'university_admin', 'campus_admin', 'registrar')) {
+        if ($user->hasRole('admin')) {
             return true;
         }
 
         return UserRoleAssignment::where('user_id', $user->id)
             ->where('is_active', true)
-            ->whereHas('role', fn ($q) => $q->whereIn('slug', ['super_admin', 'university_admin', 'campus_admin', 'registrar']))
-            ->exists();
-    }
-
-    private function canManageRoles(User $user): bool
-    {
-        if ($user->hasRole('super_admin', 'university_admin')) {
-            return true;
-        }
-
-        return UserRoleAssignment::where('user_id', $user->id)
-            ->where('is_active', true)
-            ->whereHas('role', fn ($q) => $q->whereIn('slug', ['super_admin', 'university_admin']))
+            ->whereHas('role', fn ($q) => $q->where('slug', 'admin'))
             ->exists();
     }
 }
-

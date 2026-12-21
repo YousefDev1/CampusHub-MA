@@ -67,19 +67,9 @@ class Announcement extends Model
         return $this->hasMany(AnnouncementAttachment::class);
     }
 
-    public function revisions(): HasMany
-    {
-        return $this->hasMany(AnnouncementRevision::class);
-    }
-
     public function reads(): HasMany
     {
         return $this->hasMany(AnnouncementRead::class);
-    }
-
-    public function deliveryBatches(): HasMany
-    {
-        return $this->hasMany(AnnouncementDeliveryBatch::class);
     }
 
     protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory

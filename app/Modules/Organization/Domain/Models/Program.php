@@ -50,11 +50,6 @@ class Program extends Model
         return $this->belongsTo(Department::class);
     }
 
-    public function academicCohorts(): HasMany
-    {
-        return $this->hasMany(AcademicCohort::class);
-    }
-
     protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory
     {
         return \Database\Factories\ProgramFactory::new();

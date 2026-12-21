@@ -245,22 +245,22 @@ class MediaController extends BaseApiController
         }
 
         $user->loadMissing('roles');
-        $isSuperAdmin = $user->hasRole('super_admin');
+        $isAdmin = $user->hasRole('admin');
         $isOwner = $media->uploaded_by !== null && (int) $media->uploaded_by === (int) $user->id;
 
-        if (! $isSuperAdmin && $media->institution_id !== null && (int) $media->institution_id !== (int) $user->institution_id) {
+        if (! $isAdmin && $media->institution_id !== null && (int) $media->institution_id !== (int) $user->institution_id) {
             return null;
         }
 
-        if (! $isSuperAdmin && $media->institution_id === null && ! $isOwner) {
+        if (! $isAdmin && $media->institution_id === null && ! $isOwner) {
             return null;
         }
 
-        if ($ownerOnly && ! $isOwner && ! $isSuperAdmin && ! $user->hasRole('university_admin')) {
+        if ($ownerOnly && ! $isOwner && ! $isAdmin) {
             return null;
         }
 
-        if (! $ownerOnly && ! $isOwner && ! $isSuperAdmin && ! $user->hasRole('university_admin', 'campus_admin', 'student_affairs_staff', 'registrar')) {
+        if (! $ownerOnly && ! $isOwner && ! $isAdmin) {
             if (! $this->userCanReadMedia($media, $user)) {
                 return null;
             }
@@ -274,79 +274,24 @@ class MediaController extends BaseApiController
         $mediaId = $media->id;
 
         // Public profile avatar within the institution
-        if (\Illuminate\Support\Facades\DB::table('users')
+        if (DB::table('users')
             ->where('avatar_media_id', $media->public_id)
             ->when($user->institution_id !== null, fn ($q) => $q->where('institution_id', $user->institution_id))
             ->exists()) {
             return true;
         }
 
-        // Published course material or assignment/announcement attachment
-        if (\Illuminate\Support\Facades\DB::table('course_materials')->where('media_file_id', $mediaId)->where('is_published', true)->exists()) {
+        // Published course material or announcement attachment
+        if (DB::table('course_materials')->where('media_file_id', $mediaId)->where('is_published', true)->exists()) {
             return true;
         }
-        if (\Illuminate\Support\Facades\DB::table('assignment_attachments')->where('media_file_id', $mediaId)->exists()) {
-            return true;
-        }
-        if (\Illuminate\Support\Facades\DB::table('announcement_attachments')->where('media_file_id', $mediaId)->exists()) {
+        if (DB::table('announcement_attachments')->where('media_file_id', $mediaId)->exists()) {
             return true;
         }
 
-        // Published community post media within the institution (checking group membership for private groups)
-        $postRows = DB::table('social_posts')
-            ->leftJoin('social_groups', 'social_groups.id', '=', 'social_posts.social_group_id')
-            ->where('social_posts.status', 'published')
-            ->when($user->institution_id !== null, fn ($q) => $q->where('social_posts.institution_id', $user->institution_id))
-            ->whereJsonContains('social_posts.media_ids', $media->public_id)
-            ->get(['social_posts.social_group_id', 'social_groups.is_private']);
-
-        foreach ($postRows as $postRow) {
-            if ($postRow->social_group_id === null || ! (bool) $postRow->is_private) {
-                return true;
-            }
-
-            if (DB::table('social_group_members')
-                ->where('social_group_id', $postRow->social_group_id)
-                ->where('user_id', $user->id)
-                ->exists()) {
-                return true;
-            }
-        }
-
-        // Service request documents: requester or authorized staff/admin
-        $serviceRequestIds = DB::table('service_request_documents')
-            ->where('media_file_id', $mediaId)
-            ->pluck('service_request_id');
-        if ($serviceRequestIds->isNotEmpty()) {
-            if ($user->hasRole('student_affairs_staff', 'registrar', 'support_agent', 'university_admin', 'super_admin')) {
-                return true;
-            }
-
-            return DB::table('service_requests')
-                ->whereIn('id', $serviceRequestIds)
-                ->where('requester_user_id', $user->id)
-                ->exists();
-        }
-
-        // Chat message attachment: only active members of that conversation
-        $convIds = DB::table('message_attachments')
-            ->join('messages', 'messages.id', '=', 'message_attachments.message_id')
-            ->where('message_attachments.media_file_id', $mediaId)
-            ->pluck('messages.conversation_id');
-        if ($convIds->isNotEmpty()) {
-            return DB::table('conversation_members')
-                ->whereIn('conversation_id', $convIds)
-                ->where('user_id', $user->id)
-                ->whereNull('left_at')
-                ->exists();
-        }
-
-        // Assignment submission attachment: academic staff only (student uploader is already covered by $isOwner)
-        if ($user->hasRole('instructor', 'teaching_assistant', 'department_head', 'faculty_admin')) {
-            if (\Illuminate\Support\Facades\DB::table('submission_attachments')->where('media_file_id', $mediaId)->exists()) {
-                return true;
-            }
-            if (\Illuminate\Support\Facades\DB::table('course_materials')->where('media_file_id', $mediaId)->exists()) {
+        // Instructors can read unpublished course materials
+        if ($user->hasRole('instructor')) {
+            if (DB::table('course_materials')->where('media_file_id', $mediaId)->exists()) {
                 return true;
             }
         }

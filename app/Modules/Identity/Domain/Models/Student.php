@@ -7,7 +7,6 @@ namespace App\Modules\Identity\Domain\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 use App\Modules\Academic\Domain\Models\Enrollment;
-use App\Modules\AcademicOperations\Domain\Models\AcademicStanding;
 use App\Modules\Organization\Domain\Models\Department;
 use App\Modules\Organization\Domain\Models\Program;
 use App\Shared\Domain\Traits\HasActiveScope;
@@ -75,11 +74,6 @@ class Student extends Model
     public function enrollments(): HasMany
     {
         return $this->hasMany(Enrollment::class);
-    }
-
-    public function academicStandings(): HasMany
-    {
-        return $this->hasMany(AcademicStanding::class);
     }
 
     protected static function newFactory(): \Illuminate\Database\Eloquent\Factories\Factory

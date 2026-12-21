@@ -14,12 +14,12 @@ class StoreEventRequest extends BaseFormRequest
     public function rules(): array
     {
         return [
-            'title' => ['required', 'string', 'max:255'],
+            'title' => ['required', 'string', 'min:2', 'max:255'],
             'description' => ['nullable', 'string'],
             'location' => ['nullable', 'string', 'max:255'],
             'starts_at' => ['required', 'date'],
-            'ends_at' => ['required', 'date', 'after:starts_at'],
-            'capacity' => ['nullable', 'integer', 'min:1'],
+            'ends_at' => ['nullable', 'date', 'after:starts_at'],
+            'capacity' => ['nullable', 'integer', 'min:1', 'max:10000'],
         ];
     }
 }

@@ -14,7 +14,6 @@ class EventRegistrationResource extends BaseResource
      */
     public function toArray(Request $request): array
     {
-        $isWaitlist = $this->resource instanceof \App\Modules\Communications\Domain\Models\EventWaitlist;
         $event = $this->resource->relationLoaded('event')
             ? $this->event
             : ($this->event_id ? $this->event()->first() : null);
@@ -23,12 +22,10 @@ class EventRegistrationResource extends BaseResource
             : ($this->user_id ? $this->user()->first() : null);
 
         return [
-            'id' => $isWaitlist ? $this->id : $this->public_id,
+            'id' => $this->public_id,
             'event_id' => $event?->public_id ?? $this->event_id,
             'user_id' => $user?->public_id ?? $this->user_id,
-            'status' => $isWaitlist ? 'waitlisted' : $this->status,
-            'position' => $isWaitlist ? $this->position : null,
-            'checked_in_at' => $isWaitlist ? null : $this->formatTimestamp($this->checked_in_at),
+            'status' => $this->status,
             'registered_at' => $this->formatTimestamp($this->created_at),
             'created_at' => $this->formatTimestamp($this->created_at),
         ];

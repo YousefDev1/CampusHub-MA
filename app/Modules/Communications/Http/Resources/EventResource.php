@@ -40,8 +40,8 @@ class EventResource extends BaseResource
             'capacity' => $this->capacity,
             'registered_count' => $this->registered_count,
             'is_registered' => $registration !== null,
+            'rsvp_status' => $registration !== null ? 'going' : 'not_going',
             'my_registration_id' => $registration?->public_id,
-            'is_checked_in' => $registration !== null && ($registration->status === 'attended' || $registration->checked_in_at !== null),
             'created_at' => $this->formatTimestamp($this->created_at),
         ];
     }

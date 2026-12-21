@@ -9,6 +9,7 @@ use App\Modules\Communications\Domain\Models\Announcement;
 use App\Modules\Communications\Http\Requests\StoreAnnouncementRequest;
 use App\Modules\Communications\Http\Requests\UpdateAnnouncementRequest;
 use App\Modules\Communications\Http\Resources\AnnouncementResource;
+use App\Modules\Identity\Domain\Models\User;
 use App\Shared\Http\Controllers\BaseApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,14 +25,44 @@ class AnnouncementController extends BaseApiController
     {
         $user = $request->user();
         $perPage = min(100, max(1, $request->integer('per_page', 20)));
-        $isStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'student_affairs_staff', 'instructor');
+        $isStaff = $user && $user->hasRole('admin', 'instructor');
+
+        $courseFilter = $request->query('courseId') ?? $request->query('course_id');
+        $facultyFilter = $request->query('facultyId') ?? $request->query('faculty_id');
 
         $query = Announcement::query()
             ->select('announcements.*')
             ->with(['author', 'courseOffering.course', 'audiences'])
             ->where('institution_id', $user->institution_id)
             ->when(! $isStaff, fn ($q) => $q->where('status', 'published'))
-            ->when($request->filled('priority'), fn ($q) => $q->where('priority', $request->string('priority')->toString()));
+            ->when($request->filled('priority'), fn ($q) => $q->where('priority', $request->string('priority')->toString()))
+            ->when($request->filled('q'), function ($q) use ($request): void {
+                $search = '%'.trim($request->string('q')->toString()).'%';
+                $q->where(fn ($sub) => $sub->where('title', 'like', $search)->orWhere('body', 'like', $search));
+            })
+            ->when($courseFilter !== null && $courseFilter !== '', function ($q) use ($courseFilter): void {
+                $val = (string) $courseFilter;
+                $q->whereHas('courseOffering', function ($oq) use ($val): void {
+                    if (is_numeric($val)) {
+                        $oq->where('id', (int) $val)->orWhere('course_id', (int) $val);
+                    } else {
+                        $oq->where('public_id', $val)
+                            ->orWhereHas('course', fn ($cq) => $cq->where('public_id', $val)->orWhere('code', $val));
+                    }
+                });
+            })
+            ->when($facultyFilter !== null && $facultyFilter !== '', function ($q) use ($facultyFilter): void {
+                $val = (string) $facultyFilter;
+                $q->whereHas('audiences', function ($aq) use ($val): void {
+                    $aq->where('target_type', 'faculty');
+                    if (is_numeric($val)) {
+                        $aq->where('target_id', (int) $val);
+                    } else {
+                        $facultyId = DB::table('faculties')->where('public_id', $val)->value('id');
+                        $aq->where('target_id', $facultyId ?? 0);
+                    }
+                });
+            });
 
         if ($user !== null) {
             $query->selectSub(
@@ -54,7 +85,7 @@ class AnnouncementController extends BaseApiController
     public function show(Request $request, string $announcement): JsonResponse
     {
         $user = $request->user();
-        $isStaff = $user && $user->hasRole('super_admin', 'university_admin', 'campus_admin', 'faculty_admin', 'department_head', 'registrar', 'student_affairs_staff', 'instructor');
+        $isStaff = $user && $user->hasRole('admin', 'instructor');
 
         $query = Announcement::query()
             ->select('announcements.*')
@@ -100,7 +131,7 @@ class AnnouncementController extends BaseApiController
             ->where('public_id', $announcement)
             ->firstOrFail();
 
-        if (! $this->isAnnouncementAdmin($user) && (int) $model->author_id !== (int) $user->id) {
+        if (! $this->isAdmin($user) && (int) $model->author_id !== (int) $user->id) {
             return $this->error('You can only publish your own announcements.', 403, 'PERMISSION_DENIED');
         }
 
@@ -119,7 +150,7 @@ class AnnouncementController extends BaseApiController
             ->where('public_id', $announcement)
             ->firstOrFail();
 
-        if (! $this->isAnnouncementAdmin($user) && (int) $model->author_id !== (int) $user->id) {
+        if (! $this->isAdmin($user) && (int) $model->author_id !== (int) $user->id) {
             return $this->error('You can only edit your own announcements.', 403, 'PERMISSION_DENIED');
         }
 
@@ -136,14 +167,11 @@ class AnnouncementController extends BaseApiController
             ->where('public_id', $announcement)
             ->firstOrFail();
 
-        if (! $this->isAnnouncementAdmin($user) && (int) $model->author_id !== (int) $user->id) {
+        if (! $this->isAdmin($user) && (int) $model->author_id !== (int) $user->id) {
             return $this->error('You can only delete your own announcements.', 403, 'PERMISSION_DENIED');
         }
 
-        DB::transaction(function () use ($model): void {
-            $model->revisions()->delete();
-            $model->delete();
-        });
+        $model->delete();
 
         return $this->success(['message' => 'Announcement deleted successfully.']);
     }
@@ -172,7 +200,7 @@ class AnnouncementController extends BaseApiController
     public function togglePin(Request $request, string $announcement): JsonResponse
     {
         $user = $request->user();
-        if (! $this->isAnnouncementAdmin($user)) {
+        if (! $this->isAdmin($user)) {
             return $this->error('Only administrators can pin or unpin announcements.', 403, 'PERMISSION_DENIED');
         }
 
@@ -189,16 +217,8 @@ class AnnouncementController extends BaseApiController
         ]);
     }
 
-    private function isAnnouncementAdmin(?\App\Modules\Identity\Domain\Models\User $user): bool
+    private function isAdmin(?User $user): bool
     {
-        return $user !== null && $user->hasRole(
-            'super_admin',
-            'university_admin',
-            'campus_admin',
-            'faculty_admin',
-            'department_head',
-            'registrar',
-            'student_affairs_staff',
-        );
+        return $user !== null && $user->hasRole('admin');
     }
 }

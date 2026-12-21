@@ -25,11 +25,6 @@ class EventRegistration extends Model
         'event_id',
         'user_id',
         'status',
-        'checked_in_at',
-    ];
-
-    protected $casts = [
-        'checked_in_at' => 'datetime',
     ];
 
     public function institution(): BelongsTo
