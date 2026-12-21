@@ -148,8 +148,8 @@ suspend fun SguRemoteSyncService.createGrade(
     enrollmentId: String?,
     courseOfferingId: String,
     studentId: String,
-    numericScore: Double,
-    letterGrade: String?,
+    numericScore: Double? = null,
+    letterGrade: String? = null,
     gradePoints: Double? = null,
     status: String = "draft",
     courseworkScore: Double? = null,
@@ -171,6 +171,10 @@ suspend fun SguRemoteSyncService.createGrade(
 suspend fun SguRemoteSyncService.publishGrade(
     gradeId: String,
 ): ApiResult<GradeDto> = apiClient.publishGrade(gradeId)
+
+suspend fun SguRemoteSyncService.unpublishGrade(
+    gradeId: String,
+): ApiResult<GradeDto> = apiClient.unpublishGrade(gradeId)
 
 
 suspend fun SguRemoteSyncService.fetchCoursesOnly(currentUser: User? = null): ApiResult<List<Course>> =

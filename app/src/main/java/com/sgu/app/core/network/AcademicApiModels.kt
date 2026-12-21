@@ -176,7 +176,7 @@ data class CreateGradeRequest(
     val student_id: String,
     val coursework_score: Double? = null,
     val final_score: Double? = null,
-    val numeric_score: Double,
+    val numeric_score: Double? = null,
     val letter_grade: String? = null,
     val grade_points: Double? = null,
     val component_type: String? = null,

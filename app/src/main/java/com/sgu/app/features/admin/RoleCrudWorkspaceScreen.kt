@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Publish
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -48,6 +49,7 @@ import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
 import com.sgu.app.core.designsystem.components.feedback.GradeStatusBadge
 import com.sgu.app.core.designsystem.components.feedback.OfflineBanner
 import com.sgu.app.core.designsystem.components.feedback.OfflineStateView
+import com.sgu.app.core.designsystem.components.feedback.PaginationFooter
 import com.sgu.app.core.designsystem.components.feedback.SguPullToRefreshBox
 import com.sgu.app.core.designsystem.components.feedback.SguTagChip
 import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
@@ -220,15 +222,16 @@ private fun InstructorGradebookContent(
     val semantic = SguTheme.extendedColors
     val courses = uiState.data.courses
 
-    // 0 = Grade Entry (course roster gradebook), 1 = My Courses
+    // 0 = Grade Entry (coursework-only 0..40), 1 = My Courses
     val selectedTab = (fixedSectionTab ?: uiState.roleManageTab).coerceIn(0, 1)
     var selectedCourseId by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
+    var visibleRosterCount by remember(selectedCourseId, query) { mutableStateOf(10) }
+    var visibleCourseCount by remember(query) { mutableStateOf(6) }
 
-    // Grade entry sheet state (Coursework 0..40 + Final 0..60 = Total 0..100)
+    // Grade entry sheet state (Instructors enter coursework 0..40 only; final exam is locked)
     var editingTarget by remember { mutableStateOf<RosterGradeRow?>(null) }
     var courseworkInput by remember { mutableStateOf("") }
-    var finalInput by remember { mutableStateOf("") }
     var gradeError by remember { mutableStateOf<String?>(null) }
 
     val activeCourse: Course? = remember(courses, selectedCourseId) {
@@ -309,7 +312,7 @@ private fun InstructorGradebookContent(
                     bi("My Courses", "مقرراتي")
                 },
                 subtitle = if (selectedTab == 0) {
-                    bi("Coursework (40) + Final (60)", "أعمال السنة (40) + النهائي (60)")
+                    bi("Coursework entry (0–40)", "رصد أعمال السنة فقط (0–40)")
                 } else {
                     bi("Assigned courses & materials", "المقررات المسندة والمحتوى الدراسي")
                 },
@@ -389,8 +392,8 @@ private fun InstructorGradebookContent(
                                     )
                                     Text(
                                         text = bi(
-                                            "Coursework (40) + Final Exam (60) = Total (100). Tap any student to grade.",
-                                            "أعمال السنة (40) + الامتحان النهائي (60) = الإجمالي (100). اضغط على أي طالب للرصد.",
+                                            "Coursework only (0–40). Final exam scores cannot be edited by instructors.",
+                                            "أعمال السنة فقط (0–40). لا يمكن للمحاضر إضافة أو تعديل درجة الامتحان النهائي.",
                                         ),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = SguSurfaceTheme.colors.iconAccent,
@@ -425,27 +428,34 @@ private fun InstructorGradebookContent(
                             }
                         }
                     } else {
-                        items(combinedRosterRows, key = { it.entry.studentId }) { item ->
+                        val pagedRoster = combinedRosterRows.take(visibleRosterCount)
+                        items(pagedRoster, key = { it.entry.studentId }) { item ->
                             val studentName = if (uiState.isArabic) item.entry.nameAr else item.entry.nameEn
                             val grade = item.existingGrade
                             val isPublished = grade?.status == GradeStatus.PUBLISHED
                             val subtitle = if (grade != null) {
                                 val cw = formatScoreCompact(grade.courseworkScore)
-                                val fn = formatScoreCompact(grade.finalScore)
-                                val tot = formatScoreCompact(grade.totalScore)
-                                bi(
-                                    "Coursework: $cw/40 • Final: $fn/60 • Total: $tot/100 (${grade.letterGrade})",
-                                    "أعمال السنة: $cw/40 • النهائي: $fn/60 • الإجمالي: $tot/100 (${grade.letterGrade})",
-                                )
+                                if (grade.finalScore > 0.0) {
+                                    val fn = formatScoreCompact(grade.finalScore)
+                                    val tot = formatScoreCompact(grade.totalScore)
+                                    bi(
+                                        "Coursework: $cw/40 • Final: $fn/60 • Total: $tot/100 (${grade.letterGrade})",
+                                        "أعمال السنة: $cw/40 • النهائي: $fn/60 • الإجمالي: $tot/100 (${grade.letterGrade})",
+                                    )
+                                } else {
+                                    bi(
+                                        "Coursework: $cw / 40",
+                                        "أعمال السنة: $cw / 40",
+                                    )
+                                }
                             } else {
                                 item.entry.studentNumber.ifBlank { item.entry.email }
-                                    .ifBlank { bi("Tap to enter grade", "اضغط لإدخال الدرجة") }
+                                    .ifBlank { bi("Tap to enter coursework", "اضغط لرصد أعمال السنة") }
                             }
 
                             val openEditor: () -> Unit = {
                                 editingTarget = item
                                 courseworkInput = grade?.let { formatScoreCompact(it.courseworkScore) }.orEmpty()
-                                finalInput = grade?.let { formatScoreCompact(it.finalScore) }.orEmpty()
                                 gradeError = null
                             }
 
@@ -469,7 +479,7 @@ private fun InstructorGradebookContent(
                                         SguIconButton(
                                             onClick = openEditor,
                                             icon = Icons.Default.Edit,
-                                            contentDescription = bi("Enter or edit grade", "إدخال أو تعديل الدرجة"),
+                                            contentDescription = bi("Edit coursework", "تعديل أعمال السنة"),
                                             enabled = !academicUiState.isMutating,
                                         )
                                         if (grade != null && !isPublished) {
@@ -480,9 +490,26 @@ private fun InstructorGradebookContent(
                                                 enabled = !academicUiState.isMutating,
                                                 tint = semantic.success,
                                             )
+                                        } else if (grade != null && isPublished) {
+                                            SguIconButton(
+                                                onClick = { academicViewModel.unpublishGrade(grade.id) },
+                                                icon = Icons.Default.VisibilityOff,
+                                                contentDescription = bi("Unpublish grade", "إلغاء نشر الدرجة"),
+                                                enabled = !academicUiState.isMutating,
+                                                tint = MaterialTheme.colorScheme.error,
+                                            )
                                         }
                                     }
                                 } else null,
+                            )
+                        }
+                        item(key = "roster_pagination") {
+                            PaginationFooter(
+                                shownCount = pagedRoster.size,
+                                totalCount = combinedRosterRows.size,
+                                hasMore = pagedRoster.size < combinedRosterRows.size,
+                                onLoadMore = { visibleRosterCount += 10 },
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     }
@@ -518,7 +545,8 @@ private fun InstructorGradebookContent(
                         }
                     }
                 } else {
-                    val rows = filteredCourses.chunked(2)
+                    val pagedCourses = filteredCourses.take(visibleCourseCount)
+                    val rows = pagedCourses.chunked(2)
                     items(rows, key = { row -> row.joinToString("_") { it.id } }) { pair ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -542,6 +570,15 @@ private fun InstructorGradebookContent(
                             }
                         }
                     }
+                    item(key = "courses_pagination") {
+                        PaginationFooter(
+                            shownCount = pagedCourses.size,
+                            totalCount = filteredCourses.size,
+                            hasMore = pagedCourses.size < filteredCourses.size,
+                            onLoadMore = { visibleCourseCount += 6 },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
@@ -550,40 +587,33 @@ private fun InstructorGradebookContent(
         val course = activeCourse
         if (target != null && course != null) {
             val studentDisplayName = if (uiState.isArabic) target.entry.nameAr else target.entry.nameEn
-            val cwVal = if (courseworkInput.isBlank()) 0.0 else courseworkInput.toDoubleOrNull()
-            val fnVal = if (finalInput.isBlank()) 0.0 else finalInput.toDoubleOrNull()
-            val validInputs = cwVal != null && fnVal != null &&
-                cwVal in 0.0..40.0 && fnVal in 0.0..60.0 &&
-                (courseworkInput.isNotBlank() || finalInput.isNotBlank())
-            val computedTotal = if (validInputs) (cwVal!! + fnVal!!).coerceIn(0.0, 100.0) else null
-            val previewLetter = computedTotal?.let { SguRepository.scoreToLetterGrade(it) }
-            val previewPoints = previewLetter?.let { SguRepository.letterToGradePoints(it) }
+            val existingGrade = target.existingGrade
+            val existingFinal = existingGrade?.finalScore ?: 0.0
+            val isCurrentlyPublished = existingGrade?.status == GradeStatus.PUBLISHED
+            val cwVal = courseworkInput.toDoubleOrNull()
+            val validInput = cwVal != null && cwVal in 0.0..40.0
 
             val errCwRange = bi("Coursework must be between 0 and 40.", "أعمال السنة يجب أن تكون بين 0 و 40.")
-            val errFnRange = bi("Final exam must be between 0 and 60.", "الامتحان النهائي يجب أن يكون بين 0 و 60.")
-            val errEmpty = bi("Enter coursework or final exam score.", "أدخل درجة أعمال السنة أو الامتحان النهائي.")
-            val errSaveFailed = bi("Could not save the grade. Try again.", "تعذّر حفظ الدرجة، حاول مجدداً.")
+            val errEmpty = bi("Enter coursework score (0–40).", "أدخل درجة أعمال السنة (0–40).")
+            val errSaveFailed = bi("Could not save coursework grade. Try again.", "تعذّر حفظ درجة أعمال السنة، حاول مجدداً.")
 
             fun submitGrade(publishNow: Boolean) {
                 when {
-                    courseworkInput.isBlank() && finalInput.isBlank() -> gradeError = errEmpty
+                    courseworkInput.isBlank() -> gradeError = errEmpty
                     cwVal == null || cwVal < 0.0 || cwVal > 40.0 -> gradeError = errCwRange
-                    fnVal == null || fnVal < 0.0 || fnVal > 60.0 -> gradeError = errFnRange
                     else -> {
                         gradeError = null
-                        val total = (cwVal + fnVal).coerceIn(0.0, 100.0)
                         academicViewModel.createGrade(
                             courseId = course.id,
                             studentId = target.entry.studentId,
-                            numericScore = total,
+                            numericScore = null,
                             publishNow = publishNow,
                             courseworkScore = cwVal,
-                            finalScore = fnVal,
+                            finalScore = null,
                         ) { ok ->
                             if (ok) {
                                 editingTarget = null
                                 courseworkInput = ""
-                                finalInput = ""
                             } else {
                                 gradeError = errSaveFailed
                             }
@@ -599,7 +629,7 @@ private fun InstructorGradebookContent(
                         gradeError = null
                     }
                 },
-                title = bi("Enter Grade", "رصد الدرجة"),
+                title = bi("Coursework Grade", "رصد أعمال السنة"),
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -621,35 +651,34 @@ private fun InstructorGradebookContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
-                    Row(
+                    SguTextField(
+                        value = courseworkInput,
+                        onValueChange = { input ->
+                            courseworkInput = input.filter { it.isDigit() || it == '.' }
+                            gradeError = null
+                        },
+                        label = bi("Coursework Score (0–40)", "درجة أعمال السنة (0–40)"),
+                        placeholder = "0 - 40",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        enabled = !academicUiState.isMutating,
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
-                    ) {
-                        SguTextField(
-                            value = courseworkInput,
-                            onValueChange = { input ->
-                                courseworkInput = input.filter { it.isDigit() || it == '.' }
-                                gradeError = null
-                            },
-                            label = bi("Coursework (0–40)", "أعمال السنة (0–40)"),
-                            placeholder = "0 - 40",
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            enabled = !academicUiState.isMutating,
-                            modifier = Modifier.weight(1f),
-                        )
-                        SguTextField(
-                            value = finalInput,
-                            onValueChange = { input ->
-                                finalInput = input.filter { it.isDigit() || it == '.' }
-                                gradeError = null
-                            },
-                            label = bi("Final Exam (0–60)", "النهائي (0–60)"),
-                            placeholder = "0 - 60",
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            enabled = !academicUiState.isMutating,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                    )
+
+                    Text(
+                        text = if (existingFinal > 0.0) {
+                            bi(
+                                "Final exam score: ${formatScoreCompact(existingFinal)} / 60 (read-only)",
+                                "درجة الامتحان النهائي: ${formatScoreCompact(existingFinal)} / 60 (للقراءة فقط)",
+                            )
+                        } else {
+                            bi(
+                                "Instructors can only add or edit coursework (0–40). Final exam is managed by administration.",
+                                "يمكن للمحاضر إضافة أو تعديل أعمال السنة فقط (0–40). الامتحان النهائي يُدار من قِبل الإدارة.",
+                            )
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
 
                     gradeError?.let {
                         Text(
@@ -659,7 +688,7 @@ private fun InstructorGradebookContent(
                         )
                     }
 
-                    if (computedTotal != null && previewLetter != null && previewPoints != null) {
+                    if (validInput) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -667,17 +696,21 @@ private fun InstructorGradebookContent(
                         ) {
                             Text(
                                 text = bi(
-                                    "Total: ${formatScoreCompact(computedTotal)} / 100",
-                                    "الإجمالي: ${formatScoreCompact(computedTotal)} / 100",
+                                    "Coursework: ${formatScoreCompact(cwVal!!)} / 40",
+                                    "أعمال السنة: ${formatScoreCompact(cwVal!!)} / 40",
                                 ),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                             )
-                            SguTagChip(
-                                text = "$previewLetter • ${String.format(Locale.US, "%.2f", previewPoints)} GPA",
-                                containerColor = semantic.successContainer,
-                                contentColor = semantic.onSuccessContainer,
-                            )
+                            if (existingFinal > 0.0) {
+                                val previewTotal = (cwVal + existingFinal).coerceIn(0.0, 100.0)
+                                val previewLetter = SguRepository.scoreToLetterGrade(previewTotal)
+                                SguTagChip(
+                                    text = "${formatScoreCompact(previewTotal)}/100 • $previewLetter",
+                                    containerColor = semantic.successContainer,
+                                    contentColor = semantic.onSuccessContainer,
+                                )
+                            }
                         }
                     }
 
@@ -697,6 +730,22 @@ private fun InstructorGradebookContent(
                         enabled = !academicUiState.isMutating,
                         modifier = Modifier.fillMaxWidth(),
                     )
+
+                    if (isCurrentlyPublished && existingGrade != null) {
+                        SguOutlinedButton(
+                            text = bi("Unpublish (Hide from student)", "إلغاء النشر (إخفاء عن الطالب)"),
+                            onClick = {
+                                academicViewModel.unpublishGrade(existingGrade.id) { ok ->
+                                    if (ok) {
+                                        editingTarget = null
+                                        courseworkInput = ""
+                                    }
+                                }
+                            },
+                            enabled = !academicUiState.isMutating,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }

@@ -342,7 +342,7 @@ class AcademicViewModel @Inject constructor(
     fun createGrade(
         courseId: String,
         studentId: String,
-        numericScore: Double,
+        numericScore: Double? = null,
         publishNow: Boolean = false,
         courseworkScore: Double? = null,
         finalScore: Double? = null,
@@ -369,13 +369,22 @@ class AcademicViewModel @Inject constructor(
             ?: snapshotStore.current().enrollmentRecords
                 .firstOrNull { it.studentId == studentId && it.courseId == courseId }?.id
         val cwClamped = courseworkScore?.coerceIn(0.0, 40.0)
-        val fnClamped = finalScore?.coerceIn(0.0, 60.0)
-        val clamped = if (cwClamped != null || fnClamped != null) {
-            ((cwClamped ?: 0.0) + (fnClamped ?: 0.0)).coerceIn(0.0, 100.0)
+        // Only admins may send final_score; instructors are restricted to coursework (0–40)
+        val fnClamped = if (actor.role == com.sgu.app.core.model.UserRole.ADMIN) {
+            finalScore?.coerceIn(0.0, 60.0)
         } else {
-            numericScore.coerceIn(0.0, 100.0)
+            null
         }
-        val letter = SguRepository.scoreToLetterGrade(clamped)
+        val existingRow = snapshotStore.current().studentGradeRows.firstOrNull {
+            it.courseId == courseId && it.studentId == studentId
+        }
+        val effectiveFinal = fnClamped ?: existingRow?.finalScore ?: 0.0
+        val clampedTotal = when {
+            cwClamped != null -> (cwClamped + effectiveFinal).coerceIn(0.0, 100.0)
+            numericScore != null -> numericScore.coerceIn(0.0, 100.0)
+            else -> effectiveFinal.coerceIn(0.0, 100.0)
+        }
+        val letter = SguRepository.scoreToLetterGrade(clampedTotal)
         val points = SguRepository.letterToGradePoints(letter)
         val targetStatus = if (publishNow) "published" else "draft"
         executor.launch(
@@ -392,9 +401,9 @@ class AcademicViewModel @Inject constructor(
                     enrollmentId = enrollmentId,
                     courseOfferingId = offeringId,
                     studentId = studentId,
-                    numericScore = clamped,
-                    letterGrade = letter,
-                    gradePoints = points,
+                    numericScore = if (fnClamped != null) clampedTotal else null,
+                    letterGrade = if (fnClamped != null) letter else null,
+                    gradePoints = if (fnClamped != null) points else null,
                     status = targetStatus,
                     courseworkScore = cwClamped,
                     finalScore = fnClamped,
@@ -404,8 +413,11 @@ class AcademicViewModel @Inject constructor(
                         val dto = res.data
                         val resolvedStatus = SguBackendMapper.mapGradeStatus(dto.status ?: targetStatus)
                         val assessmentEn = dto.component_type?.takeIf { it.isNotBlank() } ?: course.nameEn
-                        val savedCw = dto.coursework_score ?: cwClamped ?: 0.0
-                        val savedFn = dto.final_score ?: fnClamped ?: clamped
+                        val savedCw = dto.coursework_score ?: cwClamped ?: existingRow?.courseworkScore ?: 0.0
+                        val savedFn = dto.final_score ?: effectiveFinal
+                        val savedTotal = dto.total_score ?: dto.numeric_score ?: (savedCw + savedFn).coerceIn(0.0, 100.0)
+                        val savedLetter = dto.letter_grade?.takeIf { it.isNotBlank() }
+                            ?: SguRepository.scoreToLetterGrade(savedTotal)
                         val row = StudentGradeRow(
                             id = dto.effectiveId,
                             courseId = courseId,
@@ -422,9 +434,9 @@ class AcademicViewModel @Inject constructor(
                             midtermScore = 0.0,
                             courseworkScore = savedCw,
                             finalScore = savedFn,
-                            totalScore = clamped,
+                            totalScore = savedTotal,
                             maxScore = 100.0,
-                            letterGrade = dto.letter_grade?.takeIf { it.isNotBlank() } ?: letter,
+                            letterGrade = savedLetter,
                             status = resolvedStatus,
                             lastModifiedByEn = actor.nameEn,
                             lastModifiedByAr = actor.nameAr,
@@ -440,9 +452,9 @@ class AcademicViewModel @Inject constructor(
                             )
                         }
                         if (resolvedStatus == GradeStatus.PUBLISHED) {
-                            setBanner("Grade saved and published.", "تم حفظ الدرجة ونشرها للطالب.")
+                            setBanner("Coursework grade saved and published.", "تم حفظ درجة أعمال السنة ونشرها للطالب.")
                         } else {
-                            setBanner("Grade saved as draft.", "تم حفظ الدرجة كمسودة.")
+                            setBanner("Coursework grade saved as draft.", "تم حفظ درجة أعمال السنة كمسودة.")
                         }
                         onComplete(true)
                     }
@@ -502,6 +514,64 @@ class AcademicViewModel @Inject constructor(
                             )
                         }
                         setBanner("Grade published to student.", "تم نشر الدرجة للطالب بنجاح.")
+                        onComplete(true)
+                    }
+                    else -> {
+                        if (userSessionStore.currentGeneration() == opGeneration) handleBackendFailure(res)
+                        onComplete(false)
+                    }
+                }
+            } finally {
+                _uiState.update { it.copy(isMutating = false) }
+            }
+        }
+    }
+
+    /**
+     * Unpublishes a published grade back to draft so it is hidden from the student.
+     */
+    fun unpublishGrade(
+        gradeId: String,
+        onComplete: (Boolean) -> Unit = {},
+    ) {
+        val actor = userSessionStore.state.value.currentUser
+        if (!actor.role.canEnterGrades) {
+            setBanner(
+                "You do not have permission to unpublish grades.",
+                "لا تملك صلاحية إلغاء نشر الدرجات.",
+                isError = true,
+            )
+            onComplete(false)
+            return
+        }
+        executor.launch(
+            scope = viewModelScope,
+            actionKey = "unpublish_grade_$gradeId",
+            isOffline = ::isOffline,
+            currentGeneration = userSessionStore::currentGeneration,
+            onOffline = { setOfflineBanner(); onComplete(false) },
+            onDuplicate = { onComplete(false) },
+        ) { opGeneration ->
+            _uiState.update { it.copy(isMutating = true) }
+            try {
+                when (val res = syncService!!.unpublishGrade(gradeId)) {
+                    is ApiResult.Success -> {
+                        if (userSessionStore.currentGeneration() != opGeneration) return@launch
+                        snapshotStore.update { data ->
+                            data.copy(
+                                studentGradeRows = data.studentGradeRows.map { row ->
+                                    if (row.id == gradeId) {
+                                        row.copy(
+                                            status = GradeStatus.DRAFT,
+                                            updatedAt = formatNowLocalTimestamp(),
+                                        )
+                                    } else {
+                                        row
+                                    }
+                                },
+                            )
+                        }
+                        setBanner("Grade unpublished and moved to draft.", "تم إلغاء نشر الدرجة وتحويلها لمسودة.")
                         onComplete(true)
                     }
                     else -> {

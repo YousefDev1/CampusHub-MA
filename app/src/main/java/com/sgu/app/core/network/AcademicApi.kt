@@ -188,3 +188,13 @@ suspend fun SguApiClient.publishGrade(
     deserializer = ApiResponse.serializer(GradeDto.serializer()),
 ).map { it.data }
 
+suspend fun SguApiClient.unpublishGrade(
+    gradeId: String,
+    idempotencyKey: String = newIdempotencyKey(),
+): ApiResult<GradeDto> = executeJson(
+    method = "POST",
+    path = "/grades/$gradeId/unpublish",
+    idempotencyKey = idempotencyKey,
+    deserializer = ApiResponse.serializer(GradeDto.serializer()),
+).map { it.data }
+
