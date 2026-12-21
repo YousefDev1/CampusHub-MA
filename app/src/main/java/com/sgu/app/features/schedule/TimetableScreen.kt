@@ -1,6 +1,9 @@
 package com.sgu.app.features.schedule
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,37 +19,35 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.sgu.app.core.designsystem.components.buttons.SguPrimaryButton
 import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
 import com.sgu.app.core.designsystem.components.feedback.SguStateScaffold
@@ -54,6 +55,7 @@ import com.sgu.app.core.designsystem.components.feedback.SguTagChip
 import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
 import com.sgu.app.core.designsystem.components.navigation.SguTopBar
 import com.sgu.app.core.designsystem.components.surfaces.SguBottomSheet
+import com.sgu.app.core.designsystem.theme.LocalBottomBarHeight
 import com.sgu.app.core.designsystem.theme.SguSpacing
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.bi
@@ -63,7 +65,7 @@ import com.sgu.app.state.SguAppState
 import com.sgu.app.state.SguUiState
 
 /**
- * Weekly Timetable Screen using color-coded horizontal day capsules and cached offline rooms.
+ * Clean, minimal Weekly Timetable screen backed by Room offline cache.
  */
 @Composable
 fun TimetableScreen(
@@ -72,14 +74,19 @@ fun TimetableScreen(
     modifier: Modifier = Modifier,
 ) {
     val isArabic = uiState.isArabic
-    val isDark = uiState.isDarkTheme || MaterialTheme.colorScheme.background.luminance() < 0.5f
-
     val groupedDays = remember(uiState.data.timetable) {
         groupTimetableByDay(uiState.data.timetable)
     }
 
+    // -1 = All days, otherwise dayOrder (0..6)
+    var selectedDayOrder by rememberSaveable { mutableIntStateOf(-1) }
     var selectedLecture by remember { mutableStateOf<TimetableEntry?>(null) }
     val hasScheduleData = groupedDays.isNotEmpty()
+
+    val visibleDays = remember(groupedDays, selectedDayOrder) {
+        if (selectedDayOrder == -1) groupedDays
+        else groupedDays.filter { it.dayOrder == selectedDayOrder }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -88,8 +95,10 @@ fun TimetableScreen(
             SguTopBar(
                 title = bi("Timetable", "الجدول الدراسي"),
                 subtitle = uiState.data.currentTermLabel.takeIf { it.isNotBlank() }
-                    ?: bi("Weekly class schedule", "الجدول الأسبوعي للمحاضرات"),
-                onBack = { appState.navigateBack() },
+                    ?: bi("Weekly schedule", "الجدول الأسبوعي"),
+                onBack = if (uiState.backStack.size > 1) {
+                    { appState.navigateBack() }
+                } else null,
                 backContentDescription = bi("Back", "رجوع"),
             )
         }
@@ -106,36 +115,48 @@ fun TimetableScreen(
                 .padding(innerPadding),
             emptyTitle = bi("No schedule available", "لا توجد جداول متاحة"),
             emptyDescription = bi(
-                "Your class timetable will appear here.",
-                "سيظهر جدولك الدراسي هنا."
+                "Your weekly classes will appear here.",
+                "ستظهر محاضراتك الأسبوعية هنا."
             ),
             onRetry = { appState.refreshCurrentScreen() }
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 14.dp,
-                    end = 14.dp,
-                    top = 8.dp,
-                    bottom = 28.dp
+                    start = SguSpacing.screenHorizontal,
+                    end = SguSpacing.screenHorizontal,
+                    top = SguSpacing.sm,
+                    bottom = LocalBottomBarHeight.current + SguSpacing.xl
                 ),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)
             ) {
-                if (hasScheduleData) {
-                    item(key = "schedule_summary_bar") {
-                        val totalClasses = uiState.data.timetable.size
-                        Text(
-                            text = bi(
-                                "${groupedDays.size} days · $totalClasses classes",
-                                "${groupedDays.size} أيام · $totalClasses محاضرات"
-                            ),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.Medium,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                        )
+                if (uiState.isOffline && hasScheduleData) {
+                    item(key = "offline_cached_pill") {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CloudOff,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = bi(
+                                        "Offline mode · Showing saved schedule",
+                                        "وضع عدم الاتصال · عرض الجدول المحفوظ على الجهاز"
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -148,20 +169,80 @@ fun TimetableScreen(
                         EmptyStateView(
                             title = bi("No scheduled classes", "لا توجد محاضرات مجدولة"),
                             description = bi(
-                                "Enroll in courses to populate your weekly timetable.",
-                                "سجّل في المقررات لعرض جدولك الأسبوعي."
+                                "Your weekly classes will appear here once enrolled.",
+                                "ستظهر محاضراتك الأسبوعية هنا بعد التسجيل في المقررات."
                             ),
                             icon = Icons.Default.CalendarMonth
                         )
                     }
                 } else {
-                    items(items = groupedDays, key = { "tt_${it.dayOrder}" }) { day ->
-                        DayScheduleCapsule(
-                            day = day,
-                            isArabic = isArabic,
-                            isDark = isDark,
-                            onSelectLecture = { selectedLecture = it }
-                        )
+                    item(key = "day_filter_bar") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = selectedDayOrder == -1,
+                                onClick = { selectedDayOrder = -1 },
+                                label = {
+                                    Text(
+                                        text = bi("All", "الكل"),
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                            )
+                            groupedDays.forEach { day ->
+                                FilterChip(
+                                    selected = selectedDayOrder == day.dayOrder,
+                                    onClick = { selectedDayOrder = day.dayOrder },
+                                    label = {
+                                        Text(
+                                            text = if (isArabic) day.fullLabelAr else day.shortLabelEn,
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    visibleDays.forEach { day ->
+                        item(key = "day_header_${day.dayOrder}") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp, bottom = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = if (isArabic) day.fullLabelAr else day.fullLabelEn,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                                Text(
+                                    text = bi(
+                                        "${day.entries.size} classes",
+                                        "${day.entries.size} محاضرات"
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        items(
+                            items = day.entries,
+                            key = { "slot_${day.dayOrder}_${it.id}" }
+                        ) { entry ->
+                            SimpleTimetableCard(
+                                entry = entry,
+                                isArabic = isArabic,
+                                onClick = { selectedLecture = entry }
+                            )
+                        }
                     }
                 }
 
@@ -188,8 +269,8 @@ fun TimetableScreen(
                 if (typeLabel.isNotBlank()) {
                     SguTagChip(
                         text = typeLabel,
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 }
             }
@@ -207,14 +288,7 @@ fun TimetableScreen(
                     "${entry.dayOfWeekAr} · ${entry.startTime} – ${entry.endTime}"
                 )
             )
-            val locRoom = entry.room.trim()
-            val locBldg = (if (isArabic) entry.buildingAr else entry.buildingEn).trim()
-            val locLabel = when {
-                locRoom.isBlank() -> locBldg
-                locBldg.isBlank() || locRoom.equals(locBldg, true) || locRoom.contains(locBldg, true) -> locRoom
-                locBldg.contains(locRoom, true) -> locBldg
-                else -> "$locRoom · $locBldg"
-            }
+            val locLabel = formatLocation(entry, isArabic)
             if (locLabel.isNotBlank()) {
                 Spacer(modifier = Modifier.height(SguSpacing.sm))
                 TimetableMetaRow(icon = Icons.Default.LocationOn, label = locLabel)
@@ -225,158 +299,137 @@ fun TimetableScreen(
                 TimetableMetaRow(icon = Icons.Default.School, label = instrName)
             }
             Spacer(modifier = Modifier.height(SguSpacing.lg))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
-            ) {
-                SguPrimaryButton(
-                    text = bi("Open course", "فتح المقرر"),
-                    onClick = {
-                        selectedLecture = null
-                        appState.navigateTo(SguRoute.CourseDetail(entry.courseId))
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            SguPrimaryButton(
+                text = bi("Open course", "فتح المقرر"),
+                onClick = {
+                    selectedLecture = null
+                    appState.navigateTo(SguRoute.CourseDetail(entry.courseId))
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
 
 @Composable
-private fun DayScheduleCapsule(
-    day: GroupedDaySchedule,
+private fun SimpleTimetableCard(
+    entry: TimetableEntry,
     isArabic: Boolean,
-    isDark: Boolean,
-    onSelectLecture: (TimetableEntry) -> Unit,
+    onClick: () -> Unit,
 ) {
-    val palette = remember(day.dayOrder, isDark) { dayBandPaletteFor(day.dayOrder, isDark) }
-    val bgColor = Color(palette.backgroundArgb)
-    val dayLabelColor = Color(palette.dayLabelArgb)
-    val primaryColor = Color(palette.primaryTextArgb)
-    val secondaryColor = Color(palette.secondaryTextArgb)
-    val dividerColor = Color(palette.dividerArgb)
+    val surfaceColors = SguSurfaceTheme.colors
+    val title = (if (isArabic) entry.courseNameAr else entry.courseNameEn).ifBlank { entry.courseCode }
+    val room = formatLocation(entry, isArabic)
+    val instructor = (if (isArabic) entry.instructorAr else entry.instructorEn).trim()
+    val metaLine = listOf(room, instructor).filter { it.isNotBlank() }.joinToString(" · ")
 
-    val capsuleShape = RectangleShape
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = capsuleShape,
-        color = bgColor
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                modifier = Modifier.width(68.dp),
-                contentAlignment = Alignment.Center
+            Column(
+                modifier = Modifier
+                    .width(64.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                    .padding(vertical = 8.dp, horizontal = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = if (isArabic) day.shortLabelAr else day.shortLabelEn,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = if (isArabic) 16.sp else 19.sp
+                    text = entry.startTime.ifBlank { "--:--" },
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
                     ),
-                    color = dayLabelColor,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 1
                 )
+                if (entry.endTime.isNotBlank()) {
+                    Text(
+                        text = entry.endTime,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                        maxLines = 1
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                day.entries.forEachIndexed { idx, entry ->
-                    if (idx > 0) {
-                        HorizontalDivider(
-                            color = dividerColor,
-                            thickness = 0.8.dp,
-                            modifier = Modifier.padding(vertical = 2.dp)
-                        )
-                    }
-                    val typeStr = (if (isArabic) entry.typeAr else entry.typeEn).trim()
-                    val courseLabel = buildString {
-                        append(entry.courseCode.ifBlank { if (isArabic) entry.courseNameAr else entry.courseNameEn })
-                        if (typeStr.isNotBlank()) append(" · $typeStr")
-                    }
-                    val roomLabel = entry.room.trim().ifBlank { (if (isArabic) entry.buildingAr else entry.buildingEn).trim() }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RectangleShape)
-                            .clickable { onSelectLecture(entry) }
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = courseLabel,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
-                                ),
-                                color = primaryColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Text(
-                                    text = "${entry.startTime} - ${entry.endTime}",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFeatureSettings = "tnum",
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 12.sp
-                                    ),
-                                    color = secondaryColor,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                        if (roomLabel.isNotBlank()) {
-                            Text(
-                                text = roomLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 11.5.sp
-                                ),
-                                color = secondaryColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                if (entry.courseCode.isNotBlank()) {
+                    Text(
+                        text = entry.courseCode,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1
+                    )
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = surfaceColors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (metaLine.isNotBlank()) {
+                    Text(
+                        text = metaLine,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = surfaceColors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
     }
 }
 
+private fun formatLocation(entry: TimetableEntry, isArabic: Boolean): String {
+    val room = entry.room.trim()
+    val building = (if (isArabic) entry.buildingAr else entry.buildingEn).trim()
+    return when {
+        room.isBlank() -> building
+        building.isBlank() || room.equals(building, true) || room.contains(building, true) -> room
+        building.contains(room, true) -> building
+        else -> "$room · $building"
+    }
+}
+
 @Composable
 private fun TimetableMetaRow(
     icon: ImageVector,
-    label: String
+    label: String,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = SguSurfaceTheme.colors.iconAccent,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(18.dp)
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
             color = SguSurfaceTheme.colors.textPrimary
         )
     }

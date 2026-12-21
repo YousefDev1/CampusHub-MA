@@ -32,9 +32,14 @@ class EventsViewModel @Inject constructor(
 ) {
 
     fun toggleEventRsvp(eventId: String) {
-        if (userSessionStore.state.value.currentUser.role != UserRole.STUDENT) return
         val event = snapshotStore.current().events.firstOrNull { it.id == eventId } ?: return
-        val targetRegistered = !event.isRegistered
+        setEventRsvp(eventId, !event.isRegistered)
+    }
+
+    fun setEventRsvp(eventId: String, going: Boolean) {
+        val event = snapshotStore.current().events.firstOrNull { it.id == eventId } ?: return
+        if (event.isRegistered == going) return
+        val targetRegistered = going
         executor.launch(
             scope = viewModelScope,
             actionKey = "event_rsvp_$eventId",

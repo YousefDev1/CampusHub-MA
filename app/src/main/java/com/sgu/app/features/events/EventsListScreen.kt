@@ -1,8 +1,8 @@
 package com.sgu.app.features.events
 
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,30 +10,24 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ConfirmationNumber
-import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,17 +41,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sgu.app.core.designsystem.components.buttons.SguOutlinedButton
-import com.sgu.app.core.designsystem.components.buttons.SguSecondaryButton
-import com.sgu.app.core.designsystem.components.cards.SguBannerStyle
-import com.sgu.app.core.designsystem.components.cards.SguCardVariant
-import com.sgu.app.core.designsystem.components.cards.SguIconBadge
-import com.sgu.app.core.designsystem.components.cards.SguSurfaceCard
 import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
 import com.sgu.app.core.designsystem.components.feedback.ErrorStateView
 import com.sgu.app.core.designsystem.components.feedback.OfflineBanner
@@ -68,11 +57,8 @@ import com.sgu.app.core.designsystem.components.feedback.SkeletonCardList
 import com.sgu.app.core.designsystem.components.inputs.SguSearchBar
 import com.sgu.app.core.designsystem.components.inputs.SguSegmentedControl
 import com.sgu.app.core.designsystem.components.navigation.SguTopBar
-import com.sgu.app.core.designsystem.components.surfaces.SguBannerCard
-import com.sgu.app.core.designsystem.theme.CyanAccent
-import com.sgu.app.core.designsystem.theme.OnCyanBrand
+import com.sgu.app.core.designsystem.theme.LocalBottomBarHeight
 import com.sgu.app.core.designsystem.theme.SguSpacing
-import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
 import com.sgu.app.core.designsystem.theme.SguTheme
 import com.sgu.app.core.designsystem.theme.bi
@@ -81,7 +67,9 @@ import com.sgu.app.core.model.canManageEvents
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.SguAppState
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Clean, simple Campus Events list with instant RSVP and 5-item pagination.
+ */
 @Composable
 fun EventsListScreen(
     appState: SguAppState,
@@ -89,39 +77,27 @@ fun EventsListScreen(
     eventsViewModel: EventsViewModel = viewModel()
 ) {
     val uiState by appState.uiState.collectAsState()
-    var selectedMode by rememberSaveable { mutableIntStateOf(0) } // 0 = Discover, 1 = My events, 2 = Calendar
+    val eventsUiState by eventsViewModel.uiState.collectAsState()
+    var selectedMode by rememberSaveable { mutableIntStateOf(0) } // 0 = All, 1 = Going
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var selectedCategoryEn by rememberSaveable { mutableStateOf("ALL") }
-    var visibleCount by remember(selectedMode, searchQuery, selectedCategoryEn) { mutableIntStateOf(5) }
+    var visibleCount by remember(selectedMode, searchQuery) { mutableIntStateOf(5) }
 
     val events = uiState.data.events
-    val categories = remember(events) {
-        val unique = events.map { it.categoryEn to it.categoryAr }.distinctBy { it.first }
-        listOf("ALL" to "الكل") + unique
-    }
+    val goingCount = events.count { it.isRegistered }
 
-    val filteredEvents = remember(events, selectedMode, searchQuery, selectedCategoryEn) {
+    val filteredEvents = remember(events, selectedMode, searchQuery) {
         val q = searchQuery.trim().lowercase()
         events.filter { ev ->
-            val matchesMode = when (selectedMode) {
-                1 -> ev.isRegistered
-                else -> true
-            }
-            val matchesCat = selectedCategoryEn == "ALL" || ev.categoryEn.equals(selectedCategoryEn, ignoreCase = true)
+            val matchesMode = selectedMode == 0 || ev.isRegistered
             val matchesQuery = q.isEmpty() ||
                 ev.titleEn.lowercase().contains(q) ||
                 ev.titleAr.lowercase().contains(q) ||
                 ev.locationEn.lowercase().contains(q) ||
-                ev.locationAr.lowercase().contains(q) ||
-                ev.organizerEn.lowercase().contains(q) ||
-                ev.organizerAr.lowercase().contains(q) ||
-                ev.categoryEn.lowercase().contains(q) ||
-                ev.categoryAr.lowercase().contains(q)
-            matchesMode && matchesCat && matchesQuery
+                ev.locationAr.lowercase().contains(q)
+            matchesMode && matchesQuery
         }
     }
 
-    val featuredEvent = remember(events) { events.firstOrNull { it.isFeatured } ?: events.firstOrNull() }
     val bannerText = if (uiState.isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
 
     Scaffold(
@@ -129,10 +105,10 @@ fun EventsListScreen(
         containerColor = Color.Transparent,
         topBar = {
             SguTopBar(
-                title = bi("Campus events", "فعاليات الجامعة"),
+                title = bi("Events", "الفعاليات"),
                 subtitle = bi(
-                    "${events.count { it.isRegistered }} registered · ${events.size} upcoming",
-                    "${events.count { it.isRegistered }} مسجل بها · ${events.size} فعالية قادمة"
+                    "${events.size} upcoming · $goingCount going",
+                    "${events.size} فعالية · $goingCount مسجل بها"
                 ),
                 onBack = if (uiState.backStack.size > 1) {
                     { appState.navigateBack() }
@@ -167,7 +143,7 @@ fun EventsListScreen(
                     isError = uiState.isBannerError,
                     modifier = Modifier.padding(
                         horizontal = SguSpacing.screenHorizontal,
-                        vertical = SguSpacing.sm
+                        vertical = SguSpacing.xs
                     )
                 )
             }
@@ -194,10 +170,10 @@ fun EventsListScreen(
                             )
                         )
                         OfflineStateView(
-                            title = bi("Events calendar offline", "جدول الفعاليات غير متصل"),
+                            title = bi("Events unavailable offline", "الفعاليات غير متاحة بدون إنترنت"),
                             description = bi(
-                                "Reconnect to browse campus events or update RSVPs.",
-                                "أعد الاتصال لتصفح الفعاليات أو تعديل التسجيل."
+                                "Reconnect to browse events or update your RSVP.",
+                                "أعد الاتصال لتصفح الفعاليات أو تحديث حالة الحضور."
                             ),
                             retryLabel = bi("Reconnect", "إعادة الاتصال"),
                             onRetry = { appState.refreshCurrentScreen() },
@@ -220,210 +196,83 @@ fun EventsListScreen(
                     EmptyStateView(
                         title = bi("No upcoming events", "لا توجد فعاليات قادمة"),
                         description = bi(
-                            "Workshops, career fairs, and faculty talks will appear here once scheduled.",
-                            "ستظهر هنا ورش العمل ومعارض التوظيف والندوات الأكاديمية عند جدولتها."
+                            "Campus workshops, talks, and seminars will appear here.",
+                            "ستظهر هنا ورش العمل والندوات والفعاليات الجامعية."
                         ),
-                        actionLabel = bi("Reload events", "تحديث الفعاليات"),
+                        actionLabel = bi("Refresh", "تحديث"),
                         onAction = { appState.refreshCurrentScreen() },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
 
                 else -> {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(
-                                start = SguSpacing.screenHorizontal,
-                                end = SguSpacing.screenHorizontal,
-                                top = SguSpacing.md,
-                                bottom = SguSpacing.xxl
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
-                        ) {
-                            item(key = "mode_selector") {
-                                val segments = listOf(
-                                    bi("Discover", "اكتشف"),
-                                    bi(
-                                        "My events (${events.count { it.isRegistered }})",
-                                        "فعالياتي (${events.count { it.isRegistered }})"
-                                    ),
-                                    bi("Calendar", "التقويم")
-                                )
-                                SguSegmentedControl(
-                                    options = segments,
-                                    selectedIndex = selectedMode,
-                                    onOptionSelected = { selectedMode = it }
-                                )
-                            }
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = SguSpacing.screenHorizontal,
+                            end = SguSpacing.screenHorizontal,
+                            top = SguSpacing.sm,
+                            bottom = LocalBottomBarHeight.current + SguSpacing.xl
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)
+                    ) {
+                        item(key = "mode_selector") {
+                            SguSegmentedControl(
+                                options = listOf(
+                                    bi("All (${events.size})", "الكل (${events.size})"),
+                                    bi("Going ($goingCount)", "سأحضر ($goingCount)")
+                                ),
+                                selectedIndex = selectedMode,
+                                onOptionSelected = { selectedMode = it }
+                            )
+                        }
 
-                            item(key = "search_and_categories") {
-                                Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
-                                    SguSearchBar(
-                                        query = searchQuery,
-                                        onQueryChange = { searchQuery = it },
-                                        placeholder = bi(
-                                            "Search events, venues, or organizers...",
-                                            "ابحث عن الفعاليات أو القاعات أو المنظمين..."
-                                        )
-                                    )
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
-                                    ) {
-                                        categories.forEach { (en, ar) ->
-                                            val displayLabel = if (en == "ALL") bi("All", "الكل") else bi(en, ar)
-                                            FilterChip(
-                                                selected = selectedCategoryEn == en,
-                                                onClick = { selectedCategoryEn = en },
-                                                border = null,
-                                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    containerColor = SguSurfaceTheme.colors.fillUltraThin,
-                                                    labelColor = SguSurfaceTheme.colors.textPrimary
-                                                ),
-                                                label = {
-                                                    Text(
-                                                        text = displayLabel,
-                                                        style = MaterialTheme.typography.labelMedium
-                                                    )
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                        item(key = "search_events") {
+                            SguSearchBar(
+                                query = searchQuery,
+                                onQueryChange = { searchQuery = it },
+                                placeholder = bi("Search events...", "ابحث في الفعاليات...")
+                            )
+                        }
 
-                            if (selectedMode == 0 && searchQuery.isBlank() && selectedCategoryEn == "ALL" && featuredEvent != null) {
-                                item(key = "discovery_hero") {
-                                    FeaturedEventHeroCard(
-                                        event = featuredEvent,
-                                        onOpenDetails = {
-                                            appState.navigateTo(SguRoute.EventDetail(featuredEvent.id))
-                                        },
-                                        onOpenTicket = {
-                                            appState.navigateTo(SguRoute.EventDetail(featuredEvent.id))
-                                        },
-                                        onToggleRsvp = { eventsViewModel.toggleEventRsvp(featuredEvent.id) }
-                                    )
-                                }
-                            }
-
-                            if (filteredEvents.isEmpty()) {
-                                item(key = "empty_events") {
-                                    if (selectedMode == 1 && searchQuery.isBlank() && selectedCategoryEn == "ALL") {
-                                        EmptyStateView(
-                                            title = bi("No registered events yet", "لم تسجل في أي فعالية بعد"),
-                                            description = bi(
-                                                "Explore campus workshops, career fairs, and seminars to claim your digital pass.",
-                                                "استكشف ورش العمل ومعارض التوظيف والندوات للحصول على تذكرتك الرقمية."
-                                            ),
-                                            actionLabel = bi("Discover events", "استكشف الفعاليات"),
-                                            onAction = { selectedMode = 0 }
-                                        )
+                        if (filteredEvents.isEmpty()) {
+                            item(key = "empty_filtered") {
+                                EmptyStateView(
+                                    title = if (selectedMode == 1 && searchQuery.isBlank()) {
+                                        bi("No events marked as Going", "لم تسجّل في أي فعالية بعد")
                                     } else {
-                                        EmptyStateView(
-                                            title = if (searchQuery.isNotBlank()) {
-                                                bi("No results for \"$searchQuery\"", "لا توجد نتائج لـ \"$searchQuery\"")
-                                            } else {
-                                                bi("No events match these filters", "لا توجد فعاليات مطابقة للتصفية")
-                                            },
-                                            description = bi(
-                                                "Try another search term or view all event categories.",
-                                                "جرب كلمة بحث أخرى أو اعرض جميع الفئات."
-                                            ),
-                                            actionLabel = bi("Reset filters", "إعادة التعيين"),
-                                            onAction = {
-                                                searchQuery = ""
-                                                selectedCategoryEn = "ALL"
-                                            }
-                                        )
+                                        bi("No matching events", "لا توجد فعاليات مطابقة")
+                                    },
+                                    description = if (selectedMode == 1 && searchQuery.isBlank()) {
+                                        bi("Tap Going on any event to add it here.", "اضغط (سأحضر) على أي فعالية لتظهر هنا.")
+                                    } else {
+                                        bi("Try a different search keyword.", "جرّب كلمة بحث أخرى.")
+                                    },
+                                    actionLabel = bi("Show all", "عرض الكل"),
+                                    onAction = {
+                                        selectedMode = 0
+                                        searchQuery = ""
                                     }
-                                }
-                            } else if (selectedMode == 2) {
-                                val pagedEvents = filteredEvents.take(visibleCount)
-                                val grouped = pagedEvents.groupBy { it.date }
-                                grouped.forEach { (dateLabel, dayEvents) ->
-                                    item(key = "date_header_$dateLabel") {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(top = SguSpacing.xs),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Surface(
-                                                shape = MaterialTheme.shapes.small,
-                                                color = MaterialTheme.colorScheme.primaryContainer,
-                                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Filled.CalendarMonth,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
-                                                    Text(
-                                                        text = dateLabel,
-                                                        style = MaterialTheme.typography.labelLarge.copy(
-                                                            fontFeatureSettings = "tnum"
-                                                        )
-                                                    )
-                                                }
-                                            }
-                                            Text(
-                                                text = bi(
-                                                    "${dayEvents.size} scheduled",
-                                                    "${dayEvents.size} فعالية مجدولة"
-                                                ),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                    items(dayEvents, key = { "cal_${it.id}" }) { ev ->
-                                        SguEventListCard(
-                                            event = ev,
-                                            onOpenDetails = { appState.navigateTo(SguRoute.EventDetail(ev.id)) },
-                                            onOpenTicket = { appState.navigateTo(SguRoute.EventDetail(ev.id)) },
-                                            onQuickRsvp = { eventsViewModel.toggleEventRsvp(ev.id) }
-                                        )
-                                    }
-                                }
-                                item(key = "events_cal_pagination") {
-                                    PaginationFooter(
-                                        shownCount = pagedEvents.size,
-                                        totalCount = filteredEvents.size,
-                                        hasMore = pagedEvents.size < filteredEvents.size,
-                                        onLoadMore = { visibleCount += 5 },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                            } else {
-                                val pagedEvents = filteredEvents.take(visibleCount)
-                                items(pagedEvents, key = { it.id }) { ev ->
-                                    SguEventListCard(
-                                        event = ev,
-                                        onOpenDetails = { appState.navigateTo(SguRoute.EventDetail(ev.id)) },
-                                        onOpenTicket = { appState.navigateTo(SguRoute.EventDetail(ev.id)) },
-                                        onQuickRsvp = { eventsViewModel.toggleEventRsvp(ev.id) }
-                                    )
-                                }
-                                item(key = "events_list_pagination") {
-                                    PaginationFooter(
-                                        shownCount = pagedEvents.size,
-                                        totalCount = filteredEvents.size,
-                                        hasMore = pagedEvents.size < filteredEvents.size,
-                                        onLoadMore = { visibleCount += 5 },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
+                                )
+                            }
+                        } else {
+                            val pagedEvents = filteredEvents.take(visibleCount)
+                            items(pagedEvents, key = { it.id }) { ev ->
+                                SimpleEventCard(
+                                    event = ev,
+                                    isMutating = eventsUiState.isMutating,
+                                    onOpenDetails = { appState.navigateTo(SguRoute.EventDetail(ev.id)) },
+                                    onToggleRsvp = { eventsViewModel.toggleEventRsvp(ev.id) }
+                                )
+                            }
+                            item(key = "events_pagination") {
+                                PaginationFooter(
+                                    shownCount = pagedEvents.size,
+                                    totalCount = filteredEvents.size,
+                                    hasMore = pagedEvents.size < filteredEvents.size,
+                                    onLoadMore = { visibleCount += 5 },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
                         }
                     }
@@ -434,269 +283,156 @@ fun EventsListScreen(
 }
 
 @Composable
-private fun FeaturedEventHeroCard(
+private fun SimpleEventCard(
     event: SguEvent,
+    isMutating: Boolean,
     onOpenDetails: () -> Unit,
-    onOpenTicket: () -> Unit,
-    onToggleRsvp: () -> Unit
+    onToggleRsvp: () -> Unit,
 ) {
-    val fillRatio = (event.attendeesCount.toFloat() / event.capacity.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val extended = SguTheme.extendedColors
     val surfaceColors = SguSurfaceTheme.colors
-    val heroInk = surfaceColors.textOnGradient
-    SguBannerCard(
-        modifier = Modifier.fillMaxWidth(),
-        bannerStyle = SguBannerStyle.RoyalBlue,
-        shape = SguSurfaceShapes.hero,
-        contentPadding = PaddingValues(20.dp)
+    val dateTimeText = listOf(event.date, event.time).filter { it.isNotBlank() }.joinToString(" · ")
+    val locationText = bi(event.locationEn, event.locationAr)
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onOpenDetails),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SguIconBadge(
-                    icon = Icons.Filled.Event,
-                    size = 34.dp,
-                    iconSize = 18.dp
-                )
-                Surface(
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = Color(0x9908142E)
-                ) {
-                    Text(
-                        text = "${bi("Featured", "مميز")} · ${bi(event.categoryEn, event.categoryAr)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = heroInk,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
-            Text(
-                text = event.date,
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                color = heroInk
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text(
-            text = bi(event.titleEn, event.titleAr),
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-            color = heroInk
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Text(
-            text = "${event.time} · ${bi(event.locationEn, event.locationAr)}",
-            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-            color = heroInk
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = bi("Seats reserved", "المقاعد المحجوزة"),
-                style = MaterialTheme.typography.labelSmall,
-                color = heroInk
-            )
-            Text(
-                text = "${event.attendeesCount} / ${event.capacity}",
-                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                color = heroInk
-            )
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        LinearProgressIndicator(
-            progress = { fillRatio },
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp),
-            color = CyanAccent,
-            trackColor = Color.White.copy(alpha = 0.28f)
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Surface(
-                onClick = if (event.isRegistered) onOpenTicket else onToggleRsvp,
-                modifier = Modifier
-                    .weight(1f)
-                    .defaultMinSize(minHeight = 48.dp),
-                shape = MaterialTheme.shapes.medium,
-                color = CyanAccent,
-                contentColor = OnCyanBrand
-            ) {
-                Box(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = if (event.isRegistered) {
-                            bi("Open pass", "فتح التذكرة")
-                        } else {
-                            bi("Register now", "سجل الآن")
-                        },
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-            }
-            Surface(
-                onClick = onOpenDetails,
-                modifier = Modifier
-                    .weight(1f)
-                    .defaultMinSize(minHeight = 48.dp),
-                shape = MaterialTheme.shapes.medium,
-                color = Color(0x5208142E),
-                contentColor = heroInk
-            ) {
-                Box(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = bi("View details", "عرض التفاصيل"),
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun SguEventListCard(
-    event: SguEvent,
-    onOpenDetails: () -> Unit,
-    onOpenTicket: () -> Unit,
-    onQuickRsvp: () -> Unit
-) {
-    SguSurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        variant = SguCardVariant.Outlined,
-        onClick = onOpenDetails
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SguTagChip(text = bi(event.categoryEn, event.categoryAr))
-            EventStatusPill(
-                isRegistered = event.isRegistered,
-                isCheckedIn = event.isCheckedIn
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Text(
-            text = bi(event.titleEn, event.titleAr),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        Text(
-            text = bi(event.descriptionEn, event.descriptionAr),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Schedule,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = SguSurfaceTheme.colors.iconAccent
-            )
-            Text(
-                text = "${event.date} · ${event.time}",
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.LocationOn,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = "${bi(event.locationEn, event.locationAr)} · ${bi(event.organizerEn, event.organizerAr)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Groups,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
                 Text(
-                    text = "${event.attendeesCount}/${event.capacity} ${bi("going", "مسجل")}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = bi(event.titleEn, event.titleAr),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = surfaceColors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
+                if (event.isRegistered) {
+                    Spacer(modifier = Modifier.size(8.dp))
+                    SguTagChip(
+                        text = bi("Going", "سأحضر"),
+                        containerColor = extended.successContainer,
+                        contentColor = extended.onSuccessContainer
+                    )
+                }
             }
-            if (event.isRegistered) {
-                SguSecondaryButton(
-                    text = bi("Event pass", "التذكرة"),
-                    onClick = onOpenTicket,
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Filled.ConfirmationNumber,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+
+            if (dateTimeText.isNotBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.CalendarMonth,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = dateTimeText,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = surfaceColors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (locationText.isNotBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.LocationOn,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = locationText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = surfaceColors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Groups,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = if (event.capacity > 0) {
+                            "${event.attendeesCount} / ${event.capacity}"
+                        } else {
+                            "${event.attendeesCount}"
+                        },
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (event.isRegistered) {
+                    OutlinedButton(
+                        onClick = onToggleRsvp,
+                        enabled = !isMutating,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = bi("Not Going", "إلغاء الحضور"),
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
-                )
-            } else {
-                SguOutlinedButton(
-                    text = bi("RSVP", "تسجيل حضور"),
-                    onClick = onQuickRsvp
-                )
+                } else {
+                    FilledTonalButton(
+                        onClick = onToggleRsvp,
+                        enabled = !isMutating,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            text = bi("Going", "سأحضر"),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
             }
         }
     }
@@ -705,88 +441,60 @@ internal fun SguEventListCard(
 @Composable
 internal fun EventStatusPill(
     isRegistered: Boolean,
-    isCheckedIn: Boolean
+    isCheckedIn: Boolean,
+    modifier: Modifier = Modifier
 ) {
     val extended = SguTheme.extendedColors
-    val (bg, fg, icon, label) = when {
-        isCheckedIn -> Quadruple(
-            extended.successContainer,
-            extended.onSuccessContainer,
-            Icons.Filled.Verified,
-            bi("Checked in", "تم الحضور")
-        )
-        isRegistered -> Quadruple(
-            extended.infoContainer,
-            extended.onInfoContainer,
-            Icons.Filled.CheckCircle,
-            bi("Registered", "مسجل")
-        )
-        else -> Quadruple(
-            extended.neutralContainer,
-            extended.onNeutralContainer,
-            Icons.Filled.Event,
-            bi("Open RSVP", "التسجيل متاح")
-        )
+    val (bg, fg, label) = when {
+        isCheckedIn -> Triple(extended.successContainer, extended.onSuccessContainer, bi("Checked in", "تم الحضور"))
+        isRegistered -> Triple(extended.successContainer, extended.onSuccessContainer, bi("Going", "سأحضر"))
+        else -> Triple(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, bi("Open", "متاح"))
     }
-    Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = bg,
-        contentColor = fg
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(14.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall
-            )
-        }
-    }
+    SguTagChip(
+        text = label,
+        containerColor = bg,
+        contentColor = fg,
+        modifier = modifier
+    )
 }
-
-internal data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
 @Composable
 internal fun EventInlineBanner(
     message: String,
     dismissDescription: String,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-    isError: Boolean = false
+    isError: Boolean = false,
+    modifier: Modifier = Modifier
 ) {
     val extended = SguTheme.extendedColors
+    val bg = if (isError) MaterialTheme.colorScheme.errorContainer else extended.successContainer
+    val fg = if (isError) MaterialTheme.colorScheme.onErrorContainer else extended.onSuccessContainer
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = if (isError) MaterialTheme.colorScheme.errorContainer else extended.successContainer,
-        contentColor = if (isError) MaterialTheme.colorScheme.onErrorContainer else extended.onSuccessContainer
+        shape = RoundedCornerShape(10.dp),
+        color = bg,
+        contentColor = fg
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = message,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.weight(1f)
             )
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                modifier = Modifier.size(32.dp)
             ) {
                 Icon(
                     imageVector = Icons.Filled.Close,
-                    contentDescription = dismissDescription
+                    contentDescription = dismissDescription,
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }

@@ -1,9 +1,8 @@
 package com.sgu.app.features.events
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,18 +11,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -38,31 +39,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sgu.app.core.designsystem.components.buttons.SguOutlinedButton
 import com.sgu.app.core.designsystem.components.buttons.SguPrimaryButton
-import com.sgu.app.core.designsystem.components.cards.SguBannerStyle
 import com.sgu.app.core.designsystem.components.feedback.EmptyStateView
 import com.sgu.app.core.designsystem.components.feedback.SguConfirmationDialog
 import com.sgu.app.core.designsystem.components.feedback.SguDetailSkeleton
 import com.sgu.app.core.designsystem.components.navigation.SguTopBar
-import com.sgu.app.core.designsystem.components.surfaces.SguBannerCard
-import com.sgu.app.core.designsystem.components.surfaces.SguCard
-import com.sgu.app.core.designsystem.components.surfaces.SguSectionContainer
 import com.sgu.app.core.designsystem.theme.SguSpacing
-import com.sgu.app.core.designsystem.theme.SguSurfaceShapes
 import com.sgu.app.core.designsystem.theme.SguSurfaceTheme
-import com.sgu.app.core.designsystem.theme.SguSurfaceTone
 import com.sgu.app.core.designsystem.theme.bi
-import com.sgu.app.core.model.UserRole
 import com.sgu.app.core.model.canManageEvents
 import com.sgu.app.navigation.SguRoute
 import com.sgu.app.state.SguAppState
 
+/**
+ * Clean, minimal Event Details screen with instant Going / Not Going RSVP buttons.
+ */
 @Composable
 fun EventDetailScreen(
     eventId: String,
@@ -77,10 +73,8 @@ fun EventDetailScreen(
     val event = remember(uiState.data.events, eventId) {
         uiState.data.events.firstOrNull { it.id == eventId }
     }
-    val isStudent = uiState.currentUser.role == UserRole.STUDENT
     val canManage = uiState.currentUser.role.canManageEvents
 
-    var showCancelRsvpDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     val bannerText = if (isArabic) uiState.lastBannerMessageAr else uiState.lastBannerMessageEn
 
@@ -94,9 +88,7 @@ fun EventDetailScreen(
                 backContentDescription = bi("Navigate back", "العودة"),
                 actions = {
                     if (canManage && event != null) {
-                        IconButton(
-                            onClick = { appState.navigateTo(SguRoute.EventEditor(eventId)) }
-                        ) {
+                        IconButton(onClick = { appState.navigateTo(SguRoute.EventEditor(eventId)) }) {
                             Icon(
                                 imageVector = Icons.Filled.Edit,
                                 contentDescription = bi("Edit event", "تعديل الفعالية")
@@ -123,17 +115,18 @@ fun EventDetailScreen(
             EmptyStateView(
                 title = bi("Event not found", "الفعالية غير موجودة"),
                 description = bi(
-                    "This event may have ended or been cancelled.",
-                    "ربما انتهت هذه الفعالية أو تم إلغاؤها."
+                    "This event may have ended or been removed.",
+                    "ربما انتهت هذه الفعالية أو تم حذفها."
                 ),
-                actionLabel = bi("Back to events", "العودة إلى الفعاليات"),
+                actionLabel = bi("Back to events", "العودة للفعاليات"),
                 onAction = { appState.navigateBack() },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
             )
         } else {
-            val fillRatio = (event.attendeesCount.toFloat() / event.capacity.coerceAtLeast(1)).coerceIn(0f, 1f)
+            val description = bi(event.descriptionEn, event.descriptionAr)
+            val location = bi(event.locationEn, event.locationAr)
             val agenda = if (isArabic) event.agendaAr else event.agendaEn
 
             Column(
@@ -142,7 +135,7 @@ fun EventDetailScreen(
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
                     .padding(SguSpacing.screenHorizontal),
-                verticalArrangement = Arrangement.spacedBy(SguSpacing.lg)
+                verticalArrangement = Arrangement.spacedBy(SguSpacing.md)
             ) {
                 if (!bannerText.isNullOrBlank()) {
                     EventInlineBanner(
@@ -153,176 +146,193 @@ fun EventDetailScreen(
                     )
                 }
 
-                val heroInk = surfaceColors.textOnGradient
-                SguBannerCard(
+                // Main event summary card
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    bannerStyle = SguBannerStyle.RoyalBlue,
-                    shape = SguSurfaceShapes.hero,
-                    contentPadding = PaddingValues(20.dp)
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Surface(
-                            shape = MaterialTheme.shapes.extraLarge,
-                            color = Color(0x9908142E)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = bi(event.categoryEn, event.categoryAr),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = heroInk,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                text = bi(event.titleEn, event.titleAr),
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = surfaceColors.textPrimary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            EventStatusPill(
+                                isRegistered = event.isRegistered,
+                                isCheckedIn = event.isCheckedIn
                             )
                         }
-                        EventStatusPill(
-                            isRegistered = event.isRegistered,
-                            isCheckedIn = event.isCheckedIn
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+
+                        if (event.date.isNotBlank()) {
+                            SimpleMetaRow(icon = Icons.Filled.CalendarMonth, value = event.date)
+                        }
+                        if (event.time.isNotBlank()) {
+                            SimpleMetaRow(icon = Icons.Filled.Schedule, value = event.time)
+                        }
+                        if (location.isNotBlank()) {
+                            SimpleMetaRow(icon = Icons.Filled.LocationOn, value = location)
+                        }
+                        SimpleMetaRow(
+                            icon = Icons.Filled.Groups,
+                            value = if (event.capacity > 0) {
+                                bi(
+                                    "${event.attendeesCount} / ${event.capacity} going",
+                                    "${event.attendeesCount} / ${event.capacity} حاضر"
+                                )
+                            } else {
+                                bi(
+                                    "${event.attendeesCount} going",
+                                    "${event.attendeesCount} حاضر"
+                                )
+                            }
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(
-                        text = bi(event.titleEn, event.titleAr),
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                        color = heroInk
-                    )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Text(
-                        text = "${bi("Hosted by", "بتنظيم")} ${bi(event.organizerEn, event.organizerAr)}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = heroInk
-                    )
                 }
 
-                SguCard(
+                // Instant 1-tap RSVP (Going / Not Going)
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    tone = SguSurfaceTone.Regular
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        EventMetaRow(
-                            icon = Icons.Filled.CalendarMonth,
-                            label = bi("Date", "التاريخ"),
-                            value = event.date
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = bi("Are you going?", "هل ستحضر؟"),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = surfaceColors.textPrimary
                         )
-                        EventMetaRow(
-                            icon = Icons.Filled.Schedule,
-                            label = bi("Time", "الوقت"),
-                            value = event.time
-                        )
-                        EventMetaRow(
-                            icon = Icons.Filled.LocationOn,
-                            label = bi("Location", "الموقع"),
-                            value = bi(event.locationEn, event.locationAr)
-                        )
-                        EventMetaRow(
-                            icon = Icons.Filled.Groups,
-                            label = bi("Attendance", "الحضور المسجل"),
-                            value = "${event.attendeesCount} / ${event.capacity} ${bi("seats", "مقعد")}"
-                        )
-                        LinearProgressIndicator(
-                            progress = { fillRatio },
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
+                        ) {
+                            if (event.isRegistered) {
+                                SguPrimaryButton(
+                                    text = bi("Going", "سأحضر"),
+                                    onClick = {},
+                                    enabled = !eventsUiState.isMutating,
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Filled.CheckCircle,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                SguOutlinedButton(
+                                    text = bi("Not Going", "لن أحضر"),
+                                    onClick = { eventsViewModel.setEventRsvp(event.id, going = false) },
+                                    enabled = !eventsUiState.isMutating,
+                                    loading = eventsUiState.isMutating,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            } else {
+                                SguPrimaryButton(
+                                    text = bi("Going", "سأحضر"),
+                                    onClick = { eventsViewModel.setEventRsvp(event.id, going = true) },
+                                    enabled = !eventsUiState.isMutating,
+                                    loading = eventsUiState.isMutating,
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Filled.CheckCircle,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                SguOutlinedButton(
+                                    text = bi("Not Going", "لن أحضر"),
+                                    onClick = {},
+                                    enabled = false,
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Filled.Cancel,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Description
+                if (description.isNotBlank()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    ) {
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(6.dp),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    }
-                }
-
-                if (isStudent) {
-                SguSectionContainer(
-                    title = bi("RSVP", "تأكيد الحضور"),
-                    subtitle = if (event.isRegistered) {
-                        bi(
-                            "Status: Going",
-                            "الحالة: سأحضر"
-                        )
-                    } else {
-                        bi(
-                            "Status: Not Going — tap below to RSVP",
-                            "الحالة: غير مسجل — اضغط للتأكيد"
-                        )
-                    },
-                    tone = SguSurfaceTone.Hero
-                ) {
-                    if (!event.isRegistered) {
-                        SguPrimaryButton(
-                            text = bi("Going", "سأحضر"),
-                            loading = eventsUiState.isMutating,
-                            enabled = !eventsUiState.isMutating,
-                            onClick = { eventsViewModel.toggleEventRsvp(event.id) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.CheckCircle,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SguOutlinedButton(
-                                text = bi("Not Going", "لن أحضر"),
-                                enabled = !eventsUiState.isMutating,
-                                onClick = { showCancelRsvpDialog = true },
-                                modifier = Modifier.fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = bi("About", "عن الفعالية"),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = surfaceColors.textPrimary
+                            )
+                            Text(
+                                text = description,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = surfaceColors.textSecondary
                             )
                         }
                     }
-                }
-                }
-
-                SguSectionContainer(
-                    title = bi("About this event", "عن الفعالية")
-                ) {
-                    Text(
-                        text = bi(event.descriptionEn, event.descriptionAr),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = surfaceColors.textPrimary
-                    )
                 }
 
                 if (agenda.isNotEmpty()) {
-                    SguSectionContainer(
-                        title = bi("Event schedule", "برنامج الفعالية"),
-                        subtitle = bi("Chronological session outline", "الجدول الزمني للجلسات")
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = bi("Schedule", "البرنامج"),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = surfaceColors.textPrimary
+                            )
                             agenda.forEachIndexed { idx, slot ->
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Surface(
-                                        modifier = Modifier.size(26.dp),
-                                        shape = RectangleShape,
-                                        color = MaterialTheme.colorScheme.secondaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = (idx + 1).toString(),
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontFeatureSettings = "tnum"
-                                                )
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = slot,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = surfaceColors.textPrimary
-                                    )
-                                }
+                                Text(
+                                    text = "${idx + 1}. $slot",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = surfaceColors.textSecondary
+                                )
                             }
                         }
                     }
@@ -333,32 +343,15 @@ fun EventDetailScreen(
         }
     }
 
-    if (showCancelRsvpDialog && event != null) {
-        SguConfirmationDialog(
-            title = bi("Cancel registration?", "إلغاء التسجيل في الفعالية؟"),
-            message = bi(
-                "Your reserved seat for \"${event.titleEn}\" will be released.",
-                "سيتم إلغاء حجز مقعدك في فعالية \"${event.titleAr}\"."
-            ),
-            confirmLabel = bi("Cancel registration", "إلغاء التسجيل"),
-            dismissLabel = bi("Keep seat", "الاحتفاظ بالمقعد"),
-            isDestructive = true,
-            onConfirm = {
-                eventsViewModel.toggleEventRsvp(event.id)
-                showCancelRsvpDialog = false
-            },
-            onDismiss = { showCancelRsvpDialog = false }
-        )
-    }
-
     if (showDeleteDialog && event != null) {
         SguConfirmationDialog(
             title = bi("Delete event?", "حذف الفعالية؟"),
             message = bi(
-                "\"${event.titleEn}\" will be permanently removed for all users.",
-                "سيتم حذف فعالية \"${event.titleAr}\" نهائياً لجميع المستخدمين."
+                "\"${event.titleEn}\" will be permanently removed.",
+                "سيتم حذف فعالية \"${event.titleAr}\" نهائياً."
             ),
             confirmLabel = bi("Delete", "حذف"),
+            dismissLabel = bi("Cancel", "إلغاء"),
             isDestructive = true,
             onConfirm = {
                 showDeleteDialog = false
@@ -372,33 +365,25 @@ fun EventDetailScreen(
 }
 
 @Composable
-private fun EventMetaRow(
+private fun SimpleMetaRow(
     icon: ImageVector,
-    label: String,
-    value: String
+    value: String,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = SguSurfaceTheme.colors.iconAccent,
-            modifier = Modifier.size(20.dp)
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp)
         )
-        Column {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
