@@ -3,9 +3,9 @@
 ## Automated Test Suites
 | Suite | Command | Result |
 | --- | --- | --- |
-| **Backend PHPUnit** | `php artisan test` | **PASS** (7 tests, 84 assertions) |
-| **Android Unit Tests** | `.\gradlew.bat testDebugUnitTest --no-daemon` | **PASS** (21 tests) |
-| **Production Live E2E & Negative Validation** | `deploy_and_audit_live.py` against `https://ma.ro2ya-tech.com/api/v1` | **PASS** (All positive + negative validation cases verified) |
+| **Backend PHPUnit** | `php artisan test` | **PASS** (7 tests, 85 assertions) |
+| **Android Unit Tests** | `.\gradlew.bat testDebugUnitTest --no-daemon` | **PASS** (All unit tests passing, 0 errors) |
+| **Production Live E2E** | Verified directly against `https://ma.ro2ya-tech.com/api/v1` | **PASS** (All 5 modules + negative/authorization cases verified) |
 
 ## Feature & Validation Matrix
 | Module | Test Case | Expected Result | Status |
@@ -14,17 +14,18 @@
 | **M1 Auth** | Login with valid credentials (Student/Instructor/Admin) | HTTP `200` + RS256 JWT + `/users/me` | PASS |
 | **M1 Auth** | Login with wrong password | HTTP `401` unauthorized | PASS |
 | **M1 Profile** | `PUT /users/me` updates profile fields | HTTP `200`, reflected in `/users/me` | PASS |
-| **M2 Announcements** | Create bilingual course announcement + publish | HTTP `201` + `200`, `author_name` returned, notifications dispatched | PASS |
-| **M2 Announcements** | Filter `GET /announcements?courseId=CS101` & mark read | Filtered list + `is_read: true` | PASS |
+| **M2 Announcements** | Instructor creates announcement for own course/department/faculty | HTTP `201` + targeted notification fan-out | PASS |
+| **M2 Announcements** | Instructor attempts `scope=university` or another faculty | HTTP `403 FORBIDDEN_SCOPE` | PASS |
+| **M2 Announcements** | Instructor `GET /faculties` & `GET /departments` | Strictly scoped to instructor's own faculty/department | PASS |
 | **M2 Announcements** | Student attempts `POST /announcements` | HTTP `403` forbidden (role middleware) | PASS |
-| **M3 Timetable** | `GET /timetable` + Room offline cache on Android | Weekly slots returned & cached offline | PASS |
-| **M3 Events** | Create event with `ends_at <= starts_at` | HTTP `422` validation error | PASS |
-| **M3 Events** | RSVP `going` then `not_going` | HTTP `201` then `200`, count updates | PASS |
-| **M4 Courses** | Instructor 1 vs Instructor 2 `GET /courses` | Strictly scoped (`CS101/CS201/SE310` vs `AI101/BIS210`) | PASS |
-| **M4 Materials** | Add material with neither file nor valid URL | HTTP `422` validation error | PASS |
-| **M4 Materials** | Add material with valid `external_url` link | HTTP `201`, persisted & returned in list | PASS |
-| **M5 Grades** | Instructor enters Coursework (`36/40`) + Final (`56/60`) | Total `92/100 (A)` saved & visible to student | PASS |
-| **M5 Grades** | Instructor enters invalid Coursework (`55 > 40`) | HTTP `422` validation error | PASS |
-| **M5 Admin** | Duplicate course code via `POST /admin/courses` | HTTP `422` validation error | PASS |
-| **M5 Admin** | Student attempts `GET /admin/users` | HTTP `403` forbidden | PASS |
-| **M5 Admin** | Admin dashboard KPIs & Users/Courses/Enrollments CRUD | HTTP `200`/`201`, zero ULIDs in mobile UI | PASS |
+| **M3 Timetable** | `GET /timetable` + Room offline cache (`timetable_slots`) | Weekly slots returned & available offline on Android | PASS |
+| **M3 Events** | Full `CRUD /events` (`POST`, `GET`, `PUT`, `DELETE`) | HTTP `201`/`200`, persisted cleanly | PASS |
+| **M3 Events** | `POST /events/{id}/rsvp` (`going` then `not_going`) | HTTP `201` then `200`, attendance count updates | PASS |
+| **M4 Courses** | Instructor `GET /courses` + Student `GET /courses?q=CS101` | Scoped courses & search results returned | PASS |
+| **M4 Materials** | 3-step file upload (`upload-init` → `PUT` → `confirm`) + attach + download URL + delete | HTTP `201`/`200`, signed URL works in-app & externally | PASS |
+| **M4 Materials** | External link material (`external_url`) + invalid empty material | `201` for valid URL, `422` for empty | PASS |
+| **M5 Grades** | Instructor enters Coursework (`0–40`) only | HTTP `201`/`200`, existing `final_score` preserved | PASS |
+| **M5 Grades** | Instructor attempts to send `final_score` | HTTP `403 FINAL_SCORE_RESTRICTED` | PASS |
+| **M5 Grades** | `POST /grades/{id}/unpublish` then `POST /grades/{id}/publish` | Status toggles `published ↔ draft`, GPA recalculated | PASS |
+| **M5 Admin** | `GET /admin/dashboard` & `/admin/analytics` KPI queries | HTTP `200`, live counts (52 users, 12 courses, 60 enrollments) | PASS |
+| **M5 Admin** | `/admin/users` & `/admin/courses` CRUD + Student `GET /admin/users` | `200`/`201` for Admin, `403` for Student | PASS |
