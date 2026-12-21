@@ -1,0 +1,442 @@
+package com.sgu.app.core.data
+
+import com.sgu.app.core.data.mapper.MapperUtils
+import com.sgu.app.core.data.mapper.toDomain
+import com.sgu.app.core.model.*
+import com.sgu.app.core.network.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.serialization.json.*
+
+
+internal data class AcademicRawBundle(
+    val dashboard: RoleDashboardDto?,
+    val academicProfile: AcademicProfileDto?,
+    val courses: List<CourseDto>,
+    val archivedCourses: List<CourseDto>,
+    val offerings: List<CourseOfferingDto>,
+    val enrollments: List<EnrollmentDto>,
+    val grades: List<GradeDto>,
+    val classSessions: List<ClassSessionDto>,
+)
+
+internal data class CommunityRawBundle(
+    val announcements: List<AnnouncementDto>,
+    val events: List<EventDto>,
+    val notifications: List<NotificationDto>,
+)
+
+internal data class ServicesOrgRawBundle(
+    val users: List<DirectoryUserDto>,
+    val faculties: List<FacultyDto>,
+    val departments: List<DepartmentDto>,
+    val rooms: List<RoomDto>,
+    val programs: List<ProgramDto>,
+    val terms: List<TermDto>,
+    val analytics: AnalyticsDto?,
+)
+
+internal data class RoleFetchPlan(
+    val syncDelta: Boolean = false,
+    val academicProfile: Boolean = false,
+    val coursesAndOfferings: Boolean,
+    val archivedCourses: Boolean,
+    val enrollments: Boolean,
+    val grades: Boolean,
+    val timetableAndExams: Boolean,
+    val materials: Boolean,
+    val eventsAndCommunity: Boolean,
+    val roomsAndTerms: Boolean,
+    val facultiesAndDepartments: Boolean,
+    val programs: Boolean,
+    val directoryUsers: Boolean,
+    val adminAnalytics: Boolean,
+) {
+    companion object {
+        fun forRole(role: UserRole): RoleFetchPlan {
+            val isStudent = role == UserRole.STUDENT
+            val isAdmin = role == UserRole.ADMIN
+            val isTa = role == UserRole.TEACHING_ASSISTANT
+            val isAcademicRole = isStudent || isTa || isAdmin
+            return RoleFetchPlan(
+                syncDelta = false,
+                academicProfile = false,
+                coursesAndOfferings = isAcademicRole,
+                archivedCourses = isAdmin,
+                enrollments = isAcademicRole,
+                grades = isAcademicRole,
+                timetableAndExams = isAcademicRole,
+                materials = isStudent || isTa,
+                eventsAndCommunity = true,
+                roomsAndTerms = true,
+                facultiesAndDepartments = true,
+                programs = isStudent || isAdmin,
+                directoryUsers = !isStudent,
+                adminAnalytics = isAdmin,
+            )
+        }
+    }
+}
+
+internal suspend fun SguRemoteSyncService.fetchAcademicRaw(
+    gate: Semaphore,
+    dashboardPath: String,
+    plan: RoleFetchPlan,
+    studentIdHint: String?,
+    warnings: MutableList<String>,
+): AcademicRawBundle = coroutineScope {
+    val dashD = async { gate.withPermit { apiClient.getDashboard(dashboardPath) } }
+    val coursesD = if (plan.coursesAndOfferings || plan.grades) {
+        async { fetchAllPages(gate, maxPages = 3) { p -> apiClient.getCourses(page = p, perPage = 100) } }
+    } else null
+    val archivedCoursesD = if (plan.archivedCourses) {
+        async { fetchAllPages(gate, maxPages = 2) { p -> apiClient.getCourses(page = p, perPage = 100, archived = true) } }
+    } else null
+    val offeringsD = if (plan.coursesAndOfferings || plan.grades) {
+        async { fetchAllPages(gate, maxPages = 3) { p -> apiClient.getOfferings(page = p, perPage = 100) } }
+    } else null
+    val enrollD = if (plan.enrollments) {
+        async { fetchAllPages(gate, maxPages = 6) { p -> apiClient.getEnrollments(page = p, perPage = 100) } }
+    } else null
+    val gradesD = if (plan.grades) {
+        async { gate.withPermit { apiClient.getGrades(perPage = 100, studentId = studentIdHint?.takeIf { it.isNotBlank() }) } }
+    } else null
+    val clsD = if (plan.timetableAndExams) {
+        async { fetchAllPages(gate, maxPages = 4) { p -> apiClient.getClassSessions(page = p, perPage = 100) } }
+    } else null
+
+    AcademicRawBundle(
+        dashboard = extractWarning(dashboardPath, dashD.await(), warnings),
+        academicProfile = null,
+        courses = coursesD?.let { extractWarning("/courses", it.await(), warnings)?.data }.orEmpty(),
+        archivedCourses = archivedCoursesD?.let { extractWarning("/admin/courses?archived=1", it.await(), warnings)?.data }.orEmpty(),
+        offerings = offeringsD?.let { extractWarning("/offerings", it.await(), warnings)?.data }.orEmpty(),
+        enrollments = enrollD?.let { extractWarning("/enrollments", it.await(), warnings)?.data }.orEmpty(),
+        grades = gradesD?.let { extractWarning("/grades", it.await(), warnings)?.data }.orEmpty(),
+        classSessions = clsD?.let { extractWarning("/class-sessions", it.await(), warnings)?.data }.orEmpty(),
+    )
+}
+
+internal suspend fun SguRemoteSyncService.fetchCommunityRaw(
+    gate: Semaphore,
+    plan: RoleFetchPlan,
+    warnings: MutableList<String>,
+): CommunityRawBundle = coroutineScope {
+    val annD = async { gate.withPermit { apiClient.getAnnouncements(perPage = 50) } }
+    val notifD = async { gate.withPermit { apiClient.getNotifications(perPage = 50) } }
+    val evtD = if (plan.eventsAndCommunity) async { gate.withPermit { apiClient.getEvents(perPage = 50) } } else null
+
+    CommunityRawBundle(
+        announcements = extractWarning("/announcements", annD.await(), warnings)?.data.orEmpty(),
+        events = evtD?.let { extractWarning("/events", it.await(), warnings)?.data }.orEmpty(),
+        notifications = extractWarning("/notifications", notifD.await(), warnings)?.data.orEmpty(),
+    )
+}
+
+internal suspend fun SguRemoteSyncService.fetchServicesOrgRaw(
+    gate: Semaphore,
+    plan: RoleFetchPlan,
+    warnings: MutableList<String>,
+): ServicesOrgRawBundle = coroutineScope {
+    val usersD = if (plan.directoryUsers) async { gate.withPermit { apiClient.getUsers(perPage = 100) } } else null
+    val facD = if (plan.facultiesAndDepartments) async { gate.withPermit { apiClient.getFaculties(perPage = 50) } } else null
+    val depD = if (plan.facultiesAndDepartments) async { gate.withPermit { apiClient.getDepartments(perPage = 50) } } else null
+    val roomD = if (plan.roomsAndTerms) async { fetchAllPages(gate, maxPages = 3) { p -> apiClient.getRooms(page = p, perPage = 100) } } else null
+    val prgD = if (plan.programs) async { gate.withPermit { apiClient.getPrograms(perPage = 50) } } else null
+    val trmD = if (plan.roomsAndTerms) async { gate.withPermit { apiClient.getTerms(perPage = 50) } } else null
+    val anaD = if (plan.adminAnalytics) async { gate.withPermit { apiClient.getAnalytics() } } else null
+
+    ServicesOrgRawBundle(
+        users = usersD?.let { extractWarning("/users", it.await(), warnings)?.data }.orEmpty(),
+        faculties = facD?.let { extractWarning("/faculties", it.await(), warnings)?.data }.orEmpty(),
+        departments = depD?.let { extractWarning("/departments", it.await(), warnings)?.data }.orEmpty(),
+        rooms = roomD?.let { extractWarning("/rooms", it.await(), warnings)?.data }.orEmpty(),
+        programs = prgD?.let { extractWarning("/programs", it.await(), warnings)?.data }.orEmpty(),
+        terms = trmD?.let { extractWarning("/terms", it.await(), warnings)?.data }.orEmpty(),
+        analytics = anaD?.let { extractWarning("/analytics", it.await(), warnings) },
+    )
+}
+
+internal suspend fun SguRemoteSyncService.fetchInitialSnapshot(
+    user: User,
+    institutionId: String,
+    institutionName: String,
+): SyncHydrationResult = coroutineScope {
+    val dashboardPath = when {
+        user.role == UserRole.ADMIN -> "/admin/dashboard"
+        user.role == UserRole.TEACHING_ASSISTANT -> "/instructor/dashboard"
+        else -> "/me/dashboard"
+    }
+    val plan = RoleFetchPlan.forRole(user.role)
+    val hydrationGate = Semaphore(permits = 4)
+    val warnings = mutableListOf<String>()
+
+    val studentIdHint = if (user.role == UserRole.STUDENT) {
+        user.studentNumericId.takeIf { it.isNotBlank() }
+    } else null
+
+    val acadDeferred = async { fetchAcademicRaw(hydrationGate, dashboardPath, plan, studentIdHint, warnings) }
+    val commDeferred = async { fetchCommunityRaw(hydrationGate, plan, warnings) }
+    val svcDeferred = async { fetchServicesOrgRaw(hydrationGate, plan, warnings) }
+
+    val acad = acadDeferred.await()
+    val comm = commDeferred.await()
+    val svc = svcDeferred.await()
+
+    // Real FCM push token registration is performed exclusively via SguPushTokenManager
+    // using FirebaseMessaging.getInstance().token -> POST /devices/register.
+    val materialList = if (!plan.materials) emptyList() else acad.courses.take(10).map { cDto ->
+        async {
+            hydrationGate.withPermit {
+                cDto.effectiveId to extractWarning(
+                    "/courses/${cDto.effectiveId}/materials",
+                    apiClient.getCourseMaterials(cDto.effectiveId),
+                    warnings,
+                ).orEmpty()
+            }
+        }
+    }.awaitAll().flatMap { (courseId, mats) ->
+        mats.map { SguBackendMapper.mapCourseMaterial(it, courseId) }
+    }
+
+    val resolvedInstitutionNumericId = acad.dashboard?.institution_id?.takeIf { it.isNotBlank() }
+        ?: svc.faculties.firstNotNullOfOrNull { it.institution_id?.takeIf { s -> s.isNotBlank() } }
+        ?: svc.departments.firstNotNullOfOrNull { it.institution_id?.takeIf { s -> s.isNotBlank() } }
+        ?: acad.courses.firstNotNullOfOrNull { it.institution_id?.takeIf { s -> s.isNotBlank() } }
+        ?: acad.offerings.firstNotNullOfOrNull { it.institution_id?.takeIf { s -> s.isNotBlank() } }
+        ?: acad.enrollments.firstNotNullOfOrNull { it.institution_id?.takeIf { s -> s.isNotBlank() } }
+        ?: ""
+
+    val resolvedStudentNumericId = acad.academicProfile?.student_id?.takeIf { it.isNotBlank() }
+        ?: user.studentNumericId.takeIf { it.isNotBlank() }
+        ?: acad.enrollments.firstNotNullOfOrNull { it.student_id?.takeIf { sid -> sid.isNotBlank() } }
+        ?: acad.grades.firstNotNullOfOrNull { it.student_id?.takeIf { sid -> sid.isNotBlank() } }
+        ?: ""
+
+    buildHydrationResult(
+        user = user,
+        institutionId = institutionId,
+        institutionName = institutionName,
+        resolvedInstitutionNumericId = resolvedInstitutionNumericId,
+        resolvedStudentNumericId = resolvedStudentNumericId,
+        acad = acad,
+        comm = comm,
+        svc = svc,
+        materialList = materialList,
+        warnings = warnings,
+    )
+}
+
+internal fun SguRemoteSyncService.buildHydrationResult(
+    user: User,
+    institutionId: String,
+    institutionName: String,
+    resolvedInstitutionNumericId: String,
+    resolvedStudentNumericId: String,
+    acad: AcademicRawBundle,
+    comm: CommunityRawBundle,
+    svc: ServicesOrgRawBundle,
+    materialList: List<CourseMaterial>,
+    warnings: List<String>,
+): SyncHydrationResult {
+    val scopedEnrollmentDtos = if (user.role == UserRole.STUDENT && resolvedStudentNumericId.isNotBlank()) {
+        acad.enrollments.filter { it.student_id.isNullOrBlank() || it.student_id == resolvedStudentNumericId }
+    } else {
+        acad.enrollments
+    }
+    val scopedGradeDtos = if (user.role == UserRole.STUDENT && resolvedStudentNumericId.isNotBlank()) {
+        acad.grades.filter { it.student_id.isNullOrBlank() || it.student_id == resolvedStudentNumericId }
+    } else {
+        acad.grades
+    }
+
+    val facultiesById = MapperUtils.buildIndexedMap(svc.faculties, { it.id })
+    val departmentsById = MapperUtils.buildIndexedMap(svc.departments, { it.id })
+    val termsById = MapperUtils.buildIndexedMap(svc.terms, { it.id })
+    val roomsById = MapperUtils.buildIndexedMap(svc.rooms, { it.id })
+    val currentTerm = svc.terms.firstOrNull { it.is_current } ?: svc.terms.firstOrNull()
+    val primaryProgramCredits = svc.programs.firstOrNull()?.total_credits?.toInt() ?: 0
+    val prof = acad.academicProfile
+
+    val enrichedUser = user.copy(
+        universityId = prof?.university_id?.takeIf { it.isNotBlank() } ?: user.universityId,
+        academicLevelEn = prof?.academic_level?.takeIf { it.isNotBlank() } ?: user.academicLevelEn,
+        academicLevelAr = prof?.academic_level?.takeIf { it.isNotBlank() } ?: user.academicLevelAr,
+        gpa = prof?.gpa ?: user.gpa,
+        completedCredits = prof?.completed_credits ?: user.completedCredits,
+        totalRequiredCredits = prof?.total_required_credits
+            ?: if (user.totalRequiredCredits == 0 && primaryProgramCredits > 0) primaryProgramCredits else user.totalRequiredCredits,
+        advisorNameEn = prof?.advisor_name?.takeIf { it.isNotBlank() } ?: user.advisorNameEn,
+        advisorNameAr = prof?.advisor_name?.takeIf { it.isNotBlank() } ?: user.advisorNameAr,
+        facultyEn = prof?.faculty_name?.takeIf { it.isNotBlank() } ?: user.facultyEn,
+        facultyAr = prof?.faculty_name?.takeIf { it.isNotBlank() } ?: user.facultyAr,
+        departmentEn = prof?.department_name?.takeIf { it.isNotBlank() } ?: user.departmentEn,
+        departmentAr = prof?.department_name?.takeIf { it.isNotBlank() } ?: user.departmentAr,
+        standing = prof?.standing?.takeIf { it.isNotBlank() } ?: user.standing,
+        institutionNumericId = resolvedInstitutionNumericId.ifBlank { user.institutionNumericId },
+        studentNumericId = resolvedStudentNumericId.ifBlank { user.studentNumericId },
+    )
+
+    val directoryUsers = svc.users.map { SguBackendMapper.mapDirectoryUser(it, institutionName) }
+    val hydratedUsers = MapperUtils.upsertById(directoryUsers, listOf(enrichedUser), prependNew = true) { it.id }
+    val usersById = MapperUtils.buildIndexedMap(
+        hydratedUsers,
+        { it.id },
+        { it.studentNumericId.takeIf { sid -> sid.isNotBlank() } },
+    )
+
+    cachedLookups = SguRemoteSyncService.ReferenceLookups(
+        courses = acad.courses,
+        offerings = acad.offerings,
+        enrollments = scopedEnrollmentDtos,
+        departments = svc.departments,
+        terms = svc.terms,
+        rooms = svc.rooms,
+        users = hydratedUsers,
+    )
+
+    val coursesById = MapperUtils.buildIndexedMap(acad.courses, { it.id }, { it.effectiveId })
+    val offeringsById = MapperUtils.buildIndexedMap(acad.offerings, { it.id }, { it.effectiveId })
+    val enrollmentsById = MapperUtils.buildIndexedMap(scopedEnrollmentDtos, { it.id }, { it.effectiveId })
+    val enrolledOfferingIds = scopedEnrollmentDtos
+        .filter { !it.status.equals("dropped", ignoreCase = true) }
+        .mapNotNull { it.course_offering_id }
+        .toSet()
+
+    val mappedGrades = scopedGradeDtos.map {
+        SguBackendMapper.mapGrade(it, coursesById, offeringsById, enrollmentsById, enrichedUser, termsById, usersById)
+    }
+    val mappedStudentGradeRows = scopedGradeDtos.map {
+        SguBackendMapper.mapStudentGradeRow(it, coursesById, offeringsById, enrollmentsById, enrichedUser, termsById, usersById)
+    }
+    val mappedEnrollments = scopedEnrollmentDtos.map {
+        SguBackendMapper.mapEnrollment(it, coursesById, offeringsById, enrichedUser, termsById, usersById)
+    }
+    val sectionToOfferingId = buildMap {
+        acad.enrollments.forEach { enr ->
+            val sec = enr.course_section_id
+            val off = enr.course_offering_id
+            if (!sec.isNullOrBlank() && !off.isNullOrBlank()) put(sec, off)
+        }
+    }
+    val mappedCourses = acad.courses.map { cDto ->
+        SguBackendMapper.mapCourse(
+            dto = cDto,
+            offerings = acad.offerings,
+            enrolledOfferingIds = enrolledOfferingIds,
+            departmentsById = departmentsById,
+            termsById = termsById,
+            classSessions = acad.classSessions,
+            sectionToOfferingId = sectionToOfferingId,
+            currentTermId = currentTerm?.id,
+        )
+    }
+
+    val mappedArchivedCourses = acad.archivedCourses.map { cDto ->
+        SguBackendMapper.mapCourse(
+            dto = cDto,
+            offerings = acad.offerings,
+            departmentsById = departmentsById,
+            termsById = termsById,
+            currentTermId = currentTerm?.id,
+        ).copy(isArchived = true)
+    }
+
+    val gradePointsByGradeId = scopedGradeDtos.associate { it.effectiveId to it.grade_points }
+    val publishedGrades = mappedGrades.filter { it.status == GradeStatus.PUBLISHED }
+    val calculatedUserGpa = SguRepository.calculateGpa(
+        publishedGrades.mapNotNull { grade ->
+            val credits = mappedCourses.firstOrNull { it.id == grade.courseId }?.credits?.takeIf { it > 0 } ?: return@mapNotNull null
+            val points = gradePointsByGradeId[grade.id]?.takeIf { it > 0.0 }
+                ?: SguRepository.letterToGradePoints(grade.letterGrade)
+            credits to points
+        }
+    ).takeIf { it > 0.0 }
+    val completedFromEnrollments = mappedEnrollments
+        .filter { it.statusEn.equals("Completed", ignoreCase = true) }
+        .sumOf { it.credits }
+    val completedFromPublishedGrades = publishedGrades
+        .filter { !it.letterGrade.equals("F", ignoreCase = true) }
+        .sumOf { grade -> mappedCourses.firstOrNull { it.id == grade.courseId }?.credits?.takeIf { it > 0 } ?: 0 }
+    val completedCredits = if (completedFromEnrollments > 0) completedFromEnrollments else completedFromPublishedGrades
+
+    val mappedTranscript = publishedGrades.map { grade ->
+        val credits = mappedCourses.firstOrNull { it.id == grade.courseId }?.credits?.takeIf { it > 0 } ?: 0
+        val pts = gradePointsByGradeId[grade.id]?.takeIf { it > 0.0 }
+            ?: SguRepository.letterToGradePoints(grade.letterGrade)
+        SguBackendMapper.mapTranscriptEntry(grade, credits, pts)
+    }
+
+    val activeStudentSectionIds = scopedEnrollmentDtos
+        .filter { !it.status.equals("dropped", ignoreCase = true) }
+        .mapNotNull { it.course_section_id?.takeIf { sid -> sid.isNotBlank() } }
+        .toSet()
+    val scopedClassSessions = if (user.role == UserRole.STUDENT && activeStudentSectionIds.isNotEmpty()) {
+        acad.classSessions.filter { it.course_section_id.isNullOrBlank() || it.course_section_id in activeStudentSectionIds }
+    } else {
+        acad.classSessions
+    }
+
+    val finalUser = enrichedUser.copy(
+        gpa = enrichedUser.gpa ?: calculatedUserGpa,
+        completedCredits = if (enrichedUser.completedCredits > 0) enrichedUser.completedCredits else completedCredits,
+    )
+
+    val hydrated = SguDataSnapshot(
+        users = MapperUtils.upsertById(hydratedUsers, listOf(finalUser), prependNew = true) { it.id },
+        courses = mappedCourses,
+        archivedCourses = mappedArchivedCourses,
+        courseMaterials = materialList,
+        enrollmentRecords = mappedEnrollments,
+        grades = mappedGrades,
+        transcriptEntries = mappedTranscript,
+        studentGradeRows = mappedStudentGradeRows,
+        announcements = comm.announcements.map { SguBackendMapper.mapAnnouncement(it, usersById) },
+        events = comm.events.map { SguBackendMapper.mapEvent(it) },
+        notifications = comm.notifications.map { SguBackendMapper.mapNotification(it) },
+        timetable = scopedClassSessions.map { SguBackendMapper.mapTimetableEntry(it, coursesById, offeringsById, roomsById, sectionToOfferingId) },
+        faculties = svc.faculties.map { SguBackendMapper.mapFaculty(it) },
+        departments = svc.departments.map { SguBackendMapper.mapDepartment(it, facultiesById) },
+        roomsAndBuildings = svc.rooms.map { SguBackendMapper.mapRoom(it) },
+        analyticsSummary = svc.analytics?.let { SguBackendMapper.mapAnalytics(it) },
+        programs = svc.programs.map { it.toDomain() },
+        terms = svc.terms.map { it.toDomain() },
+        currentTermLabel = currentTerm?.name.orEmpty(),
+        institutionId = institutionId,
+        institutionName = institutionName,
+        institutionNumericId = resolvedInstitutionNumericId,
+        studentNumericId = resolvedStudentNumericId,
+    )
+
+    return SyncHydrationResult(
+        user = finalUser,
+        snapshot = hydrated,
+        syncWarnings = warnings,
+    )
+}
+
+internal fun SguRemoteSyncService.applyDeltaDeletions(
+    snapshot: SguDataSnapshot,
+    deletions: JsonObject?,
+): SguDataSnapshot {
+    if (deletions == null || deletions.isEmpty()) return snapshot
+    fun idsFor(key: String): Set<String> =
+        (deletions[key] as? JsonArray)
+            ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+            ?.toSet()
+            .orEmpty()
+
+    val deletedNotifs = idsFor("notifications")
+    val deletedAnnouncements = idsFor("announcements")
+    val deletedEnrollments = idsFor("enrollments")
+    val deletedTimetable = idsFor("timetable_events")
+
+    return snapshot.copy(
+        notifications = if (deletedNotifs.isEmpty()) snapshot.notifications else snapshot.notifications.filterNot { it.id in deletedNotifs },
+        announcements = if (deletedAnnouncements.isEmpty()) snapshot.announcements else snapshot.announcements.filterNot { it.id in deletedAnnouncements },
+        enrollmentRecords = if (deletedEnrollments.isEmpty()) snapshot.enrollmentRecords else snapshot.enrollmentRecords.filterNot { it.id in deletedEnrollments },
+        timetable = if (deletedTimetable.isEmpty()) snapshot.timetable else snapshot.timetable.filterNot { it.id in deletedTimetable },
+    )
+}
+

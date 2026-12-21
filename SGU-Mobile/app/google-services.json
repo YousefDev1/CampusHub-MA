@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "806860054340",
+    "project_id": "campus-hub-sgu",
+    "storage_bucket": "campus-hub-sgu.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:806860054340:android:cc516c8f3798c1831bc111",
+        "android_client_info": {
+          "package_name": "com.sgu.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCGQyMHphxjtx6rGWu8tVTX7qbEn_HLiTs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

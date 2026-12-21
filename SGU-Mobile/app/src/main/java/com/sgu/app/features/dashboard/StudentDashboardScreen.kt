@@ -1,0 +1,601 @@
+package com.sgu.app.features.dashboard
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
+import com.sgu.app.core.model.TimetableEntry
+import com.sgu.app.navigation.SguRoute
+import com.sgu.app.state.*
+import com.sgu.app.core.designsystem.components.*
+import com.sgu.app.core.designsystem.theme.*
+import java.util.Locale
+
+private data class QuickShortcutItem(
+    val labelEn: String,
+    val labelAr: String,
+    val icon: ImageVector,
+    val route: SguRoute
+)
+
+@Composable
+fun StudentDashboardScreen(
+    uiState: SguUiState,
+    appState: SguAppState,
+    modifier: Modifier = Modifier
+) {
+    val isArabic = uiState.isArabic
+    val user = uiState.currentUser
+    var selectedLecture by remember { mutableStateOf<TimetableEntry?>(null) }
+
+    val (todaySchedule, hasClassesToday) = remember(uiState.data.timetable) {
+        val cal = java.util.Calendar.getInstance()
+        val todayIndex = calendarDayToSguIndex(cal.get(java.util.Calendar.DAY_OF_WEEK))
+        val nowMinutes = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+        resolveUpcomingClasses(
+            timetable = uiState.data.timetable,
+            nowDayIndex = todayIndex,
+            nowMinutesOfDay = nowMinutes,
+            limit = 2
+        )
+    }
+
+    Box(modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+    ) {
+        when {
+            uiState.isLoading || (
+                uiState.isInitialOrRouteLoading &&
+                    uiState.data.courses.isEmpty() &&
+                    uiState.data.timetable.isEmpty()
+                ) -> {
+                Box(modifier = Modifier.fillMaxSize())
+            }
+            uiState.isOffline && uiState.data.courses.isEmpty() && uiState.data.timetable.isEmpty() -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(SguSpacing.screenHorizontal),
+                    contentAlignment = Alignment.Center
+                ) {
+                    OfflineStateView(
+                        title = bi("Unable to sync dashboard", "تعذر مزامنة الصفحة الرئيسية"),
+                        description = uiState.screenErrorEn ?: bi(
+                            "A connection interruption prevented SGU from syncing your academic summary.",
+                            "حال انقطاع الاتصال دون مزامنة ملخصك الأكاديمي. حاول مرة أخرى."
+                        ),
+                        retryLabel = bi("Try again", "إعادة المحاولة"),
+                        onRetry = { appState.refreshCurrentScreen() }
+                    )
+                }
+            }
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = SguSpacing.screenHorizontal,
+                        end = SguSpacing.screenHorizontal,
+                        top = SguSpacing.md,
+                        bottom = SguSpacing.xxxl
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(SguSpacing.xl)
+                ) {
+                    if (uiState.isOffline) {
+                        item(key = "offline_banner") {
+                            Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
+                                OfflineBanner(
+                                    message = bi(
+                                        "Offline mode · Unable to reach server.",
+                                        "وضع عدم الاتصال · تعذر الوصول إلى الخادم."
+                                    )
+                                )
+                                SguOutlinedButton(
+                                    text = bi("Reconnect now", "إعادة الاتصال"),
+                                    onClick = { appState.refreshCurrentScreen() },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+
+                    // 1. Top Identity Header
+                    item(key = "identity_header") {
+                        StudentIdentityHeader(
+                            userName = user.displayName(isArabic),
+                            avatarInitials = user.avatarInitials,
+                            avatarRes = user.avatarRes,
+                            avatarPath = user.avatarLocalPath,
+                            avatarUrl = user.avatarUrl,
+                            universityId = user.universityId,
+                            semesterLabel = uiState.data.currentTermLabel.ifBlank { bi("Current Term", "الفصل الحالي") },
+                            unreadNotifications = uiState.unreadNotificationsCount,
+                            onProfileClick = { appState.navigateTo(SguRoute.Profile) },
+                            onSearchClick = { appState.navigateTo(SguRoute.CoursesList) },
+                            onServicesHubClick = { appState.navigateTo(SguRoute.NotificationsCenter) }
+                        )
+                    }
+
+                    // 2. Signature Hero Card — GPA & Credit Hours Progress
+                    item(key = "gpa_credits_hero") {
+                        AcademicOverviewHeroCard(
+                            gpa = user.gpa,
+                            completedCredits = user.completedCredits,
+                            totalRequiredCredits = user.totalRequiredCredits,
+                            onGradesClick = { appState.navigateTo(SguRoute.GradesOverview) }
+                        )
+                    }
+
+                    // 3. Essential Quick Access (single clean row)
+                    item(key = "quick_shortcuts") {
+                        QuickAccessSection(
+                            onNavigate = { appState.navigateTo(it) }
+                        )
+                    }
+
+                    // 4. Today's Schedule (compact preview — max 2 classes)
+                    if (todaySchedule.isNotEmpty()) {
+                        item(key = "today_schedule") {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                DashboardSectionHeader(
+                                    title = if (hasClassesToday) bi("Today's schedule", "جدول اليوم") else bi("Upcoming classes", "المحاضرات القادمة"),
+                                    actionLabel = bi("Timetable", "الجدول"),
+                                    onAction = { appState.navigateTo(SguRoute.Timetable) }
+                                )
+                                todaySchedule.forEach { slot ->
+                                    TodayLectureRowCard(
+                                        entry = slot,
+                                        isArabic = isArabic,
+                                        showDayLabel = !hasClassesToday,
+                                        onClick = { selectedLecture = slot }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item(key = "bottom_nav_spacer") {
+                        Spacer(
+                            modifier = Modifier
+                                .height(LocalBottomBarHeight.current)
+                                .navigationBarsPadding()
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Lecture Details Quick Sheet (Frosted Glass Bottom Sheet)
+    selectedLecture?.let { entry ->
+        SguBottomSheet(
+            onDismissRequest = { selectedLecture = null },
+            title = bi("Lecture details", "تفاصيل المحاضرة")
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SguTagChip(text = entry.courseCode)
+                SguTagChip(
+                    text = if (isArabic) entry.typeAr else entry.typeEn,
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+            }
+            Spacer(modifier = Modifier.height(SguSpacing.sm))
+            Text(
+                text = if (isArabic) entry.courseNameAr else entry.courseNameEn,
+                style = MaterialTheme.typography.titleMedium,
+                color = SguSurfaceTheme.colors.textPrimary
+            )
+            Spacer(modifier = Modifier.height(SguSpacing.md))
+            LectureDetailMetaRow(
+                icon = Icons.Default.Schedule,
+                label = bi(
+                    "${entry.dayOfWeekEn} · ${entry.startTime} – ${entry.endTime}",
+                    "${entry.dayOfWeekAr} · ${entry.startTime} – ${entry.endTime}"
+                )
+            )
+            val locRoom = entry.room.trim()
+            val locBldg = (if (isArabic) entry.buildingAr else entry.buildingEn).trim()
+            val locLabel = when {
+                locRoom.isBlank() -> locBldg
+                locBldg.isBlank() || locRoom.equals(locBldg, ignoreCase = true) || locRoom.contains(locBldg, ignoreCase = true) -> locRoom
+                locBldg.contains(locRoom, ignoreCase = true) -> locBldg
+                else -> "$locRoom · $locBldg"
+            }
+            if (locLabel.isNotBlank()) {
+                Spacer(modifier = Modifier.height(SguSpacing.sm))
+                LectureDetailMetaRow(
+                    icon = Icons.Default.LocationOn,
+                    label = locLabel
+                )
+            }
+            val instrName = (if (isArabic) entry.instructorAr else entry.instructorEn).trim()
+            if (instrName.isNotBlank()) {
+                Spacer(modifier = Modifier.height(SguSpacing.sm))
+                LectureDetailMetaRow(
+                    icon = Icons.Default.School,
+                    label = instrName
+                )
+            }
+            Spacer(modifier = Modifier.height(SguSpacing.lg))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(SguSpacing.sm)
+            ) {
+                SguPrimaryButton(
+                    text = bi("Open course", "فتح المقرر"),
+                    onClick = {
+                        selectedLecture = null
+                        appState.navigateTo(SguRoute.CourseDetail(entry.courseId))
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudentIdentityHeader(
+    userName: String,
+    avatarInitials: String,
+    avatarRes: Int?,
+    avatarPath: String? = null,
+    avatarUrl: String? = null,
+    universityId: String,
+    semesterLabel: String,
+    unreadNotifications: Int = 0,
+    onProfileClick: () -> Unit,
+    onSearchClick: () -> Unit,
+    onServicesHubClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(SguSpacing.md)
+    ) {
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .background(Color.White, CircleShape)
+                .clip(CircleShape)
+                .clickable(onClick = onProfileClick),
+            contentAlignment = Alignment.Center
+        ) {
+            SguAvatar(
+                initials = avatarInitials,
+                size = 46.dp,
+                isOnline = false,
+                avatarRes = avatarRes,
+                avatarPath = avatarPath,
+                avatarUrl = avatarUrl
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = userName,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = SguSurfaceTheme.colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            val subtitleText = if (universityId.isNotBlank()) {
+                bi("ID $universityId · $semesterLabel", "الرقم $universityId · $semesterLabel")
+            } else {
+                semesterLabel
+            }
+            Text(
+                text = subtitleText,
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                color = SguSurfaceTheme.colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(SguSpacing.xs)) {
+            Box {
+                SguIconButton(
+                    onClick = onServicesHubClick,
+                    icon = Icons.Rounded.Notifications,
+                    contentDescription = bi("Notifications", "الإشعارات"),
+                    shape = CircleShape
+                )
+                if (unreadNotifications > 0) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopEnd),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.error
+                    ) {
+                        Text(
+                            text = if (unreadNotifications > 99) "99+" else unreadNotifications.toString(),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onError,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Refined Academic GPA & Credit Hours card matching the Home surface identity.
+ */
+@Composable
+private fun AcademicOverviewHeroCard(
+    gpa: Double?,
+    completedCredits: Int,
+    totalRequiredCredits: Int,
+    onGradesClick: () -> Unit
+) {
+    val surfaceColors = SguSurfaceTheme.colors
+    val safeTotal = totalRequiredCredits.coerceAtLeast(1)
+    val safeCompleted = completedCredits.coerceIn(0, safeTotal)
+    val rawProgress = if (totalRequiredCredits > 0) {
+        (safeCompleted.toFloat() / totalRequiredCredits.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+    val animatedProgress by animateFloatAsState(
+        targetValue = rawProgress,
+        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        label = "degreeProgressBar"
+    )
+    val creditPercent = (rawProgress * 100).toInt()
+    val standingLabel = gpa?.let {
+        when {
+            it >= 3.5 -> bi("Excellent", "امتياز")
+            it >= 3.0 -> bi("Very Good", "جيد جداً")
+            it >= 2.5 -> bi("Good", "جيد")
+            it >= 2.0 -> bi("Pass", "مقبول")
+            else -> bi("Monitor", "متابعة")
+        }
+    }
+
+    SguCard(
+        onClick = onGradesClick,
+        modifier = Modifier.fillMaxWidth(),
+        tone = SguSurfaceTone.Regular,
+        shape = SguSurfaceShapes.card,
+        contentPadding = PaddingValues(0.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(surfaceColors.iconAccent)
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.School,
+                            contentDescription = null,
+                            tint = surfaceColors.iconAccent,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = bi("Cumulative GPA", "المعدل التراكمي"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = surfaceColors.textSecondary
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = gpa?.let { String.format(Locale.US, "%.2f", it) } ?: "—",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontSize = 30.sp,
+                                lineHeight = 32.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = surfaceColors.iconAccent
+                        )
+                        Text(
+                            text = "\u200E/ 4.00\u200E",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = surfaceColors.textSecondary,
+                            modifier = Modifier.padding(bottom = 3.dp)
+                        )
+                        if (!standingLabel.isNullOrBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(bottom = 3.dp)
+                                    .background(surfaceColors.iconAccent.copy(alpha = 0.10f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = standingLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = surfaceColors.iconAccent,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .width(0.5.dp)
+                        .fillMaxHeight()
+                        .padding(vertical = 4.dp)
+                        .background(surfaceColors.hairlineBorder)
+                )
+
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = bi("Credit hours", "الساعات"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = surfaceColors.textSecondary
+                    )
+                    Text(
+                        text = "$safeCompleted / $totalRequiredCredits",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = surfaceColors.textPrimary
+                    )
+                }
+
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = surfaceColors.textSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .background(surfaceColors.iconAccent.copy(alpha = 0.14f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(animatedProgress)
+                        .fillMaxHeight()
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(surfaceColors.iconAccent, Color(0xFF60A5FA))
+                            )
+                        )
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = bi("Degree progress", "تقدم التخرج"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = surfaceColors.textSecondary
+                )
+                Text(
+                    text = "$creditPercent%",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = surfaceColors.iconAccent
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickAccessSection(
+    onNavigate: (SguRoute) -> Unit
+) {
+    val surfaceColors = SguSurfaceTheme.colors
+    val shortcuts = listOf(
+        // Courses / Timetable / Grades live in the Academics tab - not repeated here.
+        QuickShortcutItem("Announcements", "الإعلانات", Icons.AutoMirrored.Filled.Chat, SguRoute.AnnouncementsFeed),
+        QuickShortcutItem("Events", "الفعاليات", Icons.Default.CalendarMonth, SguRoute.EventsList)
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(SguSpacing.sm)) {
+        SguSectionHeader(title = bi("Campus", "الحرم الجامعي"))
+        SguCard(
+            modifier = Modifier.fillMaxWidth(),
+            tone = SguSurfaceTone.Regular,
+            shape = SguSurfaceShapes.card,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                shortcuts.forEach { item ->
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 56.dp)
+                            .clip(RectangleShape)
+                            .clickable { onNavigate(item.route) }
+                            .padding(vertical = 4.dp, horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .background(surfaceColors.iconAccent.copy(alpha = 0.09f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = null,
+                                tint = surfaceColors.iconAccent,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                        Text(
+                            text = bi(item.labelEn, item.labelAr),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = surfaceColors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
