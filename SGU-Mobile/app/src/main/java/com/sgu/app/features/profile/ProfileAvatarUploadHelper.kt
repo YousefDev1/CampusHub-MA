@@ -7,6 +7,10 @@ import com.sgu.app.core.designsystem.theme.*
 import kotlinx.coroutines.*
 import java.io.File
 
+/**
+ * Validates, resizes, saves locally, and uploads a picked profile avatar image.
+ * Returns an error message on failure, or null when upload starts successfully.
+ */
 internal suspend fun saveAndUploadProfileAvatar(
     context: Context,
     uri: Uri,

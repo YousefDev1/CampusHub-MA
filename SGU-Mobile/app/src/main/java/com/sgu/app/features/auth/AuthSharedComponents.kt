@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sgu.app.core.designsystem.theme.*
 
+/** Reusable status pill used for inline validation, error, or success feedback. */
 @Composable
 internal fun InlineFeedbackBanner(
     message: String,

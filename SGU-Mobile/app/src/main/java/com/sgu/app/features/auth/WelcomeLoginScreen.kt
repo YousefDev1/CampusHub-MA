@@ -25,7 +25,7 @@ import com.sgu.app.core.designsystem.theme.*
 import com.sgu.app.state.SguAppState
 
 /**
- * Clean, minimal Login Screen with live form validation and quick language/theme controls.
+ * Login screen with live form validation, offline/error banner, and link to registration.
  */
 @Composable
 fun WelcomeLoginScreen(
@@ -37,6 +37,7 @@ fun WelcomeLoginScreen(
     val uiState by appState.uiState.collectAsStateWithLifecycle()
     val authUiState by authViewModel.uiState.collectAsStateWithLifecycle()
 
+    // Form input state
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var attemptedSubmit by remember { mutableStateOf(false) }
@@ -45,6 +46,7 @@ fun WelcomeLoginScreen(
     val isOffline = authUiState.isOffline || uiState.isOffline
     val authError = authUiState.authError
 
+    // Client-side validation messages (shown after first submit attempt)
     val identifierError = when {
         !attemptedSubmit -> null
         identifier.isBlank() -> "Enter your email or university code."
@@ -58,6 +60,7 @@ fun WelcomeLoginScreen(
         else -> null
     }
 
+    // Validate fields and trigger ViewModel login
     fun attemptSignIn() {
         if (isLoading) return
         attemptedSubmit = true

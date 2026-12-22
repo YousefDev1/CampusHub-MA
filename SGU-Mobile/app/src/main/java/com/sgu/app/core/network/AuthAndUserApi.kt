@@ -6,6 +6,7 @@ import kotlinx.serialization.json.*
 // Authentication & Account Lifecycle (`/auth/*`)
 // -----------------------------------------------------------------------
 
+/** Authenticates with email or university code and stores the returned JWT pair. */
 suspend fun SguApiClient.login(
     email: String,
     password: String,
@@ -40,6 +41,7 @@ suspend fun SguApiClient.login(
     return result
 }
 
+/** Registers a new student account and persists the returned JWT pair. */
 suspend fun SguApiClient.register(request: RegisterRequest): ApiResult<LoginResponseData> {
     val result = executeJson(
         method = "POST",
@@ -61,6 +63,7 @@ suspend fun SguApiClient.register(request: RegisterRequest): ApiResult<LoginResp
     return result
 }
 
+/** Updates the current user's profile fields (name, phone, bio, avatar). */
 suspend fun SguApiClient.updateProfile(request: UpdateProfileRequest): ApiResult<AuthMeDto> = executeJson(
     method = "PUT",
     path = "/users/me",
@@ -68,6 +71,7 @@ suspend fun SguApiClient.updateProfile(request: UpdateProfileRequest): ApiResult
     deserializer = ApiResponse.serializer(AuthMeDto.serializer()),
 ).map { it.data }
 
+/** Fetches the currently authenticated user's full profile and role info. */
 suspend fun SguApiClient.me(): ApiResult<AuthMeDto> = executeJson(
     method = "GET",
     path = "/users/me",

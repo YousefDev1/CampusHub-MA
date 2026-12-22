@@ -32,6 +32,7 @@ fun SplashScreen(
     val uiState by appState.uiState.collectAsStateWithLifecycle()
     var hasNavigated by remember { mutableStateOf(false) }
 
+    // Prevent triggering navigation more than once
     fun proceedOnce() {
         if (!hasNavigated) {
             hasNavigated = true
@@ -39,6 +40,7 @@ fun SplashScreen(
         }
     }
 
+    // Auto-advance to login after a short delay
     LaunchedEffect(autoAdvance) {
         if (autoAdvance) {
             delay(1800L)

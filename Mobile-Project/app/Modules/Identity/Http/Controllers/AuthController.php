@@ -25,6 +25,10 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Hash;
 
+/**
+ * Member 1: Handles JWT authentication (login, register, refresh, logout)
+ * and authenticated user profile retrieval/updates (/users/me).
+ */
 final class AuthController extends BaseApiController
 {
     public function __construct(
@@ -32,6 +36,7 @@ final class AuthController extends BaseApiController
         private readonly JwtTokenService $jwtTokenService,
     ) {}
 
+    /** POST /api/v1/auth/login — Authenticate user and issue JWT token pair. */
     public function login(LoginRequest $request): JsonResponse
     {
         $result = $this->authService->login($request->validated());
@@ -45,6 +50,7 @@ final class AuthController extends BaseApiController
         ]);
     }
 
+    /** POST /api/v1/auth/register — Create student account, assign role, and issue JWT pair. */
     public function register(RegisterUserRequest $request): JsonResponse
     {
         $validated = $request->validated();
@@ -130,6 +136,7 @@ final class AuthController extends BaseApiController
         ]);
     }
 
+    /** POST /api/v1/auth/refresh — Rotate refresh token and issue a fresh token pair. */
     public function refresh(RefreshTokenRequest $request): JsonResponse
     {
         $result = $this->authService->refresh($request->validated('refresh_token'));
@@ -142,6 +149,7 @@ final class AuthController extends BaseApiController
         ]);
     }
 
+    /** POST /api/v1/auth/logout — Revoke current access token and its refresh-token family. */
     public function logout(Request $request): Response
     {
         $this->authService->logout($request->bearerToken() ?? '');
@@ -149,6 +157,7 @@ final class AuthController extends BaseApiController
         return $this->noContent();
     }
 
+    /** GET /api/v1/users/me — Return authenticated user's profile, roles, and academic info. */
     public function me(Request $request): JsonResponse
     {
         $user = $request->user()->loadMissing([
@@ -163,6 +172,7 @@ final class AuthController extends BaseApiController
         return $this->success(UserResource::make($user));
     }
 
+    /** PUT/PATCH /api/v1/users/me — Update authenticated user's name, phone, bio, or avatar. */
     public function updateProfile(UpdateProfileRequest $request): JsonResponse
     {
         $validated = $request->validated();

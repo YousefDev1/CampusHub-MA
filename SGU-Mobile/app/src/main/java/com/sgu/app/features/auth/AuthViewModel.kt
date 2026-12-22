@@ -69,10 +69,12 @@ class AuthViewModel @Inject constructor(
     private fun isNetworkOffline(): Boolean =
         userSessionStore.state.value.isOffline || (syncService?.isNetworkAvailable() == false)
 
+    /** Clears the current inline authentication error banner. */
     fun clearAuthError() {
         _uiState.update { it.copy(authError = null) }
     }
 
+    /** Fetches public faculties and departments once for the registration form. */
     fun loadPublicCatalogIfNeeded() {
         val service = syncService ?: return
         if (snapshotStore.current().faculties.isNotEmpty()) return
@@ -90,6 +92,7 @@ class AuthViewModel @Inject constructor(
         }
     }
 
+    /** Authenticates with email or university code and hydrates the user's session. */
     fun loginWithCredentials(
         identifier: String,
         password: String,
@@ -203,6 +206,7 @@ class AuthViewModel @Inject constructor(
         return true
     }
 
+    /** Registers a new student account and automatically restores their session. */
     fun registerAccount(
         name: String,
         email: String,
@@ -312,6 +316,7 @@ class AuthViewModel @Inject constructor(
         }
     }
 
+    /** Persists the authenticated user, updates snapshot state, and routes to the role home. */
     private suspend fun completeHydratedSignIn(
         service: SguRemoteSyncService,
         hydration: SyncHydrationResult,

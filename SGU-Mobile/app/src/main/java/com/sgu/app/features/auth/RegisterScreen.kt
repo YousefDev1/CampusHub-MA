@@ -20,7 +20,7 @@ import com.sgu.app.core.designsystem.theme.*
 import com.sgu.app.state.SguAppState
 
 /**
- * Clean, minimal Student Registration screen with form validation.
+ * Student registration screen with form validation and faculty/department pickers.
  */
 @Composable
 fun RegisterScreen(
@@ -32,10 +32,12 @@ fun RegisterScreen(
 ) {
     val uiState by appState.uiState.collectAsStateWithLifecycle()
     val authUiState by authViewModel.uiState.collectAsStateWithLifecycle()
+    // Load public faculties and departments for the dropdowns
     LaunchedEffect(Unit) { authViewModel.loadPublicCatalogIfNeeded() }
     val faculties = uiState.data.faculties
     val allDepartments = uiState.data.departments
 
+    // Form input state
     var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -52,6 +54,7 @@ fun RegisterScreen(
     val selectedFaculty = faculties.firstOrNull { it.id == selectedFacultyId }
     val selectedDepartment = matchingDepartments.firstOrNull { it.id == selectedDepartmentId }
 
+    // Client-side validation rules
     val nameError = if (attemptedSubmit && fullName.trim().length < 3) {
         "Enter your full name (at least 3 characters)."
     } else null
@@ -65,6 +68,7 @@ fun RegisterScreen(
         "Passwords do not match."
     } else null
 
+    // Validate all fields and submit student registration to backend
     fun submitRegistration() {
         attemptedSubmit = true
         authViewModel.clearAuthError()

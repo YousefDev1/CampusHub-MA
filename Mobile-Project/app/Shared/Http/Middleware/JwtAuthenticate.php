@@ -25,6 +25,10 @@ use Lcobucci\JWT\Validation\Validator;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Middleware (`jwt.auth`) that validates RS256 Bearer JWTs, checks revocation/blacklist,
+ * verifies active account status, and binds the authenticated user & institution context.
+ */
 final class JwtAuthenticate
 {
     public function __construct(
@@ -35,6 +39,7 @@ final class JwtAuthenticate
 
     public function handle(Request $request, Closure $next): Response
     {
+        // 1. Extract and parse the Bearer token
         $bearer = $request->bearerToken();
         if (! is_string($bearer) || $bearer === '') {
             return $this->unauthorized($request, 'Missing bearer token.');
@@ -69,6 +74,7 @@ final class JwtAuthenticate
             }
         };
 
+        // 2. Verify RS256 signature and expiration window
         $validator = new Validator();
         try {
             $valid = $validator->validate(
@@ -84,6 +90,7 @@ final class JwtAuthenticate
             return $this->unauthorized($request, 'Token signature or validity check failed.');
         }
 
+        // 3. Check token type, required claims, and revocation blacklist
         $claims = $token->claims();
         if ($claims->get('typ') !== 'access') {
             return $this->unauthorized($request, 'Invalid token type.');
@@ -111,6 +118,7 @@ final class JwtAuthenticate
             return $this->unauthorized($request, 'Token invalidated by user watermark.');
         }
 
+        // 4. Load active user and attach to request/auth context
         /** @var User|null $user */
         $user = User::query()->with('roles')->where('public_id', $sub)->first();
         if ($user === null) {

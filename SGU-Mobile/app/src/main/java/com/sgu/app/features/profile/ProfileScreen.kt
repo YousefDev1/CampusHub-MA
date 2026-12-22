@@ -51,6 +51,7 @@ fun ProfileScreen(
     var showSignOutDialog by remember { mutableStateOf(false) }
     var avatarError by remember { mutableStateOf<String?>(null) }
 
+    // System photo picker for updating profile avatar
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri: Uri? ->
@@ -94,6 +95,7 @@ fun ProfileScreen(
         }
     }
 
+    // Client-side validation for name and optional phone number
     val nameError = if (attemptedSave && name.trim().length < 2) {
         "Name must be at least 2 characters."
     } else null

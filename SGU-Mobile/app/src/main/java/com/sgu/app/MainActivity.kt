@@ -28,9 +28,14 @@ import com.sgu.app.core.notifications.*
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.*
 
+/**
+ * Single-Activity entry point for Campus Hub.
+ * Handles notification channel/permission setup, deep links, launch animation, and Compose handoff.
+ */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    // Tracks splash/preload milestones before revealing the Compose UI
     private var splashDone = false
     private var minAnimationCompleted = false
     private var sessionReady = false
@@ -42,6 +47,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Setup notifications channel, incoming deep link, and Android 13+ notification permission
         SguFirebaseMessagingService.ensureNotificationChannel(this)
         if (((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
             SguNotificationDeepLinkRouter.handleIntent(intent)
@@ -52,6 +59,7 @@ class MainActivity : ComponentActivity() {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
+        // Remove system splash immediately so our custom animated loader takes over
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             splashScreen.setOnExitAnimationListener { splashScreenView ->
                 splashScreenView.remove()
@@ -63,6 +71,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
 
+        // Skip loader on config changes or when disabled
         splashDone = !BackendConfig.ENABLE_LAUNCH_LOGO_LOADER ||
             savedInstanceState?.getBoolean(KEY_SPLASH_DONE) == true
 
@@ -80,6 +89,7 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(LOADER_CANVAS_COLOR)
         }
 
+        // Crossfade from the launch animation into Compose once animation, session, and first frame are ready
         fun tryRevealCompose() {
             if (splashDone || isFinishing || isDestroyed) return
             if (!minAnimationCompleted || !sessionReady || !composeFirstFrameReady) return
@@ -97,6 +107,7 @@ class MainActivity : ComponentActivity() {
                 .start()
         }
 
+        // Inflate Compose invisibly behind the loader so the transition has zero frame drop
         fun ensureComposePreloaded() {
             if (preloadedComposeView != null || isFinishing || isDestroyed) return
             val composeView = MainComposeHost.createRootView(
@@ -209,12 +220,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Handle notification tap when app is already open (singleTop)
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         SguNotificationDeepLinkRouter.handleIntent(intent)
     }
 
+    // Preserve splash state across rotation/recreation
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(KEY_SPLASH_DONE, splashDone)
@@ -226,6 +239,7 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    // Release animation callbacks and stop playback cleanly
     private fun stopAnimatedLoader() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             (activeAnimatedDrawable as? AnimatedImageDrawable)?.let { anim ->

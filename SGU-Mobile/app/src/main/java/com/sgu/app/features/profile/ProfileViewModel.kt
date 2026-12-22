@@ -71,6 +71,7 @@ class ProfileViewModel @Inject constructor(
     private fun isOffline(): Boolean =
         userSessionStore.state.value.isOffline || !syncService.isNetworkAvailable()
 
+    /** Clears the current profile feedback banner (used by auto-dismiss timer). */
     fun clearBanner() {
         _uiState.update { it.copy(bannerMessageEn = null, bannerMessageAr = null, isBannerError = false) }
     }
@@ -86,6 +87,7 @@ class ProfileViewModel @Inject constructor(
             is ApiResult.Success -> fallbackEn to fallbackAr
         }
 
+    /** Updates name, phone, and bio via PUT /users/me and syncs local session cache. */
     fun updateProfile(
         nameEn: String,
         nameAr: String,
@@ -193,6 +195,7 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
+    /** Uploads a compressed avatar image to /media and links it to the user profile. */
     fun updateProfileAvatar(
         localPath: String,
         bytes: ByteArray?,

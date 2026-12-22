@@ -102,6 +102,7 @@ class UserSessionStore(
 
     fun currentGeneration(): Long = authSessionGeneration.get()
 
+    /** Increments session generation to invalidate any in-flight requests from an older session. */
     fun incrementGeneration(): Long {
         val next = authSessionGeneration.incrementAndGet()
         _state.update { it.copy(authGeneration = next) }
@@ -129,6 +130,7 @@ class UserSessionStore(
         )
     }
 
+    /** Loads the last cached user profile from local storage for instant cold-start launch. */
     fun loadCachedUser(appPreferences: AppPreferencesStorage): User? {
         val raw = appPreferences.getCachedUserJson() ?: return null
         return runCatching {
@@ -168,6 +170,7 @@ class UserSessionStore(
         }.getOrNull()
     }
 
+    /** Serializes and persists the active user profile to local storage (or clears when null). */
     fun persistCachedUser(
         appPreferences: AppPreferencesStorage,
         user: User?,

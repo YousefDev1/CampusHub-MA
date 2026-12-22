@@ -20,12 +20,14 @@ import dagger.hilt.components.SingletonComponent
  * instant cached-session launch, and splash-ready notification.
  */
 internal object MainComposeHost {
+    /** Hilt entry point to fetch singleton [NetworkMonitor] outside a ViewModel. */
     @EntryPoint
     @InstallIn(SingletonComponent::class)
     interface HostEntryPoint {
         fun networkMonitor(): NetworkMonitor
     }
 
+    /** Creates the root [ComposeView], starts connectivity observation, and mounts [SguApp]. */
     fun createRootView(
         activity: ComponentActivity,
         onSessionReady: () -> Unit = {}
@@ -38,6 +40,7 @@ internal object MainComposeHost {
                 HostEntryPoint::class.java
             ).networkMonitor()
             setContent {
+                // Observe live network connectivity while the Compose host is active
                 DisposableEffect(networkMonitor) {
                     networkMonitor.start()
                     onDispose { networkMonitor.stop() }
@@ -48,6 +51,7 @@ internal object MainComposeHost {
                         appState.updateNetworkStatus(online)
                     }
                 }
+                // Notify MainActivity once cached session restoration completes
                 LaunchedEffect(appState) {
                     appState.uiState.collect { state ->
                         if (!state.isRestoringSession) {
@@ -59,6 +63,7 @@ internal object MainComposeHost {
             }
         }
 
+    /** Fires [onReady] right after the view completes its first pre-draw pass. */
     fun waitForFirstDraw(view: View, onReady: () -> Unit) {
         view.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {

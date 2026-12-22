@@ -12,6 +12,9 @@ use Lcobucci\JWT\Encoding\JoseEncoder;
 use Lcobucci\JWT\Token\Parser;
 use Throwable;
 
+/**
+ * Core authentication service: verifies credentials, rotates refresh tokens, and revokes sessions.
+ */
 final class AuthService
 {
     public function __construct(
@@ -19,6 +22,8 @@ final class AuthService
     ) {}
 
     /**
+     * Verifies email or user_code + hashed password and returns user + JWT pair.
+     *
      * @param  array<string, mixed>  $credentials
      * @return array<string, mixed>
      */
@@ -48,6 +53,7 @@ final class AuthService
         return $this->completeLogin($user, $credentials['device_id'] ?? null);
     }
 
+    /** Rotates a valid refresh token into a new access/refresh pair. */
     public function refresh(string $refreshToken): array
     {
         return $this->jwtTokenService->rotateRefreshToken(
@@ -57,6 +63,7 @@ final class AuthService
         );
     }
 
+    /** Blacklists the current access token JTI and revokes all refresh tokens in its family. */
     public function logout(string $bearerToken): void
     {
         if ($bearerToken === '') {
